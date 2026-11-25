@@ -20,8 +20,9 @@ The live canvas is at https://claude.ai/artifact/WLd2RNm2PxqGUwavWH6zeR (private
 | `Settings.dc.html` | Settings |
 | `FirstRun.dc.html` | No agent connected yet |
 | `Topbar.dc.html`, `Sidebar.dc.html` | The shell every screen shares |
+| `*Light.dc.html` | The light version of each file above |
 | `canvas.json` | The canvas index: sizes and order |
 
-**Light theme.** The canvas also holds a light version of every screen. Each is the dark file with its colours swapped for the light values in [../tokens.json](../tokens.json), so only the dark sources are kept here. The interface implements both themes from the tokens, never from hard-coded colours.
+**Light theme.** Every screen also has its light version, `<Screen>Light.dc.html`, copied from the canvas's Light page. Both are references; the interface implements both themes from the tokens in [../tokens.json](../tokens.json), never from hard-coded colours.
 
-**How to read a file.** Each is an HTML page in the canvas's component format: markup inside `<x-dc>`, with sample data built by `renderVals()` in the script at the bottom. The inline styles are the exact values; translate them to the design tokens they correspond to. `/_blob/…` image paths are the logo files in `brand/`. The sample data is invented and is replaced by the API's data.
+**How to read a file.** Each is an HTML page in the canvas's component format: markup inside `<x-dc>`, with sample data built by `renderVals()` in the script at the bottom. The inline styles are the exact values; translate them to the design tokens they correspond to. `/_blob/…` image paths are the logo files in `brand/`: `/_blob/ed9324c8e8656dcf4f78001b7873542d` is `brand/ometsuke-mark.svg` and `/_blob/a56677c34d16946b19552f18bbb598a5` is `brand/ometsuke-icon.svg` (checked: the same drawing, serialised with explicit closing tags). The sample data is invented and is replaced by the API's data.

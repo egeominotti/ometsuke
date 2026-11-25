@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decisions, light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1f5fbf}a:hover{color:#151619}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #f4f4f2; color: #151619; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="TopbarLight" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #ffffff; border-right: 1px solid #d6d6d2">
+<dc-import name="SidebarLight" active="decisions" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #d9d9d5 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">判</span>
+<h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Decisions</h1>
+</div>
+
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Two cases are waiting for your seal. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.</p>
+
+<section aria-label="Waiting" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Waiting</h2>
+<sc-for list="{{ waiting }}" as="c" hint-placeholder-count="2">
+<article style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 16px 20px; background: #ffffff; border: 1px solid #d6d6d2">
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; width: 92px">
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px">{{ c.id }}</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #55565c">{{ c.time }}</span>
+</div>
+<div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="padding: 0 6px; border: 1px solid {{ c.fg }}; background: {{ c.bg }}; color: {{ c.ink }}; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">{{ c.sev }}</span>
+<span style="font-size: 15px; line-height: 22px; font-weight: 600">{{ c.title }}</span>
+</div>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; color: #55565c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ c.proc }}</span>
+</div>
+<div style="flex: 0 1 240px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">Proposed</span>
+<span style="font-weight: 600">{{ c.action }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #55565c">route confidence <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; color: #151619">{{ c.conf }}</span></span>
+</div>
+<div style="flex: 0 0 auto; width: 48px; height: 48px; box-sizing: border-box; border: 1.5px dashed #55565c"></div>
+<a href="DecisionDetailLight.dc.html" style="flex: 0 0 auto; display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 2px; background: #b9770e; color: #151619; font-weight: 600; text-decoration: none">Read the case</a>
+</article>
+</sc-for>
+</section>
+
+<section aria-label="Sealed" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Sealed in the last 7 days</h2>
+<a href="AuditLogLight.dc.html" style="font-size: 13px; line-height: 20px">Full audit log</a>
+</div>
+<div style="background: #ffffff; border: 1px solid #d6d6d2; overflow-x: auto">
+<div role="table" aria-label="Sealed cases" style="min-width: 860px">
+<sc-for list="{{ sealed }}" as="s" hint-placeholder-count="7">
+<div role="row" style="display: grid; grid-template-columns: 36px 60px 120px minmax(0, 1fr) 220px 110px; gap: 0 16px; align-items: center; min-height: 48px; padding: 0 20px; border-bottom: 1px solid #d6d6d2">
+<div role="cell"><span lang="ja" role="img" aria-label="{{ s.verdict }}" style="width: 30px; height: 30px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619; background: {{ s.sealBg }}; color: {{ s.sealInk }}; font-family: 'Noto Sans JP', sans-serif; font-size: 16px; line-height: 1; transform: rotate(-3deg)">{{ s.seal }}</span></div>
+<div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px">{{ s.id }}</div>
+<div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #55565c">{{ s.when }}</div>
+<div role="cell" style="min-width: 0; display: flex; flex-direction: column">
+<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ s.title }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #55565c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ s.reason }}</span>
+</div>
+<div role="cell" style="font-weight: 600">{{ s.action }}</div>
+<div role="cell" style="color: #55565c">{{ s.who }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #55565c"><span lang="ja">可</span> approved, <span lang="ja">否</span> rejected. A filled seal means the action was carried out.</p>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const sealed = (seal, id, when, title, reason, action, who) => ({
+seal, id, when, title, reason, action, who,
+verdict: seal === '可' ? 'Approved' : 'Rejected',
+sealBg: seal === '可' ? '#151619' : 'transparent',
+sealInk: seal === '可' ? '#ffffff' : '#151619'
+});
+return {
+waiting: [
+{ id: 'Case 0142', time: '14:02:11Z', sev: 'critical', fg: '#b3391f', bg: '#b3391f', ink: '#ffffff', title: 'A downloaded binary was executed and called out', proc: '/tmp/.x/kworkerd --pool 203.0.113.7:4444', action: 'Isolate checkout-api', conf: '0.94' },
+{ id: 'Case 0141', time: '14:00:37Z', sev: 'medium', fg: '#7a5200', bg: 'transparent', ink: '#7a5200', title: 'Someone opened an interactive shell in a container', proc: '/bin/bash -il', action: 'Keep observing', conf: '0.52, uncertain' }
+],
+sealed: [
+sealed('可', '0140', '24 Nov 22:18Z', 'A package manager ran inside payments-db', 'Not expected in a database container.', 'Isolated payments-db', 'Operator'),
+sealed('否', '0139', '24 Nov 16:02Z', 'An SSH private key was read by a backup job', 'Known job. Drafted a policy instead.', 'Nothing done', 'Operator'),
+sealed('可', '0137', '23 Nov 09:40Z', 'A shell started from the web server', 'Matches the same campaign as 0131.', 'Killed pid 40112', 'Operator'),
+sealed('否', '0136', '22 Nov 19:25Z', 'Outbound connection to an unlisted port', 'Health probe of the new load balancer.', 'Nothing done', 'Night shift'),
+sealed('可', '0133', '21 Nov 11:03Z', 'A setuid binary appeared under /tmp', 'No legitimate reason for it.', 'Isolated build-runner', 'Operator'),
+sealed('否', '0131', '20 Nov 03:51Z', 'A shell started from the web server', 'Evidence was thin at the time.', 'Kept observing', 'Night shift')
+]
+};
+}
+}
+</script>
+</body>
+</html>

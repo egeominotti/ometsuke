@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Policies, light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1f5fbf}a:hover{color:#151619}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #f4f4f2; color: #151619; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="TopbarLight" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #ffffff; border-right: 1px solid #d6d6d2">
+<dc-import name="SidebarLight" active="policies" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #d9d9d5 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">令</span>
+<h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Policies</h1>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 2px; border: 0; background: #b9770e; color: #151619; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer">Load a policy</button>
+</div>
+
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Six policies are known to this host. <span style="font-weight: 600">One enforces</span>, two watch, one is only partly attached, one failed to load, and one has never been loaded.</p>
+
+<section aria-label="Policies" style="background: #ffffff; border: 1px solid #d6d6d2; overflow-x: auto">
+<div role="table" aria-label="Policies" style="min-width: 920px">
+<div role="row" style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 150px 190px 90px 190px; gap: 0 16px; padding: 8px 20px; background: #e9e9e6; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">
+<div role="columnheader"></div>
+<div role="columnheader">Policy</div>
+<div role="columnheader">Hooks in the kernel</div>
+<div role="columnheader">What it did</div>
+<div role="columnheader">Memory</div>
+<div role="columnheader">Standing</div>
+</div>
+<sc-for list="{{ policies }}" as="p" hint-placeholder-count="6">
+<div role="row" style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 150px 190px 90px 190px; gap: 0 16px; align-items: center; padding: 14px 20px; border-top: 1px solid #d6d6d2">
+<div role="cell"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" stroke="{{ p.stroke }}" stroke-width="1" stroke-linejoin="round" stroke-dasharray="{{ p.dash }}"><path d="M12 3l8 4.5-8 4.5-8-4.5z" fill="{{ p.top }}"></path><path d="M4 7.5l8 4.5v9l-8-4.5z" fill="{{ p.left }}"></path><path d="M20 7.5l-8 4.5v9l8-4.5z" fill="{{ p.right }}"></path></svg></div>
+<div role="cell" style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<a href="PolicyDetailLight.dc.html" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; color: #151619; overflow-wrap: anywhere">{{ p.name }}</a>
+<span style="font-size: 12px; line-height: 16px; color: #55565c">{{ p.what }}</span>
+</div>
+<div role="cell" style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; color: {{ p.hookFg }}">{{ p.hooks }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #55565c">{{ p.hookNote }}</span>
+</div>
+<div role="cell" style="font-size: 13px; line-height: 20px">{{ p.did }}</div>
+<div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #55565c">{{ p.mem }}</div>
+<div role="cell" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<span style="padding: 0 6px; border: 1px solid {{ p.fg }}; background: {{ p.bg }}; color: {{ p.ink }}; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">{{ p.standing }}</span>
+<a href="{{ p.href }}" style="font-size: 12px; line-height: 16px">{{ p.next }}</a>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; line-height: 16px; color: #55565c">
+<span style="display: inline-flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5-8 4.5-8-4.5z" fill="#3fa35c"></path><path d="M4 7.5l8 4.5v9l-8-4.5z" fill="#1b6f34"></path><path d="M20 7.5l-8 4.5v9l8-4.5z" fill="#14532a"></path></svg>A solid block acts: it kills or refuses.</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f5fbf" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>An outline only records, and counts what it would have done.</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a5200" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="2 2" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>A dashed block is not in the kernel.</span>
+</div>
+
+<section aria-label="Persistence" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; background: #f7eccb">
+<span style="color: #7a5200; font-weight: 600">These policies do not survive a restart of Tetragon by themselves.</span>
+<span style="flex-grow: 1">Ometsuke keeps its own copy and loads them again when the agent comes back.</span>
+<a href="SettingsLight.dc.html" style="font-size: 13px; line-height: 20px">How that works</a>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const look = {
+enforcing: { stroke: 'none', dash: '', top: '#3fa35c', left: '#1b6f34', right: '#14532a', fg: '#1b6f34', bg: '#1b6f34', ink: '#ffffff' },
+watching: { stroke: '#1f5fbf', dash: '', top: 'none', left: 'none', right: 'none', fg: '#1f5fbf', bg: 'transparent', ink: '#1f5fbf' },
+'partly attached': { stroke: '#7a5200', dash: '', top: '#7a5200', left: 'none', right: 'none', fg: '#7a5200', bg: 'transparent', ink: '#7a5200' },
+'not loaded': { stroke: '#b3391f', dash: '2 2', top: 'none', left: 'none', right: 'none', fg: '#b3391f', bg: 'transparent', ink: '#b3391f' },
+unproven: { stroke: '#7a5200', dash: '2 2', top: 'none', left: 'none', right: 'none', fg: '#7a5200', bg: 'transparent', ink: '#7a5200' }
+};
+const pol = (name, standing, what, hooks, hookNote, hookFg, did, mem, next, href) => ({ name, standing, what, hooks, hookNote, hookFg, did, mem, next, href, ...look[standing] });
+return { policies: [
+pol('tmp-binary-connect', 'enforcing', 'Kills a process started from /tmp or /dev/shm that connects to port 4444 or 1337.', '1 of 1', 'tcp_connect', '#1b6f34', 'Killed 2 processes today', '212 kB', 'Return it to watching', 'PolicyDetailLight.dc.html'),
+pol('shadow-write-guard', 'watching', 'Refuses writes to /etc/shadow from anything but passwd and usermod.', '5 of 5', 'all attached', '#1b6f34', 'Would have refused 3 writes', '1.1 MB', 'Review it for enforce', 'PolicyDetailLight.dc.html'),
+pol('container-exec-watch', 'watching', 'Records every program started inside a container. It has no actions to enforce.', '1 of 1', 'sched_process_exec', '#1b6f34', '1,284 entries, no actions', '96 kB', 'Open', 'PolicyDetailLight.dc.html'),
+pol('etc-file-integrity', 'partly attached', 'Records changes under /etc.', '4 of 5', 'security_file_truncate is not in this kernel', '#7a5200', '61 entries', '840 kB', 'See what is not covered', 'PolicyDetailLight.dc.html'),
+pol('dns-allowlist', 'not loaded', 'Would refuse DNS queries to servers outside the list.', '0 of 2', 'load failed: function not found', '#b3391f', 'Nothing, it never ran', '0', 'Read the error', 'PolicyDetailLight.dc.html'),
+pol('ssh-key-read-guard', 'unproven', 'Drafted from case 0139. Checked against the schema only.', 'not loaded yet', 'never ran on a kernel', '#7a5200', 'Nothing yet', '0', 'Load it in watch mode', 'PolicyDetailLight.dc.html')
+] };
+}
+}
+</script>
+</body>
+</html>

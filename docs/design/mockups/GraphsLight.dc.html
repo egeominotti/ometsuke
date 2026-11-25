@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Decision graphs, light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1f5fbf}a:hover{color:#151619}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #f4f4f2; color: #151619; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="TopbarLight" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #ffffff; border-right: 1px solid #d6d6d2">
+<dc-import name="SidebarLight" active="graphs" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #d9d9d5 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">判</span>
+<h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Decision graphs</h1>
+<button type="button" style="height: 32px; padding: 0 14px; border-radius: 2px; border: 1px solid #7a7a76; background: #f4f4f2; color: #151619; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer">Replay 200 recorded events</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 0; border: 1px solid #d6d6d2; background: #ffffff">
+<sc-for list="{{ graphs }}" as="g" hint-placeholder-count="3">
+<a href="GraphsLight.dc.html" style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 20px; border-right: 1px solid #d6d6d2; text-decoration: none; color: #151619; background: {{ g.bg }}; box-shadow: inset 0 -2px 0 {{ g.mark }}">
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px">{{ g.name }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #55565c">{{ g.note }}</span>
+</a>
+</sc-for>
+</div>
+
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.</p>
+
+<section aria-label="Graph exec-in-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 0; padding: 20px; border: 1px solid #d6d6d2; background: #f4f4f2; background-image: radial-gradient(circle, #d9d9d5 1px, transparent 1.5px); background-size: 24px 24px">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 12px 12px; background: {{ s.bg }}; box-shadow: inset 0 0 0 {{ s.ring }}">
+<div aria-hidden="true" style="display: flex; align-items: center; margin-right: -20px"><span style="width: 12px; height: 12px; margin: 0 2px; transform: rotate({{ s.turn }}); background: {{ s.mark }}"></span><span style="flex-grow: 1; height: 2px; background: {{ s.line }}"></span><span style="padding: 0 6px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #1f5fbf">{{ s.onward }}</span></div>
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">{{ s.kind }}</span>
+<div style="font-weight: 600">{{ s.question }}</div>
+<div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #55565c; overflow-wrap: anywhere">{{ s.rule }}</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid #d6d6d2">
+<sc-for list="{{ s.exits }}" as="x" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px"><span aria-hidden="true" style="width: 12px; height: 1px; background: #7a7a76"></span><span style="color: #55565c">{{ x.when }}</span><span>{{ x.then }}</span></div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Selected question" style="flex: 3 1 480px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #d6d6d2; background-color: #ffffff; background-image: linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf), linear-gradient(#1f5fbf, #1f5fbf); background-repeat: no-repeat; background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px; background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Was it downloaded from the network and then executed?</h2>
+<span style="font-size: 12px; line-height: 16px; color: #55565c">judged by jev 1.13.0, pinned</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="g-prop" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">The proposition sent with the entries</label>
+<textarea id="g-prop" rows="2" style="box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid #7a7a76; border-radius: 2px; background: #e9e9e6; color: #151619; font-family: inherit; font-size: 14px; line-height: 20px; resize: vertical">The binary that was executed had been fetched from a network address by the same process tree in the previous 60 seconds.</textarea>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px">
+<label for="g-judge" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">Judge</label>
+<select id="g-judge" style="height: 32px; padding: 0 8px; border-radius: 2px; border: 1px solid #7a7a76; background: #e9e9e6; color: #151619; font-family: inherit; font-size: 14px"><option>jev 1.13.0</option><option>Liquid AI d1-ultra</option></select>
+</div>
+<div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px">
+<label for="g-lo" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">No, at or below</label>
+<input id="g-lo" type="text" value="0.15" style="box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 1px solid #7a7a76; border-radius: 2px; background: #e9e9e6; color: #151619; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">
+</div>
+<div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px">
+<label for="g-hi" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">Yes, at or above</label>
+<input id="g-hi" type="text" value="0.85" style="box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 1px solid #7a7a76; border-radius: 2px; background: #e9e9e6; color: #151619; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">
+</div>
+<div style="flex: 2 1 260px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #55565c">In between</span>
+<span style="height: 32px; display: flex; align-items: center; color: #7a5200">Uncertain: hand the entries to an investigation</span>
+</div>
+</div>
+</section>
+
+<section aria-label="How this question answered" style="flex: 2 1 340px; min-width: 0; padding: 20px; background: #ffffff; border: 1px solid #d6d6d2; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">How it answered in 7 days</h2>
+<p style="margin: 0; color: #55565c">58 events reached this question.</p>
+<div role="img" aria-label="41 no, 6 uncertain, 11 yes" style="display: flex; height: 14px; gap: 2px">
+<span style="flex: 41 1 0; background: #7a7a76"></span><span style="flex: 6 1 0; background: #7a5200"></span><span style="flex: 11 1 0; background: #1f5fbf"></span>
+</div>
+<div style="display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center">
+<span style="width: 8px; height: 8px; background: #7a7a76"></span><span>No, recorded and closed</span><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">41</span>
+<span style="width: 8px; height: 8px; background: #7a5200"></span><span>Uncertain, investigated</span><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">6</span>
+<span style="width: 8px; height: 8px; background: #1f5fbf"></span><span>Yes, went on</span><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">11</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #55565c">People later rejected 1 of the 11. Thresholds are only valid for the judge and version they were tuned on. After changing either, replay recorded events and compare the answers before trusting them.</p>
+</section>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const step = (kind, question, rule, onward, exits, selected, last) => ({
+kind, question, rule, onward, exits,
+turn: last ? '0deg' : '45deg',
+mark: last ? '#151619' : '#1f5fbf',
+line: last ? 'transparent' : '#1f5fbf',
+bg: selected ? '#ffffff' : 'transparent',
+ring: selected ? '1px #1f5fbf' : '0 transparent'
+});
+return {
+graphs: [
+{ name: 'exec-in-container', note: 'revision 7, in use, 212 events in 7 days', bg: '#eeeeeb', mark: '#1f5fbf' },
+{ name: 'sensitive-file-write', note: 'revision 2, in use, 19 events', bg: 'transparent', mark: 'transparent' },
+{ name: 'outbound-connect', note: 'revision 3, draft, not in use', bg: 'transparent', mark: 'transparent' }
+],
+steps: [
+step('Read from the event', 'Is the binary part of the container image?', "!image.files.contains(process.binary)", 'no', [{ when: 'yes', then: 'ask about the parent shell' }]),
+step('Judged by jev', 'Was it downloaded from the network and then executed?', 'no at 0.15, yes at 0.85', 'yes', [{ when: 'no', then: 'record and close' }, { when: 'uncertain', then: 'the language model investigates' }], true),
+step('Read from the event', 'Did it open a connection to the outside?', "events.exists(e, e.kprobe == 'tcp_connect')", 'yes', [{ when: 'no', then: 'propose to kill the process' }]),
+step('Checked by code', 'Is the route confidence 0.90 or more?', 'product of the judgments on the route', 'yes', [{ when: 'no', then: 'bring to a person as uncertain' }]),
+step('Action, needs a seal', 'Propose to isolate the container', 'never done without a person', '', [{ when: 'approved', then: 'cut its network' }, { when: 'rejected', then: 'record the reason' }], false, true)
+]
+};
+}
+}
+</script>
+</body>
+</html>
