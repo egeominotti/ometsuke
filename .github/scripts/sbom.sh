@@ -59,4 +59,6 @@ jq --slurpfile all "$all" --arg root "$root" --argjson names "$embedded" '
       if .ref == $root then .dependsOn += ($extra | map(."bom-ref")) else . end
     )
   | .dependencies += ($extra | map({ref: ."bom-ref", dependsOn: []}))
+  | .components |= sort_by(."bom-ref")
+  | .dependencies |= (map(.dependsOn |= sort) | sort_by(.ref))
 ' "$prod" >"$out/ometsuke_${tag}_web.cdx.json"
