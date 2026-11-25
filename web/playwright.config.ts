@@ -8,6 +8,8 @@ const named = process.argv.flatMap((arg, i, all) =>
   arg === '--project' ? [all[i + 1] ?? ''] : arg.startsWith('--project=') ? [arg.slice('--project='.length)] : [],
 )
 const identityRuns = named.length === 0 || named.includes('identity')
+// The end-to-end tests run the binary `go build` makes; it is built once, and only when they run.
+const binaryRuns = named.length === 0 || named.includes('binary')
 
 export default defineConfig({
   forbidOnly: process.env.CI !== undefined,
@@ -22,12 +24,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], browserName: 'chromium', deviceScaleFactor: 1, baseURL: PREVIEW },
     },
     {
+      // The built binary, one process per test, on recorded events (e2e/binary.ts). No vite here.
       name: 'binary',
       testDir: 'e2e',
       testMatch: /\.spec\.ts$/,
-      use: { ...devices['Desktop Chrome'], browserName: 'chromium' },
+      fullyParallel: true,
+      // A live replay at speed 20 takes about 12.5 s (pre-flight P35).
+      timeout: 60_000,
+      expect: { timeout: 10_000 },
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium', viewport: { width: 1440, height: 1000 } },
     },
   ],
+  ...(binaryRuns && { globalSetup: './e2e/global-setup.ts' }),
   ...(identityRuns && {
     webServer: {
       command: 'pnpm build:fixtures && pnpm preview:fixtures',
