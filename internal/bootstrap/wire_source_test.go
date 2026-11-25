@@ -1,14 +1,19 @@
 package bootstrap
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/docker"
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/adapter/tetragon"
 	"github.com/egeominotti/ometsuke/internal/adapter/tetragon/tetragontest"
@@ -119,5 +124,84 @@ func TestAMissingSocketKeepsServingAndSaysSo(t *testing.T) {
 	}
 	if err := r.stop(t); err != nil {
 		t.Errorf("Serve = %v, want nil", err)
+	}
+}
+
+// labContainer is the container of labRecording, as Tetragon reports it.
+const labContainer = "79468db89ca1f24eedc282e9a74ba93"
+
+// fakeDockerSocket serves Docker's inspect of labContainer on a Unix socket
+// and returns its unix:// address. Any method but GET fails the test.
+func fakeDockerSocket(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "dk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	sock := filepath.Join(dir, "docker.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("%s %s sent to Docker", r.Method, r.URL.Path)
+		}
+		if r.URL.Path != "/containers/"+labContainer+"/json" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"Id":"` + labContainer + `0123456789abcdef0123456789abcdef0","Name":"/lab-web","Config":{"Image":"nginx:1.27"}}`))
+	}))
+	srv.Listener = ln
+	srv.Start()
+	t.Cleanup(srv.Close)
+	return "unix://" + sock
+}
+
+func TestDockerNamesTheLiveAgentsContainers(t *testing.T) {
+	fake := tetragontest.Start(t, tetragontest.Options{Recording: labRecording})
+	r := startOn(t, listen(t), Config{DataDir: filepath.Join(t.TempDir(), "data"), Tetragon: fake.Addr(), Docker: fakeDockerSocket(t)})
+	want := apitypes.Container{ID: labContainer, Name: "lab-web", Image: "nginx:1.27"}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var list apitypes.ContainerList
+		get(t, r.base+"/api/v1/containers", &list)
+		if len(list.Containers) == 1 && list.Containers[0] == want {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("containers = %+v, want %+v within 5 s", list.Containers, want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestContainerNamesNeedDockersSocket(t *testing.T) {
+	missing := "unix://" + filepath.Join(t.TempDir(), "docker.sock")
+	for _, tc := range []struct {
+		name, docker string
+		named        bool
+		log          string
+	}{
+		{"off", "off", false, "-docker is off"},
+		{"unset", "", false, "-docker is off"},
+		{"no socket", missing, false, "no Docker socket at " + strings.TrimPrefix(missing, "unix://")},
+		{"a socket", fakeDockerSocket(t), true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			dir := containerDirectory(Config{Docker: tc.docker}, slog.New(slog.NewTextHandler(&logs, nil)))
+			if _, named := dir.(*docker.Directory); named != tc.named {
+				t.Errorf("directory %T, want Docker's: %v", dir, tc.named)
+			}
+			if lines := strings.Count(logs.String(), "\n"); tc.log == "" && lines != 0 || tc.log != "" && lines != 1 {
+				t.Errorf("%d log lines, want %d:\n%s", lines, min(len(tc.log), 1), logs.String())
+			}
+			if !strings.Contains(logs.String(), tc.log) || tc.log != "" && !strings.Contains(logs.String(), "container names are off") {
+				t.Errorf("log %q, want container names are off, and %q", logs.String(), tc.log)
+			}
+		})
 	}
 }

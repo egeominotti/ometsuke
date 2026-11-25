@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"os"
+	"strings"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/docker"
 	"github.com/egeominotti/ometsuke/internal/adapter/replay"
 	"github.com/egeominotti/ometsuke/internal/adapter/tetragon"
 	"github.com/egeominotti/ometsuke/internal/app/agent"
@@ -64,8 +68,10 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 	// Each connection gets its own ingest, which stores what it read before
 	// the next connection opens. Tetragon resends nothing on a new stream,
 	// and an entry stored already is not stored again (EntryRepository.Add).
+	// The connections share one container directory, and so its cache.
+	containers := containerDirectory(src.cfg, log)
 	run := func(ctx context.Context, a port.Agent) error {
-		return ingest.New(a, noContainers{}, store, pub, ingest.Config{}, log).Run(ctx)
+		return ingest.New(a, containers, store, pub, ingest.Config{}, log).Run(ctx)
 	}
 	sup := agent.New(tetragon.Dialer{Filter: src.cfg.TetragonFilter, Log: log}, store, run, time.Now,
 		agent.Options{Socket: src.cfg.Tetragon, Filter: src.cfg.TetragonFilter}, log)
@@ -78,8 +84,28 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 	}, finished: func() {}}
 }
 
-// noContainers is the container directory of the live agent until Docker
-// names containers: it knows none.
+// containerDirectory names the live agent's containers: Docker does, when
+// -docker names a socket that exists; otherwise none is named, and one log
+// line says why.
+func containerDirectory(cfg Config, log *slog.Logger) port.ContainerDirectory {
+	if cfg.Docker == "" || cfg.Docker == "off" {
+		log.Info("container names are off", "why", "-docker is off")
+		return noContainers{}
+	}
+	path := strings.TrimPrefix(cfg.Docker, "unix://")
+	if _, err := os.Stat(path); err != nil {
+		why := fmt.Sprintf("the Docker socket at %s cannot be read: %v", path, err)
+		if errors.Is(err, fs.ErrNotExist) {
+			why = "no Docker socket at " + path + "; start Docker, or set -docker off"
+		}
+		log.Info("container names are off", "why", why)
+		return noContainers{}
+	}
+	return docker.New(cfg.Docker, log)
+}
+
+// noContainers is the container directory of the live agent without
+// Docker: it knows none.
 type noContainers struct{}
 
 func (noContainers) Lookup(_ context.Context, id ledger.ContainerID) (ledger.Container, error) {
