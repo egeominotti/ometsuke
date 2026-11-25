@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"os/user"
 	"syscall"
 
 	"github.com/egeominotti/ometsuke/internal/bootstrap"
@@ -18,13 +19,35 @@ import (
 // version is set at release time with -ldflags "-X main.version=<tag>".
 var version = "dev"
 
+// fallbackOperator names the operator when the account has no name.
+const fallbackOperator = "Operator"
+
 func main() {
-	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+	account := func() string {
+		return operatorAccount(func() (string, error) {
+			u, err := user.Current()
+			if err != nil {
+				return "", err
+			}
+			return u.Username, nil
+		})
+	}
+	os.Exit(run(os.Args[1:], os.Getenv, bootstrap.ReadLocalFile, account, os.Stdout, os.Stderr))
+}
+
+// operatorAccount is the name of the account that runs Ometsuke, or
+// fallbackOperator when current fails or answers no name.
+func operatorAccount(current func() (string, error)) string {
+	name, err := current()
+	if err != nil || name == "" {
+		return fallbackOperator
+	}
+	return name
 }
 
 // run is main without the process globals; it returns the exit status.
-func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	cfg, err := bootstrap.ParseConfig(args, getenv)
+func run(args []string, getenv func(string) string, read bootstrap.FileReader, account func() string, stdout, stderr io.Writer) int {
+	cfg, err := bootstrap.ParseConfig(args, getenv, read, account)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stderr, err) // the usage
 		return 0

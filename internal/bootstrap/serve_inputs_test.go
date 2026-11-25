@@ -72,6 +72,22 @@ func TestRunWithAMissingReplayCreatesNothing(t *testing.T) {
 	}
 }
 
+func TestRunWithoutARecordingSaysToGiveOne(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	for _, cfg := range []Config{
+		{Listen: "127.0.0.1:0", DataDir: data},
+		{Listen: "127.0.0.1:0", DataDir: data, Tetragon: "unix:///var/run/tetragon/tetragon.sock"},
+	} {
+		err := Run(context.Background(), cfg, discard)
+		if err == nil || !strings.Contains(err.Error(), "-replay") {
+			t.Fatalf("Run(%+v) = %v, want an error asking for -replay", cfg, err)
+		}
+	}
+	if _, err := os.Stat(data); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the data directory was created: %v", err)
+	}
+}
+
 func TestRunRefusesARecordingThatIsNotAFile(t *testing.T) {
 	data := filepath.Join(t.TempDir(), "data")
 	cfg := Config{Listen: "127.0.0.1:0", DataDir: data, Replay: t.TempDir()}

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -58,6 +59,11 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (
 	defer ln.Close()
 	if err := boundToLoopback(ln.Addr()); err != nil {
 		return err
+	}
+	if cfg.Replay == "" {
+		// The live source and first run are wired by the agent supervisor;
+		// until then a configuration without a recording cannot serve.
+		return errors.New("this build reads only a recording: start Ometsuke with -replay")
 	}
 	rec, err := replay.Open(cfg.Replay, replay.Options{Speed: cfg.ReplaySpeed, Logger: log})
 	if err != nil {

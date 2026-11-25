@@ -7,15 +7,21 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"math"
+	"io"
+	"io/fs"
 	"net"
-	"strconv"
 )
 
 // Defaults of the configuration.
 const (
-	defaultListen  = "127.0.0.1:7070"
-	defaultDataDir = "./ometsuke-data"
+	defaultListen   = "127.0.0.1:7070"
+	defaultDataDir  = "./ometsuke-data"
+	defaultDocker   = "unix:///var/run/docker.sock"
+	defaultTypesafe = "https://api.typesafe.ai"
+	defaultLiquid   = "https://api.liquid.ai"
+	defaultLLMModel = "claude-opus-5-5"
+	defaultBudget   = "1.00"
+	defaultWhenOut  = "person"
 )
 
 // Config is what the process is started with.
@@ -24,7 +30,8 @@ type Config struct {
 	Listen string
 	// DataDir holds the SQLite database; it is created if missing.
 	DataDir string
-	// Replay is the recording of Tetragon JSON events to ingest.
+	// Replay is the recording of Tetragon JSON events to ingest. It excludes
+	// Tetragon; with neither, the console opens on first run.
 	Replay string
 	// ReplaySpeed scales the recorded gaps by 1/ReplaySpeed; 0 means as fast
 	// as possible.
@@ -32,29 +39,62 @@ type Config struct {
 	// Version asks for the version instead of a server; when it is set,
 	// nothing else is read or checked.
 	Version bool
+
+	// Tetragon is the live agent's socket, unix:// and an absolute path.
+	Tetragon string
+	// TetragonMetrics is Tetragon's metrics URL, http on a loopback host; empty
+	// when its metrics server is not known.
+	TetragonMetrics string
+	// TetragonFilter is passed to Tetragon's GetEvents unchanged.
+	TetragonFilter string
+	// Docker is the Docker socket, unix:// and an absolute path, or "off".
+	Docker string
+	// PoliciesDir keeps Ometsuke's copies of the policies it loaded; it is
+	// <DataDir>/policies by default. ParseConfig only checks it; the policy
+	// store creates it.
+	PoliciesDir string
+	// GraphsDir holds decision graphs besides the built-in one; empty means
+	// the built-in graph only.
+	GraphsDir string
+	// Operator is the name every seal is recorded under; by default, the
+	// account that runs Ometsuke.
+	Operator string
+	// ConfigFile is the KEY=VALUE file that was read, if any.
+	ConfigFile string
+	// MCP serves the agent interface on /mcp of the same listener.
+	MCP bool
+
+	// Judge is "", "jev" or "liquid".
+	Judge string
+	// The credentials of the judges and of the language model.
+	TypesafeKey, LiquidKey, AnthropicKey Secret
+	// The base URLs of those services; AnthropicURL empty means the SDK's own.
+	TypesafeURL, LiquidURL, AnthropicURL string
+	// LLMModel is the language model's exact name.
+	LLMModel string
+	// BudgetMicros is the daily spending limit in millionths of a US dollar.
+	BudgetMicros int64
+	// WhenBudgetOut is "person" (a person decides) or "record" (the entry is
+	// only recorded) once the day's budget is spent.
+	WhenBudgetOut string
 }
 
-// ParseConfig reads the configuration from args (without the program name)
-// and the environment. A flag wins over the environment, and the environment
-// over the default; OMETSUKE_REPLAY_SPEED is not read at all when
-// -replay-speed is given. Positional arguments are an error. Asking for help
-// returns an error matching flag.ErrHelp whose text is the usage.
-func ParseConfig(args []string, getenv func(string) string) (Config, error) {
-	env := func(name, def string) string {
-		if v := getenv(name); v != "" {
-			return v
-		}
-		return def
-	}
-	var cfg Config
+// FileReader returns a file's mode and, for a regular file only, its content.
+// A missing file is an error matching fs.ErrNotExist. ReadLocalFile is the
+// one main passes.
+type FileReader func(path string) (fs.FileMode, []byte, error)
+
+// ParseConfig reads the configuration from args (without the program name),
+// the environment and the config file named by -config or OMETSUKE_CONFIG. A
+// flag wins over the environment, the environment over the file, and the file
+// over the default; a setting is not read from a source that a stronger one
+// already set. Secrets have no flag. account names the default operator.
+// Positional arguments are an error. Asking for help returns an error
+// matching flag.ErrHelp whose text is the usage. ParseConfig changes nothing
+// on disk.
+func ParseConfig(args []string, getenv func(string) string, read FileReader, account func() string) (Config, error) {
 	var usage bytes.Buffer
-	fs := flag.NewFlagSet("ometsuke", flag.ContinueOnError)
-	fs.SetOutput(&usage)
-	fs.StringVar(&cfg.Listen, "listen", env("OMETSUKE_LISTEN", defaultListen), "loopback `address` to serve the API and the console on (OMETSUKE_LISTEN)")
-	fs.StringVar(&cfg.DataDir, "data", env("OMETSUKE_DATA", defaultDataDir), "`directory` for the database (OMETSUKE_DATA)")
-	fs.StringVar(&cfg.Replay, "replay", getenv("OMETSUKE_REPLAY"), "recording of Tetragon events to ingest, required (OMETSUKE_REPLAY)")
-	fs.Float64Var(&cfg.ReplaySpeed, "replay-speed", 0, "replay speed factor, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")
-	fs.BoolVar(&cfg.Version, "version", false, "print the version and exit")
+	fs := newFlagSet(&usage)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return Config{}, helpError{usage: usage.String()}
@@ -64,28 +104,85 @@ func ParseConfig(args []string, getenv func(string) string) (Config, error) {
 	if fs.NArg() > 0 {
 		return Config{}, fmt.Errorf("unexpected argument %q: ometsuke takes only flags", fs.Arg(0))
 	}
-	if cfg.Version {
+	if fs.Lookup("version").Value.String() == "true" {
 		return Config{Version: true}, nil
 	}
-	if !flagGiven(fs, "replay-speed") {
-		if v := getenv("OMETSUKE_REPLAY_SPEED"); v != "" {
-			speed, err := strconv.ParseFloat(v, 64)
-			if err != nil {
-				return Config{}, fmt.Errorf("OMETSUKE_REPLAY_SPEED: %w", err)
-			}
-			cfg.ReplaySpeed = speed
+	src := sources{flags: fs, getenv: getenv}
+	if path, _, ok := src.get("config", "OMETSUKE_CONFIG"); ok && path != "" {
+		file, err := readConfigFile(path, read)
+		if err != nil {
+			return Config{}, err
 		}
+		src.file, src.path = file, path
 	}
-	if cfg.Replay == "" {
-		return Config{}, errors.New("-replay is required until the Tetragon source lands")
+	return src.resolve(read, account)
+}
+
+// newFlagSet defines every flag. The values are read back through sources,
+// so the defaults here are only what -h shows.
+func newFlagSet(usage io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet("ometsuke", flag.ContinueOnError)
+	fs.SetOutput(usage)
+	fs.String("listen", defaultListen, "loopback `address` to serve the API and the console on (OMETSUKE_LISTEN)")
+	fs.String("data", defaultDataDir, "`directory` for the database (OMETSUKE_DATA)")
+	fs.String("tetragon", "", "live Tetragon agent, unix:// and an absolute `path`; not with -replay (OMETSUKE_TETRAGON)")
+	fs.String("replay", "", "`recording` of Tetragon events to ingest; not with -tetragon (OMETSUKE_REPLAY)")
+	fs.Float64("replay-speed", 0, "replay speed `factor`, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")
+	fs.String("tetragon-metrics", "", "Tetragon's metrics `URL`, http on a loopback host (OMETSUKE_TETRAGON_METRICS)")
+	fs.String("tetragon-filter", "", "event `filter` passed to Tetragon unchanged, at most 1,024 characters (OMETSUKE_TETRAGON_FILTER)")
+	fs.String("docker", defaultDocker, "Docker `socket`, unix:// and an absolute path, or off (OMETSUKE_DOCKER)")
+	fs.String("policies", "", "`directory` for the kept copies of policies (default <data>/policies) (OMETSUKE_POLICIES)")
+	fs.String("graphs", "", "`directory` of decision graphs besides the built-in one (OMETSUKE_GRAPHS)")
+	fs.String("operator", "", "`name` seals are recorded under (default the account that runs Ometsuke) (OMETSUKE_OPERATOR)")
+	fs.Bool("mcp", false, "serve the read-only agent interface on /mcp (OMETSUKE_MCP)")
+	fs.String("config", "", "`file` of NAME=VALUE settings and credentials, mode 0600 (OMETSUKE_CONFIG)")
+	fs.Bool("version", false, "print the version and exit")
+	return fs
+}
+
+// sources is where a setting can come from, strongest first.
+type sources struct {
+	flags  *flag.FlagSet
+	getenv func(string) string
+	file   map[string]string // the config file's settings, nil without one
+	path   string            // the config file's path
+}
+
+// get returns a setting and its name for an error: "-flag" when args gave the
+// flag, the variable when the environment set it, "KEY in path" when the
+// config file did. An empty variable or file value is not set; an empty flag
+// is. flagName is "" for a setting without a flag.
+func (s sources) get(flagName, key string) (value, name string, ok bool) {
+	if flagName != "" && flagGiven(s.flags, flagName) {
+		return s.flags.Lookup(flagName).Value.String(), "-" + flagName, true
 	}
-	if !(cfg.ReplaySpeed >= 0) || math.IsInf(cfg.ReplaySpeed, 0) {
-		return Config{}, fmt.Errorf("-replay-speed must be 0 or a positive number, got %v", cfg.ReplaySpeed)
+	if v := s.getenv(key); v != "" {
+		return v, key, true
 	}
-	if err := ValidateListen(cfg.Listen); err != nil {
-		return Config{}, err
+	if v := s.file[key]; v != "" {
+		return v, key + " in " + s.path, true
 	}
-	return cfg, nil
+	if flagName != "" {
+		return "", "-" + flagName, false
+	}
+	return "", key, false
+}
+
+// str is get with a default for a setting that is not set.
+func (s sources) str(flagName, key, def string) (value, name string) {
+	v, name, ok := s.get(flagName, key)
+	if !ok {
+		return def, name
+	}
+	return v, name
+}
+
+// secret reads a credential, which has no flag.
+func (s sources) secret(key string) Secret {
+	if v := s.getenv(key); v != "" {
+		return newSecret(v, "the environment ("+key+")")
+	}
+	return newSecret(s.file[key], "the config file "+s.path)
 }
 
 // helpError is what ParseConfig returns for -h: its text is the usage, and
@@ -109,11 +206,17 @@ func ValidateListen(addr string) error {
 	if err != nil {
 		return fmt.Errorf("listen address %q must be a loopback host:port: %w", addr, err)
 	}
-	if host == "localhost" {
-		return nil
-	}
-	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+	if isLoopbackHost(host) {
 		return nil
 	}
 	return fmt.Errorf("listen address %q is not loopback: use 127.0.0.1, ::1 or localhost", addr)
+}
+
+// isLoopbackHost reports whether host is localhost or a loopback IP.
+func isLoopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

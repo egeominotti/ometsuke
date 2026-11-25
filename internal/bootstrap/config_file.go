@@ -1,0 +1,121 @@
+package bootstrap
+
+import (
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"strings"
+)
+
+// maxConfigFile is the largest config file ReadLocalFile reads.
+const maxConfigFile = 64 << 10
+
+// fileKeys are the settings a config file may hold: every environment
+// variable ParseConfig reads except OMETSUKE_CONFIG itself.
+var fileKeys = map[string]bool{
+	"OMETSUKE_LISTEN": true, "OMETSUKE_DATA": true, "OMETSUKE_REPLAY": true, "OMETSUKE_REPLAY_SPEED": true,
+	"OMETSUKE_TETRAGON": true, "OMETSUKE_TETRAGON_METRICS": true, "OMETSUKE_TETRAGON_FILTER": true,
+	"OMETSUKE_DOCKER": true, "OMETSUKE_POLICIES": true, "OMETSUKE_GRAPHS": true, "OMETSUKE_OPERATOR": true,
+	"OMETSUKE_MCP": true, "OMETSUKE_JUDGE": true,
+	"TYPESAFE_API_KEY": true, "LIQUID_API_KEY": true, "ANTHROPIC_API_KEY": true,
+	"TYPESAFE_BASE_URL": true, "LIQUID_BASE_URL": true, "ANTHROPIC_BASE_URL": true,
+	"OMETSUKE_LLM_MODEL": true, "OMETSUKE_BUDGET_USD": true, "OMETSUKE_BUDGET_WHEN_OUT": true,
+}
+
+// readConfigFile reads the settings of the config file at path: lines of
+// KEY=VALUE, where blank lines and lines starting with # are skipped and a
+// value in matching single or double quotes loses them; nothing is expanded.
+// The file must be a regular file with no group or other permission bit, and
+// every key must be one ParseConfig reads, once. An error names the file, the
+// line or the key, never a value.
+func readConfigFile(path string, read FileReader) (map[string]string, error) {
+	mode, data, err := read(path)
+	if err != nil {
+		return nil, fmt.Errorf("config file: %w", err)
+	}
+	if !mode.IsRegular() {
+		return nil, fmt.Errorf("config file %s is not a regular file", path)
+	}
+	if mode.Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("%s is readable by others: run chmod 600 %s", path, path)
+	}
+	settings := map[string]string{}
+	for i, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, found := strings.Cut(line, "=")
+		key = strings.TrimSpace(key)
+		switch {
+		case !found:
+			return nil, fmt.Errorf("line %d of %s has no \"=\": write KEY=VALUE", i+1, path)
+		case !isSettingName(key):
+			return nil, fmt.Errorf("line %d of %s does not start with a setting name: write KEY=VALUE", i+1, path)
+		case !fileKeys[key]:
+			return nil, fmt.Errorf("unknown key %q in %s", key, path)
+		}
+		if _, twice := settings[key]; twice {
+			return nil, fmt.Errorf("key %q appears twice in %s", key, path)
+		}
+		settings[key] = unquote(strings.TrimSpace(value))
+	}
+	return settings, nil
+}
+
+// isSettingName reports whether key is shaped like an environment variable,
+// so that an error may name it: whatever else is left of "=" could be a
+// mistyped value.
+func isSettingName(key string) bool {
+	if key == "" || key[0] >= '0' && key[0] <= '9' {
+		return false
+	}
+	for _, c := range key {
+		if !(c == '_' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// unquote removes one pair of matching single or double quotes.
+func unquote(v string) string {
+	if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+		return v[1 : len(v)-1]
+	}
+	return v
+}
+
+// ReadLocalFile is the FileReader on the local file system. It follows
+// symbolic links, returns the mode of any file, and reads only a regular file
+// of at most 64 KiB, the one it stated, so a device or a pipe is never opened.
+func ReadLocalFile(path string) (fs.FileMode, []byte, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return info.Mode(), nil, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return info.Mode(), nil, err
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil {
+		return info.Mode(), nil, err
+	}
+	if !os.SameFile(info, opened) {
+		return info.Mode(), nil, fmt.Errorf("%s changed while it was opened", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxConfigFile+1))
+	if err != nil {
+		return opened.Mode(), nil, err
+	}
+	if len(data) > maxConfigFile {
+		return opened.Mode(), nil, fmt.Errorf("%s is larger than %d KiB", path, maxConfigFile>>10)
+	}
+	return opened.Mode(), data, nil
+}
