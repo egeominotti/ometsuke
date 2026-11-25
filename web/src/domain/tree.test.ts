@@ -15,19 +15,23 @@ function proc(pid: number, over: Partial<S['Process']> = {}): S['Process'] {
     parent_exec_id: '',
     pid,
     uid: 0,
+    auid: null,
     binary: '/usr/bin/job',
     args: '--once',
+    cwd: '',
     container_id: 'c',
     in_init_tree: true,
     started: `2026-11-25T14:00:${String(pid % 60).padStart(2, '0')}.000Z`,
     exited: `2026-11-25T14:00:${String(pid % 60).padStart(2, '0')}.100Z`,
     exit_signal: '',
+    exit_status: 0,
+    replaced_by: null,
     ...over,
   }
 }
 
 const forest = (...processes: S['Process'][]): S['ProcessTree'] => ({
-  roots: [{ process: proc(1, { binary: '/init', args: '', exited: null }), children: processes.map((p) => ({ process: p, children: [] })) }],
+  roots: [{ process: proc(1, { binary: '/init', args: '', exited: null, exit_status: null }), children: processes.map((p) => ({ process: p, children: [] })) }],
   truncated: false,
 })
 

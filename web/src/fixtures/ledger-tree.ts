@@ -39,7 +39,8 @@ const FETCH = {
 }
 const CHMOD = known(52712)
 // Process 52714 ran for two milliseconds and was killed by the kernel (ProcessTree:68).
-export const KILLED: S['Process'] = { ...known(52714), exited: at('14:02:11.482'), exit_signal: 'SIGKILL' }
+// Tetragon leaves out the status of a process a signal ended, which reads as 0.
+export const KILLED: S['Process'] = { ...known(52714), exited: at('14:02:11.482'), exit_signal: 'SIGKILL', exit_status: 0 }
 
 /** The exec ID of the process the mockup selects. */
 export const KILLED_EXEC_ID = KILLED.exec_id
@@ -54,6 +55,7 @@ const RUNS: Node[] = Array.from({ length: 31 }, (_, i) => {
     pid: 50_000 + i,
     started: new Date(start).toISOString(),
     exited: new Date(start + 110).toISOString(),
+    exit_status: 0,
   })
 })
 
@@ -76,7 +78,7 @@ function entryOf(id: string, process: S['Process'], severity: S['Severity'], tim
     node: 'lab-vm-01',
     kind: 'exec',
     severity,
-    process: { ...process, exited: null, exit_signal: '' },
+    process: { ...process, exited: null, exit_signal: '', exit_status: null, replaced_by: null },
     hook: '',
     args: [],
     policy: '',
@@ -84,6 +86,7 @@ function entryOf(id: string, process: S['Process'], severity: S['Severity'], tim
     action: '',
     gaps: [],
     exit_signal: '',
+    exit_status: null,
   }
 }
 

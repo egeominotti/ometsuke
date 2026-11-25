@@ -57,13 +57,18 @@ function processOf(command: string, pid: number, ktime: string): S['Process'] {
     parent_exec_id: parent === undefined ? '' : execId(parent[5], parent[4]),
     pid,
     uid: 1000,
+    // No login session, as for every container process (checkout-attack.jsonl).
+    auid: 4294967295,
     binary: space < 0 ? command : command.slice(0, space),
     args: space < 0 ? '' : command.slice(space + 1),
+    cwd: '/app',
     container_id: CHECKOUT,
     in_init_tree: true,
     started: exec === undefined ? null : at(exec[0]),
     exited: null,
     exit_signal: '',
+    exit_status: null,
+    replaced_by: null,
   }
 }
 
@@ -82,6 +87,8 @@ function entryOf([time, severity, kind, command, pid, ktime, more = {}]: Row, in
     action: '',
     gaps: [],
     exit_signal: '',
+    // The health checks end well.
+    exit_status: kind === 'exit' ? 0 : null,
     ...more,
   }
 }

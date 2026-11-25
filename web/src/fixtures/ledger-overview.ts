@@ -31,13 +31,17 @@ function entryOf([time, severity, kind, command, pid, container, policy]: Row, i
       parent_exec_id: '',
       pid,
       uid: 0,
+      auid: 4294967295,
       binary: command.slice(0, space),
       args: command.slice(space + 1),
+      cwd: '/app',
       container_id: container,
       in_init_tree: container !== '',
       started: null,
       exited: null,
       exit_signal: '',
+      exit_status: null,
+      replaced_by: null,
     },
     hook: '',
     args: [],
@@ -46,6 +50,7 @@ function entryOf([time, severity, kind, command, pid, container, policy]: Row, i
     action: '',
     gaps: [],
     exit_signal: '',
+    exit_status: null,
   }
 }
 
