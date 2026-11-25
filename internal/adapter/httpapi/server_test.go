@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -129,7 +130,10 @@ func TestBadCursorIs400(t *testing.T) {
 }
 
 func TestInvalidQueryIs400(t *testing.T) {
-	srv := serve(t, &apptest.Viewer{}, nil)
+	v := &apptest.Viewer{}
+	srv := serve(t, v, nil)
+	// Each query also sets a valid policy, so a call that reached the viewer
+	// would leave a non-zero query even where the bad value itself is zero.
 	for _, query := range []string{
 		"kind=bogus",
 		"kind=exec&kind=",
@@ -139,9 +143,12 @@ func TestInvalidQueryIs400(t *testing.T) {
 		"limit=ten",
 	} {
 		t.Run(query, func(t *testing.T) {
-			resp, body := get(t, srv, "/api/v1/entries?"+query)
+			resp, body := get(t, srv, "/api/v1/entries?policy=marker&"+query)
 			if p := problem(t, resp, body, http.StatusBadRequest, "Invalid request"); p.Detail == nil {
 				t.Fatal("problem has no detail")
+			}
+			if q := v.LastQuery(); !reflect.DeepEqual(q, ledger.Query{}) {
+				t.Fatalf("the viewer was called with %+v", q)
 			}
 		})
 	}

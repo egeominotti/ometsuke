@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -13,22 +14,25 @@ import (
 // proxies see the connection alive. It is a variable so tests can shorten it.
 var pingInterval = 15 * time.Second
 
+// writeGrace is how long one write to the stream may take, counted in ping
+// intervals. Each send moves the write deadline this far ahead, which replaces
+// any server-wide write timeout: the stream lives as long as the client
+// reads, and a client that stops reading is cut off.
+const writeGrace = 3
+
 // stream serves GET /api/v1/stream: each new entry as `event: entry` with the
 // entry as one `data:` line of JSON, and `event: reset` when the viewer fell
 // behind and the hub dropped it. It returns when the client disconnects or
-// the subscription ends, and always closes the subscription.
+// stops reading, or the subscription ends, and always closes the subscription.
 func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	sub := s.feed.Subscribe()
 	defer sub.Close()
 
 	rc := http.NewResponseController(w)
-	// The stream has no end, so a server-wide write timeout must not cut it.
-	// Writers that cannot clear the deadline have none to clear.
-	_ = rc.SetWriteDeadline(time.Time{})
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	if err := rc.Flush(); err != nil {
+	if err := send(w, rc, ""); err != nil {
 		s.log.ErrorContext(r.Context(), "stream cannot flush", "err", err)
 		return
 	}
@@ -58,12 +62,18 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 			msg = "event: entry\ndata: " + string(data) + "\n\n"
 		}
 		if err := send(w, rc, msg); err != nil {
-			return // the client is gone
+			return // the client is gone or stopped reading
 		}
 	}
 }
 
+// send writes msg and flushes it under a fresh write deadline. A writer that
+// cannot set deadlines has none to move, so that error is ignored.
 func send(w io.Writer, rc *http.ResponseController, msg string) error {
+	err := rc.SetWriteDeadline(time.Now().Add(writeGrace * pingInterval))
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
 	if _, err := io.WriteString(w, msg); err != nil {
 		return err
 	}

@@ -110,7 +110,7 @@ type Container struct {
 	Name  string `json:"name"`
 }
 
-// Entry One record in the ledger.
+// Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited` is always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal`, and the process's exit is read from the `process` of `getEntry`.
 type Entry struct {
 	// Action The kernel action the policy applied; empty for none.
 	Action string `json:"action"`
@@ -144,7 +144,7 @@ type Entry struct {
 type EntryDetail struct {
 	Container Container `json:"container"`
 
-	// Entry One record in the ledger.
+	// Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited` is always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal`, and the process's exit is read from the `process` of `getEntry`.
 	Entry Entry `json:"entry"`
 
 	// Lineage The process's ancestors, nearest first.

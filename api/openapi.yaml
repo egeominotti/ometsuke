@@ -9,9 +9,10 @@ info:
 
     Conventions: every property name is snake_case; every array is present and
     sent as `[]` when empty, never `null`. Event text (binaries, arguments,
-    paths) is passed through unchanged as data. Errors are
-    `application/problem+json` documents; any operation may also answer 500
-    with a `Problem` that carries no `detail`.
+    paths) is passed through unchanged as data. The operations below answer
+    errors with `application/problem+json` documents, and any of them may
+    also answer 500 with a `Problem` that carries no `detail`. A path or
+    method outside this document gets the router's plain-text 404 or 405.
 
     Live stream: `GET /api/v1/stream` serves server-sent events
     (`text/event-stream`). Each new entry arrives as `event: entry` with one
@@ -177,7 +178,11 @@ components:
           type: string
     Entry:
       type: object
-      description: One record in the ledger.
+      description: >-
+        One record in the ledger. Its `process` is the process as the event
+        saw it, so `process.exited` is always null and `process.exit_signal`
+        empty here; an exit entry carries its signal in `exit_signal`, and the
+        process's exit is read from the `process` of `getEntry`.
       required: [id, at, node, kind, severity, process, hook, args, policy, tags,
         action, gaps, exit_signal]
       properties:

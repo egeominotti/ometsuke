@@ -149,20 +149,42 @@ func TestStreamClosesSubscriptionOnDisconnect(t *testing.T) {
 	}
 }
 
-func TestStreamSendsPings(t *testing.T) {
+// shortPings sets pingInterval to d for the test. Call it before starting the
+// server, so the server is closed before the interval is restored.
+func shortPings(t *testing.T, d time.Duration) {
+	t.Helper()
 	old := pingInterval
-	pingInterval = 10 * time.Millisecond
+	pingInterval = d
 	t.Cleanup(func() { pingInterval = old })
-	srv, _ := streamServer(t) // registered after the restore, so it closes first
+}
 
-	r := bufio.NewReader(openStream(t, timeout(t), srv).Body)
-	for {
+// pings reads until n pings arrived.
+func pings(t *testing.T, r *bufio.Reader, n int) {
+	t.Helper()
+	for seen := 0; seen < n; {
 		line, err := r.ReadString('\n')
 		if err != nil {
-			t.Fatalf("no ping before %v", err)
+			t.Fatalf("stream ended after %d of %d pings: %v", seen, n, err)
 		}
 		if line == ": ping\n" {
-			return
+			seen++
 		}
 	}
+}
+
+func TestStreamSendsPings(t *testing.T) {
+	shortPings(t, 10*time.Millisecond)
+	srv, _ := streamServer(t)
+	pings(t, bufio.NewReader(openStream(t, timeout(t), srv).Body), 1)
+}
+
+func TestStreamOutlivesServerWriteTimeout(t *testing.T) {
+	shortPings(t, 30*time.Millisecond)
+	sub := apptest.NewSubscription()
+	srv := httptest.NewUnstartedServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, slog.New(slog.DiscardHandler)))
+	srv.Config.WriteTimeout = 10 * time.Millisecond // shorter than one ping interval
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	pings(t, bufio.NewReader(openStream(t, timeout(t), srv).Body), 4)
 }
