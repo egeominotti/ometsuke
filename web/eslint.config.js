@@ -5,6 +5,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import { BANS } from './eslint-bans.ts'
 
 // One element per folder of src; two files are classified on their own.
 const elements = ['domain', 'theme', 'api', 'components', 'features', 'app', 'fixtures', 'test'].map((type) => ({
@@ -60,13 +61,7 @@ export default tseslint.config(
     },
     rules: {
       'max-lines': ['error', { max: 300, skipBlankLines: false, skipComments: false }],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'Event text is data: render it as text',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...BANS],
     },
   },
   {

@@ -97,6 +97,15 @@ describe('RichText', () => {
     expect(container.querySelector('a')).toBeNull()
   })
 
+  it('puts a time that did not parse into its phrase as it came, with no replacement patterns', () => {
+    const { container } = render(
+      <p>
+        <RichText value={[{ at: "$&$'$`", text: 'lost at {at}' }]} />
+      </p>,
+    )
+    expect(container.querySelector('p')).toHaveTextContent(/^lost at \$&\$'\$`$/)
+  })
+
   it('renders without a router, and strong text and references', () => {
     const { container } = render(
       <p>

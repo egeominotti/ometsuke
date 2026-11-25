@@ -27,8 +27,11 @@ const TRUNCATED_TREE = 'This container has more processes than the tree holds; t
 const TRUNCATED_ENTRIES = 'Only the latest 2,000 entries of this container were read; older marks may be missing.'
 const NO_MARKS = 'The marks of this container could not be read.'
 
-const optionText = (c: S['Container']): string =>
-  c.name === '' ? shortContainerId(c.id) : `${printable(c.name)}, ${shortContainerId(c.id)}`
+/** An option of the chooser: the name and the short ID, each printable (the ID may be the address's). */
+const optionText = (c: S['Container']): string => {
+  const id = printable(shortContainerId(c.id))
+  return c.name === '' ? id : `${printable(c.name)}, ${id}`
+}
 
 /** What a read that is not ready draws: its wait or its failure; an area that does not answer reads as a failure. */
 function Blocked({ read }: { read: Loadable<unknown> }) {

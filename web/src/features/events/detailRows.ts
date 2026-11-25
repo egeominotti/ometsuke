@@ -1,7 +1,7 @@
 import type { components } from '@/api/generated/schema'
 import type { EntryInsight } from '@/api/pending/desk'
 import { commandLine, printable, shortContainerId, shortExecId } from '@/domain/ids'
-import type { Part, Sentence } from '@/domain/sentence'
+import type { Sentence } from '@/domain/sentence'
 import { clock } from '@/domain/time'
 import { actionTone, actionWords, exitStatusWords, gapWords, headline, hookArgsLabel, lineageWords } from '@/domain/words'
 
@@ -38,18 +38,6 @@ function containerRow(process: S['Process'], container: S['Container']): DetailR
   const id = printable(shortContainerId(process.container_id))
   if (container.name === '') return { label: 'Container', kind: 'mono', text: id }
   return { label: 'Container', kind: 'container', name: printable(container.name), id }
-}
-
-/** A sentence with every word it carries made printable; links keep their targets. */
-function printableSentence(sentence: Sentence): Sentence {
-  return sentence.map((part): Part => {
-    if (typeof part === 'string') return printable(part)
-    if ('link' in part) return { ...part, link: printable(part.link) }
-    if ('strong' in part) return { strong: printable(part.strong) }
-    if ('code' in part) return { code: printable(part.code) }
-    if ('at' in part || 'tone' in part) return { ...part, text: printable(part.text) }
-    return part
-  })
 }
 
 /**
@@ -94,7 +82,8 @@ export function detailRows(detail: S['EntryDetail'], insight?: EntryInsight): En
     gaps: printable(gapWords(entry.gaps)),
     command: commandLine(process),
     rows,
-    explanation: insight?.explanation === undefined ? undefined : printableSentence(insight.explanation),
+    // A sentence is drawn by RichText, which makes every word of it printable.
+    explanation: insight?.explanation,
     askTo: insight?.askTo,
     caseTo: insight?.caseTo,
     lineageTo: inContainer

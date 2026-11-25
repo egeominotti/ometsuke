@@ -5,16 +5,14 @@ import { PolicyBlock } from '@/components/PolicyBlock'
 import { Tag } from '@/components/Tag'
 import { textTone } from '@/components/tone'
 import { printable } from '@/domain/ids'
-import { isAppHref } from '@/domain/links'
 import { policyStandingLook } from '@/domain/words'
 import { blockStanding, policyPath } from './policyWords'
 
 // Every class is written whole so Tailwind finds it (Policies:35, 44).
 const GRID = 'grid grid-cols-[44px_minmax(0,1fr)_150px_190px_90px_190px] gap-x-[16px] gap-y-0'
 
-/** The next thing to do with a policy: a link inside the interface, else its words alone. */
+/** The next thing to do with a policy: a link inside the interface, else its words alone (AppLink). */
 function Next({ next }: { next: PolicyRow['next'] }) {
-  if (!isAppHref(next.to)) return <span className="text-caption">{printable(next.label)}</span>
   return (
     <AppLink href={next.to} className="text-caption">
       {printable(next.label)}

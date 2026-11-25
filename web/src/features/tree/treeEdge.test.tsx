@@ -76,6 +76,14 @@ describe('the process tree, under hostile data and odd shapes', () => {
     expect(text).not.toMatch(/[\u202e\u202c\u200b]/)
   })
 
+  it('names the controls of a container ID the address or the API holds, in the chooser', async () => {
+    const odd = 'ab\u202Ecd'
+    const client = withLedger({ containers: () => Promise.resolve([{ id: `9c41\u202E00000000`, name: '', image: '' }]) })
+    await renderAt(`/tree/${encodeURIComponent(odd)}`, client)
+    const chooser = await screen.findByRole('combobox', { name: 'Container' })
+    expect([...(chooser as HTMLSelectElement).options].map((o) => o.text)).toEqual(['9c41⟨U+202E⟩0000000', 'ab⟨U+202E⟩cd'])
+  })
+
   it('keeps the command readable in a very deep tree and lets the panel scroll to reach it', async () => {
     const base = TREE.roots[0]!.process
     const chain = (depth: number): S['TreeNode'] => ({

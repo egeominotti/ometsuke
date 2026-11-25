@@ -20,5 +20,5 @@
       "@brand/*": ["../brand/*"]
     }
   },
-  "include": ["src", "scripts", "visual", "e2e", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "scripts", "visual", "e2e", "vite.config.ts", "playwright.config.ts", "eslint-bans.ts"]
 }

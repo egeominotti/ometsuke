@@ -69,6 +69,13 @@ describe('printable', () => {
     expect(printable('x\u{E0041}\u{E007F}')).toBe('x⟨U+E0041⟩⟨U+E007F⟩')
   })
 
+  it('names every format character and the fillers that draw as nothing', () => {
+    // Format characters (Unicode category Cf) beyond the named ones, then the Hangul and braille fillers.
+    expect(printable('a\u{600}a\u{6DD}a\u{70F}a\u{180E}a\u{206A}a\u{206F}a\u{FFF9}a\u{FFFB}a\u{110BD}a\u{1D173}a\u{115F}a\u{1160}a\u{3164}a\u{FFA0}a\u{2800}a')).toBe('a⟨U+0600⟩a⟨U+06DD⟩a⟨U+070F⟩a⟨U+180E⟩a⟨U+206A⟩a⟨U+206F⟩a⟨U+FFF9⟩a⟨U+FFFB⟩a⟨U+110BD⟩a⟨U+1D173⟩a⟨U+115F⟩a⟨U+1160⟩a⟨U+3164⟩a⟨U+FFA0⟩a⟨U+2800⟩a')
+    // A variation selector is no format character: the emoji presentation of ⚕ stays as it is.
+    expect(printable('⚕\u{FE0F}')).toBe('⚕\u{FE0F}')
+  })
+
   it('keeps a joiner between two emoji and names one anywhere else', () => {
     const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'
     const healthWorker = '\u{1F469}\u{1F3FD}\u200D⚕️'

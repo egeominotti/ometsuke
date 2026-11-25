@@ -1,6 +1,5 @@
 import { printable } from '../domain/ids'
 import { clockMinutes } from '../domain/time'
-import { isAppHref } from '../domain/links'
 import type { Part, Sentence, Tone } from '../domain/sentence'
 import { AppLink } from './AppLink'
 import { RefMark } from './RefMark'
@@ -26,13 +25,11 @@ function Piece({ part, refTo }: { part: Part; refTo?: string }) {
   if (typeof part === 'string') return printable(part)
   // A part of no known shape (null, a newer kind) draws nothing; the rest of the sentence stands.
   if (typeof part !== 'object' || part === null) return null
-  // A link may carry `code` too, so it is told apart first. Only a place inside the interface is
-  // followed; a link anywhere else is shown as its words (the text is a model's, not ours).
+  // A link may carry `code` too, so it is told apart first. AppLink follows only a place inside
+  // the interface; a link anywhere else is shown as its words (the text is a model's, not ours).
   if ('link' in part) {
-    const look = part.code === true ? 'font-mono text-[13px]' : undefined
-    if (!isAppHref(part.to)) return look === undefined ? printable(part.link) : <span className={look}>{printable(part.link)}</span>
     return (
-      <AppLink href={part.to} className={look}>
+      <AppLink href={typeof part.to === 'string' ? part.to : ''} className={part.code === true ? 'font-mono text-[13px]' : undefined}>
         {printable(part.link)}
       </AppLink>
     )
@@ -41,7 +38,7 @@ function Piece({ part, refTo }: { part: Part; refTo?: string }) {
   if ('code' in part) return <code className="font-mono">{printable(part.code)}</code>
   // A phrase with a time is told apart before a toned one: it may carry a tone too.
   if ('at' in part) {
-    const text = printable(part.text).replaceAll('{at}', clockMinutes(part.at))
+    const text = printable(part.text).replaceAll('{at}', () => clockMinutes(part.at))
     return part.tone === undefined ? text : <Toned tone={part.tone}>{text}</Toned>
   }
   if ('tone' in part) return <Toned tone={part.tone}>{printable(part.text)}</Toned>
