@@ -134,6 +134,17 @@ describe('Bars', () => {
     expect(bar.children).toHaveLength(3)
   })
 
+  // The tone comes with the answer: a word the table does not hold, an inherited name among them, is drawn muted.
+  it('draws a part of an unknown tone in the muted fill', () => {
+    const parts = [
+      { value: 1, tone: 'constructor' },
+      { value: 2, tone: 'calm' },
+    ] as unknown as { value: number; tone: 'muted' }[]
+    render(<ShareBar label="two parts" parts={parts} />)
+    const bar = screen.getByRole('img', { name: 'two parts' })
+    expect([...bar.children].map((part) => part.className)).toEqual(['bg-border-strong', 'bg-border-strong'])
+  })
+
   it('draws the meter as an image with its fill', () => {
     const { container } = render(<Meter percent={12} label="12 percent of the daily budget used" />)
     expect(screen.getByRole('img', { name: '12 percent of the daily budget used' })).toBeInTheDocument()

@@ -1,0 +1,83 @@
+import type { GraphExit, GraphsApi, GraphStep, GraphsView } from '../api/pending/graphs'
+
+const step = (kind: string, question: string, rule: string, onward: string, exits: GraphExit[], selected = false, action = false): GraphStep => ({
+  kind,
+  question,
+  rule,
+  onward,
+  exits,
+  selected,
+  action,
+})
+
+/** The graph exec-in-container and its judged question, as the Graphs mockup draws them (Graphs:107-130). */
+export const GRAPHS_VIEW: GraphsView = {
+  graphs: [
+    { name: 'exec-in-container', note: 'revision 7, in use, 212 events in 7 days', selected: true },
+    { name: 'sensitive-file-write', note: 'revision 2, in use, 19 events', selected: false },
+    { name: 'outbound-connect', note: 'revision 3, draft, not in use', selected: false },
+  ],
+  intro:
+    'Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.',
+  steps: [
+    step('Read from the event', 'Is the binary part of the container image?', '!image.files.contains(process.binary)', 'no', [
+      { when: 'yes', then: 'ask about the parent shell' },
+    ]),
+    step(
+      'Judged by jev',
+      'Was it downloaded from the network and then executed?',
+      'no at 0.15, yes at 0.85',
+      'yes',
+      [
+        { when: 'no', then: 'record and close' },
+        { when: 'uncertain', then: 'the language model investigates' },
+      ],
+      true,
+    ),
+    step('Read from the event', 'Did it open a connection to the outside?', "events.exists(e, e.kprobe == 'tcp_connect')", 'yes', [
+      { when: 'no', then: 'propose to kill the process' },
+    ]),
+    step('Checked by code', 'Is the route confidence 0.90 or more?', 'product of the judgments on the route', 'yes', [
+      { when: 'no', then: 'bring to a person as uncertain' },
+    ]),
+    step(
+      'Action, needs a seal',
+      'Propose to isolate the container',
+      'never done without a person',
+      '',
+      [
+        { when: 'approved', then: 'cut its network' },
+        { when: 'rejected', then: 'record the reason' },
+      ],
+      false,
+      true,
+    ),
+  ],
+  question: {
+    title: 'Was it downloaded from the network and then executed?',
+    judgeNote: 'judged by jev 1.13.0, pinned',
+    proposition:
+      'The binary that was executed had been fetched from a network address by the same process tree in the previous 60 seconds.',
+    judges: ['jev 1.13.0', 'Liquid AI d1-ultra'],
+    judge: 'jev 1.13.0',
+    low: '0.15',
+    high: '0.85',
+    between: 'Uncertain: hand the entries to an investigation',
+  },
+  answers: {
+    title: 'How it answered in 7 days',
+    reached: '58 events reached this question.',
+    barLabel: '41 no, 6 uncertain, 11 yes',
+    parts: [
+      { label: 'No, recorded and closed', value: 41, tone: 'muted' },
+      { label: 'Uncertain, investigated', value: 6, tone: 'warning' },
+      { label: 'Yes, went on', value: 11, tone: 'live' },
+    ],
+    note: 'People later rejected 1 of the 11. Thresholds are only valid for the judge and version they were tuned on. After changing either, replay recorded events and compare the answers before trusting them.',
+  },
+}
+
+/** The graphs of the mockup. */
+export const fixtureGraphs: GraphsApi = {
+  view: () => Promise.resolve(GRAPHS_VIEW),
+}

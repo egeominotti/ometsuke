@@ -28,4 +28,6 @@ export const screens: ScreenCase[] = [
   // The cases, the seals and case 0142 are the pending desk's fixtures (fixtures/desk-cases.ts).
   { mockup: 'Decisions.dc.html', path: '/decisions' },
   { mockup: 'DecisionDetail.dc.html', path: '/decisions/0142' },
+  // The graph exec-in-container and its judged question are the pending graphs' fixtures (fixtures/graphs.ts).
+  { mockup: 'Graphs.dc.html', path: '/graphs' },
 ]

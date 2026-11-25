@@ -18,3 +18,8 @@ export const FILL_TONE: Record<ToneOrMuted, string> = {
   success: 'bg-success',
   muted: 'bg-border-strong',
 }
+
+/** The fill of a tone the API sent; a word the table does not hold is drawn muted. */
+export function fillTone(tone: string): string {
+  return Object.hasOwn(FILL_TONE, tone) ? FILL_TONE[tone as ToneOrMuted] : FILL_TONE.muted
+}

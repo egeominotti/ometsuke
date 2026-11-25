@@ -1,12 +1,12 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DeskApi } from '@/api/pending/desk'
+import type { GraphsApi } from '@/api/pending/graphs'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
 
 const PENDING = [
-  ['/graphs', 'No decision graphs yet', 'Decision graphs'],
   ['/policies', 'No policies to show yet', 'Policies'],
   ['/policies/shadow-write-guard', 'No policies to show yet', 'Policy shadow-write-guard'],
   ['/policies/shadow-write-guard/enforce', 'No policies to show yet', 'Confirm enforcement'],
@@ -39,6 +39,14 @@ describe('the routes', () => {
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(screen.getByText('Not available yet')).toBeInTheDocument()
     expect(document.title).toBe(`${title} · Ometsuke`)
+  })
+
+  it('/graphs shows its area without the graphs backend and sets the title', async () => {
+    await renderAt('/graphs', { ...createFixtureClient(), graphs: createUnavailable<GraphsApi>('graphs') })
+    expect(await screen.findByRole('heading', { name: 'No decision graphs yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Decision graphs' })).toBeInTheDocument()
+    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(document.title).toBe('Decision graphs · Ometsuke')
   })
 
   it('names an address without a page', async () => {

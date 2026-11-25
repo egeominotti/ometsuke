@@ -11,6 +11,7 @@ import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
 import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
+import { GraphsPage } from '@/features/graphs/GraphsPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { TreePage } from '@/features/tree/TreePage'
 import { Shell } from './shell/Shell'
@@ -106,7 +107,15 @@ function DecisionDetail() {
   )
 }
 
-const Graphs = pending('graphs', '判', () => 'Decision graphs')
+// Without the graphs backend the page draws the area's unavailable screen itself.
+function Graphs() {
+  return (
+    <Titled title="Decision graphs">
+      <GraphsPage />
+    </Titled>
+  )
+}
+
 const Policies = pending('policies', '令', () => 'Policies')
 const PolicyDetail = pending('policies', '令', (p) => `Policy ${p.name ?? ''}`)
 const Health = pending('health', '機', () => 'Health')

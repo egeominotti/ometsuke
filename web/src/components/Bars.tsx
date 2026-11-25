@@ -1,12 +1,12 @@
 import type { ToneOrMuted } from '../domain/sentence'
-import { FILL_TONE } from './tone'
+import { fillTone } from './tone'
 
 /** The parts of a whole as one bar, 14px tall with 2px between them (Graphs:91-93). */
 export function ShareBar({ parts, label }: { parts: { value: number; tone: ToneOrMuted }[]; label: string }) {
   return (
     <div role="img" aria-label={label} className="flex h-[14px] gap-[2px]">
       {parts.map((part, index) => (
-        <span key={index} className={FILL_TONE[part.tone]} style={{ flex: `${Math.max(0, part.value)} 1 0` }} />
+        <span key={index} className={fillTone(part.tone)} style={{ flex: `${Math.max(0, part.value)} 1 0` }} />
       ))}
     </div>
   )
