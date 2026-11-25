@@ -7,7 +7,12 @@ import (
 )
 
 // Agent is one connection to a Tetragon agent. Each Events call opens a new
-// stream of the events the agent observes from then on.
+// stream of the events the agent observes from then on. A stream the agent
+// refuses before sending anything, as it refuses a filter it cannot
+// compile, yields one error matching errs.ErrInvalid: asking again is
+// refused again. Any other failure yields one errs.ErrUnavailable. A live
+// agent's stream that ends without an error has ended all the same, so its
+// reader reconnects; only a recording ends for good.
 type Agent interface {
 	EventSource
 	// Info asks the agent for its version, health, probes and configuration.

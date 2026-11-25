@@ -25,6 +25,9 @@ func TestSocketPathRefusesEverythingElse(t *testing.T) {
 		"unix://",
 		"unix:///",
 		"unix:///var/run/te\x00tragon.sock",
+		"unix:///var/run/tetragon#x.sock",
+		"unix:///var/run/tetragon.sock?x=1",
+		"unix:///var/run/tetra%67on.sock",
 		"/var/run/tetragon/tetragon.sock",
 		"UNIX:///var/run/tetragon/tetragon.sock",
 	} {

@@ -27,7 +27,8 @@ const capturePath = "testdata/tetragon/info.json"
 // Options configures a Server.
 type Options struct {
 	// Recording is Tetragon's JSON export, one event per line, that every
-	// GetEvents stream sends first. Empty sends nothing.
+	// GetEvents stream sends first, again on each new stream. Empty sends
+	// nothing.
 	Recording string
 	// Info is GetInfo's answer; nil answers the capture (Capture).
 	Info *tetragon.GetInfoResponse
@@ -39,6 +40,10 @@ type Options struct {
 	// EndAfterRecording ends each GetEvents stream with OK once it sent the
 	// recording. Otherwise the stream stays open for Send and Break.
 	EndAfterRecording bool
+	// RefuseFilter, when set, makes every GetEvents request whose allow
+	// list holds this CEL expression fail with UNKNOWN before any event, as
+	// Tetragon does with a filter it cannot compile.
+	RefuseFilter string
 	// PoliciesDir holds the policies the server keeps. It is not read yet:
 	// the policy calls answer UNIMPLEMENTED.
 	PoliciesDir string
@@ -52,6 +57,7 @@ type Server struct {
 	version   string
 	health    *tetragon.GetHealthStatusResponse
 	ending    bool
+	refuse    string
 	grpc      *grpc.Server
 	done      chan struct{}
 	stopOnce  sync.Once
@@ -70,6 +76,7 @@ func Serve(ctx context.Context, socket string, o Options) (*Server, error) {
 		version: o.Version,
 		health:  o.Health,
 		ending:  o.EndAfterRecording,
+		refuse:  o.RefuseFilter,
 		done:    make(chan struct{}),
 		streams: map[*stream]struct{}{},
 	}

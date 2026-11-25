@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/cilium/tetragon/api/v1/tetragon"
 	"google.golang.org/grpc"
@@ -24,10 +25,10 @@ type stream struct {
 	gone  chan struct{}
 }
 
-// item is an event to send, or broken to end the stream with UNAVAILABLE.
+// item is an event to send, or the error that ends the stream.
 type item struct {
-	ev     *tetragon.GetEventsResponse
-	broken bool
+	ev  *tetragon.GetEventsResponse
+	err error
 }
 
 // put hands it to the stream, or drops it once the stream has ended.
@@ -38,9 +39,18 @@ func (st *stream) put(it item) {
 	}
 }
 
-// GetEvents records the request, sends the recording, then either ends with
-// OK or sends what Send and Break give it until the client goes away.
+// GetEvents records the request and refuses it, before any event, when its
+// allow list holds Options.RefuseFilter. Otherwise it sends the recording,
+// then either ends with OK or sends what Send and Break give it until the
+// client goes away. Unlike Tetragon, which sends only what it observes after
+// a stream opened, the fake sends the whole recording again on every stream.
 func (v service) GetEvents(req *tetragon.GetEventsRequest, out grpc.ServerStreamingServer[tetragon.GetEventsResponse]) error {
+	if v.s.refuses(req) {
+		v.s.record(req)
+		// What Tetragon v1.8.0 answers a filter it cannot compile: a plain
+		// error, which gRPC sends as UNKNOWN (pkg/server GetEventsListener).
+		return status.Error(codes.Unknown, "error compiling CEL expression: tetragontest refuses "+v.s.refuse)
+	}
 	st := v.s.subscribe(req)
 	defer v.s.unsubscribe(st)
 	for _, ev := range v.s.recording {
@@ -56,8 +66,8 @@ func (v service) GetEvents(req *tetragon.GetEventsRequest, out grpc.ServerStream
 		case <-out.Context().Done():
 			return out.Context().Err()
 		case it := <-st.items:
-			if it.broken {
-				return status.Error(codes.Unavailable, "tetragontest: the stream was broken")
+			if it.err != nil {
+				return it.err
 			}
 			if err := out.Send(it.ev); err != nil {
 				return err
@@ -66,10 +76,29 @@ func (v service) GetEvents(req *tetragon.GetEventsRequest, out grpc.ServerStream
 	}
 }
 
-func (s *Server) subscribe(req *tetragon.GetEventsRequest) *stream {
+// refuses reports whether req's allow list holds the filter to refuse.
+func (s *Server) refuses(req *tetragon.GetEventsRequest) bool {
+	if s.refuse == "" {
+		return false
+	}
+	for _, f := range req.GetAllowList() {
+		if slices.Contains(f.GetCelExpression(), s.refuse) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) record(req *tetragon.GetEventsRequest) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, proto.CloneOf(req))
+}
+
+func (s *Server) subscribe(req *tetragon.GetEventsRequest) *stream {
+	s.record(req)
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	st := &stream{items: make(chan item, 64), gone: make(chan struct{})}
 	s.streams[st] = struct{}{}
 	return st
@@ -116,10 +145,17 @@ func (s *Server) Send(lines ...string) {
 }
 
 // Break ends every GetEvents stream open now with UNAVAILABLE, after what
-// was sent to it before, as a restarting agent does.
+// was sent to it before, as a socket that goes away does.
 func (s *Server) Break() {
+	s.BreakWith(status.Error(codes.Unavailable, "tetragontest: the stream was broken"))
+}
+
+// BreakWith ends every GetEvents stream open now with err, a gRPC status
+// error, after what was sent to it before. An agent shutting down ends its
+// streams with CANCELED (pkg/server/server.go at v1.8.0).
+func (s *Server) BreakWith(err error) {
 	for _, st := range s.open(true) {
-		st.put(item{broken: true})
+		st.put(item{err: err})
 	}
 }
 

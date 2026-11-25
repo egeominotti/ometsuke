@@ -33,8 +33,9 @@ const (
 	probeTimeout = 2 * time.Second
 	// callTimeout bounds every call that is not a stream.
 	callTimeout = 5 * time.Second
-	// maxMessage is the largest message the client takes, as tetra's
-	// --max-recv-size does.
+	// maxMessage is the largest message the client takes. tetra's
+	// --max-recv-size defaults to 10 MiB (pkg/defaults/defaults.go at
+	// v1.8.0); this leaves room above it for a large event.
 	maxMessage = 16 << 20
 )
 
@@ -113,11 +114,11 @@ func probe(ctx context.Context, path string) error {
 
 // version asks the agent for its version.
 func (c *Client) version(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	ctx, cancel, budget := bounded(ctx)
 	defer cancel()
 	v, err := c.api.GetVersion(ctx, &tetragon.GetVersionRequest{})
 	if err != nil {
-		return "", c.callError("GetVersion", err)
+		return "", c.callError("GetVersion", err, budget)
 	}
 	return v.GetVersion(), nil
 }
@@ -146,15 +147,27 @@ func (c *Client) Close() error {
 // closedError answers a call on a closed connection.
 func closedError() error { return errs.Unavailable(title, "the connection is closed") }
 
-// callError words the failure of call as an errs.Unavailable.
-func (c *Client) callError(call string, err error) error {
+// bounded gives a call at most callTimeout, less when ctx ends sooner, and
+// returns the time the call was given.
+func bounded(ctx context.Context) (context.Context, context.CancelFunc, time.Duration) {
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	deadline, _ := ctx.Deadline()
+	return ctx, cancel, deadline.Sub(start)
+}
+
+// callError words the failure of call, which was given budget, as an
+// errs.Unavailable.
+func (c *Client) callError(call string, err error, budget time.Duration) error {
 	if c.closed.Load() {
 		return closedError()
 	}
 	st := status.Convert(err)
 	switch st.Code() {
 	case codes.DeadlineExceeded:
-		return errs.Unavailable(title, call+" did not answer within "+callTimeout.String())
+		return errs.Unavailable(title, call+" did not answer within "+budget.Round(time.Millisecond).String())
+	case codes.Canceled:
+		return errs.Unavailable(title, call+" was cancelled")
 	case codes.Unavailable:
 		return errs.Unavailable(title, call+": the agent is not reachable: "+st.Message())
 	default:

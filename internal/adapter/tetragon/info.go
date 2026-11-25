@@ -23,19 +23,19 @@ func (c *Client) Info(ctx context.Context) (health.AgentInfo, error) {
 	if err != nil {
 		return health.AgentInfo{}, err
 	}
-	ictx, cancel := context.WithTimeout(ctx, callTimeout)
+	ictx, cancel, budget := bounded(ctx)
 	defer cancel()
 	info, err := c.api.GetInfo(ictx, &tetragon.GetInfoRequest{})
 	if err != nil {
-		return health.AgentInfo{}, c.callError("GetInfo", err)
+		return health.AgentInfo{}, c.callError("GetInfo", err, budget)
 	}
-	hctx, cancel := context.WithTimeout(ctx, callTimeout)
+	hctx, cancel, budget := bounded(ctx)
 	defer cancel()
 	h, err := c.api.GetHealth(hctx, &tetragon.GetHealthStatusRequest{
 		EventSet: []tetragon.HealthStatusType{tetragon.HealthStatusType_HEALTH_STATUS_TYPE_STATUS},
 	})
 	if err != nil {
-		return health.AgentInfo{}, c.callError("GetHealth", err)
+		return health.AgentInfo{}, c.callError("GetHealth", err, budget)
 	}
 	out := health.AgentInfo{Version: v, Probes: probes(info), Conf: conf(info)}
 	out.Running, out.Detail = running(h)

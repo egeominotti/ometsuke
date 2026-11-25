@@ -123,8 +123,8 @@ func TestDialerFailsTheNextDialsItIsTold(t *testing.T) {
 		}
 	}
 	a, err := d.Dial(t.Context(), socket)
-	if err != nil || a != port.Agent(agent) {
-		t.Fatalf("third dial = %v, %v, want the agent", a, err)
+	if err != nil || a != port.Agent(d.Last()) {
+		t.Fatalf("third dial = %v, %v, want a connection to the agent", a, err)
 	}
 	if got := d.Dials(); got != 3 {
 		t.Errorf("Dials = %d, want 3", got)
@@ -140,32 +140,69 @@ func TestDialerRefusesAnAddressThatIsNotASocket(t *testing.T) {
 	}
 }
 
-func TestDialerOpensTheClosedAgentAgain(t *testing.T) {
+func TestEachDialOpensItsOwnConnection(t *testing.T) {
 	es := agentEntries(t, "a", "b")
-	agent := porttest.NewAgent(es...).EndAfterEntries()
-	d := &porttest.Dialer{Agent: agent}
-	a, err := d.Dial(t.Context(), socket)
+	d := &porttest.Dialer{Agent: porttest.NewAgent(es...)}
+	old, err := d.Dial(t.Context(), socket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range a.Events(t.Context()) {
-	}
-	_ = a.Close()
-	a, err = d.Dial(t.Context(), socket)
+	oldItems := consume(t, old)
+	next(t, oldItems)
+	fresh, err := d.Dial(t.Context(), socket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := a.Stream(); got != (health.Stream{}) {
+	_ = old.Close()
+	it := next(t, oldItems)
+	for it.err == nil {
+		it = next(t, oldItems)
+	}
+	if !errors.Is(it.err, errs.ErrUnavailable) {
+		t.Fatalf("the closed connection's stream ended with %v, want ErrUnavailable", it.err)
+	}
+	if got := fresh.Stream(); got != (health.Stream{}) {
 		t.Errorf("a new connection's Stream = %+v, want zero", got)
 	}
-	n := 0
-	for _, err := range a.Events(t.Context()) {
-		if err != nil {
-			t.Fatalf("Events after a new dial yielded %v", err)
+	items := consume(t, fresh)
+	for _, want := range es {
+		if it := next(t, items); it.err != nil || it.e.ID != want.ID {
+			t.Fatalf("the new connection yielded %v, want %s: closing the old one must not close it", it, want.ID)
 		}
-		n++
 	}
-	if n != 2 {
-		t.Errorf("Events yielded %d entries, want 2", n)
+	if _, err := fresh.Info(t.Context()); err != nil {
+		t.Errorf("Info on the new connection: %v", err)
+	}
+}
+
+func TestBreakWithEndsEveryStreamWithTheError(t *testing.T) {
+	es := agentEntries(t, "a")
+	a := porttest.NewAgent(es...)
+	items := consume(t, a)
+	next(t, items)
+	boom := errors.New("boom")
+	a.BreakWith(boom)
+	if it := next(t, items); !errors.Is(it.err, boom) {
+		t.Fatalf("got %v, want %v", it, boom)
+	}
+}
+
+func TestRefuseStreamsRefusesBeforeAnyEntry(t *testing.T) {
+	a := porttest.NewAgent(agentEntries(t, "a")...)
+	refused := errs.ErrInvalid
+	a.RefuseStreams(refused)
+	var got []error
+	for e, err := range a.Events(t.Context()) {
+		if err == nil {
+			t.Fatalf("a refused stream yielded %s", e.ID)
+		}
+		got = append(got, err)
+	}
+	if len(got) != 1 || !errors.Is(got[0], refused) {
+		t.Fatalf("Events yielded %v, want one %v", got, refused)
+	}
+	a.RefuseStreams(nil)
+	if it := next(t, consume(t, a)); it.err != nil {
+		t.Fatalf("after RefuseStreams(nil) got %v, want an entry", it)
 	}
 }

@@ -15,10 +15,27 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
+// ErrRefused reports a stream Tetragon refused before sending anything, as
+// it refuses a filter it cannot compile. Asking again is refused again, so
+// it is not worth a reconnect. The error yielded matches both ErrRefused and
+// errs.ErrInvalid, the kind code outside the adapters tests for; it never
+// matches errs.ErrUnavailable.
+var ErrRefused = errors.New("Tetragon refused the event stream")
+
+// refusal is ErrRefused with Tetragon's words.
+type refusal struct{ msg string }
+
+func (r *refusal) Error() string { return ErrRefused.Error() + ": " + r.msg }
+
+func (r *refusal) Is(target error) bool { return target == ErrRefused || target == errs.ErrInvalid }
+
 // Events opens a GetEvents stream and yields each event the ledger records,
-// from now on. A stream that fails is yielded once as an errs.Unavailable and
-// ends the sequence; a stream the agent ends cleanly, or a context that ends,
-// ends it without an error.
+// from now on. A stream Tetragon refuses before sending anything yields one
+// error matching ErrRefused and errs.ErrInvalid. Any other failure, a
+// restart included, yields one errs.Unavailable. A stream the agent ends
+// cleanly, or a context that ends, ends the sequence without an error; on a
+// live agent a clean end means the agent stopped, so whoever reads it
+// reconnects all the same.
 func (c *Client) Events(ctx context.Context) iter.Seq2[ledger.Entry, error] {
 	return func(yield func(ledger.Entry, error) bool) {
 		if c.closed.Load() {
@@ -30,11 +47,13 @@ func (c *Client) Events(ctx context.Context) iter.Seq2[ledger.Entry, error] {
 		sctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		st, err := c.api.GetEvents(sctx, c.request())
+		received := false
 		for err == nil {
 			var ev *tetragon.GetEventsResponse
 			if ev, err = st.Recv(); err != nil {
 				break
 			}
+			received = true
 			e, ok := c.entry(ev)
 			if !ok {
 				continue
@@ -46,7 +65,7 @@ func (c *Client) Events(ctx context.Context) iter.Seq2[ledger.Entry, error] {
 		if errors.Is(err, io.EOF) || ctx.Err() != nil {
 			return
 		}
-		yield(ledger.Entry{}, c.streamError(err))
+		yield(ledger.Entry{}, c.streamError(err, received))
 	}
 }
 
@@ -94,16 +113,20 @@ func eventName(ev *tetragon.GetEventsResponse) string {
 	return "none"
 }
 
-// streamError words a stream that failed: the agent went away, or it refused
-// the stream, as Tetragon v1.8.0 refuses a filter it cannot compile, with
-// UNKNOWN (pkg/server/server.go GetEventsListener).
-func (c *Client) streamError(err error) error {
+// streamError words a stream that failed. Only UNKNOWN or INVALID_ARGUMENT
+// before any event is a refusal: Tetragon v1.8.0 answers a filter it cannot
+// compile with a plain error, which gRPC sends as UNKNOWN
+// (pkg/server/server.go GetEventsListener). Everything else broke the
+// stream: CANCELED from an agent shutting down (its handler returns its own
+// context's error while cmd/tetragon stops the server), RESOURCE_EXHAUSTED
+// from a message over maxMessage, UNAVAILABLE from a socket gone.
+func (c *Client) streamError(err error, received bool) error {
 	if c.closed.Load() {
 		return closedError()
 	}
 	st := status.Convert(err)
-	if st.Code() == codes.Unavailable {
-		return errs.Unavailable(title, "the event stream broke: "+st.Message())
+	if !received && (st.Code() == codes.Unknown || st.Code() == codes.InvalidArgument) {
+		return &refusal{msg: st.Message()}
 	}
-	return errs.Unavailable(title, "Tetragon refused the event stream: "+st.Message())
+	return errs.Unavailable(title, "the event stream broke: "+st.Code().String()+": "+st.Message())
 }

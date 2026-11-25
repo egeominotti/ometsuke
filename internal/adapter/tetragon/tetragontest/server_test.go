@@ -207,3 +207,35 @@ func TestABadRecordingIsRefused(t *testing.T) {
 		t.Fatal("Serve accepted a recording whose line 2 is not JSON")
 	}
 }
+
+func TestARefusedFilterFailsBeforeAnyEvent(t *testing.T) {
+	s := tetragontest.Start(t, tetragontest.Options{Recording: lab, RefuseFilter: "bad"})
+	st, err := client(t, s).GetEvents(call(t), &tetragon.GetEventsRequest{AllowList: []*tetragon.Filter{{CelExpression: []string{"bad"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Recv(); status.Code(err) != codes.Unknown {
+		t.Fatalf("Recv = %v, want UNKNOWN before any event", err)
+	}
+	if got := s.Filters(); len(got) != 1 || got[0] != "bad" {
+		t.Errorf("Filters = %q, want the refused one recorded", got)
+	}
+	st, err = client(t, s).GetEvents(call(t), &tetragon.GetEventsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recv(t, st, 1)
+}
+
+func TestBreakWithEndsTheStreamsWithTheError(t *testing.T) {
+	s := tetragontest.Start(t, tetragontest.Options{Recording: lab})
+	st, err := client(t, s).GetEvents(t.Context(), &tetragon.GetEventsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recv(t, st, 53)
+	s.BreakWith(status.Error(codes.Canceled, "context canceled"))
+	if _, err := st.Recv(); status.Code(err) != codes.Canceled {
+		t.Fatalf("Recv after BreakWith = %v, want CANCELED", err)
+	}
+}

@@ -112,9 +112,9 @@ func TestLabABadFilterIsRefused(t *testing.T) {
 			failures = append(failures, err)
 		}
 	}
-	_, detail, _ := errs.Words(errors.Join(failures...))
-	if len(failures) != 1 || !strings.Contains(detail, "Tetragon refused the event stream: error compiling CEL expression") {
-		t.Errorf("Events yielded %v, want one refusal naming the CEL error", failures)
+	if len(failures) != 1 || !errors.Is(failures[0], tetragon.ErrRefused) || !errors.Is(failures[0], errs.ErrInvalid) ||
+		!strings.Contains(failures[0].Error(), "Tetragon refused the event stream: error compiling CEL expression") {
+		t.Errorf("Events yielded %v, want one ErrRefused naming the CEL error", failures)
 	}
 }
 

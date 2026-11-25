@@ -37,10 +37,12 @@ type Stream struct {
 // SocketPath returns the path of the agent's address, which must be
 // "unix://" followed by an absolute path other than the root. Tetragon's
 // gRPC API has no authentication, so it is never reached over a network.
-// Any other address is an errs.ErrInvalid.
+// The path may not hold a NUL, nor '#', '?' or '%', which gRPC would read
+// as the fragment, the query or an escape of a URL. Any other address is an
+// errs.ErrInvalid.
 func SocketPath(addr string) (string, error) {
 	p, ok := strings.CutPrefix(addr, "unix://")
-	if !ok || len(p) < 2 || !path.IsAbs(p) || strings.ContainsRune(p, 0) {
+	if !ok || len(p) < 2 || !path.IsAbs(p) || strings.ContainsAny(p, "\x00#?%") {
 		return "", fmt.Errorf("the agent's address must be unix:// followed by an absolute path, such as unix:///var/run/tetragon/tetragon.sock: %w", errs.ErrInvalid)
 	}
 	return p, nil
