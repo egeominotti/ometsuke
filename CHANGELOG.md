@@ -4,6 +4,15 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- The live Tetragon agent: `-tetragon unix:///…` connects at start; with neither `-tetragon` nor `-replay`, the first run screen connects to a socket and Ometsuke keeps it for the next start. A broken stream or a restarted agent never stops Ometsuke: it says it is reconnecting and dials again with a backoff of 1 s doubling to 30 s, and keeps the ledger. Operations `getAgent` and `connectAgent`.
+- `checkSession`: the console keeps the token of a link only once Ometsuke says it is this run's, so a link with another token, opened by any page, replaces nothing.
+
+### Changed
+
+- A request body may name only the properties of its schema, in their exact spelling (400 otherwise).
+
 ## [0.0.2] - 2026-11-25
 
 The web console, embedded in the binary.

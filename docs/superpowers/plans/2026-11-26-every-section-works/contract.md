@@ -18,8 +18,8 @@ Shared by every task that adds an operation. `api/openapi.yaml` is the source; t
 | `ErrUnavailable` (a dependency failed) | 502 | `unavailable` | the dependency's sentence: "Tetragon did not answer" |
 | `ErrNotConfigured` | 503 | `not_configured` | the heading of section 2; `detail` says what to set |
 
-- Every request that changes something needs an `Origin` equal to the console's own loopback origin and the run's mutation token in `Ometsuke-Token` (controller ruling; a request without `Origin` is refused). The token is in no page or answer: Ometsuke prints it once to standard error as `Open the console: http://<listen>/#k=<token>`, and the console reads `k` from the fragment, keeps it in session and local storage, and strips it from the address; without it, or on `forbidden_token`, the console says "Open the link Ometsuke printed when it started." (fix round 1 of Task 2). `api/openapi.yaml` is generated from its sources in `api/openapi/`, one file per area: an operation of a task goes into its area's file.
-- A POST answers 204 with no body unless a schema is named. Bodies are JSON objects; unknown properties are refused (400).
+- Every request that changes something needs an `Origin` equal to the console's own loopback origin and the run's mutation token in `Ometsuke-Token` (controller ruling; a request without `Origin` is refused). The token is in no page or answer: Ometsuke prints it once to standard error as `Open the console: http://<listen>/#k=<token>`, and the console reads `k` from the fragment, strips it from the address, checks it with `checkSession` and keeps it in session and local storage only on 204, so a link with another token, which any page can open, replaces nothing and the page says "Open the link Ometsuke printed when it started." (Task 4, from Task 2's re-review); without a token, or on `forbidden_token`, the console says the same sentence (fix round 1 of Task 2). `api/openapi.yaml` is generated from its sources in `api/openapi/`, one file per area: an operation of a task goes into its area's file.
+- A POST answers 204 with no body unless a schema is named. Bodies are JSON objects; unknown properties, a name in another case, or one given twice are refused (400; `httpapi/body.go`).
 - Times are RFC 3339 in UTC. Counts are integers; the server formats a count only inside a sentence.
 - Event text inside a view (a command, a policy name, a container name) is sent unchanged; the console prints it through `printable()`.
 - A `to` is always a path of the console that the server built from an ID with `url.PathEscape`; nothing a model or an event wrote becomes a `to`.
@@ -70,6 +70,7 @@ Wire schema names are the view's name; fields are the view model's in snake_case
 |---|---|---|---|---|
 | `getAgent` | GET `/api/v1/agent` | `Agent {state: none\|connecting\|connected\|reconnecting\|replay, socket, since?: date-time, filter, problem?}` | `agent.filter()` returns `filter`; `not_configured` when `state` is not `connected` (the mapper raises it) | 4 |
 | `connectAgent` | POST `/api/v1/agent/connect` `{socket}` | 204; 400; 409 while replaying or when `-tetragon` set the socket; 502 with what is wrong | `agent.connect(socket)` | 4 |
+| `checkSession` | POST `/api/v1/session` `{}` | 204 when the token is this run's; 403 `forbidden_token` otherwise; changes nothing | `captureToken` before it keeps a link's token | 4 |
 | `getStatus` | GET `/api/v1/status` | `Status {host?, tetragon?: Reading, lost?: Reading, enforcing?, budget?, waiting?: integer}` | `status.instruments()` | 6, 10, 16 |
 | `getHealth` nc | GET `/api/v1/health` | `Health` = `HealthView` | `health.report()` | 6 |
 | `getHealthOverview` | GET `/api/v1/health/overview` | `{clause: Sentence}` | `health.overview()` | 6 |

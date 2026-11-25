@@ -4,6 +4,7 @@ import type { ConsoleClient } from '@/api/client'
 import { ClientProvider } from '@/api/provider'
 import { NotYetProvider } from '@/components/NotYet'
 import { RootBoundary } from './boundaries'
+import { type LinkRefusals, LinkRefused } from './LinkRefused'
 import { AppRoutes } from './routes'
 import { ThemeProvider } from './theme/ThemeProvider'
 
@@ -18,13 +19,14 @@ export function Providers({ client, children }: { client: ConsoleClient; childre
   )
 }
 
-export function App({ client, extra }: { client: ConsoleClient; extra?: RouteObject[] }) {
+export function App({ client, extra, refusals }: { client: ConsoleClient; extra?: RouteObject[]; refusals?: LinkRefusals }) {
   return (
     <RootBoundary>
       <Providers client={client}>
         <BrowserRouter>
           <AppRoutes extra={extra} />
         </BrowserRouter>
+        {refusals !== undefined && <LinkRefused refusals={refusals} />}
       </Providers>
     </RootBoundary>
   )

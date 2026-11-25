@@ -17,6 +17,7 @@ func TestWordedErrorsKeepTheirKindAndWords(t *testing.T) {
 		{"NotConfigured", errs.NotConfigured, errs.ErrNotConfigured},
 		{"Unavailable", errs.Unavailable, errs.ErrUnavailable},
 		{"Conflict", errs.Conflict, errs.ErrConflict},
+		{"Invalid", errs.Invalid, errs.ErrInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.make("a", "b")
@@ -30,7 +31,7 @@ func TestWordedErrorsKeepTheirKindAndWords(t *testing.T) {
 				}
 			}
 			for _, other := range []error{errs.ErrNotFound, errs.ErrInvalid, errs.ErrSealRequired, errs.ErrBudgetExhausted} {
-				if errors.Is(err, other) {
+				if other != tc.kind && errors.Is(err, other) {
 					t.Errorf("errors.Is(%v, %v) = true", err, other)
 				}
 			}

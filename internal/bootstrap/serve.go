@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
-	"github.com/egeominotti/ometsuke/internal/adapter/replay"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
@@ -51,12 +49,14 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger, link io.Writer) erro
 }
 
 // Serve wires the adapters and use cases and serves the API and the console
-// on ln, which must be bound to a loopback address. It opens the recording
-// before it creates the data directory and the store, so a bad recording
-// leaves nothing behind, and refuses a data directory another ometsuke
-// holds. It logs "listening" only once it is about to serve. It ingests the
-// recording while serving and keeps serving after the recording ends; ingest
-// stops when ctx ends. Serve returns nil once ctx has ended and the server
+// on ln, which must be bound to a loopback address. It opens the recording,
+// if -replay names one, before it creates the data directory and the store,
+// so a bad recording leaves nothing behind, and refuses a data directory
+// another ometsuke holds. It logs "listening" only once it is about to
+// serve. While serving it ingests the recording, and keeps serving after it
+// ends, or keeps the live agent connected (wire_source.go): from -tetragon,
+// from the socket an earlier connect kept, or from the first run screen.
+// Both stop when ctx ends. Serve returns nil once ctx has ended and the server
 // and ingest have stopped, or the error of the component that failed. The
 // store is closed last, and ln is closed on every return. Once listening, it
 // prints the console's link with this run's mutation token to link, once;
@@ -66,14 +66,9 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err := boundToLoopback(ln.Addr()); err != nil {
 		return err
 	}
-	if cfg.Replay == "" {
-		// The live source and first run are wired by the agent supervisor;
-		// until then a configuration without a recording cannot serve.
-		return errors.New("this build reads only a recording: start Ometsuke with -replay")
-	}
-	rec, err := replay.Open(cfg.Replay, replay.Options{Speed: cfg.ReplaySpeed, Logger: log})
+	src, err := openSource(cfg, log)
 	if err != nil {
-		return fmt.Errorf("open replay: %w", err)
+		return err
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return fmt.Errorf("create data directory: %w", err)
@@ -94,23 +89,23 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}()
 
 	hub := live.NewHub(hubBuffer)
-	ingestor := ingest.New(rec, rec, store, hub, ingest.Config{}, log)
+	events := src.wire(store, hub, log)
 	// The mutation token is new on every start and lives only in memory. It
 	// is never in a page or an answer and never logged: the one-time link
 	// printed below is its only way out, and the guard requires it.
 	token := rand.Text()
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
-		return httpapi.New(view.New(store), hub, shutdown, log, web.Handler(), token)
+		return httpapi.New(httpapi.Deps{
+			Viewer: view.New(store), Feed: hub, Agent: events.agent,
+			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
+		})
 	})
-	finished := func() {
-		log.Info("replay finished", "stored", ingestor.Stored(), "skipped", rec.Skipped())
-	}
 	if link != nil {
 		fmt.Fprintf(link, "Open the console: http://%s/#k=%s\n", ln.Addr(), token)
 		log.Info("console link printed", "to", "standard error")
 	}
 	log.Info("listening", "addr", ln.Addr().String())
-	return supervise(ctx, srv, ln, ingestor.Run, finished, log)
+	return supervise(ctx, srv, ln, events.run, events.finished, log)
 }
 
 // boundToLoopback refuses a listener address that is not a loopback IP. The

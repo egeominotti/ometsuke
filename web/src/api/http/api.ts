@@ -19,33 +19,59 @@ function stored<T>(access: () => T, fallback: T): T {
   }
 }
 
+/** What became of a link's token: `kept`, it is this run's; `refused`, it is not, and nothing held was replaced. */
+export type LinkOutcome = 'none' | 'kept' | 'refused'
+
+/** The guarded no-op of the API: 204 when `token` is this run's, 403 `forbidden_token` otherwise. */
+async function isThisRunsToken(send: typeof fetch, origin: string, token: string): Promise<boolean> {
+  try {
+    const response = await send(
+      new Request(`${origin}/api/v1/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [TOKEN_HEADER]: token },
+        body: '{}',
+      }),
+    )
+    await response.body?.cancel()
+    return response.status === 204
+  } catch {
+    return false
+  }
+}
+
 /**
  * Takes the run's mutation token from the link Ometsuke printed when it started
- * (`http://<listen>/#k=<token>`): keeps it in the session and the browser storage of this origin, and
- * removes `k` from the address, leaving the rest of the fragment as it was. The fragment never reaches
- * a server, and no page or answer carries the token.
+ * (`http://<listen>/#k=<token>`): removes `k` from the address at once, leaving the rest of the
+ * fragment as it was, then asks the API whether the token is this run's, and only then keeps it in
+ * the session and the browser storage of this origin, replacing the one held. A token that is not
+ * this run's is refused and replaces nothing, so a page that opens a link of its own with a token it
+ * made up cannot take the place of one that works. The fragment never reaches a server, and no page
+ * or answer carries the token.
  */
-export function captureToken(win: Window = window): void {
+export async function captureToken(win: Window = window, send: typeof fetch = (input, init) => win.fetch(input, init)): Promise<LinkOutcome> {
   const hash = win.location.hash.replace(/^#/, '')
-  if (!/(^|&)k=/.test(hash)) return
+  if (!/(^|&)k=/.test(hash)) return 'none'
   const params = new URLSearchParams(hash)
   const token = params.get(PARAM) ?? ''
   params.delete(PARAM)
-  if (SPELLING.test(token)) {
-    for (const storage of [win.sessionStorage, win.localStorage]) stored(() => storage.setItem(KEY, token), undefined)
-  }
   const rest = params.toString()
-  const { pathname, search } = win.location
+  const { pathname, search, origin } = win.location
   win.history.replaceState(win.history.state, '', `${pathname}${search}${rest === '' ? '' : `#${rest}`}`)
+  if (!SPELLING.test(token) || !(await isThisRunsToken(send, origin, token))) return 'refused'
+  for (const storage of [win.sessionStorage, win.localStorage]) stored(() => storage.setItem(KEY, token), undefined)
+  return 'kept'
 }
 
 /**
  * Captures the token now and whenever the fragment changes: opening the new link of a restarted
- * Ometsuke in a tab already on the console only changes the fragment, and reloads nothing. Returns
- * the function that stops watching.
+ * Ometsuke in a tab already on the console only changes the fragment, and reloads nothing. A link
+ * whose token is refused calls `onRefused`. Returns the function that stops watching.
  */
-export function watchToken(win: Window = window): () => void {
-  const capture = () => captureToken(win)
+export function watchToken(win: Window = window, onRefused: () => void = () => undefined, send?: typeof fetch): () => void {
+  const capture = () =>
+    void captureToken(win, send).then((outcome) => {
+      if (outcome === 'refused') onRefused()
+    })
   capture()
   win.addEventListener('hashchange', capture)
   return () => win.removeEventListener('hashchange', capture)

@@ -1,0 +1,61 @@
+paths:
+  /api/v1/agent:
+    get:
+      operationId: getAgent
+      summary: Where the connection to the Tetragon agent stands.
+      description: >-
+        `none` until a socket is known (neither `-tetragon` nor a socket kept by
+        an earlier connect); `connecting` during the first dial; `connected`
+        while its events are read; `reconnecting` after a dial failed or the
+        stream ended, with `problem` saying why, while Ometsuke dials again
+        after a pause of 1 second doubling to 30; `replay` when this instance
+        reads a recording. The ledger is kept in every state.
+      responses:
+        '200':
+          description: The connection.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Agent'}
+  /api/v1/agent/connect:
+    post:
+      operationId: connectAgent
+      summary: Connect to the Tetragon agent at a socket.
+      description: >-
+        Opens the socket once and answers what is wrong when it cannot; once
+        it answers, the socket is kept, so the next start connects to it
+        again, and the connection replaces the one there was. Refused while
+        this instance replays a recording, and while `-tetragon` set the
+        socket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentConnect'}
+      responses:
+        '204': {description: Connected; the ledger fills from now on.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+components:
+  schemas:
+    AgentState:
+      type: string
+      enum: [none, connecting, connected, reconnecting, replay]
+    Agent:
+      type: object
+      required: [state, socket, filter]
+      properties:
+        state: {$ref: '#/components/schemas/AgentState'}
+        socket: {type: string, description: 'The socket, `unix://` and a path; empty for `none` and `replay`.'}
+        since: {type: string, format: date-time, description: When the state was entered; absent for `none` and `replay`.}
+        filter: {type: string, description: The event filter Tetragon applies; empty for none.}
+        problem: {type: string, description: Why the last dial or stream failed; only while `reconnecting`.}
+    AgentConnect:
+      type: object
+      additionalProperties: false
+      required: [socket]
+      properties:
+        socket: {type: string, description: '`unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.'}

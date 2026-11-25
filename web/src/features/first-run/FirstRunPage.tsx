@@ -1,6 +1,6 @@
 import { type FormEvent, useCallback, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { NotAvailableError } from '@/api/client'
+import { NotAvailableError, ProblemError } from '@/api/client'
 import { messageOf } from '@/api/hooks/loadable'
 import { useArrival, useNewest } from '@/api/hooks/useNewest'
 import { useClient } from '@/api/provider'
@@ -10,13 +10,25 @@ import { TextInput } from '@/components/Field'
 import icon from '@brand/ometsuke-icon.svg'
 
 const SOCKET = 'unix:///var/run/tetragon/tetragon.sock'
-const NOT_IN_THIS_RELEASE = 'Connecting to an agent is not available in this release. Start Ometsuke with a recording to replay.'
 
 const FIRST = [
   'A Linux kernel, 4.19 or later, built with BTF. Tetragon does not start without it.',
   'Tetragon is running on this host, as a service or a container.',
   'The account running Ometsuke may open the socket.',
 ]
+
+/**
+ * Why a connect was refused: the link to open when the console holds no token of this run, the
+ * server's sentence with what is wrong (a socket that is missing, or that this account may not
+ * open, says what to do), or the heading of an area that is not there.
+ */
+function refusalOf(error: unknown): string {
+  if (error instanceof NotAvailableError) return error.why.heading
+  if (error instanceof ProblemError && error.problem.code !== 'forbidden_token' && error.problem.detail) {
+    return `${error.problem.title}: ${error.problem.detail}`
+  }
+  return messageOf(error)
+}
 
 /**
  * The socket form (FirstRun:33-40). The page never submits: `connect` is asked instead, and the
@@ -38,7 +50,7 @@ function ConnectForm() {
     client.agent
       .connect(socket)
       .catch((error: unknown) => {
-        setRefusal(error instanceof NotAvailableError ? NOT_IN_THIS_RELEASE : messageOf(error))
+        setRefusal(refusalOf(error))
       })
       .finally(() => {
         connecting.current = false

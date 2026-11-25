@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/live"
+	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -33,4 +34,16 @@ type Viewer interface {
 // Feed hands out live subscriptions to new entries.
 type Feed interface {
 	Subscribe() live.Subscription
+}
+
+// AgentControl is the connection to the Tetragon agent, as the first run
+// screen and the top bar see it.
+type AgentControl interface {
+	// State returns where the connection stands.
+	State() health.Connection
+	// Connect opens the agent at socket and keeps the socket for the next
+	// start. It is errs.ErrInvalid for an address that is not a socket,
+	// errs.ErrConflict while replaying or when -tetragon set the socket, and
+	// the dialer's errs.ErrUnavailable when the socket cannot be opened.
+	Connect(ctx context.Context, socket string) error
 }

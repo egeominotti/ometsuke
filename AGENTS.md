@@ -108,7 +108,7 @@ Go, from the repository root:
 - `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` and the long tests (such as the WAL bound) included.
 - `go test -short ./...`: the same without the end-to-end and the long tests.
 - `go generate ./...`: bundle `api/openapi/` into `api/openapi.yaml`, then regenerate the API types from it; never edit the generated files by hand.
-- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`; it prints `Open the console: http://127.0.0.1:7070/#k=<token>` once to standard error, the only link with which the console can change things. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`. The listen address must be loopback.
+- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`; it prints `Open the console: http://127.0.0.1:7070/#k=<token>` once to standard error, the only link with which the console can change things. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-tetragon` / `OMETSUKE_TETRAGON` (the live agent's `unix://` socket) or `-replay` / `OMETSUKE_REPLAY`, not both (with neither, Ometsuke connects to the socket the first run screen kept, or opens on the first run screen), `-tetragon-filter` / `OMETSUKE_TETRAGON_FILTER`, `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`; `ometsuke -h` lists the rest. The listen address must be loopback.
 
 The console, in `web/` (Node 26 and the pnpm that `packageManager` names; `pnpm --dir web <script>` from the root):
 

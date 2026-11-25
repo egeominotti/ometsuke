@@ -1,7 +1,7 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { type ConsoleClient, NotAvailableError, type StreamHandlers } from '@/api/client'
+import { type ConsoleClient, MissingTokenError, NotAvailableError, ProblemError, type StreamHandlers } from '@/api/client'
 import type { AgentApi } from '@/api/pending/agent'
 import { makeEntry, NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
@@ -9,7 +9,7 @@ import { createFixtureClient } from '@/fixtures/client'
 import { renderAt, withInstruments } from '@/test/render'
 
 const HINT = 'The socket has no sign-in of its own. Whoever can open it can change kernel policy, so Ometsuke stays on this host.'
-const ALERT = 'Connecting to an agent is not available in this release. Start Ometsuke with a recording to replay.'
+const ALERT = 'Not connected to Tetragon'
 
 /** A fixture client whose ledger is empty and whose stream a test drives. */
 function emptyLedger(): { client: ConsoleClient; handlers: () => StreamHandlers[] } {
@@ -37,16 +37,45 @@ describe('the first run', () => {
     expect(document.title).toBe('First run · Ometsuke')
   })
 
-  it('says connecting is not available, keeping what was typed', async () => {
-    const client = { ...emptyLedger().client, agent: createUnavailable<AgentApi>('agent', NOT_CONNECTED) }
+  it('says why it could not connect, and what to do, keeping what was typed', async () => {
+    const { client } = emptyLedger()
+    const denied = 'the account running Ometsuke may not open /run/tetragon.sock: add it to the socket\'s group, or run Ometsuke as root'
+    client.agent.connect = () =>
+      Promise.reject(new ProblemError({ status: 502, code: 'unavailable', title: 'Tetragon did not answer', detail: denied }))
     await renderAt('/first-run', client)
     const field = screen.getByRole('textbox', { name: 'Tetragon socket' })
     await userEvent.clear(field)
     await userEvent.type(field, 'unix:///run/tetragon.sock')
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(ALERT)
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Tetragon did not answer: ${denied}`)
     expect(screen.getByRole('alert')).toHaveClass('text-warning')
     expect(field).toHaveValue('unix:///run/tetragon.sock')
+  })
+
+  it('says a replay cannot connect, and that a console without the link can change nothing', async () => {
+    for (const [error, said] of [
+      [new ProblemError({ status: 409, code: 'conflict', title: 'This instance replays a recording.' }), 'This instance replays a recording.'],
+      [new MissingTokenError(), 'Open the link Ometsuke printed when it started.'],
+      [
+        new ProblemError({ status: 403, code: 'forbidden_token', title: 'Console token refused', detail: 'Open the link Ometsuke printed when it started.' }),
+        'Open the link Ometsuke printed when it started.',
+      ],
+    ] as const) {
+      const { client } = emptyLedger()
+      client.agent.connect = () => Promise.reject(error)
+      await renderAt('/first-run', client)
+      await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(said)
+      expect(screen.getByRole('alert').textContent).toBe(said)
+      cleanup()
+    }
+  })
+
+  it('says an agent that is not there is not there', async () => {
+    const client = { ...emptyLedger().client, agent: createUnavailable<AgentApi>('agent', NOT_CONNECTED) }
+    await renderAt('/first-run', client)
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(ALERT)
   })
 
   it('passes the socket to the agent', async () => {

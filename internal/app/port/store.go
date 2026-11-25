@@ -40,6 +40,16 @@ type Repos interface {
 	Entries() EntryRepository
 	Processes() ProcessRepository
 	Containers() ContainerRepository
+	Settings() SettingsRepository
+}
+
+// SettingsRepository keeps the few values Ometsuke itself sets, such as the
+// socket the first run connected to, by key.
+type SettingsRepository interface {
+	// Get returns the value stored under key, or errs.ErrNotFound.
+	Get(ctx context.Context, key string) (string, error)
+	// Put stores value under key, replacing any value stored there.
+	Put(ctx context.Context, key, value string) error
 }
 
 // EntryRepository stores ledger entries.

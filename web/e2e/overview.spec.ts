@@ -50,14 +50,25 @@ test('the overview links into the ledger', async ({ page }) => {
 test.describe('an empty ledger', () => {
   test.use({ replay: { lines: [] } })
 
-  test('an empty ledger opens the first run', async ({ page }) => {
+  test('an empty ledger opens the first run, which without the link can change nothing', async ({ page }) => {
+    const sent: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST') sent.push(request.url())
+    })
     await page.goto('/')
     await expect(page).toHaveURL('/first-run')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No kernel to watch yet')
     await page.getByRole('button', { name: 'Connect' }).click()
-    await expect(page.getByRole('alert')).toHaveText(
-      'Connecting to an agent is not available in this release. Start Ometsuke with a recording to replay.',
-    )
+    await expect(page.getByRole('alert')).toHaveText('Open the link Ometsuke printed when it started.')
+    expect(sent).toEqual([])
+  })
+
+  test('with the link, a replay says it cannot connect', async ({ page, console, guard }) => {
+    guard.allow(/the server responded with a status of 409/)
+    await page.goto(console.link())
+    await expect(page).toHaveURL('/first-run')
+    await page.getByRole('button', { name: 'Connect' }).click()
+    await expect(page.getByRole('alert')).toHaveText('This instance replays a recording.')
   })
 
   test('a page opened by its address stays on an empty ledger', async ({ page }) => {

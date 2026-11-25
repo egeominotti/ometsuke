@@ -28,7 +28,7 @@ func debugLog() (*slog.Logger, *bytes.Buffer) {
 func TestCanceledRequestIsNotAnError(t *testing.T) {
 	log, logs := debugLog()
 	v := &apptest.Viewer{Err: fmt.Errorf("begin: %w", context.Canceled)}
-	h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log, nil, testToken)
+	h := httpapi.New(httpapi.Deps{Viewer: v, Feed: &apptest.Feed{Sub: apptest.NewSubscription()}, Log: log, Token: testToken})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -62,7 +62,7 @@ func (w *brokenWriter) Write([]byte) (int, error) { w.bytes++; return 0, errors.
 func TestNothingIsWrittenAfterTheResponseStarted(t *testing.T) {
 	log, logs := debugLog()
 	v := &apptest.Viewer{Page: ledger.Page{}}
-	h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log, nil, testToken)
+	h := httpapi.New(httpapi.Deps{Viewer: v, Feed: &apptest.Feed{Sub: apptest.NewSubscription()}, Log: log, Token: testToken})
 
 	w := &brokenWriter{header: http.Header{}}
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/v1/entries", nil))
@@ -88,6 +88,7 @@ func TestEachErrorHasItsProblem(t *testing.T) {
 		detail string // "-" for none
 	}{
 		{fmt.Errorf("limit 0: %w", errs.ErrInvalid), 400, code(apitypes.ProblemCodeInvalid), "Invalid request", "limit 0: invalid"},
+		{fmt.Errorf("connect: %w", errs.Invalid("Not a Tetragon socket", "Give unix:// and an absolute path.")), 400, code(apitypes.ProblemCodeInvalid), "Not a Tetragon socket", "Give unix:// and an absolute path."},
 		{fmt.Errorf("no reason: %w", errs.ErrSealRequired), 400, code(apitypes.ProblemCodeSealRequired), "A seal needs a reason", "no reason: seal required"},
 		{fmt.Errorf("entry 9: %w", errs.ErrNotFound), 404, code(apitypes.ProblemCodeNotFound), "Not found", "entry 9: not found"},
 		{errs.Conflict("Case 0142 is already sealed", "Sealed by ada."), 409, code(apitypes.ProblemCodeConflict), "Case 0142 is already sealed", "Sealed by ada."},
@@ -104,7 +105,7 @@ func TestEachErrorHasItsProblem(t *testing.T) {
 	} {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			v := &apptest.Viewer{Err: tc.err}
-			h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, discardLog(), nil, testToken)
+			h := httpapi.New(httpapi.Deps{Viewer: v, Feed: &apptest.Feed{Sub: apptest.NewSubscription()}, Log: discardLog(), Token: testToken})
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/v1/entries", nil))
 			var p apitypes.Problem

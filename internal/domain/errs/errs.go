@@ -59,8 +59,14 @@ func Conflict(title, detail string) error {
 	return &worded{kind: ErrConflict, title: title, detail: detail}
 }
 
+// Invalid is an ErrInvalid that carries its own sentence and what a valid
+// value looks like.
+func Invalid(title, detail string) error {
+	return &worded{kind: ErrInvalid, title: title, detail: detail}
+}
+
 // Words returns the title and detail of an error built by NotConfigured,
-// Unavailable or Conflict, also when it is wrapped.
+// Unavailable, Conflict or Invalid, also when it is wrapped.
 func Words(err error) (title, detail string, ok bool) {
 	if w, found := errors.AsType[*worded](err); found {
 		return w.title, w.detail, true

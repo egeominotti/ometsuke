@@ -13,7 +13,7 @@ import (
 
 // problemFor is the only place an error becomes a status, following the
 // table of contract section 1. An error that carries its own words
-// (errs.NotConfigured, errs.Unavailable, errs.Conflict) sends them; invalid
+// (errs.NotConfigured, errs.Unavailable, errs.Conflict, errs.Invalid) sends them; invalid
 // requests and missing items say why; anything else is reported without
 // detail or code, so internal errors never reach the client.
 func problemFor(err error) (int, apitypes.Problem) {
@@ -21,6 +21,9 @@ func problemFor(err error) (int, apitypes.Problem) {
 	case errors.Is(err, errs.ErrSealRequired):
 		return withDetail(http.StatusBadRequest, apitypes.ProblemCodeSealRequired, "A seal needs a reason", err)
 	case errors.Is(err, errs.ErrInvalid):
+		if _, _, ok := errs.Words(err); ok {
+			return worded(http.StatusBadRequest, apitypes.ProblemCodeInvalid, "Invalid request", err)
+		}
 		return withDetail(http.StatusBadRequest, apitypes.ProblemCodeInvalid, "Invalid request", err)
 	case errors.Is(err, errs.ErrNotFound):
 		return withDetail(http.StatusNotFound, apitypes.ProblemCodeNotFound, "Not found", err)

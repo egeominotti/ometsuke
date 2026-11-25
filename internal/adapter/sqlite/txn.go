@@ -77,3 +77,4 @@ type repos struct{ tx querier }
 func (r repos) Entries() port.EntryRepository        { return entryRepo(r) }
 func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
 func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
+func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }

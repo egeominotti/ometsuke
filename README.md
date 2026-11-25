@@ -66,7 +66,9 @@ Then open the link it prints, `Open the console: http://127.0.0.1:7070/#k=…`: 
 
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|
-| `-replay` | `OMETSUKE_REPLAY` | required | Tetragon JSON export to ingest (`tetra getevents -o json`, one event per line) |
+| `-tetragon` | `OMETSUKE_TETRAGON` | | The live Tetragon agent, `unix://` and an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`. Excludes `-replay`. With neither, Ometsuke connects to the socket the first run screen kept, or opens on the first run screen |
+| `-tetragon-filter` | `OMETSUKE_TETRAGON_FILTER` | | A CEL expression Tetragon applies to the events it sends; one it refuses stops Ometsuke with Tetragon's message |
+| `-replay` | `OMETSUKE_REPLAY` | | Tetragon JSON export to ingest (`tetra getevents -o json`, one event per line). Excludes `-tetragon` |
 | `-replay-speed` | `OMETSUKE_REPLAY_SPEED` | `0` | Replay speed factor: the recorded gaps are divided by it, so `2` replays twice as fast; `0` is as fast as possible |
 | `-listen` | `OMETSUKE_LISTEN` | `127.0.0.1:7070` | Address of the API and the console; must be loopback |
 | `-data` | `OMETSUKE_DATA` | `./ometsuke-data` | Directory of the database; created `0700` if missing, the files in it `0600` |

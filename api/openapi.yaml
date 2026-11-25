@@ -64,6 +64,37 @@ info:
     Docker, containerd and CRI-O IDs are hex; a stored ID with other
     characters is listed by `listContainers` but cannot be named here.
 paths:
+  /api/v1/agent:
+    get:
+      operationId: getAgent
+      summary: Where the connection to the Tetragon agent stands.
+      description: >-
+        `none` until a socket is known (neither `-tetragon` nor a socket kept by an earlier connect); `connecting` during the first dial; `connected` while its events are read; `reconnecting` after a dial failed or the stream ended, with `problem` saying why, while Ometsuke dials again after a pause of 1 second doubling to 30; `replay` when this instance reads a recording. The ledger is kept in every state.
+      responses:
+        '200':
+          description: The connection.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Agent'}
+  /api/v1/agent/connect:
+    post:
+      operationId: connectAgent
+      summary: Connect to the Tetragon agent at a socket.
+      description: >-
+        Opens the socket once and answers what is wrong when it cannot; once it answers, the socket is kept, so the next start connects to it again, and the connection replaces the one there was. Refused while this instance replays a recording, and while `-tetragon` set the socket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentConnect'}
+      responses:
+        '204': {description: Connected; the ledger fills from now on.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
   /api/v1/entries:
     get:
       operationId: listEntries
@@ -138,8 +169,43 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Density'}
         '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/session:
+    post:
+      operationId: checkSession
+      summary: Check a console token, changing nothing.
+      description: >-
+        Passes the guard that every request that changes something passes, and does nothing else: 204 says the `Ometsuke-Token` is this run's. The console asks it before it keeps the token of a link it was opened with, so a link with another token, opened by any page, never replaces one that works.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SessionCheck'}
+      responses:
+        '204': {description: The token is this run's.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
 components:
   schemas:
+    AgentState:
+      type: string
+      enum: [none, connecting, connected, reconnecting, replay]
+    Agent:
+      type: object
+      required: [state, socket, filter]
+      properties:
+        state: {$ref: '#/components/schemas/AgentState'}
+        socket: {type: string, description: 'The socket, `unix://` and a path; empty for `none` and `replay`.'}
+        since: {type: string, format: date-time, description: When the state was entered; absent for `none` and `replay`.}
+        filter: {type: string, description: The event filter Tetragon applies; empty for none.}
+        problem: {type: string, description: Why the last dial or stream failed; only while `reconnecting`.}
+    AgentConnect:
+      type: object
+      additionalProperties: false
+      required: [socket]
+      properties:
+        socket: {type: string, description: '`unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.'}
     Kind:
       type: string
       description: The type of event an entry records.
@@ -266,6 +332,10 @@ components:
         status: {type: integer}
         detail: {type: string, description: Absent when the server cannot say more.}
         code: {$ref: '#/components/schemas/ProblemCode'}
+    SessionCheck:
+      type: object
+      additionalProperties: false
+      description: An empty object.
   responses:
     BadRequest:
       description: The request is invalid.

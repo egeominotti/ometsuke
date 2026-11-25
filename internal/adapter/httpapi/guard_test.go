@@ -45,7 +45,7 @@ func mutation(body string) *http.Request {
 // send serves req by a server with token behind which h answers.
 func send(t *testing.T, token string, h *inner, req *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
-	srv := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, discardLog(), h, token)
+	srv := httpapi.New(httpapi.Deps{Viewer: &apptest.Viewer{}, Feed: &apptest.Feed{Sub: apptest.NewSubscription()}, Log: discardLog(), Console: h, Token: token})
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 	return rec
@@ -143,7 +143,7 @@ func TestMoreThanOneContentTypeIsRefused(t *testing.T) {
 // the server's.
 func TestRefusalsAreLoggedOncePerSecondWithoutTheToken(t *testing.T) {
 	log, logs := debugLog()
-	srv := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log, &inner{}, testToken)
+	srv := httpapi.New(httpapi.Deps{Viewer: &apptest.Viewer{}, Feed: &apptest.Feed{Sub: apptest.NewSubscription()}, Log: log, Console: &inner{}, Token: testToken})
 	for range 50 {
 		for _, set := range []func(*http.Request){
 			func(r *http.Request) { r.Header.Del("Origin") },

@@ -22,7 +22,7 @@ func (c *console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func withConsole(c http.Handler) http.Handler {
-	return httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, nil, c, testToken)
+	return httpapi.New(httpapi.Deps{Viewer: &apptest.Viewer{}, Feed: &apptest.Feed{Sub: apptest.NewSubscription()}, Console: c, Token: testToken})
 }
 
 // do sends one request to h, with Host 127.0.0.1:7070 unless host is set.

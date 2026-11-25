@@ -2,6 +2,9 @@
    in no page: only the link Ometsuke printed carries it, in the fragment. A request with it passes the
    guard under the page's own Referrer-Policy (no-referrer), which leaves the Origin of a same-origin
    fetch in place. No operation changes anything yet, so a request that passes gets the router's 405. */
+import AxeBuilder from '@axe-core/playwright'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
 import { expect, test } from './binary.ts'
 import { replayed, settled } from './screens.ts'
@@ -75,4 +78,51 @@ test('the token of an earlier run is refused, and the new link replaces it', asy
   await settled(page)
   expect(await held(page)).not.toBe(first)
   expect((await posts(page)).held).toEqual({ status: 405, code: undefined })
+})
+
+/** A page of another site on loopback whose button opens `target` in a new window, as any page may. */
+async function hostileSite(target: string): Promise<{ url: string; close(): Promise<void> }> {
+  const html = `<!doctype html><title>Elsewhere</title><button id="go">Go</button><script>
+    document.getElementById('go').onclick = () => window.open(${JSON.stringify(target)})</script>`
+  const server = createServer((_, response) => response.writeHead(200, { 'content-type': 'text/html' }).end(html))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${String(port)}/`,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  }
+}
+
+test('a link with a token another page made up replaces nothing, and says so', async ({ page, console, context, guard }) => {
+  guard.allow(/the server responded with a status of (403|405|415)/)
+  await replayed(page, 11)
+  await page.goto(console.link())
+  await settled(page)
+  const token = await held(page)
+  expect(token).not.toBe('')
+
+  const site = await hostileSite(`${console.base}/#k=${'A'.repeat(token.length)}`)
+  try {
+    const elsewhere = await context.newPage()
+    await elsewhere.goto(site.url)
+    const [opened] = await Promise.all([context.waitForEvent('page'), elsewhere.getByRole('button', { name: 'Go' }).click()])
+    await expect(opened.getByRole('alert')).toContainText('Open the link Ometsuke printed when it started.')
+    expect(opened.url()).toBe(`${console.base}/`)
+    expect(await held(opened)).toBe(token)
+    for (const theme of ['dark', 'light'] as const) {
+      await opened.emulateMedia({ colorScheme: theme })
+      const { violations } = await new AxeBuilder({ page: opened }).include('[role="alert"]').analyze()
+      expect(violations.map((v) => `${theme} ${v.id}`)).toEqual([])
+    }
+
+    expect((await posts(page)).held).toEqual({ status: 405, code: undefined })
+    const fresh = await context.newPage()
+    await fresh.goto('/')
+    await settled(fresh)
+    expect(await held(fresh)).toBe(token)
+    expect((await posts(fresh)).held).toEqual({ status: 405, code: undefined })
+    await Promise.all([opened.close(), elsewhere.close(), fresh.close()])
+  } finally {
+    await site.close()
+  }
 })

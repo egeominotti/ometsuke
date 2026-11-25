@@ -16,10 +16,32 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
+// Deps is everything the API serves. Each later task of the plan adds the
+// field of its area; an operation whose field is nil answers
+// errs.NotConfigured("Not built yet", …).
+type Deps struct {
+	Viewer app.Viewer
+	Feed   app.Feed
+	// Agent is the connection to Tetragon: getAgent and connectAgent.
+	Agent app.AgentControl
+	// Shutdown, when closed, ends the open streams, which only the stream
+	// watches, so the server's other requests keep their grace; nil never
+	// fires.
+	Shutdown <-chan struct{}
+	// Log is where the API logs; nil means slog.Default().
+	Log *slog.Logger
+	// Console answers every path outside /api; nil serves the API only.
+	Console http.Handler
+	// Token is this run's mutation token, which every request that changes
+	// something must carry; with none, no such request is accepted.
+	Token string
+}
+
 // server implements the generated strict server interface and the stream.
 type server struct {
 	viewer   app.Viewer
 	feed     app.Feed
+	agent    app.AgentControl
 	shutdown <-chan struct{}
 	log      *slog.Logger
 	// token is this run's mutation token, which guarded requires.
@@ -31,21 +53,21 @@ type server struct {
 var _ apitypes.StrictServerInterface = (*server)(nil)
 
 // New returns the HTTP API: the contract's operations and GET /api/v1/stream
-// on one mux, and console, which answers every path outside /api; a nil
-// console serves the API only. Both are behind one check that the request
-// names a loopback host, and every response carries the security headers.
-// Open streams end when shutdown is closed, which only the stream watches,
-// so the server's other requests keep their grace; a nil shutdown never
-// fires. A nil log means slog.Default(). A request that changes something
-// passes guarded, which requires token, the per-run token the console's
-// page carries; with an empty token no such request is accepted.
-func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger, console http.Handler, token string) http.Handler {
+// on one mux, and d.Console for every path outside /api. Both are behind one
+// check that the request names a loopback host, and every response carries
+// the security headers. A request that changes something passes guarded,
+// which requires d.Token, the per-run token that only the one-time link
+// Ometsuke prints carries, and its JSON body may name no property the
+// operation does not have.
+func New(d Deps) http.Handler {
+	log := d.Log
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: v, feed: f, shutdown: shutdown, log: log, token: token, refusals: newRefusals(time.Now)}
+	s := &server{viewer: d.Viewer, feed: d.Feed, agent: d.Agent, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
+	console := d.Console
 	mux := http.NewServeMux()
-	strict := apitypes.NewStrictHandlerWithOptions(s, nil, apitypes.StrictHTTPServerOptions{
+	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  s.badRequest,
 		ResponseErrorHandlerFunc: s.writeError,
 	})

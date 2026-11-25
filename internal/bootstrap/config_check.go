@@ -6,13 +6,14 @@ import (
 	"io/fs"
 	"math"
 	"net/url"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/egeominotti/ometsuke/internal/domain/health"
 )
 
 // Limits of the settings.
@@ -183,11 +184,12 @@ func (s sources) resolveServices(cfg *Config) error {
 	return nil
 }
 
-// isUnixSocket reports whether v is unix:// followed by an absolute path
-// other than the root.
+// isUnixSocket reports whether v is an address health.SocketPath takes:
+// unix:// followed by an absolute path other than the root. It is the one
+// rule for a socket, the one the Tetragon dialer applies.
 func isUnixSocket(v string) bool {
-	p, ok := strings.CutPrefix(v, "unix://")
-	return ok && len(p) > 1 && path.IsAbs(p) && !strings.ContainsRune(p, 0)
+	_, err := health.SocketPath(v)
+	return err == nil
 }
 
 // isLoopbackHTTP reports whether v is an http URL on a loopback host with no

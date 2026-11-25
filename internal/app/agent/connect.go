@@ -1,0 +1,67 @@
+package agent
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/egeominotti/ometsuke/internal/domain/health"
+)
+
+// Connect opens the agent at socket, keeps the socket for the next start,
+// and hands the connection to Run, which closes the one it had. It is
+// refused with errs.ErrConflict while replaying or while -tetragon set the
+// socket, and with errs.ErrInvalid for anything but unix:// and an absolute
+// path. The dialer's error is returned unchanged, so the console shows what
+// is wrong, and the state is then what it was. Connect calls run one at a
+// time: a second waits for the first, or gives up when ctx ends.
+func (s *Supervisor) Connect(ctx context.Context, socket string) error {
+	switch {
+	case s.o.Replaying:
+		return errs.Conflict(replayingConflict, "")
+	case s.o.Socket != "":
+		return errs.Conflict(flagConflict, "")
+	}
+	if _, err := health.SocketPath(socket); err != nil {
+		return errs.Invalid(notASocket, socketShape)
+	}
+	select {
+	case s.connecting <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-s.connecting }()
+
+	restore := s.connectingFromNone(socket)
+	a, err := s.dialer.Dial(ctx, socket)
+	if err != nil {
+		restore()
+		return err
+	}
+	if err := s.uow.Do(ctx, func(r port.Repos) error { return r.Settings().Put(ctx, SocketSetting, socket) }); err != nil {
+		_ = a.Close()
+		restore()
+		return fmt.Errorf("keep the socket: %w", err)
+	}
+	s.log.Info("agent: connect asked for", "socket", socket)
+	return s.hand(a, socket)
+}
+
+// connectingFromNone shows the first dial of Connect as connecting when
+// there was no socket, and returns what puts none back if it fails.
+func (s *Supervisor) connectingFromNone(socket string) (restore func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn.State != health.ConnNone {
+		return func() {}
+	}
+	s.conn = health.Connection{State: health.ConnConnecting, Socket: socket, Since: s.clock(), Filter: s.o.Filter}
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.conn.State == health.ConnConnecting && s.conn.Socket == socket && s.pending == nil {
+			s.conn = health.Connection{State: health.ConnNone, Filter: s.o.Filter}
+		}
+	}
+}
