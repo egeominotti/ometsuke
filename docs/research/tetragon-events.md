@@ -1,6 +1,6 @@
 # Tetragon event model and process tracking
 
-Source: Tetragon `main` at `262aef5`. The packages `pkg/grpc`, `pkg/eventcache`, `pkg/observer`, `pkg/defaults`, `pkg/fieldfilters`, `pkg/reader` and `cmd/tetragon` were not read, so the userspace exec/exit handlers, the event cache and the ring-buffer reader are covered only indirectly. Anything depending on them is marked *(inferred)*.
+Source: Tetragon `main` at `262aef5`, and the `v1.8.0` tag for the claims that cite it (section 2 and section 8, read from the Go module cache, `github.com/cilium/tetragon@v1.8.0`). Section 8 records what a real v1.8.0 agent exported. The packages `pkg/grpc`, `pkg/eventcache`, `pkg/observer`, `pkg/defaults`, `pkg/fieldfilters`, `pkg/reader` and `cmd/tetragon` were not read, so the userspace exec/exit handlers, the event cache and the ring-buffer reader are covered only indirectly. Anything depending on them is marked *(inferred)*.
 
 ## 1. Event types
 
@@ -21,18 +21,20 @@ Source: Tetragon `main` at `262aef5`. The packages `pkg/grpc`, `pkg/eventcache`,
 - **Forked children** get their own `exec_id` (from the clone time) and inherit the parent's binary and arguments (`process.go`). Such IDs can appear in exit or kprobe events with no earlier `process_exec` *(inferred)*.
 - **`parent_exec_id`:**
   - Exec after clone (flag `clone`): the real parent.
-  - Exec without clone: the previous image in the same PID.
+  - Exec without clone: the previous image in the same PID, whose exec ID the kernel side kept as the cleanup key. If that key has a zero ktime (the PID was not in `execve_map`), the parent is the Linux parent instead, still without `clone` (v1.8.0 `pkg/process/process.go:582-590`, `AddExecEvent`; the flag is set in `bpf/process/bpf_execve_event.h:334-335`). Ometsuke therefore treats an exec as replacing its parent only when `execve` is present, `clone` is absent and the parent the event names has the same PID.
+  - The exit event names only the last image; an image replaced this way gets no exit of its own (section 8).
   - Parent PID 0: a pseudo-kernel ID.
   - The BPF side walks at most 4 `real_parent` levels in `execve_map`; beyond that it sets `ktime=0` and the `miss` flag, leaving a dangling parent ID (`bpf/lib/bpf_task.h`).
 - **`ancestors`:** off by default. Enabled with `--enable-ancestors base[,kprobe,tracepoint,loader,uprobe,lsm,usdt]`. The chain runs up to PID 1 or 2 and is cut at the first cache miss.
 - **`refcnt`:** snapshot of the cache reference count. Debug value only.
 - **`tid`:** cached processes have `tid == pid`; non-exec events overwrite it with the real thread.
 - **`pid`** is in the host namespace; `pod.container.pid` is the in-container PID.
-- **`uid`** is the effective UID at exec. **`auid`** is the login UID (4294967295 reads as unset *(inferred)*).
+- **`uid`** is the effective UID at exec. **`auid`** is the login UID (4294967295 reads as unset *(inferred)*; on the lab VM every daemon and container process had 4294967295 and the SSH user's processes 1000).
 - **Opt-in fields:** `cap` and `process_credentials` need `--enable-process-cred`; `ns` needs `--enable-process-ns`.
 - **`binary_properties`:** on `process_exec` only, and gated behind the credentials flag in code.
 - **`flags`:** documented as debugging only and not reliable. Useful values: `procFS`, `clone`, `miss`, `unknown`, `error*`, `dataArgs`. `truncArgs` is documented, but no code that sets it was found.
-- **`docker`:** a 31-character container ID prefix in code (`pkg/sensors/exec/procevents/proc.go`); the docs say 15.
+  - The strings the export writes come from `pkg/reader/exec/exec.go:11-32` (v1.8.0), not from the proto comment: the root working directory is `rootcwd` in lower case (the proto says `rootCWD`), a missing CWD is `nocwd` (the proto says `noCWDSupport`), and `dataArgs`, `dataFilename` and `inInitTree` exist although the proto comment does not list them. `dataArgs` marks arguments that came through a separate data event; on the VM they were complete.
+- **`docker`:** the first 31 characters of the container ID. `BpfContainerIdLength = 31` and `return container[:BpfContainerIdLength]` (v1.8.0 `pkg/sensors/exec/procevents/proc.go:17-19, 99, 106`), used for live events too (`pkg/sensors/exec/exec_linux.go:53-58`). The proto comment "The 15 first digits of the container ID" (`tetragon.proto:275`) is wrong; every `docker` value on the VM had 31 characters. Docker's API uses 64 characters and `docker ps` shows 12, so a lookup must match by prefix.
 
 ### Rebuilding a process tree
 
@@ -111,3 +113,16 @@ Key nodes on `exec_id`, link by `parent_exec_id`, close on `process_exit`. What 
 - How `node_name` is derived.
 - Which event type fentry and raw-tracepoint hooks emit.
 - Whether the daemon's `--field-filters` affects gRPC clients.
+
+## 8. Observed on a real agent
+
+Tetragon v1.8.0 under systemd with JSON export, on Debian 13, kernel 6.12.118 (VM `ometsuke-lab`, 2026-11-25), Docker 26.1.5. The whole export at that moment had 7916 lines: 3777 `process_exec`, 4137 `process_exit`, 2 `process_kprobe`. A 53-line cut is `testdata/recordings/lab-docker-exec.jsonl`.
+
+- **`parent` on every event.** All 3777 execs, and every exit and kprobe of the cut, carry a full `parent` `Process` (the proto field is on every process event: `tetragon.proto:314, 323, 544, 575, 597, 624, 647, 748`). It describes processes whose exec happened before the recording, so Ometsuke stores it as an inferred process record.
+- **Exit status.** `process_exit.status` is left out when it is 0, and `signal` when there was none. 236 of 4137 exits had a non-zero status (1 for 148, 255 for 56, 253 for 9, 127 for 5, …).
+- **Exec without `clone`.** 141 execs lacked `clone` and were not `procFS`; in all 141 the parent had the same PID (for example runc's `/proc/self/exe` replaced by `/dev/fd/6`, and systemd's `/proc/self/fd/16` replaced by `/usr/bin/containerd`). The 22 `procFS` execs also lack `clone` but name their real parent.
+- **Event time before start time.** In 3402 of 3777 execs the event's `time` is earlier than `process.start_time`, by at most 116 µs. A reader must not assume that a process started before the entry that recorded its exec.
+- **`in_init_tree`.** Only the container's pid 1 (`sleep infinity`, started by `docker run`) was `true` and carried the `inInitTree` flag. Every `docker exec` session and its descendants, including the in-container binary that connected out, were `false`. The parent of a `docker exec` shell is the host's `runc` or `containerd-shim`, which have no container ID.
+- **Fields Ometsuke does not map yet:** `tid`, `refcnt`, the raw `flags` string, the kprobe's `return_action`, and `sock_arg.cookie`, which is the socket's kernel address (`pkg/grpc/tracing/tracing.go:139`, `Cookie: e.Sockaddr`) and can correlate events on one socket.
+- **Environment variables** are not exported by default (`--enable-process-environment-variables` defaults to false, `pkg/option/flags.go:573`); the export had none.
+- **Timestamps** have nanosecond precision, with trailing zeros trimmed (`12:27:56.153534Z`).

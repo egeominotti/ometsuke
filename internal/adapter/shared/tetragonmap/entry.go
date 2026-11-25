@@ -30,37 +30,39 @@ func Entry(ev *tetragon.GetEventsResponse) (ledger.Entry, error) {
 func fields(ev *tetragon.GetEventsResponse) (f ledger.EntryFields, ok bool) {
 	switch e := ev.GetEvent().(type) {
 	case *tetragon.GetEventsResponse_ProcessExec:
-		f = base(ledger.KindExec, e.ProcessExec.GetProcess())
+		f = base(ledger.KindExec, e.ProcessExec.GetProcess(), e.ProcessExec.GetParent())
+		f.ReplacesParent = replacesParent(e.ProcessExec.GetProcess(), e.ProcessExec.GetParent())
 	case *tetragon.GetEventsResponse_ProcessExit:
-		f = base(ledger.KindExit, e.ProcessExit.GetProcess())
+		f = base(ledger.KindExit, e.ProcessExit.GetProcess(), e.ProcessExit.GetParent())
 		f.ExitSignal = e.ProcessExit.GetSignal()
+		f.ExitStatus = new(e.ProcessExit.GetStatus())
 	case *tetragon.GetEventsResponse_ProcessKprobe:
 		k := e.ProcessKprobe
-		f = base(ledger.KindKprobe, k.GetProcess())
+		f = base(ledger.KindKprobe, k.GetProcess(), k.GetParent())
 		f.Hook = k.GetFunctionName()
 		policy(&f, k.GetPolicyName(), k.GetTags(), k.GetAction(), k.GetArgs())
 	case *tetragon.GetEventsResponse_ProcessTracepoint:
 		t := e.ProcessTracepoint
-		f = base(ledger.KindTracepoint, t.GetProcess())
+		f = base(ledger.KindTracepoint, t.GetProcess(), t.GetParent())
 		f.Hook = t.GetSubsys() + "/" + t.GetEvent()
 		policy(&f, t.GetPolicyName(), t.GetTags(), t.GetAction(), t.GetArgs())
 	case *tetragon.GetEventsResponse_ProcessUprobe:
 		u := e.ProcessUprobe
-		f = base(ledger.KindUprobe, u.GetProcess())
+		f = base(ledger.KindUprobe, u.GetProcess(), u.GetParent())
 		f.Hook = u.GetPath() + ":" + u.GetSymbol()
 		policy(&f, u.GetPolicyName(), u.GetTags(), u.GetAction(), u.GetArgs())
 	case *tetragon.GetEventsResponse_ProcessLsm:
 		l := e.ProcessLsm
-		f = base(ledger.KindLSM, l.GetProcess())
+		f = base(ledger.KindLSM, l.GetProcess(), l.GetParent())
 		f.Hook = l.GetFunctionName()
 		policy(&f, l.GetPolicyName(), l.GetTags(), l.GetAction(), l.GetArgs())
 	case *tetragon.GetEventsResponse_ProcessUsdt:
 		u := e.ProcessUsdt
-		f = base(ledger.KindUSDT, u.GetProcess())
+		f = base(ledger.KindUSDT, u.GetProcess(), u.GetParent())
 		f.Hook = u.GetProvider() + ":" + u.GetName()
 		policy(&f, u.GetPolicyName(), u.GetTags(), u.GetAction(), u.GetArgs())
 	case *tetragon.GetEventsResponse_ProcessLoader:
-		f = base(ledger.KindLoader, e.ProcessLoader.GetProcess())
+		f = base(ledger.KindLoader, e.ProcessLoader.GetProcess(), e.ProcessLoader.GetParent())
 		f.Hook = e.ProcessLoader.GetPath()
 	default:
 		return ledger.EntryFields{}, false
@@ -68,16 +70,19 @@ func fields(ev *tetragon.GetEventsResponse) (f ledger.EntryFields, ok bool) {
 	return f, true
 }
 
-// base fills the fields every process event shares.
-func base(kind ledger.Kind, p *tetragon.Process) ledger.EntryFields {
+// base fills the fields every process event shares: the process, its gaps
+// and the parent the event describes.
+func base(kind ledger.Kind, p, parent *tetragon.Process) ledger.EntryFields {
 	return ledger.EntryFields{
-		Kind:    kind,
-		Process: processRef(p),
-		Gaps:    gaps(p.GetFlags()),
+		Kind:          kind,
+		Process:       processRef(p),
+		Gaps:          gaps(p.GetFlags()),
+		ParentProcess: processRef(parent),
 	}
 }
 
-// processRef maps a Tetragon process; absent wrappers become zero values.
+// processRef maps a Tetragon process; a nil process and absent wrappers
+// become zero values, and an absent auid stays nil.
 func processRef(p *tetragon.Process) ledger.ProcessRef {
 	ref := ledger.ProcessRef{
 		ExecID:     ledger.ExecID(p.GetExecId()),
@@ -86,8 +91,12 @@ func processRef(p *tetragon.Process) ledger.ProcessRef {
 		UID:        p.GetUid().GetValue(),
 		Binary:     p.GetBinary(),
 		Args:       p.GetArguments(),
+		Cwd:        p.GetCwd(),
 		Container:  ledger.ContainerID(p.GetDocker()),
 		InInitTree: p.GetInInitTree().GetValue(),
+	}
+	if a := p.GetAuid(); a != nil {
+		ref.AUID = new(a.GetValue())
 	}
 	ref.Started = utc(p.GetStartTime())
 	return ref

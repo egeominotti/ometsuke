@@ -1,7 +1,10 @@
 package tetragonmap
 
 import (
+	"slices"
 	"strings"
+
+	"github.com/cilium/tetragon/api/v1/tetragon"
 
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -43,4 +46,18 @@ func gaps(flags string) []ledger.Gap {
 		}
 	}
 	return out
+}
+
+// replacesParent reports an exec that replaced the image of its own process
+// rather than starting a new one. Tetragon marks an exec that followed a
+// clone with the flag "clone"; without it, and when the parent the event
+// names is the same pid, that parent is the image the exec replaced
+// (pkg/process/process.go AddExecEvent at v1.8.0). A procFS record, which
+// has no "execve" flag, or a parent in another pid (the execve_map miss
+// fallback) is not a replacement.
+func replacesParent(p, parent *tetragon.Process) bool {
+	flags := strings.Fields(p.GetFlags())
+	return slices.Contains(flags, "execve") && !slices.Contains(flags, "clone") &&
+		parent.GetExecId() != "" && parent.GetExecId() != p.GetExecId() &&
+		parent.GetPid() != nil && parent.GetPid().GetValue() == p.GetPid().GetValue()
 }

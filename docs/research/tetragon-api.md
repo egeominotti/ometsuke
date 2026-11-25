@@ -75,16 +75,16 @@ The `monitor_*` counters answer "what would this policy have blocked?" before it
 | `pid`, `tid` | Host PID namespace; `tid == pid` for the thread-group leader |
 | `uid` | Effective UID; full set needs `--enable-process-cred` |
 | `cwd`, `binary`, `arguments` | |
-| `flags` | Debugging only, "not a reliable source". Values include `execve`, `procFS`, `clone`, `miss`, `unknown`, `truncFilename`, `truncArgs`, `taskWalk`, `errorFilename`, `errorArgs`, `rootCWD`, `noCWDSupport` |
+| `flags` | Debugging only, "not a reliable source". Values include `execve`, `procFS`, `clone`, `miss`, `unknown`, `truncFilename`, `truncArgs`, `taskWalk`, `errorFilename`, `errorArgs`, `rootCWD`, `noCWDSupport`. The export writes some differently: `rootcwd`, `nocwd`, plus `dataArgs` and `inInitTree` (see `tetragon-events.md` §2) |
 | `start_time`, `auid` | `auid` is the audit (login) user ID |
 | `pod` | Kubernetes only: namespace, name, uid, labels, annotations, workload and kind, container (id, name, image, start time, in-container pid, `maybe_exec_probe`, `security_context.privileged`) |
-| `docker` | Container ID prefix |
+| `docker` | The first 31 characters of the container ID, although the comment says 15 (see `tetragon-events.md` §2) |
 | `parent_exec_id`, `refcnt` | |
 | `cap`, `process_credentials` | Need `--enable-process-cred` |
 | `ns` | Needs `--enable-process-ns`; each namespace has `inum` and `is_host` |
 | `binary_properties` | Only on `process_exec`: `setuid`, `setgid`, `privileges_changed`, and `file` for memfd, shm or deleted binaries |
 | `user` | Username; only on host installs with `--username-metadata=unix` |
-| `in_init_tree` | True if the process descends from PID 1 of its PID namespace; false suggests `docker exec`, `kubectl exec` or `nsenter` |
+| `in_init_tree` | True if the process descends from PID 1 of its PID namespace; false suggests `docker exec`, `kubectl exec` or `nsenter`. Seen on a real host: only the container's pid 1 was true, every `docker exec` process false (`tetragon-events.md` §8) |
 | `environment_variables` | Opt-in |
 
 ## Arguments and actions

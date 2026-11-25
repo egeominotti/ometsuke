@@ -20,14 +20,18 @@ type ContainerID string
 // EntryID identifies a ledger entry.
 type EntryID string
 
-// ProcessRef describes the process an entry is about. Binary and Args are data
-// taken verbatim from the event.
+// ProcessRef describes a process as one event saw it. Binary, Args and Cwd
+// are data taken verbatim from the event.
 type ProcessRef struct {
-	ExecID     ExecID
-	Parent     ExecID
-	PID, UID   uint32
+	ExecID   ExecID
+	Parent   ExecID
+	PID, UID uint32
+	// AUID is the audit (login) user ID, nil when the event did not carry
+	// one. 4294967295 means the process has no login session.
+	AUID       *uint32
 	Binary     string
 	Args       string
+	Cwd        string
 	Container  ContainerID
 	InInitTree bool
 	Started    time.Time
@@ -46,6 +50,16 @@ type EntryFields struct {
 	Action     Action
 	Gaps       []Gap
 	ExitSignal string
+	// ExitStatus is the exit code of an exit entry, nil on other kinds.
+	ExitStatus *uint32
+
+	// ParentProcess is the parent as the event described it, zero when the
+	// event named none. ReplacesParent reports an exec that replaced the
+	// image of the same process instead of starting a new one, so the
+	// parent is the image it replaced. Neither is stored with the entry:
+	// ProcessUpdates turns them into process records.
+	ParentProcess  ProcessRef
+	ReplacesParent bool
 }
 
 // Entry is one validated record in the ledger.

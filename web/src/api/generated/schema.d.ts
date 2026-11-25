@@ -113,7 +113,7 @@ export interface components {
          * @enum {string}
          */
         Gap: "truncated" | "parent-missing" | "from-procfs" | "process-unknown" | "read-error";
-        /** @description A process, keyed by its exec ID and never by PID. */
+        /** @description A process, keyed by its exec ID and never by PID. An exec can replace the image of a process without starting a new one; the new image then has the old one as its parent, and the old one ends there, with `exited` set, `replaced_by` naming the new image and no exit status. */
         Process: {
             exec_id: string;
             /** @description Empty when the parent is unknown. */
@@ -122,25 +122,39 @@ export interface components {
             pid: number;
             /** Format: int64 */
             uid: number;
+            /**
+             * Format: int64
+             * @description The audit (login) user ID; 4294967295 means no login session. Null when the event did not carry it.
+             */
+            auid: number | null;
             binary: string;
             /** @description The argument string exactly as the event carried it. */
             args: string;
-            /** @description Empty for a process outside any container. */
+            /** @description The working directory, unchanged; empty when unknown. */
+            cwd: string;
+            /** @description Empty for a process outside any container. Tetragon reports the first 31 characters of the container ID. */
             container_id: string;
             in_init_tree: boolean;
             /**
              * Format: date-time
-             * @description Null when the start time is unknown.
+             * @description Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.
              */
             started: string | null;
             /**
              * Format: date-time
-             * @description Null while the process is not known to have exited.
+             * @description When the process exited or its image was replaced; null while neither is known.
              */
             exited: string | null;
             exit_signal: string;
+            /**
+             * Format: int64
+             * @description The exit code; null unless the process is known to have exited.
+             */
+            exit_status: number | null;
+            /** @description The exec ID of the image that replaced this one; null unless one did. */
+            replaced_by: string | null;
         };
-        /** @description One record in the ledger. Its `process` is the process as the event saw it, so `process.exited` is always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal`, and the process's exit is read from the `process` of `getEntry`. */
+        /** @description One record in the ledger. Its `process` is the process as the event saw it, so `process.exited`, `process.exit_status` and `process.replaced_by` are always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal` and its code in `exit_status`, and the process's end is read from the `process` of `getEntry`. */
         Entry: {
             id: string;
             /** Format: date-time */
@@ -160,6 +174,11 @@ export interface components {
             action: string;
             gaps: components["schemas"]["Gap"][];
             exit_signal: string;
+            /**
+             * Format: int64
+             * @description The exit code of an exit entry; null for every other kind.
+             */
+            exit_status: number | null;
         };
         Container: {
             id: string;

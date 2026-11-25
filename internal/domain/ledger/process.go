@@ -5,63 +5,114 @@ import "time"
 // Process is what the ledger knows about one process, keyed by exec ID.
 type Process struct {
 	ProcessRef
+	// ExecSeen reports that the record comes from the process's own exec
+	// event; otherwise it was inferred from another event that named it, as
+	// its process or its parent.
+	ExecSeen bool
+	// Exited is when the process ended: its exit, or the exec that replaced
+	// its image. Zero while it is not known to have ended.
 	Exited     time.Time
 	ExitSignal string
+	// ExitStatus is the exit code, nil unless an exit entry gave one.
+	ExitStatus *uint32
+	// ReplacedBy is the exec that replaced this image in the same process,
+	// empty unless one did.
+	ReplacedBy ExecID
 }
 
-// ProcessUpdates returns one Process per exec or exit entry, in order. An exit
-// entry yields its process reference plus the exit time and signal. Entries of
-// any other kind give nothing.
+// ProcessUpdates returns the process records the entries imply, in order.
+// For each entry, first the parent the event described, as an inferred
+// record; then, for an exec that replaced its parent's image, the parent
+// closed at the entry's time with ReplacedBy; then the exec's own process,
+// or the exit's process with its exit time, signal and status. Other kinds
+// give only their parent.
 func ProcessUpdates(es []Entry) []Process {
 	var out []Process
 	for _, e := range es {
+		if e.ParentProcess.ExecID != "" {
+			out = append(out, Process{ProcessRef: e.ParentProcess})
+		}
 		switch e.Kind {
 		case KindExec:
-			out = append(out, Process{ProcessRef: e.Process})
+			if e.ReplacesParent && e.Process.Parent != "" && e.Process.Parent != e.Process.ExecID {
+				out = append(out, Process{
+					ExecID:     e.Process.Parent,
+					Exited:     e.At,
+					ReplacedBy: e.Process.ExecID,
+				})
+			}
+			out = append(out, Process{ProcessRef: e.Process, ExecSeen: true})
 		case KindExit:
-			out = append(out, Process{ProcessRef: e.Process, Exited: e.At, ExitSignal: e.ExitSignal})
+			out = append(out, Process{ProcessRef: e.Process, Exited: e.At, ExitSignal: e.ExitSignal, ExitStatus: e.ExitStatus})
 		}
 	}
 	return out
 }
 
-// Merge combines p with a newer observation of the same process. Every
-// non-zero field of p is kept and zero ones are filled from newer; the exit
-// time and signal are taken from newer when it sets them.
+// Merge combines p with a newer observation of the same process. The record
+// from the process's own exec wins over an inferred one: its non-zero fields
+// are kept and its zero ones filled from the other; between two of the same
+// kind, p wins. The end of the process (exit time, signal, status and
+// ReplacedBy) is taken from newer field by field when newer sets it, and is
+// never cleared, so a merge never reopens a process that ended.
 func (p Process) Merge(newer Process) Process {
-	out := p
-	if out.ExecID == "" {
-		out.ExecID = newer.ExecID
+	base, other := p, newer
+	if newer.ExecSeen && !p.ExecSeen {
+		base, other = newer, p
 	}
-	if out.Parent == "" {
-		out.Parent = newer.Parent
-	}
-	if out.PID == 0 {
-		out.PID = newer.PID
-	}
-	if out.UID == 0 {
-		out.UID = newer.UID
-	}
-	if out.Binary == "" {
-		out.Binary = newer.Binary
-	}
-	if out.Args == "" {
-		out.Args = newer.Args
-	}
-	if out.Container == "" {
-		out.Container = newer.Container
-	}
-	if !out.InInitTree {
-		out.InInitTree = newer.InInitTree
-	}
-	if out.Started.IsZero() {
-		out.Started = newer.Started
-	}
+	out := base
+	out.ProcessRef = base.ProcessRef.fill(other.ProcessRef)
+	out.ExecSeen = p.ExecSeen || newer.ExecSeen
+	out.Exited, out.ExitSignal, out.ExitStatus, out.ReplacedBy = p.Exited, p.ExitSignal, p.ExitStatus, p.ReplacedBy
 	if !newer.Exited.IsZero() {
 		out.Exited = newer.Exited
 	}
 	if newer.ExitSignal != "" {
 		out.ExitSignal = newer.ExitSignal
 	}
+	if newer.ExitStatus != nil {
+		out.ExitStatus = newer.ExitStatus
+	}
+	if newer.ReplacedBy != "" {
+		out.ReplacedBy = newer.ReplacedBy
+	}
 	return out
+}
+
+// fill returns r with each zero field taken from other.
+func (r ProcessRef) fill(other ProcessRef) ProcessRef {
+	if r.ExecID == "" {
+		r.ExecID = other.ExecID
+	}
+	if r.Parent == "" {
+		r.Parent = other.Parent
+	}
+	if r.PID == 0 {
+		r.PID = other.PID
+	}
+	if r.UID == 0 {
+		r.UID = other.UID
+	}
+	if r.AUID == nil {
+		r.AUID = other.AUID
+	}
+	if r.Binary == "" {
+		r.Binary = other.Binary
+	}
+	if r.Args == "" {
+		r.Args = other.Args
+	}
+	if r.Cwd == "" {
+		r.Cwd = other.Cwd
+	}
+	if r.Container == "" {
+		r.Container = other.Container
+	}
+	if !r.InInitTree {
+		r.InInitTree = other.InInitTree
+	}
+	if r.Started.IsZero() {
+		r.Started = other.Started
+	}
+	return r
 }

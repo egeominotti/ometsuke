@@ -32,25 +32,42 @@ func FromEntry(e ledger.Entry) Entry {
 		Action:     string(e.Action),
 		Gaps:       gaps,
 		ExitSignal: e.ExitSignal,
+		ExitStatus: int64OrNull(e.ExitStatus),
 	}
 }
 
 // FromProcess converts a process to its wire form; a zero start or exit
-// time, which means unknown, becomes null.
+// time, which means unknown, an absent auid or exit status, and an empty
+// ReplacedBy become null.
 func FromProcess(p ledger.Process) Process {
-	return Process{
+	out := Process{
 		ExecID:       string(p.ExecID),
 		ParentExecID: string(p.Parent),
 		PID:          int64(p.PID),
 		UID:          int64(p.UID),
+		Auid:         int64OrNull(p.AUID),
 		Binary:       p.Binary,
 		Args:         p.Args,
+		Cwd:          p.Cwd,
 		ContainerID:  string(p.Container),
 		InInitTree:   p.InInitTree,
 		Started:      timeOrNull(p.Started),
 		Exited:       timeOrNull(p.Exited),
 		ExitSignal:   p.ExitSignal,
+		ExitStatus:   int64OrNull(p.ExitStatus),
 	}
+	if p.ReplacedBy != "" {
+		out.ReplacedBy = new(string(p.ReplacedBy))
+	}
+	return out
+}
+
+// int64OrNull widens an optional number; nil stays nil.
+func int64OrNull(p *uint32) *int64 {
+	if p == nil {
+		return nil
+	}
+	return new(int64(*p))
 }
 
 // timeOrNull is nil for the zero time and a pointer to t otherwise.

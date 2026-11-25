@@ -50,6 +50,37 @@ func upsertExitFirst(t *testing.T, u port.UnitOfWork) {
 	checkMerged(t, u, exit.At, "SIGTERM")
 }
 
+// upsertClosesReplacedImage checks that the updates of an exec that replaced
+// its parent's image close that parent through Upsert, keeping its exec
+// record, and that a later sighting of the parent does not reopen it.
+func upsertClosesReplacedImage(t *testing.T, u port.UnitOfWork) {
+	first := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "old", PID: 9, Binary: "/proc/self/exe", At: epoch})
+	second := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "new", Parent: "old", PID: 9, Binary: "/dev/fd/6", At: epoch.Add(time.Second)})
+	second.ReplacesParent = true
+	second.ParentProcess = first.Process
+	exit := MakeEntry(t, Spec{Kind: ledger.KindExit, Exec: "new", Parent: "old", PID: 9, At: epoch.Add(2 * time.Second)})
+	exit.ExitStatus = new(uint32(0))
+	exit.ParentProcess = first.Process
+	upsertBoth(t, u, first, second, exit)
+	do(t, u, func(ctx context.Context, r port.Repos) error {
+		old, err := r.Processes().Get(ctx, "old")
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if !old.Exited.Equal(second.At) || old.ReplacedBy != "new" || old.ExitStatus != nil || !old.ExecSeen || old.Binary != "/proc/self/exe" {
+			t.Errorf("replaced image = %+v, want the exec record closed at %v by new", old, second.At)
+		}
+		cur, err := r.Processes().Get(ctx, "new")
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if !cur.Exited.Equal(exit.At) || cur.ReplacedBy != "" || !sameUint(cur.ExitStatus, exit.ExitStatus) {
+			t.Errorf("new image = %+v, want exited at %v with status 0", cur, exit.At)
+		}
+		return nil
+	})
+}
+
 // byContainer checks that ByContainer keeps to the container and, within
 // the limit, returns the most recently started processes, newest first, ties
 // by exec ID descending, and an unknown start counts as the oldest.

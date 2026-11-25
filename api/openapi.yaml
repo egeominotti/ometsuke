@@ -136,30 +136,40 @@ components:
       enum: [truncated, parent-missing, from-procfs, process-unknown, read-error]
     Process:
       type: object
-      description: A process, keyed by its exec ID and never by PID.
-      required: [exec_id, parent_exec_id, pid, uid, binary, args, container_id,
-        in_init_tree, started, exited, exit_signal]
+      description: >-
+        A process, keyed by its exec ID and never by PID. An exec can replace
+        the image of a process without starting a new one; the new image then
+        has the old one as its parent, and the old one ends there, with
+        `exited` set, `replaced_by` naming the new image and no exit status.
+      required: [exec_id, parent_exec_id, pid, uid, auid, binary, args, cwd, container_id,
+        in_init_tree, started, exited, exit_signal, exit_status, replaced_by]
       properties:
         exec_id: {type: string}
         parent_exec_id: {type: string, description: Empty when the parent is unknown.}
         pid: {type: integer, format: int64, minimum: 0}
         uid: {type: integer, format: int64, minimum: 0}
+        auid: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The audit (login) user ID; 4294967295 means no login session. Null when the event did not carry it.'}
         binary: {type: string}
         args: {type: string, description: The argument string exactly as the event carried it.}
-        container_id: {type: string, description: Empty for a process outside any container.}
+        cwd: {type: string, description: 'The working directory, unchanged; empty when unknown.'}
+        container_id: {type: string, description: 'Empty for a process outside any container. Tetragon reports the first 31 characters of the container ID.'}
         in_init_tree: {type: boolean}
-        started: {type: string, format: date-time, nullable: true, description: Null when the start time is unknown.}
-        exited: {type: string, format: date-time, nullable: true, description: Null while the process is not known to have exited.}
+        started: {type: string, format: date-time, nullable: true, description: 'Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.'}
+        exited: {type: string, format: date-time, nullable: true, description: 'When the process exited or its image was replaced; null while neither is known.'}
         exit_signal: {type: string}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: The exit code; null unless the process is known to have exited.}
+        replaced_by: {type: string, nullable: true, description: The exec ID of the image that replaced this one; null unless one did.}
     Entry:
       type: object
       description: >-
         One record in the ledger. Its `process` is the process as the event
-        saw it, so `process.exited` is always null and `process.exit_signal`
-        empty here; an exit entry carries its signal in `exit_signal`, and the
-        process's exit is read from the `process` of `getEntry`.
+        saw it, so `process.exited`, `process.exit_status` and
+        `process.replaced_by` are always null and `process.exit_signal` empty
+        here; an exit entry carries its signal in `exit_signal` and its code
+        in `exit_status`, and the process's end is read from the `process` of
+        `getEntry`.
       required: [id, at, node, kind, severity, process, hook, args, policy, tags,
-        action, gaps, exit_signal]
+        action, gaps, exit_signal, exit_status]
       properties:
         id: {type: string}
         at: {type: string, format: date-time}
@@ -174,6 +184,7 @@ components:
         action: {type: string, description: 'The kernel action the policy applied; empty for none.'}
         gaps: {type: array, items: {$ref: '#/components/schemas/Gap'}}
         exit_signal: {type: string}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: The exit code of an exit entry; null for every other kind.}
     Container:
       type: object
       required: [id, name, image]

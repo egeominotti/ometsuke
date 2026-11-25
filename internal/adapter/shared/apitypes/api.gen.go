@@ -135,7 +135,7 @@ type DensityBucket struct {
 	Start    time.Time `json:"start"`
 }
 
-// Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited` is always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal`, and the process's exit is read from the `process` of `getEntry`.
+// Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited`, `process.exit_status` and `process.replaced_by` are always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal` and its code in `exit_status`, and the process's end is read from the `process` of `getEntry`.
 type Entry struct {
 	// Action The kernel action the policy applied; empty for none.
 	Action string `json:"action"`
@@ -144,7 +144,10 @@ type Entry struct {
 	Args       []string  `json:"args"`
 	At         time.Time `json:"at"`
 	ExitSignal string    `json:"exit_signal"`
-	Gaps       []Gap     `json:"gaps"`
+
+	// ExitStatus The exit code of an exit entry; null for every other kind.
+	ExitStatus *int64 `json:"exit_status"`
+	Gaps       []Gap  `json:"gaps"`
 
 	// Hook The probed function or hook; empty for exec and exit.
 	Hook string `json:"hook"`
@@ -157,7 +160,7 @@ type Entry struct {
 	// Policy The tracing policy that recorded the entry, if any.
 	Policy string `json:"policy"`
 
-	// Process A process, keyed by its exec ID and never by PID.
+	// Process A process, keyed by its exec ID and never by PID. An exec can replace the image of a process without starting a new one; the new image then has the old one as its parent, and the old one ends there, with `exited` set, `replaced_by` naming the new image and no exit status.
 	Process Process `json:"process"`
 
 	// Severity How serious an entry is, lowest first.
@@ -169,13 +172,13 @@ type Entry struct {
 type EntryDetail struct {
 	Container Container `json:"container"`
 
-	// Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited` is always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal`, and the process's exit is read from the `process` of `getEntry`.
+	// Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited`, `process.exit_status` and `process.replaced_by` are always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal` and its code in `exit_status`, and the process's end is read from the `process` of `getEntry`.
 	Entry Entry `json:"entry"`
 
 	// Lineage The process's ancestors, nearest first.
 	Lineage []Process `json:"lineage"`
 
-	// Process A process, keyed by its exec ID and never by PID.
+	// Process A process, keyed by its exec ID and never by PID. An exec can replace the image of a process without starting a new one; the new image then has the old one as its parent, and the old one ends there, with `exited` set, `replaced_by` naming the new image and no exit status.
 	Process Process `json:"process"`
 }
 
@@ -201,18 +204,27 @@ type Problem struct {
 	Title  string  `json:"title"`
 }
 
-// Process A process, keyed by its exec ID and never by PID.
+// Process A process, keyed by its exec ID and never by PID. An exec can replace the image of a process without starting a new one; the new image then has the old one as its parent, and the old one ends there, with `exited` set, `replaced_by` naming the new image and no exit status.
 type Process struct {
 	// Args The argument string exactly as the event carried it.
-	Args   string `json:"args"`
+	Args string `json:"args"`
+
+	// Auid The audit (login) user ID; 4294967295 means no login session. Null when the event did not carry it.
+	Auid   *int64 `json:"auid"`
 	Binary string `json:"binary"`
 
-	// ContainerID Empty for a process outside any container.
+	// ContainerID Empty for a process outside any container. Tetragon reports the first 31 characters of the container ID.
 	ContainerID string `json:"container_id"`
-	ExecID      string `json:"exec_id"`
-	ExitSignal  string `json:"exit_signal"`
 
-	// Exited Null while the process is not known to have exited.
+	// Cwd The working directory, unchanged; empty when unknown.
+	Cwd        string `json:"cwd"`
+	ExecID     string `json:"exec_id"`
+	ExitSignal string `json:"exit_signal"`
+
+	// ExitStatus The exit code; null unless the process is known to have exited.
+	ExitStatus *int64 `json:"exit_status"`
+
+	// Exited When the process exited or its image was replaced; null while neither is known.
 	Exited     *time.Time `json:"exited"`
 	InInitTree bool       `json:"in_init_tree"`
 
@@ -220,7 +232,10 @@ type Process struct {
 	ParentExecID string `json:"parent_exec_id"`
 	PID          int64  `json:"pid"`
 
-	// Started Null when the start time is unknown.
+	// ReplacedBy The exec ID of the image that replaced this one; null unless one did.
+	ReplacedBy *string `json:"replaced_by"`
+
+	// Started Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.
 	Started *time.Time `json:"started"`
 	UID     int64      `json:"uid"`
 }
@@ -240,7 +255,7 @@ type Severity string
 type TreeNode struct {
 	Children []TreeNode `json:"children"`
 
-	// Process A process, keyed by its exec ID and never by PID.
+	// Process A process, keyed by its exec ID and never by PID. An exec can replace the image of a process without starting a new one; the new image then has the old one as its parent, and the old one ends there, with `exited` set, `replaced_by` naming the new image and no exit status.
 	Process Process `json:"process"`
 }
 

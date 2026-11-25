@@ -10,10 +10,11 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
-const processColumns = `exec_id, parent, pid, uid, binary, args, container_id, in_init_tree, started, exited, exit_signal`
+const processColumns = `exec_id, parent, pid, uid, binary, args, container_id, in_init_tree, started, exited,
+exit_signal, cwd, auid, exit_status, replaced_by, exec_seen`
 
 const upsertProcess = `INSERT OR REPLACE INTO processes (` + processColumns + `)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 type processRepo struct{ tx querier }
 
@@ -30,7 +31,8 @@ func (r processRepo) Upsert(ctx context.Context, ps []ledger.Process) error {
 		}
 		_, err = r.tx.ExecContext(ctx, upsertProcess,
 			string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
-			string(p.Container), p.InInitTree, nanos(p.Started), nanos(p.Exited), p.ExitSignal)
+			string(p.Container), p.InInitTree, nanos(p.Started), nanos(p.Exited), p.ExitSignal,
+			p.Cwd, nullable(p.AUID), nullable(p.ExitStatus), string(p.ReplacedBy), p.ExecSeen)
 		if err != nil {
 			return fmt.Errorf("upsert process %q: %w", p.ExecID, err)
 		}
@@ -82,17 +84,20 @@ type scanner interface{ Scan(dest ...any) error }
 
 func scanProcess(s scanner) (ledger.Process, error) {
 	var (
-		p                         ledger.Process
-		execID, parent, container string
-		pid, uid, started, exited int64
+		p                                     ledger.Process
+		execID, parent, container, replacedBy string
+		pid, uid, started, exited             int64
+		auid, status                          sql.NullInt64
 	)
 	err := s.Scan(&execID, &parent, &pid, &uid, &p.Binary, &p.Args, &container,
-		&p.InInitTree, &started, &exited, &p.ExitSignal)
+		&p.InInitTree, &started, &exited, &p.ExitSignal,
+		&p.Cwd, &auid, &status, &replacedBy, &p.ExecSeen)
 	if err != nil {
 		return ledger.Process{}, err
 	}
 	p.ExecID, p.Parent, p.Container = ledger.ExecID(execID), ledger.ExecID(parent), ledger.ContainerID(container)
 	p.PID, p.UID = uint32(pid), uint32(uid)
 	p.Started, p.Exited = fromNanos(started), fromNanos(exited)
+	p.AUID, p.ExitStatus, p.ReplacedBy = fromNullable(auid), fromNullable(status), ledger.ExecID(replacedBy)
 	return p, nil
 }

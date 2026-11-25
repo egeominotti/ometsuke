@@ -14,15 +14,16 @@ import (
 
 const entryColumns = `id, severity, at, node, kind, proc_exec_id, proc_parent, proc_pid, proc_uid,
 proc_binary, proc_args, container_id, proc_in_init_tree, proc_started, hook, args, policy, tags,
-action, gaps, exit_signal`
+action, gaps, exit_signal, proc_cwd, proc_auid, exit_status`
 
 const insertEntry = `INSERT OR IGNORE INTO entries (` + entryColumns + `)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 type entryRepo struct{ tx querier }
 
 // Add inserts e, ignoring it when its ID is already stored; the affected row
-// count tells which happened.
+// count tells which happened. e.ParentProcess and e.ReplacesParent are not
+// stored: ingest turns them into process records.
 func (r entryRepo) Add(ctx context.Context, e ledger.Entry) (bool, error) {
 	args, err := toJSON(e.Args)
 	if err != nil {
@@ -41,7 +42,8 @@ func (r entryRepo) Add(ctx context.Context, e ledger.Entry) (bool, error) {
 		string(e.ID), int64(e.Severity), nanos(e.At), e.Node, string(e.Kind),
 		string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
 		string(p.Container), p.InInitTree, nanos(p.Started),
-		e.Hook, args, e.Policy, tags, string(e.Action), gaps, e.ExitSignal)
+		e.Hook, args, e.Policy, tags, string(e.Action), gaps, e.ExitSignal,
+		p.Cwd, nullable(p.AUID), nullable(e.ExitStatus))
 	if err != nil {
 		return false, fmt.Errorf("add entry %q: %w", e.ID, err)
 	}
@@ -166,16 +168,19 @@ func scanEntry(s scanner) (ledger.Entry, error) {
 		id, kind, execID, parent, container, action string
 		severity, at, pid, uid, started             int64
 		argsJSON, tagsJSON, gapsJSON                string
+		auid, status                                sql.NullInt64
 	)
 	err := s.Scan(&id, &severity, &at, &e.Node, &kind, &execID, &parent, &pid, &uid,
 		&e.Process.Binary, &e.Process.Args, &container, &e.Process.InInitTree, &started,
-		&e.Hook, &argsJSON, &e.Policy, &tagsJSON, &action, &gapsJSON, &e.ExitSignal)
+		&e.Hook, &argsJSON, &e.Policy, &tagsJSON, &action, &gapsJSON, &e.ExitSignal,
+		&e.Process.Cwd, &auid, &status)
 	if err != nil {
 		return ledger.Entry{}, err
 	}
 	e.ID, e.Severity, e.At, e.Kind = ledger.EntryID(id), ledger.Severity(severity), fromNanos(at), ledger.Kind(kind)
 	e.Process.ExecID, e.Process.Parent, e.Process.Container = ledger.ExecID(execID), ledger.ExecID(parent), ledger.ContainerID(container)
 	e.Process.PID, e.Process.UID, e.Process.Started = uint32(pid), uint32(uid), fromNanos(started)
+	e.Process.AUID, e.ExitStatus = fromNullable(auid), fromNullable(status)
 	e.Action = ledger.Action(action)
 	if e.Args, err = fromJSON[string](argsJSON); err != nil {
 		return ledger.Entry{}, err

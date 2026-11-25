@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -44,4 +45,20 @@ func fromJSON[T ~string](s string) ([]T, error) {
 		return nil, nil
 	}
 	return v, nil
+}
+
+// nullable stores an optional number; nil becomes NULL.
+func nullable(p *uint32) any {
+	if p == nil {
+		return nil
+	}
+	return int64(*p)
+}
+
+// fromNullable is the inverse of nullable.
+func fromNullable(n sql.NullInt64) *uint32 {
+	if !n.Valid {
+		return nil
+	}
+	return new(uint32(n.Int64))
 }

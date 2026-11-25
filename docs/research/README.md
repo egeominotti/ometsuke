@@ -8,6 +8,8 @@ Study notes taken before designing Ometsuke. They record what Tetragon and eBPF 
 - **Not the release tag.** A few features seen on `main` (gRPC TLS flags, `persist-grpc-policies`, deprecation of the Enable/Disable RPCs) were not confirmed in the `v1.8.0` tag.
 - **Partial checkout.** Only `docs/content`, `api/v1/tetragon`, `bpf`, `examples`, `cmd/tetra`, `install` and some of `pkg/` were read. Claims that depend on code outside that set are marked *(inferred)*.
 - **eBPF sources:** kernel documentation (docs.kernel.org), docs.ebpf.io, ebpf.io, kernel source on GitHub. Statements from memory are marked as such.
+- **`v1.8.0` tag:** the claims that cite a `v1.8.0` path were read in the release source from the Go module cache (`github.com/cilium/tetragon@v1.8.0`), complete, on 2026-11-25.
+- **A real agent:** `tetragon-events.md` §8 records what Tetragon v1.8.0 exported on a Debian 13 VM (kernel 6.12.118) on 2026-11-25.
 - **Date of study:** 2026-11-25.
 
 File paths in these notes are relative to the Tetragon repository root. `docs/…/` abbreviates `docs/content/en/docs/`.
