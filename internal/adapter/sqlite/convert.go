@@ -2,7 +2,8 @@ package sqlite
 
 import (
 	"database/sql"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"math"
 	"time"
@@ -24,12 +25,19 @@ func fromNanos(n int64) time.Time {
 	return time.Unix(0, n).UTC()
 }
 
+// listJSON lets a list hold text that is not UTF-8, as event text can: it
+// is stored as U+FFFD rather than refused, as encoding/json's v1 API did.
+var listJSON = jsontext.AllowInvalidUTF8(true)
+
+// noItems is how an empty list is stored, and most lists of a row are empty.
+const noItems = "[]"
+
 // toJSON encodes a string-like slice as a JSON array; nil becomes [].
 func toJSON[T ~string](v []T) (string, error) {
-	if v == nil {
-		v = []T{}
+	if len(v) == 0 {
+		return noItems, nil
 	}
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, listJSON)
 	if err != nil {
 		return "", fmt.Errorf("encode list: %w", err)
 	}
@@ -38,8 +46,11 @@ func toJSON[T ~string](v []T) (string, error) {
 
 // fromJSON decodes a JSON array; an empty array becomes nil.
 func fromJSON[T ~string](s string) ([]T, error) {
+	if s == noItems {
+		return nil, nil
+	}
 	var v []T
-	if err := json.Unmarshal([]byte(s), &v); err != nil {
+	if err := json.Unmarshal([]byte(s), &v, listJSON); err != nil {
 		return nil, fmt.Errorf("decode list %q: %w", s, err)
 	}
 	if len(v) == 0 {

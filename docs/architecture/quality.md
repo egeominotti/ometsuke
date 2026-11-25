@@ -75,3 +75,12 @@ Baseline (commit of the benchmarks), Mac / VM:
 | getDensity 24 h (300,000 rows) p95 | 113 ms | 89.8 ms |
 | listEntries/getEntry under ingest p95 | 40.1 ms | 41.5 ms |
 | Stream, per entry | 1,556 ns, 754 bytes | 2,180 ns |
+
+Changes, before → after, Mac / VM:
+
+| Change | Benchmark | Mac | VM | Verdict |
+|---|---|---|---|---|
+| JSON: the stream encodes each entry with `json.MarshalWrite` (v2) into one buffer per stream, with options that keep v1's bytes | Stream, per entry | 1,556 → 1,256 ns; 4.1 → 1.9 KB, 10.8 → 7.9 allocs | 2,180 → 1,765 ns | kept |
+| JSON: row lists decode with `json.Unmarshal` (v2, invalid UTF-8 kept as U+FFFD), and `[]` skips the codec | listEntries (100); 500 | 400 → 394 µs, 5,629 → 5,036 allocs; 1,696 → 1,600 µs | 525 → 487 µs; 2,647 → 2,516 µs | kept |
+| JSON: v2 API for the API's responses (the generated strict server already writes through `json.Encoder`) | `httpapi` `BenchmarkJSON`, page of 100 | v1 Encoder 67.7 µs, v2 MarshalWrite 68.4 µs | 81.0 vs 82.2 µs | not changed: no gain |
+| JSON: `bytedance/sonic` v1.15.5 (measured outside the repository) | page of 100, `ConfigStd` | 94.9 µs vs v1 73.0 µs (slower on arm64) | 48.1 vs 94.5 µs | rejected: slower on darwin/arm64, and JSON is under a fifth of `listEntries` |
