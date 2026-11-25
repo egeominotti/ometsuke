@@ -38,6 +38,7 @@ Not for: organisations that need a full SIEM, a compliance reporting tool, or pr
 4. **Everything is an API.** Tetragon, the judge, the language model and Docker each sit behind an interface. The web UI is only a client of Ometsuke's own API.
 5. **Local by default.** Tetragon's socket has no authentication, so Ometsuke listens on loopback only until sign-in exists.
 6. **Its own look.** The interface follows the Ometsuke design language in [design/](design/README.md), not a stock dashboard.
+7. **Agents are users too.** AI agents reach Tetragon through Ometsuke's agent interface, never through Tetragon's socket, and Tetragon is not modified. They follow a person's rules minus the seal: they can read and propose, never act.
 
 ## 5. Requirements
 
@@ -81,6 +82,17 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 | E-7 | Carry out a sealed action on a process or container (kill, isolate) | P1 |
 | E-8 | Draft a policy from a case; it is labelled Unproven until it has loaded | P1 |
 
+### Agents
+
+| ID | Requirement | Priority |
+|---|---|---|
+| A-1 | Serve an MCP interface for AI agents from Ometsuke itself, on the same loopback listener. Off unless turned on in configuration | P0 |
+| A-2 | Read tools: query the ledger, an entry with its lineage, a container's process tree; later, policies with their standing, cases, and health | P0 for the ledger, the rest as each area lands |
+| A-3 | Every tool result marks command lines, paths and other event text as untrusted data | P0 |
+| A-4 | Propose tools: draft a policy (labelled Unproven), attach a recommendation to a case. Nothing an agent sends changes the kernel; a person seals | P1 |
+| A-5 | Every proposal from an agent is in the audit log, with the agent's name as the client gave it | P1 |
+| A-6 | Agents see the same data as the web interface, in the same shapes, from the same contract | P0 |
+
 ### Record and system
 
 | ID | Requirement | Priority |
@@ -101,6 +113,7 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 - **Read, explain, propose.** The prototype watches, judges, explains and opens cases. Sealing a case records the decision; carrying the action out (E-7) comes later.
 - **Policy modes are the one thing it changes.** Loading in watch mode and switching to enforce go through Tetragon's API, always with a seal.
 - **Development on macOS** runs against a fake Tetragon that replays recorded events. A Linux machine is needed for anything that must be true on a kernel.
+- **Agents read from the start.** The MCP interface ships with the ledger tools; propose tools follow once policies and cases exist.
 
 ## 7. How we will know it works
 

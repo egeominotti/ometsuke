@@ -25,7 +25,7 @@ Proposed, **not yet approved by the maintainer**. Do not build on these as if se
 - **First prototype scope:** one Linux host, live events with a process tree, one decision subgraph (exec inside containers), no automatic enforcement.
 - **Rest of the stack:** SQLite, Server-Sent Events, gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
 
-The written design is in `docs/product-requirements.md`, `docs/architecture.md` and `docs/decision-graph.md`. All three are drafts. The maintainer must approve them before any product code is scaffolded.
+The written design is in `docs/product-requirements.md`, `docs/architecture/` and `docs/decision-graph.md`. All three are drafts. The maintainer must approve them before any product code is scaffolded.
 
 ## Hard rules
 
@@ -45,6 +45,7 @@ The written design is in `docs/product-requirements.md`, `docs/architecture.md` 
 | `brand/` | Logo (`ometsuke-mark.svg`, `ometsuke-icon.svg`, `ometsuke-lockup.svg`, `ometsuke-wordmark.svg`), the 24 custom icons in `brand/icons/`, and the scripts that generate both |
 | `docs/` | Product requirements, architecture and the decision graph (drafts awaiting review); start at `docs/README.md` |
 | `docs/design/` | The design language and its tokens, copied from the design system |
+| `docs/superpowers/plans/` | The implementation plans: a roadmap of seven, and the detailed plan for the one in progress |
 | `docs/research/` | Study notes on Tetragon, eBPF and the decision models; start at `docs/research/README.md` |
 | `.agents/skills/` | Project skills, one folder per skill with a `SKILL.md` |
 
@@ -59,6 +60,16 @@ Skills are plain Markdown procedures in `.agents/skills/<name>/SKILL.md`, in the
 | Writing, generating, reviewing or fixing a Tetragon TracingPolicy, or a policy fails to load or blocks nothing | `.agents/skills/writing-tracing-policies/SKILL.md` |
 
 This file is the single source of instructions for every agent. `CLAUDE.md` and `GEMINI.md` only import it, and `.claude/skills` is a symlink to `.agents/skills`. Change instructions here and skills there; do not add tool-specific copies.
+
+## Architecture rules
+
+The maintainer asked for a solid clean architecture, DRY code, and files of at most 300 lines. `docs/architecture/` is the reference; these are the rules that apply to every change:
+
+- **No file written by hand longer than 300 lines**, code and documents alike. Split by responsibility before it grows past that. Generated files are the only exception, and are split wherever the generator allows. `internal/archtest` and ESLint's `max-lines` enforce it.
+- **Dependencies point inward:** domain → nothing but the standard library; application → domain; adapters → application and domain, never another adapter (shared helpers live under `internal/adapter/shared/`). `internal/archtest` enforces it.
+- **Business rules live in the domain.** Use cases coordinate, handlers translate, the UI displays. None of them re-implements a rule.
+- **One source of truth per concept**, listed in `docs/architecture/quality.md`. Generate from it, never copy it. Never edit generated files by hand.
+- **Every external system is behind a port** in `internal/app/port`, with one shared fake in `porttest` and a contract suite that the fake and the real adapter both pass.
 
 ## Working conventions
 
