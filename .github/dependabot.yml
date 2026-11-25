@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Pinned to the Tetragon version docs/research covers; move it together
+      # with the research, not on its own.
+      - dependency-name: github.com/cilium/tetragon/api
   - package-ecosystem: github-actions
     directory: /
     schedule:
