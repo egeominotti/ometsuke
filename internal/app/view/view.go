@@ -1,12 +1,13 @@
 // Package view answers the ledger's read questions: a page of entries, one
-// entry with its process, container and lineage, and a container's process
-// tree.
+// entry with its process, container and lineage, a container's process tree,
+// the containers seen and the density of entries over time.
 package view
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -17,11 +18,12 @@ import (
 // UnitOfWork is.
 type Service struct {
 	uow port.UnitOfWork
+	now func() time.Time
 }
 
 // New returns a Service that reads through uow.
 func New(uow port.UnitOfWork) *Service {
-	return &Service{uow: uow}
+	return &Service{uow: uow, now: time.Now}
 }
 
 // Entries returns the page of entries q selects, after normalizing q.

@@ -36,70 +36,43 @@ paths:
       operationId: listEntries
       summary: List entries, newest first.
       parameters:
-        - name: kind
-          in: query
-          description: Keep only entries of these kinds.
-          style: form
-          explode: true
-          schema:
-            type: array
-            items:
-              $ref: '#/components/schemas/Kind'
-        - name: min_severity
-          in: query
-          description: Keep only entries at or above this severity.
-          schema:
-            $ref: '#/components/schemas/Severity'
-        - name: container
-          in: query
-          description: Keep only entries of processes in this container.
-          schema:
-            type: string
-        - name: policy
-          in: query
-          description: Keep only entries recorded by this tracing policy.
-          schema:
-            type: string
-        - name: before
-          in: query
-          description: Opaque cursor; the `next` of a previous page.
-          schema:
-            type: string
-        - name: limit
-          in: query
-          description: Page size; the server picks one when absent.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 500
+        - {name: kind, in: query, description: Keep only entries of these kinds., style: form, explode: true, schema: {type: array, items: {$ref: '#/components/schemas/Kind'}}}
+        - {name: min_severity, in: query, description: Keep only entries at or above this severity., schema: {$ref: '#/components/schemas/Severity'}}
+        - {name: container, in: query, description: Keep only entries of processes in this container., schema: {type: string}}
+        - {name: policy, in: query, description: Keep only entries recorded by this tracing policy., schema: {type: string}}
+        - {name: before, in: query, description: 'Opaque cursor; the `next` of a previous page.', schema: {type: string}}
+        - {name: limit, in: query, description: 'Page size; the server picks one when absent.', schema: {type: integer, minimum: 1, maximum: 500}}
       responses:
         '200':
           description: One page of entries.
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/EntryPage'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+              schema: {$ref: '#/components/schemas/EntryPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
   /api/v1/entries/{id}:
     get:
       operationId: getEntry
       summary: Get one entry with its process, container and lineage.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         '200':
           description: The entry and its context.
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/EntryDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
+              schema: {$ref: '#/components/schemas/EntryDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/containers:
+    get:
+      operationId: listContainers
+      summary: List the containers the ledger has seen.
+      description: Named containers first by name, then the unnamed by ID.
+      responses:
+        '200':
+          description: The containers.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContainerList'}
   /api/v1/containers/{id}/tree:
     get:
       operationId: getContainerTree
@@ -109,34 +82,45 @@ paths:
         process whose parent was left out is a root, and `truncated` says
         whether any were left out.
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         '200':
           description: The container's process forest.
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/ProcessTree'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+              schema: {$ref: '#/components/schemas/ProcessTree'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/density:
+    get:
+      operationId: getDensity
+      summary: Count entries per time bucket and severity.
+      description: >-
+        The window ends at the end of the bucket that holds the newest entry,
+        so a replayed recording shows its own last minutes; with an empty
+        ledger it ends now. `window_seconds` must be a whole multiple of
+        `buckets`.
+      parameters:
+        - {name: window_seconds, in: query, schema: {type: integer, minimum: 60, maximum: 86400}}
+        - {name: buckets, in: query, schema: {type: integer, minimum: 1, maximum: 120}}
+      responses:
+        '200':
+          description: The counts, oldest bucket first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Density'}
+        '400': {$ref: '#/components/responses/BadRequest'}
 components:
   responses:
     BadRequest:
       description: The request is invalid.
       content:
         application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
+          schema: {$ref: '#/components/schemas/Problem'}
     NotFound:
       description: The item does not exist.
       content:
         application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
+          schema: {$ref: '#/components/schemas/Problem'}
   schemas:
     Kind:
       type: string
@@ -157,35 +141,15 @@ components:
         in_init_tree, started, exited, exit_signal]
       properties:
         exec_id: {type: string}
-        parent_exec_id:
-          type: string
-          description: Empty when the parent is unknown.
-        pid:
-          type: integer
-          format: int64
-          minimum: 0
-        uid:
-          type: integer
-          format: int64
-          minimum: 0
+        parent_exec_id: {type: string, description: Empty when the parent is unknown.}
+        pid: {type: integer, format: int64, minimum: 0}
+        uid: {type: integer, format: int64, minimum: 0}
         binary: {type: string}
-        args:
-          type: string
-          description: The argument string exactly as the event carried it.
-        container_id:
-          type: string
-          description: Empty for a process outside any container.
+        args: {type: string, description: The argument string exactly as the event carried it.}
+        container_id: {type: string, description: Empty for a process outside any container.}
         in_init_tree: {type: boolean}
-        started:
-          type: string
-          format: date-time
-          nullable: true
-          description: Null when the start time is unknown.
-        exited:
-          type: string
-          format: date-time
-          nullable: true
-          description: Null while the process is not known to have exited.
+        started: {type: string, format: date-time, nullable: true, description: Null when the start time is unknown.}
+        exited: {type: string, format: date-time, nullable: true, description: Null while the process is not known to have exited.}
         exit_signal: {type: string}
     Entry:
       type: object
@@ -198,32 +162,17 @@ components:
         action, gaps, exit_signal]
       properties:
         id: {type: string}
-        at:
-          type: string
-          format: date-time
+        at: {type: string, format: date-time}
         node: {type: string}
         kind: {$ref: '#/components/schemas/Kind'}
         severity: {$ref: '#/components/schemas/Severity'}
         process: {$ref: '#/components/schemas/Process'}
-        hook:
-          type: string
-          description: The probed function or hook; empty for exec and exit.
-        args:
-          type: array
-          description: The hook's arguments as text, unchanged.
-          items: {type: string}
-        policy:
-          type: string
-          description: The tracing policy that recorded the entry, if any.
-        tags:
-          type: array
-          items: {type: string}
-        action:
-          type: string
-          description: The kernel action the policy applied; empty for none.
-        gaps:
-          type: array
-          items: {$ref: '#/components/schemas/Gap'}
+        hook: {type: string, description: The probed function or hook; empty for exec and exit.}
+        args: {type: array, description: 'The hook''s arguments as text, unchanged.', items: {type: string}}
+        policy: {type: string, description: 'The tracing policy that recorded the entry, if any.'}
+        tags: {type: array, items: {type: string}}
+        action: {type: string, description: 'The kernel action the policy applied; empty for none.'}
+        gaps: {type: array, items: {$ref: '#/components/schemas/Gap'}}
         exit_signal: {type: string}
     Container:
       type: object
@@ -232,6 +181,11 @@ components:
         id: {type: string}
         name: {type: string}
         image: {type: string}
+    ContainerList:
+      type: object
+      required: [containers]
+      properties:
+        containers: {type: array, items: {$ref: '#/components/schemas/Container'}}
     EntryDetail:
       type: object
       required: [entry, process, container, lineage]
@@ -239,47 +193,47 @@ components:
         entry: {$ref: '#/components/schemas/Entry'}
         process: {$ref: '#/components/schemas/Process'}
         container: {$ref: '#/components/schemas/Container'}
-        lineage:
-          type: array
-          description: The process's ancestors, nearest first.
-          items: {$ref: '#/components/schemas/Process'}
+        lineage: {type: array, description: 'The process''s ancestors, nearest first.', items: {$ref: '#/components/schemas/Process'}}
     EntryPage:
       type: object
       required: [entries, next]
       properties:
-        entries:
-          type: array
-          items: {$ref: '#/components/schemas/Entry'}
-        next:
-          type: string
-          nullable: true
-          description: Cursor for the following page as `before`; null on the last page.
+        entries: {type: array, items: {$ref: '#/components/schemas/Entry'}}
+        next: {type: string, nullable: true, description: 'Cursor for the following page as `before`; null on the last page.'}
     TreeNode:
       type: object
       required: [process, children]
       properties:
         process: {$ref: '#/components/schemas/Process'}
-        children:
-          type: array
-          items: {$ref: '#/components/schemas/TreeNode'}
+        children: {type: array, items: {$ref: '#/components/schemas/TreeNode'}}
     ProcessTree:
       type: object
       required: [roots, truncated]
       properties:
-        roots:
-          type: array
-          items: {$ref: '#/components/schemas/TreeNode'}
-        truncated:
-          type: boolean
-          description: >-
-            True when the container has more processes than the tree holds;
-            the oldest were left out.
+        roots: {type: array, items: {$ref: '#/components/schemas/TreeNode'}}
+        truncated: {type: boolean, description: 'True when the container has more processes than the tree holds; the oldest were left out.'}
+    DensityBucket:
+      type: object
+      required: [start, low, medium, high, critical]
+      properties:
+        start: {type: string, format: date-time}
+        low: {type: integer, minimum: 0}
+        medium: {type: integer, minimum: 0}
+        high: {type: integer, minimum: 0}
+        critical: {type: integer, minimum: 0}
+    Density:
+      type: object
+      required: [from, until, bucket_seconds, total, buckets]
+      properties:
+        from: {type: string, format: date-time}
+        until: {type: string, format: date-time, description: Exclusive end of the window.}
+        bucket_seconds: {type: integer, minimum: 1}
+        total: {type: integer, format: int64, minimum: 0}
+        buckets: {type: array, items: {$ref: '#/components/schemas/DensityBucket'}}
     Problem:
       type: object
       required: [title, status]
       properties:
         title: {type: string}
         status: {type: integer}
-        detail:
-          type: string
-          description: Absent when the server cannot say more.
+        detail: {type: string, description: Absent when the server cannot say more.}

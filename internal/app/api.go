@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -19,6 +20,14 @@ type Viewer interface {
 	// Tree returns the process forest of a container, at most
 	// ledger.TreeLimit processes.
 	Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree, error)
+	// Containers returns the containers the ledger has seen: the named ones
+	// first by name, then the unnamed by ID.
+	Containers(ctx context.Context) ([]ledger.Container, error)
+	// Density counts the entries of a window by bucket and severity. The
+	// window ends at the end of the bucket that holds the newest entry, or
+	// now when the ledger is empty. A zero window or bucket count means the
+	// default; an unusable one is errs.ErrInvalid.
+	Density(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error)
 }
 
 // Feed hands out live subscriptions to new entries.

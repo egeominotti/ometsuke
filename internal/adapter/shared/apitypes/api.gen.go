@@ -110,6 +110,31 @@ type Container struct {
 	Name  string `json:"name"`
 }
 
+// ContainerList defines model for ContainerList.
+type ContainerList struct {
+	Containers []Container `json:"containers"`
+}
+
+// Density defines model for Density.
+type Density struct {
+	BucketSeconds int             `json:"bucket_seconds"`
+	Buckets       []DensityBucket `json:"buckets"`
+	From          time.Time       `json:"from"`
+	Total         int64           `json:"total"`
+
+	// Until Exclusive end of the window.
+	Until time.Time `json:"until"`
+}
+
+// DensityBucket defines model for DensityBucket.
+type DensityBucket struct {
+	Critical int       `json:"critical"`
+	High     int       `json:"high"`
+	Low      int       `json:"low"`
+	Medium   int       `json:"medium"`
+	Start    time.Time `json:"start"`
+}
+
 // Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited` is always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal`, and the process's exit is read from the `process` of `getEntry`.
 type Entry struct {
 	// Action The kernel action the policy applied; empty for none.
@@ -225,6 +250,12 @@ type BadRequest = Problem
 // NotFound defines model for NotFound.
 type NotFound = Problem
 
+// GetDensityParams defines parameters for GetDensity.
+type GetDensityParams struct {
+	WindowSeconds *int `form:"window_seconds,omitempty" json:"window_seconds,omitempty"`
+	Buckets       *int `form:"buckets,omitempty" json:"buckets,omitempty"`
+}
+
 // ListEntriesParams defines parameters for ListEntries.
 type ListEntriesParams struct {
 	// Kind Keep only entries of these kinds.
@@ -248,9 +279,15 @@ type ListEntriesParams struct {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListContainers List the containers the ledger has seen.
+	// (GET /api/v1/containers)
+	ListContainers(w http.ResponseWriter, r *http.Request)
 	// GetContainerTree Get the process tree of a container.
 	// (GET /api/v1/containers/{id}/tree)
 	GetContainerTree(w http.ResponseWriter, r *http.Request, id string)
+	// GetDensity Count entries per time bucket and severity.
+	// (GET /api/v1/density)
+	GetDensity(w http.ResponseWriter, r *http.Request, params GetDensityParams)
 	// ListEntries List entries, newest first.
 	// (GET /api/v1/entries)
 	ListEntries(w http.ResponseWriter, r *http.Request, params ListEntriesParams)
@@ -267,6 +304,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListContainers operation middleware
+func (siw *ServerInterfaceWrapper) ListContainers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContainers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetContainerTree operation middleware
 func (siw *ServerInterfaceWrapper) GetContainerTree(w http.ResponseWriter, r *http.Request) {
@@ -285,6 +336,52 @@ func (siw *ServerInterfaceWrapper) GetContainerTree(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetContainerTree(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDensity operation middleware
+func (siw *ServerInterfaceWrapper) GetDensity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDensityParams
+
+	// ------------- Optional query parameter "window_seconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "window_seconds", r.URL.Query(), &params.WindowSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "window_seconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "window_seconds", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "buckets" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "buckets", r.URL.Query(), &params.Buckets, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "buckets"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "buckets", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDensity(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -540,7 +637,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries", wrapper.ListEntries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries/{id}", wrapper.GetEntry)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers", wrapper.ListContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers/{id}/tree", wrapper.GetContainerTree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/density", wrapper.GetDensity)
 
 	return m
 }
@@ -548,6 +647,27 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 type BadRequestApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
+
+type ListContainersRequestObject struct {
+}
+
+type ListContainersResponseObject interface {
+	VisitListContainersResponse(w http.ResponseWriter) error
+}
+
+type ListContainers200JSONResponse ContainerList
+
+func (response ListContainers200JSONResponse) VisitListContainersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetContainerTreeRequestObject struct {
 	ID string `json:"id"`
@@ -576,6 +696,44 @@ type GetContainerTree400ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetContainerTree400ApplicationProblemPlusJSONResponse) VisitGetContainerTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDensityRequestObject struct {
+	Params GetDensityParams
+}
+
+type GetDensityResponseObject interface {
+	VisitGetDensityResponse(w http.ResponseWriter) error
+}
+
+type GetDensity200JSONResponse Density
+
+func (response GetDensity200JSONResponse) VisitGetDensityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDensity400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetDensity400ApplicationProblemPlusJSONResponse) VisitGetDensityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
@@ -665,9 +823,15 @@ func (response GetEntry404ApplicationProblemPlusJSONResponse) VisitGetEntryRespo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListContainers List the containers the ledger has seen.
+	// (GET /api/v1/containers)
+	ListContainers(ctx context.Context, request ListContainersRequestObject) (ListContainersResponseObject, error)
 	// GetContainerTree Get the process tree of a container.
 	// (GET /api/v1/containers/{id}/tree)
 	GetContainerTree(ctx context.Context, request GetContainerTreeRequestObject) (GetContainerTreeResponseObject, error)
+	// GetDensity Count entries per time bucket and severity.
+	// (GET /api/v1/density)
+	GetDensity(ctx context.Context, request GetDensityRequestObject) (GetDensityResponseObject, error)
 	// ListEntries List entries, newest first.
 	// (GET /api/v1/entries)
 	ListEntries(ctx context.Context, request ListEntriesRequestObject) (ListEntriesResponseObject, error)
@@ -718,6 +882,30 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ListContainers operation middleware
+func (sh *strictHandler) ListContainers(w http.ResponseWriter, r *http.Request) {
+	var request ListContainersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContainers(ctx, request.(ListContainersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContainers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContainersResponseObject); ok {
+		if err := validResponse.VisitListContainersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetContainerTree operation middleware
 func (sh *strictHandler) GetContainerTree(w http.ResponseWriter, r *http.Request, id string) {
 	var request GetContainerTreeRequestObject
@@ -737,6 +925,32 @@ func (sh *strictHandler) GetContainerTree(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetContainerTreeResponseObject); ok {
 		if err := validResponse.VisitGetContainerTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDensity operation middleware
+func (sh *strictHandler) GetDensity(w http.ResponseWriter, r *http.Request, params GetDensityParams) {
+	var request GetDensityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDensity(ctx, request.(GetDensityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDensity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDensityResponseObject); ok {
+		if err := validResponse.VisitGetDensityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

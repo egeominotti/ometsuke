@@ -5,6 +5,7 @@ package apptest
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -20,10 +21,15 @@ type Viewer struct {
 	Page   ledger.Page
 	Detail ledger.Detail
 	Forest ledger.Tree
-	Err    error
+	// ContainerList and DensityResult answer Containers and Density.
+	ContainerList []ledger.Container
+	DensityResult ledger.Density
+	Err           error
 
 	mu        sync.Mutex
 	lastQuery ledger.Query
+	window    time.Duration
+	buckets   int
 }
 
 // Entries records q and returns Page and Err.
@@ -49,4 +55,24 @@ func (v *Viewer) LastQuery() ledger.Query {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.lastQuery
+}
+
+// Containers returns ContainerList and Err.
+func (v *Viewer) Containers(context.Context) ([]ledger.Container, error) {
+	return v.ContainerList, v.Err
+}
+
+// Density records its arguments and returns DensityResult and Err.
+func (v *Viewer) Density(_ context.Context, window time.Duration, buckets int) (ledger.Density, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.window, v.buckets = window, buckets
+	return v.DensityResult, v.Err
+}
+
+// LastDensity returns the window and bucket count Density was last called with.
+func (v *Viewer) LastDensity() (time.Duration, int) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.window, v.buckets
 }
