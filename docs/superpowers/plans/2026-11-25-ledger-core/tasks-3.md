@@ -95,7 +95,7 @@ Constraints, review focus and file map are in [README.md](README.md).
 
 **Interfaces:**
 - Consumes: `app.Viewer`, `app.Feed`, `apptest`.
-- **Contract:** OpenAPI 3.0.3. Every property name is snake_case. Every array is required, and is sent as `[]`, never null.
+- **Contract:** OpenAPI 3.0.3, `info.version: 0.0.1`. Every property name is snake_case. Every array is required, and is sent as `[]`, never null.
 
 | Operation | Request | Responses |
 |---|---|---|
@@ -203,6 +203,7 @@ Constraints, review focus and file map are in [README.md](README.md).
   - `signal.NotifyContext` on interrupt and SIGTERM.
   - `slog` text logs to stderr.
   - A configuration error exits 2; a run error exits 1.
+  - `-version` prints `ometsuke <version>` and exits 0 before any other flag is checked. `version` is a package variable in `main`, `dev` by default, set at release time with `-ldflags "-X main.version=<tag>"`. `e2e` adds `TestBinaryPrintsVersion`: the binary built by `TestMain` prints `ometsuke dev`.
 
 - [ ] **Step 1: Write the failing tests.**
   - `TestValidateListen` (table): accepted `127.0.0.1:7070`, `[::1]:7070`, `localhost:7070`; refused `0.0.0.0:7070`, `:7070`, `192.168.1.5:7070`, `nonsense`.

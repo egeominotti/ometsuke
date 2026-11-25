@@ -25,7 +25,8 @@ Constraints, review focus and file map are in [README.md](README.md).
 
 **`release.yml`** runs only when a tag matching `v*` is pushed, with `permissions: contents: write`.
 - It runs the same checks as `ci.yml` first, by calling it as a reusable workflow: `ci.yml` also declares `workflow_call`.
-- It then builds `ometsuke` for `linux/amd64`, `linux/arm64` and `darwin/arm64` with `CGO_ENABLED=0`, `-trimpath` and `-ldflags "-s -w"`.
+- It then builds `ometsuke` for `linux/amd64`, `linux/arm64` and `darwin/arm64` with `CGO_ENABLED=0`, `-trimpath` and `-ldflags "-s -w -X main.version=<tag>"`, and checks that the `linux/amd64` binary's `-version` prints the tag.
+- Versioning: semantic versions starting at `v0.0.1`, the first tag, after this plan. `0.0.x` for fixes and each later plan, `v0.1.0` when the seven plans are done, `v1.0.0` when the API and the data format are stable.
 - Each binary is packed as `ometsuke_<tag>_<os>_<arch>.tar.gz`, beside one `checksums.txt` holding SHA-256 sums.
 - It creates the GitHub release for the tag with `gh release create <tag> --generate-notes`, attaching those files.
 - Nothing is released from branches; only a tag the maintainer pushes starts it.
