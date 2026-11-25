@@ -136,7 +136,7 @@ Rules:
 
 **Files:**
 - Create: `graphs/embed.go`, `graphs/exec-in-container.yaml`; `internal/adapter/graphfile/graphfile.go`, `load.go`, `graphfile_test.go`, `testdata/*.yaml`; `internal/app/port/porttest/expressions.go`, `expressions_contract.go`; `internal/adapter/cel/cel.go`, `facts.go`, `cel_test.go`
-- Modify: `internal/app/port/decide.go` (`ExpressionEngine`, `Predicate`), `go.mod` (`github.com/google/cel-go`), `docs/decision-graph.md` (status, sections 3, 5 and 8)
+- Modify: `internal/app/port/decide.go` (`ExpressionEngine`, `Predicate`), `go.mod` (`cel.dev/cel-go`), `docs/decision-graph.md` (status, sections 3, 5 and 8)
 
 **Interfaces:**
 - Consumes: `decision.NewGraph`, `decision.Facts`.
