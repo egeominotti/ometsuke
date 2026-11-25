@@ -1,0 +1,80 @@
+import type { Area, Sentence } from '../domain/sentence'
+import type { components } from './generated/schema'
+import type { AgentApi } from './pending/agent'
+import type { AuditApi } from './pending/audit'
+import type { DeskApi } from './pending/desk'
+import type { GraphsApi } from './pending/graphs'
+import type { HealthApi } from './pending/health'
+import type { PoliciesApi } from './pending/policies'
+import type { SettingsApi } from './pending/settings'
+import type { StatusApi } from './pending/status'
+
+type S = components['schemas']
+
+export type { Area, Sentence }
+
+/** An area whose backend does not exist yet was asked for data. */
+export class NotAvailableError extends Error {
+  readonly area: Area
+  constructor(area: Area) {
+    super(`The ${area} area is not available yet`)
+    this.name = 'NotAvailableError'
+    this.area = area
+  }
+}
+
+/** The API answered with a problem document; the message is its title. */
+export class ProblemError extends Error {
+  readonly problem: S['Problem']
+  constructor(problem: S['Problem']) {
+    super(problem.title)
+    this.name = 'ProblemError'
+    this.problem = problem
+  }
+}
+
+export interface EntryQuery {
+  kind?: S['Kind'][]
+  minSeverity?: S['Severity']
+  container?: string
+  policy?: string
+  before?: string
+  limit?: number
+}
+
+export interface LiveStatus {
+  state: 'connecting' | 'live' | 'reconnecting'
+  perMinute: number
+}
+
+export interface StreamHandlers {
+  onEntry(e: S['Entry']): void
+  onStatus(s: LiveStatus): void
+  onReset(): void
+  onOpen(): void
+}
+
+export interface LedgerApi {
+  entries(q: EntryQuery, signal?: AbortSignal): Promise<S['EntryPage']>
+  /** A missing entry rejects with a `ProblemError` of status 404. */
+  entry(id: string, signal?: AbortSignal): Promise<S['EntryDetail']>
+  tree(containerId: string, signal?: AbortSignal): Promise<S['ProcessTree']>
+  containers(signal?: AbortSignal): Promise<S['Container'][]>
+  density(signal?: AbortSignal): Promise<S['Density']>
+  stream(h: StreamHandlers): { close(): void }
+}
+
+/** The only door between the screens and any data. */
+export interface ConsoleClient {
+  /** The fixture client answers a fixed instant. */
+  now(): Date
+  ledger: LedgerApi
+  status: StatusApi
+  desk: DeskApi
+  graphs: GraphsApi
+  policies: PoliciesApi
+  health: HealthApi
+  audit: AuditApi
+  settings: SettingsApi
+  agent: AgentApi
+}
