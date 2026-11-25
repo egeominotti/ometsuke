@@ -45,6 +45,9 @@ type Options struct {
 	Replaying bool
 	// Filter is the event filter Tetragon applies, as State reports it.
 	Filter string
+	// Operator is who asks for a Connect, which the audit log records as
+	// Ometsuke's act "asked for by" them (README, decision 2).
+	Operator string
 	// OnConnect runs on each new connection before its stream opens.
 	OnConnect func(ctx context.Context, a port.Agent)
 	// Sleep pauses for d or until ctx ends; nil means a timer.

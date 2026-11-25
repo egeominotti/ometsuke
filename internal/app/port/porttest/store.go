@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -20,6 +21,7 @@ type data struct {
 	containers map[ledger.ContainerID]ledger.Container
 	settings   map[string]string
 	loss       []health.LossEvent
+	audit      []audit.Record // in the order appended, so by rising ID
 }
 
 func (d data) clone() data {
@@ -29,6 +31,7 @@ func (d data) clone() data {
 		containers: maps.Clone(d.containers),
 		settings:   maps.Clone(d.settings),
 		loss:       slices.Clone(d.loss),
+		audit:      slices.Clone(d.audit),
 	}
 }
 
@@ -97,3 +100,4 @@ func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
 func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
 func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }
 func (r repos) Loss() port.LossRepository            { return lossRepo(r) }
+func (r repos) Audit() port.AuditLog                 { return auditLog(r) }

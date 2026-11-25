@@ -2,8 +2,10 @@ package port
 
 import (
 	"context"
+	"iter"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -44,6 +46,25 @@ type Repos interface {
 	Containers() ContainerRepository
 	Settings() SettingsRepository
 	Loss() LossRepository
+	Audit() AuditLog
+}
+
+// AuditLog is append-only: it has no update and no delete. A record is
+// appended in the same unit of work as the change it records, so a change
+// that is not kept leaves no record, and a record is never kept without
+// its change.
+type AuditLog interface {
+	// Append stores r and returns it with its ID, which rises with every
+	// record and is never used twice. A record without a time, an actor,
+	// a verdict, an action or a source is errs.ErrInvalid.
+	Append(ctx context.Context, r audit.Record) (audit.Record, error)
+	// Newest returns at most limit records, newest first by (At, ID). A
+	// limit below 1 is errs.ErrInvalid.
+	Newest(ctx context.Context, limit int) ([]audit.Record, error)
+	// All yields every record, oldest first by (At, ID), without holding
+	// them all at once; a failure is yielded once and ends it. It must be
+	// consumed inside the unit of work that asked for it.
+	All(ctx context.Context) iter.Seq2[audit.Record, error]
 }
 
 // LossRepository keeps each rise of a stage's lost counter that the health

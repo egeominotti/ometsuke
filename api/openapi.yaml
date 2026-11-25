@@ -95,6 +95,34 @@ paths:
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit:
+    get:
+      operationId: listAudit
+      summary: The audit log, newest first.
+      description: >-
+        Every seal a person gave and every act Ometsuke did by itself, at most the newest 500, newest first by time and then by `id`. The words are the server's; `target` and `reason` may hold event text, sent unchanged. The log is append-only: no operation changes or removes a record. An empty log answers `{"rows": []}`.
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Audit'}
+  /api/v1/audit/export:
+    get:
+      operationId: exportAudit
+      summary: Every record of the audit log, oldest first, as JSON lines.
+      description: >-
+        One `AuditRecord` per line, oldest first by time and then by `id`, streamed from one read of the log. IDs rise and are never used twice, so a gap means a record was removed outside Ometsuke. An empty log is an empty body. A transfer that ends without its last line ended with a failure and is not the whole log.
+      responses:
+        '200':
+          description: The records.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="ometsuke-audit.jsonl"`.'
+              schema: {type: string}
+          content:
+            application/x-ndjson:
+              schema: {type: string, description: One `AuditRecord` as JSON per line.}
   /api/v1/status:
     get:
       operationId: getStatus
@@ -243,6 +271,53 @@ components:
       required: [socket]
       properties:
         socket: {type: string, description: '`unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.'}
+    AuditVerdict:
+      type: string
+      description: A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+      enum: [approved, rejected, machine]
+    ReasonSource:
+      type: string
+      description: >-
+        Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+      enum: [written, draft-accepted, draft-edited, machine]
+    Audit:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/AuditRow'}
+    AuditRow:
+      type: object
+      required: [id, at, verdict, what, target, reason, by, reason_source]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        at: {type: string, format: date-time}
+        verdict: {$ref: '#/components/schemas/AuditVerdict'}
+        what: {type: string, description: 'What changed: "Switched a policy to enforce".'}
+        target: {type: string, description: 'What it changed: a policy, a socket, a case''s target.'}
+        reason: {type: string, description: The reason given with the seal, or why Ometsuke did it.: ''}
+        by: {type: string, description: '"Ometsuke", the operator, or the operator and what they did with Ometsuke''s draft.'}
+        reason_source: {$ref: '#/components/schemas/ReasonSource'}
+    AuditRecord:
+      type: object
+      description: One line of `exportAudit`, the record as the log keeps it.
+      additionalProperties: false
+      required: [id, at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        at: {type: string, format: date-time}
+        actor_kind: {type: string, enum: [operator, agent, ometsuke]}
+        actor_name: {type: string}
+        verdict: {$ref: '#/components/schemas/AuditVerdict'}
+        action:
+          type: string
+          description: >-
+            `connect`, `policy-load`, `policy-enforce`, `policy-watch`, `policy-refused`, `policy-reload`, `policy-reset`, `case-open`, `case-seal`; a newer Ometsuke may add others.
+        subject: {type: string, description: A policy's name, a case's ID or target: '', a socket.: ''}
+        detail: {type: string, description: 'What the words need besides: the act refused, a count, a graph and revision, a proposal.'}
+        reason: {type: string}
+        reason_source: {$ref: '#/components/schemas/ReasonSource'}
     Status:
       type: object
       properties:
@@ -305,11 +380,11 @@ components:
         tone: {$ref: '#/components/schemas/Tone'}
     HealthAgent:
       type: object
-      required: [version, socket, rows, notice]
+      required: [version, socket, connected_since, rows, notice]
       properties:
         version: {type: string, description: '"Tetragon 1.8.0".'}
         socket: {type: string}
-        connected_since: {type: string, format: date-time, description: When the last connection opened; absent before the first.}
+        connected_since: {type: string, format: date-time, description: When the last connection opened.}
         rows:
           type: array
           items: {$ref: '#/components/schemas/AgentRow'}

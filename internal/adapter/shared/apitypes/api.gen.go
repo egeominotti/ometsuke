@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -37,6 +38,27 @@ func (e AgentState) Valid() bool {
 	case AgentStateReconnecting:
 		return true
 	case AgentStateReplay:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditVerdict.
+const (
+	AuditVerdictApproved AuditVerdict = "approved"
+	AuditVerdictMachine  AuditVerdict = "machine"
+	AuditVerdictRejected AuditVerdict = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AuditVerdict enum.
+func (e AuditVerdict) Valid() bool {
+	switch e {
+	case AuditVerdictApproved:
+		return true
+	case AuditVerdictMachine:
+		return true
+	case AuditVerdictRejected:
 		return true
 	default:
 		return false
@@ -148,6 +170,30 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeTooLarge:
 		return true
 	case ProblemCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReasonSource.
+const (
+	ReasonSourceDraftAccepted ReasonSource = "draft-accepted"
+	ReasonSourceDraftEdited   ReasonSource = "draft-edited"
+	ReasonSourceMachine       ReasonSource = "machine"
+	ReasonSourceWritten       ReasonSource = "written"
+)
+
+// Valid indicates whether the value is a known member of the ReasonSource enum.
+func (e ReasonSource) Valid() bool {
+	switch e {
+	case ReasonSourceDraftAccepted:
+		return true
+	case ReasonSourceDraftEdited:
+		return true
+	case ReasonSourceMachine:
+		return true
+	case ReasonSourceWritten:
 		return true
 	default:
 		return false
@@ -272,6 +318,38 @@ type AgentRow struct {
 // AgentState defines model for AgentState.
 type AgentState string
 
+// Audit defines model for Audit.
+type Audit struct {
+	Rows []AuditRow `json:"rows"`
+}
+
+// AuditRow defines model for AuditRow.
+type AuditRow struct {
+	At time.Time `json:"at"`
+
+	// By "Ometsuke", the operator, or the operator and what they did with Ometsuke's draft.
+	By string `json:"by"`
+	ID int64  `json:"id"`
+
+	// Reason The reason given with the seal
+	Reason string `json:"reason"`
+
+	// ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+	ReasonSource ReasonSource `json:"reason_source"`
+
+	// Target What it changed: a policy, a socket, a case's target.
+	Target string `json:"target"`
+
+	// Verdict A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+	Verdict AuditVerdict `json:"verdict"`
+
+	// What What changed: "Switched a policy to enforce".
+	What string `json:"what"`
+}
+
+// AuditVerdict A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+type AuditVerdict string
+
 // Container defines model for Container.
 type Container struct {
 	// ID As Tetragon reports it: the first 31 characters of the container ID.
@@ -378,8 +456,8 @@ type Health struct {
 
 // HealthAgent defines model for HealthAgent.
 type HealthAgent struct {
-	// ConnectedSince When the last connection opened; absent before the first.
-	ConnectedSince *time.Time   `json:"connected_since,omitempty"`
+	// ConnectedSince When the last connection opened.
+	ConnectedSince time.Time    `json:"connected_since"`
 	Notice         HealthNotice `json:"notice"`
 	Rows           []AgentRow   `json:"rows"`
 	Socket         string       `json:"socket"`
@@ -502,6 +580,9 @@ type Reading struct {
 	// Tone The colour role of a reading, a row or a part of a sentence.
 	Tone Tone `json:"tone"`
 }
+
+// ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+type ReasonSource string
 
 // Sentence defines model for Sentence.
 type Sentence = []SentencePart
@@ -641,6 +722,12 @@ type ServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(w http.ResponseWriter, r *http.Request)
+	// ListAudit The audit log, newest first.
+	// (GET /api/v1/audit)
+	ListAudit(w http.ResponseWriter, r *http.Request)
+	// ExportAudit Every record of the audit log, oldest first, as JSON lines.
+	// (GET /api/v1/audit/export)
+	ExportAudit(w http.ResponseWriter, r *http.Request)
 	// ListContainers List the containers the ledger has seen.
 	// (GET /api/v1/containers)
 	ListContainers(w http.ResponseWriter, r *http.Request)
@@ -698,6 +785,34 @@ func (siw *ServerInterfaceWrapper) ConnectAgent(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConnectAgent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAudit operation middleware
+func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAudit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAudit operation middleware
+func (siw *ServerInterfaceWrapper) ExportAudit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAudit(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1095,6 +1210,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/overview", wrapper.GetHealthOverview)
@@ -1255,6 +1372,91 @@ func (response ConnectAgent502ApplicationProblemPlusJSONResponse) VisitConnectAg
 	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListAuditRequestObject struct {
+}
+
+type ListAuditResponseObject interface {
+	VisitListAuditResponse(w http.ResponseWriter) error
+}
+
+type ListAudit200JSONResponse Audit
+
+func (response ListAudit200JSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAuditRequestObject struct {
+}
+
+type ExportAuditResponseObject interface {
+	VisitExportAuditResponse(w http.ResponseWriter) error
+}
+
+type ExportAudit200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportAudit200ApplicationXNdjsonResponse struct {
+	Body          io.Reader
+	Headers       ExportAudit200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportAudit200ApplicationXNdjsonResponse) VisitExportAuditResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
 }
 
 type ListContainersRequestObject struct {
@@ -1629,6 +1831,12 @@ type StrictServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(ctx context.Context, request ConnectAgentRequestObject) (ConnectAgentResponseObject, error)
+	// ListAudit The audit log, newest first.
+	// (GET /api/v1/audit)
+	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
+	// ExportAudit Every record of the audit log, oldest first, as JSON lines.
+	// (GET /api/v1/audit/export)
+	ExportAudit(ctx context.Context, request ExportAuditRequestObject) (ExportAuditResponseObject, error)
 	// ListContainers List the containers the ledger has seen.
 	// (GET /api/v1/containers)
 	ListContainers(ctx context.Context, request ListContainersRequestObject) (ListContainersResponseObject, error)
@@ -1748,6 +1956,54 @@ func (sh *strictHandler) ConnectAgent(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConnectAgentResponseObject); ok {
 		if err := validResponse.VisitConnectAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAudit operation middleware
+func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request) {
+	var request ListAuditRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAudit(ctx, request.(ListAuditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAudit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAuditResponseObject); ok {
+		if err := validResponse.VisitListAuditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAudit operation middleware
+func (sh *strictHandler) ExportAudit(w http.ResponseWriter, r *http.Request) {
+	var request ExportAuditRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAudit(ctx, request.(ExportAuditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAudit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAuditResponseObject); ok {
+		if err := validResponse.VisitExportAuditResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

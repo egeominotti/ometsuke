@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { Button, ButtonLink } from './Button'
+import { Button, ButtonDownload, ButtonLink } from './Button'
 import { PageHeader } from './PageHeader'
 import { RefMark } from './RefMark'
 import { RichText } from './RichText'
@@ -29,6 +29,37 @@ describe('ButtonLink', () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('link', { name: 'Open the ledger' })).toHaveAttribute('href', '/events')
+  })
+})
+
+describe('ButtonDownload', () => {
+  it('is a plain download link in the look of the button, also inside a router', () => {
+    render(
+      <MemoryRouter>
+        <ButtonDownload variant="outline" strong href="/api/v1/audit/export">
+          Export as JSON lines
+        </ButtonDownload>
+        <Button variant="outline" strong>
+          Compare
+        </Button>
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: 'Export as JSON lines' })
+    expect(link).toHaveAttribute('href', '/api/v1/audit/export')
+    expect(link).toHaveAttribute('download')
+    const button = screen.getByRole('button', { name: 'Compare' })
+    for (const c of button.className.split(' ')) expect(link).toHaveClass(c)
+    expect(link).toHaveClass('inline-flex', 'items-center', 'no-underline')
+  })
+
+  it('shows a path outside the interface as its words only', () => {
+    render(
+      <ButtonDownload variant="outline" href="https://evil.example/x">
+        Export
+      </ButtonDownload>,
+    )
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText('Export').tagName).toBe('SPAN')
   })
 })
 

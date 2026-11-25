@@ -75,7 +75,7 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 	run := func(ctx context.Context, a port.Agent) error {
 		return ingest.New(a, containers, store, pub, ingest.Config{}, log).Run(ctx)
 	}
-	o := agent.Options{Socket: src.cfg.Tetragon, Filter: src.cfg.TetragonFilter}
+	o := agent.Options{Socket: src.cfg.Tetragon, Filter: src.cfg.TetragonFilter, Operator: src.cfg.Operator}
 	if connected != nil {
 		o.OnConnect = func(context.Context, port.Agent) { connected() }
 	}

@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
+import { isAppHref } from '../domain/links'
 import { AppLink } from './AppLink'
 import { cx } from './cx'
 import { SEAL_FONT } from './sealFont'
@@ -110,5 +111,24 @@ export function ButtonLink({ variant, size, seal, icon, strong, className, href,
         {children}
       </Content>
     </AppLink>
+  )
+}
+
+export type ButtonDownloadProps = Look & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'download'> & { href: string }
+
+/**
+ * A download in the look of a button (AuditLog:28): a plain anchor with `download`, never the
+ * router's, as the file is the server's and not a screen. A path outside this interface is shown as
+ * its words alone, as `AppLink` does.
+ */
+export function ButtonDownload({ variant, size, seal, icon, strong, className, href, children, ...props }: ButtonDownloadProps) {
+  const look = cx(classes('button', { variant, size, seal, icon, strong }), 'inline-flex items-center no-underline', className)
+  if (!isAppHref(href) || !href.startsWith('/')) return <span className={look}>{children}</span>
+  return (
+    <a href={href} download data-variant={variant} data-sealed={String(seal !== undefined)} className={look} {...props}>
+      <Content variant={variant} seal={seal} icon={icon}>
+        {children}
+      </Content>
+    </a>
   )
 }

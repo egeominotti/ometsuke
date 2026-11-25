@@ -1,0 +1,140 @@
+package audit
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+)
+
+// Action is what a record says was done. Each says what its Subject and
+// Detail hold; the words of a row are built from them (contract section 5,
+// "Audit").
+type Action string
+
+// The actions.
+const (
+	// ActConnect: Ometsuke connected to Tetragon, asked for by the operator
+	// (README, decision 2). Subject: the socket.
+	ActConnect Action = "connect"
+	// ActPolicyLoad: a sealed load in watch mode. Subject: the policy.
+	ActPolicyLoad Action = "policy-load"
+	// ActPolicyEnforce: a sealed switch to enforce. Subject: the policy.
+	ActPolicyEnforce Action = "policy-enforce"
+	// ActPolicyWatch: a sealed return to watching. Subject: the policy.
+	ActPolicyWatch Action = "policy-watch"
+	// ActPolicyRefused: Tetragon refused an act on a policy. Subject: the
+	// policy; Detail: the act refused, one of the Refused constants; Reason:
+	// Tetragon's words.
+	ActPolicyRefused Action = "policy-refused"
+	// ActPolicyReload: kept copies were loaded again in watch mode after
+	// Tetragon restarted. Subject: the first policy; Detail: how many, in
+	// decimal digits.
+	ActPolicyReload Action = "policy-reload"
+	// ActPolicyReset: Ometsuke returned a policy to watching. Subject: the
+	// policy; Detail: ResetOnLoad when it came up enforcing as it loaded,
+	// else (ResetOnRestart) after Tetragon restarted.
+	ActPolicyReset Action = "policy-reset"
+	// ActCaseOpen: a graph opened a case. Subject: the case's ID, in decimal
+	// digits; Detail: CaseDetail of its graph and revision.
+	ActCaseOpen Action = "case-open"
+	// ActCaseSeal: a person sealed a case. Subject: what the proposal acts
+	// on, as the case names it; Detail: the proposal's words, such as
+	// "Isolate payments-db".
+	ActCaseSeal Action = "case-seal"
+)
+
+// The acts a policy-refused record names in its Detail.
+const (
+	RefusedLoad    = "load"
+	RefusedEnforce = "enforce"
+	RefusedWatch   = "watch"
+	RefusedReload  = "reload"
+)
+
+// The occasions a policy-reset record names in its Detail.
+const (
+	ResetOnRestart = "restart"
+	ResetOnLoad    = "load"
+)
+
+// Record is one entry of the audit log. A use case never builds one field
+// by field: it calls Sealed or ByOmetsuke.
+type Record struct {
+	ID      int64 // set by the log
+	At      time.Time
+	Actor   Actor
+	Verdict Verdict
+	Action  Action
+	Subject string // a policy's name, a case's ID, a socket
+	Detail  string // what the words need besides: a count, a graph and revision, a proposal
+	Reason  string
+	Source  ReasonSource
+}
+
+// Sealed is the record of an act a person sealed: the seal's actor, time,
+// verdict, reason and source.
+func Sealed(s Seal, a Action, subject, detail string) Record {
+	return Record{
+		At: s.At, Actor: s.By, Verdict: s.Verdict, Action: a,
+		Subject: subject, Detail: detail, Reason: s.Reason, Source: s.Source,
+	}
+}
+
+// ByOmetsuke is the record of an act Ometsuke did by itself; its verdict
+// and its reason's source are machine.
+func ByOmetsuke(at time.Time, a Action, subject, detail, reason string) Record {
+	return Record{
+		At: at, Actor: Ometsuke(), Verdict: Machine, Action: a,
+		Subject: subject, Detail: detail, Reason: reason, Source: FromMachine,
+	}
+}
+
+// Check refuses, with errs.ErrInvalid, a record the log cannot keep: one
+// without a time, an actor, an action or a reason's source; an approval or
+// a rejection that is not an operator's, with a reason, and from a person's
+// source; and a machine verdict that is not Ometsuke's. So a Seal written
+// as a literal, past NewSeal, still cannot put an agent's seal in the log.
+func (r Record) Check() error {
+	switch {
+	case r.At.IsZero():
+		return fmt.Errorf("%w: an audit record without a time", errs.ErrInvalid)
+	case r.Actor.Name == "" || r.Action == "" || r.Source == "":
+		return fmt.Errorf("%w: an audit record without an actor, an action or a source", errs.ErrInvalid)
+	}
+	switch r.Verdict {
+	case Approved, Rejected:
+		if r.Actor.Kind != KindOperator || strings.TrimSpace(r.Reason) == "" || r.Source == FromMachine {
+			return fmt.Errorf("%w: a seal recorded for %s %q, source %q, without the operator's reason", errs.ErrInvalid, r.Actor.Kind, r.Actor.Name, r.Source)
+		}
+	case Machine:
+		if r.Actor.Kind != KindOmetsuke || r.Source != FromMachine {
+			return fmt.Errorf("%w: a machine act recorded for %s %q", errs.ErrInvalid, r.Actor.Kind, r.Actor.Name)
+		}
+	default:
+		return fmt.Errorf("%w: an audit record with the verdict %q", errs.ErrInvalid, r.Verdict)
+	}
+	return nil
+}
+
+// CaseDetail is the Detail of a case-open record: the graph and its
+// revision.
+func CaseDetail(graph string, revision int) string {
+	return graph + "@" + strconv.Itoa(revision)
+}
+
+// ParseCaseDetail reads what CaseDetail wrote; ok is false for anything
+// else.
+func ParseCaseDetail(d string) (graph string, revision int, ok bool) {
+	i := strings.LastIndexByte(d, '@')
+	if i <= 0 {
+		return "", 0, false
+	}
+	r, err := strconv.Atoi(d[i+1:])
+	if err != nil || r < 0 || d[i+1] == '+' || d[i+1] == '-' {
+		return "", 0, false
+	}
+	return d[:i], r, true
+}

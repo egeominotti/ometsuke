@@ -40,7 +40,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"DensityRejectsEmptyWindow", densityRejectsEmptyWindow},
 		{"ContainersList", containersList},
 		{"ContainersMatch", containersMatch},
-	}, slices.Concat(readCases, settingsCases, lossCases)...) {
+	}, slices.Concat(readCases, settingsCases, lossCases, auditCases)...) {
 		t.Run(c.name, func(t *testing.T) { c.run(t, open(t)) })
 	}
 }

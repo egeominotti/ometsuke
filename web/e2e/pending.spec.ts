@@ -18,7 +18,6 @@ const PENDING: { path: string; title: string; area: string }[] = [
   { path: '/policies', title: 'Policies', area: 'policies' },
   { path: '/policies/no-such-policy', title: 'Policy no-such-policy', area: 'policies' },
   { path: '/policies/no-such-policy/enforce', title: 'Confirm enforcement', area: 'policies' },
-  { path: '/audit', title: 'Audit log', area: 'audit' },
   { path: '/settings', title: 'Settings', area: 'settings' },
 ]
 

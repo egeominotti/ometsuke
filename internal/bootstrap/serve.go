@@ -15,6 +15,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
+	"github.com/egeominotti/ometsuke/internal/app/audits"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/live"
@@ -109,7 +110,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	token := rand.Text()
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health,
+			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audits.New(store),
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
 	})

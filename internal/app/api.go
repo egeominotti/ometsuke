@@ -4,8 +4,10 @@ package app
 
 import (
 	"context"
+	"io"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/audits"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
@@ -58,4 +60,14 @@ type Health interface {
 	Status(ctx context.Context) healths.Instruments
 	// Overview returns Health's clause of the overview's sentence.
 	Overview(ctx context.Context) healths.Clause
+}
+
+// Audit reads the audit log; nothing here writes to it.
+type Audit interface {
+	// Rows returns 1 to audits.MaxRows rows, newest first; listAudit asks
+	// for audits.MaxRows. Another limit is errs.ErrInvalid.
+	Rows(ctx context.Context, limit int) ([]audits.Row, error)
+	// Export writes every record to w, oldest first, one JSON object per
+	// line.
+	Export(ctx context.Context, w io.Writer) error
 }

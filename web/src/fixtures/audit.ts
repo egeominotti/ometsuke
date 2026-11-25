@@ -50,4 +50,5 @@ export const AUDIT: { rows: AuditRow[] } = {
 
 export const fixtureAudit: AuditApi = {
   entries: () => Promise.resolve(AUDIT),
+  exportTo: () => '/api/v1/audit/export',
 }

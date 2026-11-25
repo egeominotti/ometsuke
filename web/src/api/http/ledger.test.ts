@@ -156,7 +156,7 @@ describe('the areas without a backend', () => {
 
   it('every area of the HTTP client that is not built yet says so', async () => {
     const client = createHttpClient()
-    for (const area of ['desk', 'graphs', 'policies', 'audit', 'settings'] as const) {
+    for (const area of ['desk', 'graphs', 'policies', 'settings'] as const) {
       const api = client[area] as unknown as { anything(): Promise<unknown> }
       const failure = await api.anything().catch((e: unknown) => e)
       expect(failure).toBeInstanceOf(NotAvailableError)
@@ -167,5 +167,7 @@ describe('the areas without a backend', () => {
     }
     // The status area has its one method since the shell (Task 9); the rest of it is not a backend yet.
     expect(Object.keys(client.status)).toEqual(['instruments'])
+    // The audit log is built (Task 7).
+    expect(Object.keys(client.audit)).toEqual(['entries', 'exportTo'])
   })
 })

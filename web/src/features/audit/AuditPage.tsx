@@ -1,7 +1,7 @@
 import { usePending } from '@/api/hooks/usePending'
 import type { AuditRow, AuditVerdict } from '@/api/pending/audit'
-import { Button } from '@/components/Button'
-import { useNotYet } from '@/components/NotYet'
+import { useClient } from '@/api/provider'
+import { ButtonDownload } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStates } from '@/components/PageStates'
 import { Panel } from '@/components/Panel'
@@ -19,15 +19,14 @@ const GRID = 'grid grid-cols-[128px_40px_minmax(0,1.2fr)_minmax(0,1fr)_110px] ga
 
 const VERDICTS: readonly string[] = ['approved', 'rejected', 'machine'] satisfies AuditVerdict[]
 
-function Header({ exportable = false }: { exportable?: boolean }) {
-  const notYet = useNotYet()
+/** The head of the page; `exportTo` is the path of the export, offered once there is something to export. */
+function Header({ exportTo }: { exportTo?: string }) {
   return (
     <PageHeader seal={<SectionSeal char="録" size={32} />} title={TITLE}>
-      {/* Exporting needs the audit backend, which has no source yet (reference section 5). */}
-      {exportable && (
-        <Button variant="outline" strong onClick={notYet}>
+      {exportTo !== undefined && (
+        <ButtonDownload variant="outline" strong href={exportTo}>
           Export as JSON lines
-        </Button>
+        </ButtonDownload>
       )}
     </PageHeader>
   )
@@ -106,12 +105,13 @@ function Log({ rows }: { rows: AuditRow[] }) {
  * record that is only ever added to. The page reads it; nothing here writes, edits or seals.
  */
 export function AuditPage() {
+  const client = useClient()
   const view = usePending(['audit', 'entries'], (c) => c.audit.entries())
   return (
     <PageStates view={view} area="audit" seal="録" title={TITLE} header={<Header />} reading="Reading the audit log">
       {({ rows }) => (
         <>
-          <Header exportable={rows.length > 0} />
+          <Header exportTo={rows.length > 0 ? client.audit.exportTo() : undefined} />
           <Log rows={rows} />
         </>
       )}

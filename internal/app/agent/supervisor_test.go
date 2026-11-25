@@ -12,6 +12,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/agent"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 )
@@ -187,5 +188,74 @@ func TestAStreamThatEndsReconnects(t *testing.T) {
 	}
 	if got := r.State(); got.State != health.ConnReconnecting || got.Problem != "the event stream ended" {
 		t.Errorf("State = %+v, want reconnecting because the stream ended", got)
+	}
+}
+
+// records reads every record of store's audit log, oldest first.
+func records(t *testing.T, store port.UnitOfWork) []audit.Record {
+	t.Helper()
+	ctx := context.Background()
+	var out []audit.Record
+	if err := store.Read(ctx, func(r port.Repos) error {
+		for rec, err := range r.Audit().All(ctx) {
+			if err != nil {
+				return err
+			}
+			out = append(out, rec)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("read the audit log: %v", err)
+	}
+	return out
+}
+
+func TestConnectIsRecorded(t *testing.T) {
+	store := porttest.NewStore()
+	d := &porttest.Dialer{Agent: porttest.NewAgent()}
+	clk := newClock()
+	r := start(t, d, store, clk, agent.Options{Operator: "ada", Sleep: newSleeper().Sleep})
+	eventually(t, "none", r.in(health.ConnNone))
+	if err := r.Connect(context.Background(), socket); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	eventually(t, "connected", r.in(health.ConnConnected))
+	// Connecting again to the live socket changes nothing, so records nothing.
+	if err := r.Connect(context.Background(), socket); err != nil {
+		t.Fatalf("Connect again: %v", err)
+	}
+	got := records(t, store)
+	want := audit.ByOmetsuke(clk.Now(), audit.ActConnect, socket, "", "Asked for by ada")
+	want.ID = 1
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("audit log = %+v, want only %+v", got, want)
+	}
+	if got[0].Actor != audit.Ometsuke() || got[0].Verdict != audit.Machine {
+		t.Errorf("the connect is recorded as %+v, want Ometsuke's act", got[0])
+	}
+}
+
+func TestARefusedConnectRecordsNothing(t *testing.T) {
+	store := porttest.NewStore()
+	d := &porttest.Dialer{Agent: porttest.NewAgent()}
+	r := start(t, d, store, newClock(), agent.Options{Operator: "ada", Sleep: newSleeper().Sleep})
+	eventually(t, "none", r.in(health.ConnNone))
+	d.Fail(1, errs.Unavailable("Tetragon did not answer", "Permission denied."))
+	if err := r.Connect(context.Background(), socket); !errors.Is(err, errs.ErrUnavailable) {
+		t.Fatalf("Connect = %v, want the dialer's error", err)
+	}
+	if err := r.Connect(context.Background(), "tcp://127.0.0.1:1"); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("Connect = %v, want errs.ErrInvalid", err)
+	}
+	if got := records(t, store); len(got) != 0 {
+		t.Errorf("a refused connect was recorded: %+v", got)
+	}
+	replaying := porttest.NewStore()
+	sup := agent.New(d, replaying, nil, newClock().Now, agent.Options{Replaying: true, Operator: "ada"}, quiet)
+	if err := sup.Connect(context.Background(), socket); !errors.Is(err, errs.ErrConflict) {
+		t.Fatalf("Connect while replaying = %v", err)
+	}
+	if got := records(t, replaying); len(got) != 0 {
+		t.Errorf("a connect refused while replaying was recorded: %+v", got)
 	}
 }

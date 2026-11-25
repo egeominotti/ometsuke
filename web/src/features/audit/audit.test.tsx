@@ -81,13 +81,23 @@ describe('Audit log', () => {
     expect(legend.querySelectorAll('[lang="ja"]')).toHaveLength(2)
   })
 
-  it('offers no way to change an entry, and says "Not available yet" when exported', async () => {
+  it('offers no way to change an entry, and the export as a download of the server\'s path', async () => {
     await open()
-    expect(within(screen.getByRole('main')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Export as JSON lines'])
+    expect(within(screen.getByRole('main')).queryAllByRole('button')).toEqual([])
     expect(within(table()).queryByRole('textbox')).toBeNull()
     expect(screen.getByRole('region', { name: 'Audit entries' })).toHaveAttribute('tabindex', '0')
-    await userEvent.click(screen.getByRole('button', { name: 'Export as JSON lines' }))
-    expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
+    const exported = screen.getByRole('link', { name: 'Export as JSON lines' })
+    expect(exported).toHaveAttribute('href', '/api/v1/audit/export')
+    expect(exported).toHaveAttribute('download')
+    expect(exported).toHaveAttribute('data-variant', 'outline')
+    expect(exported).toHaveClass('font-semibold', 'px-[14px]', 'h-[32px]')
+  })
+
+  it('links the export to the path its API names', async () => {
+    const client = createFixtureClient()
+    vi.spyOn(client.audit, 'exportTo').mockReturnValue('/api/v1/audit/export?from=test')
+    await open(client)
+    expect(screen.getByRole('link', { name: 'Export as JSON lines' })).toHaveAttribute('href', '/api/v1/audit/export?from=test')
   })
 
   it('prints hostile or unknown words as text', async () => {
@@ -112,6 +122,7 @@ describe('Audit log', () => {
     await renderAt('/audit', client)
     expect(await screen.findByText('Nothing has been sealed or changed yet.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Export as JSON lines' })).toBeNull()
   })
 
   it('says what it reads, and a failure it can retry', async () => {
@@ -129,6 +140,6 @@ describe('Audit log', () => {
     await renderAt('/audit', { ...createFixtureClient(), audit: createUnavailable<AuditApi>('audit', NOT_CONNECTED) })
     expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Audit log' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Export as JSON lines' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Export as JSON lines' })).toBeNull()
   })
 })

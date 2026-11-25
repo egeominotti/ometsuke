@@ -40,6 +40,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit log, newest first.
+         * @description Every seal a person gave and every act Ometsuke did by itself, at most the newest 500, newest first by time and then by `id`. The words are the server's; `target` and `reason` may hold event text, sent unchanged. The log is append-only: no operation changes or removes a record. An empty log answers `{"rows": []}`.
+         */
+        get: operations["listAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every record of the audit log, oldest first, as JSON lines.
+         * @description One `AuditRecord` per line, oldest first by time and then by `id`, streamed from one read of the log. IDs rise and are never used twice, so a gap means a record was removed outside Ometsuke. An empty log is an empty body. A transfer that ends without its last line ended with a failure and is not the whole log.
+         */
+        get: operations["exportAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/status": {
         parameters: {
             query?: never;
@@ -238,6 +278,54 @@ export interface components {
             /** @description `unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`. */
             socket: string;
         };
+        /**
+         * @description A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+         * @enum {string}
+         */
+        AuditVerdict: "approved" | "rejected" | "machine";
+        /**
+         * @description Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+         * @enum {string}
+         */
+        ReasonSource: "written" | "draft-accepted" | "draft-edited" | "machine";
+        Audit: {
+            rows: components["schemas"]["AuditRow"][];
+        };
+        AuditRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            verdict: components["schemas"]["AuditVerdict"];
+            /** @description What changed: "Switched a policy to enforce". */
+            what: string;
+            /** @description What it changed: a policy, a socket, a case's target. */
+            target: string;
+            /** @description The reason given with the seal */
+            reason: string;
+            /** @description "Ometsuke", the operator, or the operator and what they did with Ometsuke's draft. */
+            by: string;
+            reason_source: components["schemas"]["ReasonSource"];
+        };
+        /** @description One line of `exportAudit`, the record as the log keeps it. */
+        AuditRecord: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            actor_kind: "operator" | "agent" | "ometsuke";
+            actor_name: string;
+            verdict: components["schemas"]["AuditVerdict"];
+            /** @description `connect`, `policy-load`, `policy-enforce`, `policy-watch`, `policy-refused`, `policy-reload`, `policy-reset`, `case-open`, `case-seal`; a newer Ometsuke may add others. */
+            action: string;
+            /** @description A policy's name */
+            subject: string;
+            /** @description What the words need besides: the act refused, a count, a graph and revision, a proposal. */
+            detail: string;
+            reason: string;
+            reason_source: components["schemas"]["ReasonSource"];
+        };
         Status: {
             host?: string;
             tetragon?: components["schemas"]["Reading"];
@@ -296,9 +384,9 @@ export interface components {
             socket: string;
             /**
              * Format: date-time
-             * @description When the last connection opened; absent before the first.
+             * @description When the last connection opened.
              */
-            connected_since?: string;
+            connected_since: string;
             rows: components["schemas"]["AgentRow"][];
             notice: components["schemas"]["HealthNotice"];
         };
@@ -619,6 +707,48 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];
             502: components["responses"]["Unavailable"];
+        };
+    };
+    listAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Audit"];
+                };
+            };
+        };
+    };
+    exportAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records. */
+            200: {
+                headers: {
+                    /** @description `attachment; filename="ometsuke-audit.jsonl"`. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                };
+            };
         };
     };
     getStatus: {

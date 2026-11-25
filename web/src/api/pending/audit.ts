@@ -26,4 +26,6 @@ export interface AuditRow {
 export interface AuditApi {
   /** The entries, in the order the server keeps them; the screen does not sort them. */
   entries(): Promise<{ rows: AuditRow[] }>
+  /** The path of every record as JSON lines, oldest first, which the page offers as a download; it asks nothing. */
+  exportTo(): string
 }
