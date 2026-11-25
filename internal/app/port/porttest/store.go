@@ -10,6 +10,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -22,6 +23,7 @@ type data struct {
 	settings   map[string]string
 	loss       []health.LossEvent
 	audit      []audit.Record // in the order appended, so by rising ID
+	budget     map[string]budget.Micros
 }
 
 func (d data) clone() data {
@@ -32,6 +34,7 @@ func (d data) clone() data {
 		settings:   maps.Clone(d.settings),
 		loss:       slices.Clone(d.loss),
 		audit:      slices.Clone(d.audit),
+		budget:     maps.Clone(d.budget),
 	}
 }
 
@@ -58,6 +61,7 @@ func NewStore() port.UnitOfWork {
 		processes:  map[ledger.ExecID]ledger.Process{},
 		containers: map[ledger.ContainerID]ledger.Container{},
 		settings:   map[string]string{},
+		budget:     map[string]budget.Micros{},
 	})
 	return s
 }
@@ -101,3 +105,4 @@ func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
 func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }
 func (r repos) Loss() port.LossRepository            { return lossRepo(r) }
 func (r repos) Audit() port.AuditLog                 { return auditLog(r) }
+func (r repos) Budget() port.BudgetRepository        { return budgetRepo(r) }

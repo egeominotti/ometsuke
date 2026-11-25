@@ -6,7 +6,7 @@
 
 **Architecture:** The Go server grows inward-first: new domain packages (`health`, `audit`, `policy`, `decision`, `casework`, `budget`, `disclosure`), one port per external system with one fake and one contract suite each, and adapters for Tetragon's gRPC socket, Docker, Tetragon's metrics, the TracingPolicy schema, CEL, the two judges, the language model and MCP. `api/openapi.yaml` gains the operations the screens consume; the hand-written view models in `web/src/api/pending/` keep their shape and get HTTP implementations, so the screens do not change. Nothing changes the kernel without a person's seal, and an area whose source is missing says what to set instead of showing data.
 
-**Tech Stack:** Go 1.27; `google.golang.org/grpc` v1.85.0 with `github.com/cilium/tetragon/api` v1.8.0; `github.com/modelcontextprotocol/go-sdk` v1.8.0; `github.com/google/cel-go` v0.30.0; `github.com/anthropics/anthropic-sdk-go/v2` v2.15.0; `github.com/prometheus/common` v0.74.0 (`expfmt`); `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3; `go.yaml.in/yaml/v4` v4.0.0; `modernc.org/sqlite` v1.63.0. The console's stack is unchanged. Versions were read from `proxy.golang.org` on 2026-11-25; `go.sum` pins them.
+**Tech Stack:** Go 1.27; `google.golang.org/grpc` v1.85.0 with `github.com/cilium/tetragon/api` v1.8.0; `github.com/modelcontextprotocol/go-sdk` v1.8.0; `github.com/google/cel-go` v0.33.4 (`cel.dev/cel-go`); `github.com/anthropics/anthropic-sdk-go/v2` v2.15.0; `github.com/prometheus/common` v0.74.0 (`expfmt`); `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3; `go.yaml.in/yaml/v4` v4.0.0; `modernc.org/sqlite` v1.63.0. The console's stack is unchanged. Versions were read from `proxy.golang.org` on 2026-11-25; `go.sum` pins them.
 
 **Spec:** `AGENTS.md`; `docs/product-requirements.md` (W-1, W-2, W-6, J-1 to J-6, E-1 to E-6, A-1 to A-3, A-6, R-1, S-1 to S-5); `docs/decision-graph.md`; `docs/architecture/`; `docs/research/`; `docs/superpowers/plans/README.md`; `web/src/api/pending/*.ts` and `web/src/fixtures/*.ts` (what each screen consumes and how it reads); the mockups in `docs/design/mockups/`.
 
@@ -76,7 +76,7 @@ The full facts, shapes and gaps are in [external-apis.md](external-apis.md). All
 | Liquid AI d1-ultra | `POST https://api.liquid.ai/decisions/v1/systemone`, bearer key, the same body; **the response's `usage`, errors and limits are not documented where read, and Liquid's model page now calls `d1-ultra` deprecated in favour of `d1.2-ultra`** | `liquid.ai/blog/d1-ultra`, `docs.liquid.ai/lfm/models/decision-models` |
 | Claude | Messages API through `anthropic-sdk-go/v2` v2.15.0; `claude-opus-5-5`; forced `tool_choice` returns 400, so structured output uses `output_config.format`; `stop_reason: "refusal"` must be handled | The `claude-api` skill's reference (cached 2026-11-03) |
 | MCP Go SDK v1.8.0 | `mcp.NewServer`, `mcp.AddTool`, `mcp.StdioTransport`, `mcp.NewStreamableHTTPHandler` with `StreamableHTTPOptions{Stateless, JSONResponse, …}`, `mcp.StreamableClientTransport`, `Transport`/`Connection` | `README.md`, `mcp/streamable.go`, `mcp/transport.go`, `mcp/protocol.go` at `v1.8.0` |
-| cel-go | v0.30.0 is the newest tag | `proxy.golang.org` |
+| cel-go | module path `cel.dev/cel-go`, v0.33.4 is the newest tag (Task 14) | `proxy.golang.org` |
 
 ## File map
 
@@ -87,6 +87,7 @@ internal/domain/{health,audit,policy}/                                  Tasks 3,
 internal/domain/{disclosure,budget,decision,casework}/                  Tasks 12, 13, 16
 internal/app/port/{agent,health,policy,audit,decide,store}.go, porttest/   Tasks 3–17, one port at a time
 internal/app/{agent,health,audits,policies,decide,cases,settings}/      Tasks 4, 6, 7, 10, 16, 17, 20
+internal/app/{words,spend}/                                             Tasks 6, 12
 internal/app/api.go                                                     grows with every API task
 internal/adapter/tetragon/{client,events,info,policies}.go, tetragontest/   Tasks 3, 9
 internal/adapter/{docker,metrics,hostinfo}/                             Tasks 5, 6

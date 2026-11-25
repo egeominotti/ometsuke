@@ -1,0 +1,6 @@
+graph: unknown-top-key
+revision: 1
+needs_seal: true
+start: to-a-person
+steps:
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

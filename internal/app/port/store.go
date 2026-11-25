@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -47,6 +48,7 @@ type Repos interface {
 	Settings() SettingsRepository
 	Loss() LossRepository
 	Audit() AuditLog
+	Budget() BudgetRepository
 }
 
 // AuditLog is append-only: it has no update and no delete. A record is
@@ -81,6 +83,16 @@ type LossRepository interface {
 	Totals(ctx context.Context, from time.Time) ([]health.LossTotal, error)
 	// Prune removes the events with At before before, and returns how many.
 	Prune(ctx context.Context, before time.Time) (int, error)
+}
+
+// BudgetRepository keeps what the judges and the model cost, per UTC day.
+// A date is written as budget.DateOf writes it; any other date, or a
+// negative cost, is errs.ErrInvalid.
+type BudgetRepository interface {
+	// Day returns what was spent on date, 0 for a day without spending.
+	Day(ctx context.Context, date string) (spent budget.Micros, err error)
+	// Add adds cost to what was spent on date.
+	Add(ctx context.Context, date string, cost budget.Micros) error
 }
 
 // SettingsRepository keeps the few values Ometsuke itself sets, such as the

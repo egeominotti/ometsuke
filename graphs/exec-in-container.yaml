@@ -1,0 +1,44 @@
+graph: exec-in-container
+revision: 1
+about: Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "exec" && process.container_id != ""
+  settle: 3s
+start: writable-path
+steps:
+  writable-path:
+    kind: read
+    ask: Was the program started from a directory anyone can write to?
+    expr: process.binary.startsWith("/tmp/") || process.binary.startsWith("/dev/shm/") || process.binary.startsWith("/var/tmp/")
+    yes: dropped
+    no: close
+    says: {yes: ran from a writable directory, no: not from a writable directory}
+  dropped:
+    kind: judged
+    ask: Was it put there and then executed by the same session?
+    proposition: Within the entries shown, a program was copied or downloaded into a world-writable directory, made executable, and then executed.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: called-out
+    no: close
+    uncertain: to-a-person
+    says: {yes: put there and executed, no: not dropped by this session, uncertain: may have been dropped}
+  called-out:
+    kind: read
+    ask: Did it open a connection to the outside?
+    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect" && e.binary == process.binary)
+    yes: confident
+    no: propose-kill
+    says: {yes: called out, no: made no connection}
+  confident:
+    kind: check
+    ask: Is the route confidence 0.90 or more?
+    expr: route_confidence >= 0.90
+    yes: propose-isolate
+    no: to-a-person
+    says: {yes: confident route, no: not confident enough}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}
