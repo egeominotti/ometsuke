@@ -18,7 +18,7 @@ func FromEntry(e ledger.Entry) Entry {
 		gaps = append(gaps, Gap(g))
 	}
 	return Entry{
-		Id:         string(e.ID),
+		ID:         string(e.ID),
 		At:         e.At,
 		Node:       e.Node,
 		Kind:       Kind(e.Kind),
@@ -38,13 +38,13 @@ func FromEntry(e ledger.Entry) Entry {
 // null.
 func FromProcess(p ledger.Process) Process {
 	out := Process{
-		ExecId:       string(p.ExecID),
-		ParentExecId: string(p.Parent),
-		Pid:          int64(p.PID),
-		Uid:          int64(p.UID),
+		ExecID:       string(p.ExecID),
+		ParentExecID: string(p.Parent),
+		PID:          int64(p.PID),
+		UID:          int64(p.UID),
 		Binary:       p.Binary,
 		Args:         p.Args,
-		ContainerId:  string(p.Container),
+		ContainerID:  string(p.Container),
 		InInitTree:   p.InInitTree,
 		Started:      p.Started,
 		ExitSignal:   p.ExitSignal,
@@ -66,7 +66,7 @@ func FromDetail(d ledger.Detail) EntryDetail {
 		Entry:   FromEntry(d.Entry),
 		Process: FromProcess(d.Process),
 		Container: Container{
-			Id:    string(d.Container.ID),
+			ID:    string(d.Container.ID),
 			Name:  d.Container.Name,
 			Image: d.Container.Image,
 		},

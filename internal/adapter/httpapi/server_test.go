@@ -88,7 +88,7 @@ func TestListEntries(t *testing.T) {
 	resp, body := get(t, srv, "/api/v1/entries?limit=2&kind=exec&kind=kprobe&min_severity=high")
 	var page apitypes.EntryPage
 	decode(t, resp, body, http.StatusOK, "application/json", &page)
-	if len(page.Entries) != 2 || page.Entries[0].Id != string(a.ID) || page.Entries[1].Id != string(b.ID) {
+	if len(page.Entries) != 2 || page.Entries[0].ID != string(a.ID) || page.Entries[1].ID != string(b.ID) {
 		t.Fatalf("entries = %+v, want %s then %s", page.Entries, a.ID, b.ID)
 	}
 	if page.Next == nil {
@@ -166,7 +166,7 @@ func TestGetEntry(t *testing.T) {
 	resp, body := get(t, srv, "/api/v1/entries/"+string(e.ID))
 	var d apitypes.EntryDetail
 	decode(t, resp, body, http.StatusOK, "application/json", &d)
-	if d.Entry.Id != string(e.ID) || d.Process.ExecId != "exec-1" || d.Container.Image != "nginx:1" {
+	if d.Entry.ID != string(e.ID) || d.Process.ExecID != "exec-1" || d.Container.Image != "nginx:1" {
 		t.Fatalf("detail = %+v", d)
 	}
 	if !bytes.Contains(body, []byte(`"lineage":[]`)) {
@@ -215,8 +215,8 @@ func TestContainerTree(t *testing.T) {
 	resp, body := get(t, srv, "/api/v1/containers/c1/tree")
 	var tree apitypes.ProcessTree
 	decode(t, resp, body, http.StatusOK, "application/json", &tree)
-	if len(tree.Roots) != 1 || tree.Roots[0].Process.ExecId != "init" ||
-		len(tree.Roots[0].Children) != 1 || tree.Roots[0].Children[0].Process.ExecId != "child" {
+	if len(tree.Roots) != 1 || tree.Roots[0].Process.ExecID != "init" ||
+		len(tree.Roots[0].Children) != 1 || tree.Roots[0].Children[0].Process.ExecID != "child" {
 		t.Fatalf("tree = %+v", tree)
 	}
 	if !bytes.Contains(body, []byte(`"children":[]`)) {

@@ -89,18 +89,18 @@ func TestFromEntryCopiesFields(t *testing.T) {
 	e.Args = []string{"a\nb", "</script>"}
 	e.Gaps = []ledger.Gap{ledger.GapTruncated, ledger.GapParentMissing}
 	got := apitypes.FromEntry(e)
-	if got.Id != string(e.ID) || !got.At.Equal(at) || got.Node != "test-node" ||
-		got.Kind != "kprobe" || got.Severity != "critical" || got.Hook != "tcp_connect" ||
+	if got.ID != string(e.ID) || !got.At.Equal(at) || got.Node != "test-node" ||
+		got.Kind != apitypes.KindKprobe || got.Severity != apitypes.SeverityCritical || got.Hook != "tcp_connect" ||
 		got.Policy != "net" || got.Action != "sigkill" {
 		t.Fatalf("FromEntry scalars = %+v", got)
 	}
 	if strings.Join(got.Args, "|") != "a\nb|</script>" || len(got.Tags) != 1 ||
-		len(got.Gaps) != 2 || got.Gaps[1] != "parent-missing" {
+		len(got.Gaps) != 2 || got.Gaps[1] != apitypes.GapParentMissing {
 		t.Fatalf("FromEntry arrays = %q %q %q", got.Args, got.Tags, got.Gaps)
 	}
 	p := got.Process
-	if p.ExecId != "exec-1" || p.ParentExecId != "exec-0" || p.Pid != 42 ||
-		p.Binary != "/usr/bin/curl" || p.Args != "-s http://x" || p.ContainerId != "c1" {
+	if p.ExecID != "exec-1" || p.ParentExecID != "exec-0" || p.PID != 42 ||
+		p.Binary != "/usr/bin/curl" || p.Args != "-s http://x" || p.ContainerID != "c1" {
 		t.Fatalf("FromEntry process = %+v", p)
 	}
 }
@@ -135,7 +135,7 @@ func TestFromDetailAndTreeUseEmptyArrays(t *testing.T) {
 }
 
 func TestToQueryRejectsValuesOutsideTheContract(t *testing.T) {
-	kind := []apitypes.Kind{"exec", "bogus"}
+	kind := []apitypes.Kind{apitypes.KindExec, "bogus"}
 	sev := apitypes.Severity("extreme")
 	zero, tooMany := 0, ledger.MaxLimit+1
 	bad := "!!!"

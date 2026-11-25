@@ -18,25 +18,25 @@ import (
 
 // Defines values for Gap.
 const (
-	FromProcfs     Gap = "from-procfs"
-	ParentMissing  Gap = "parent-missing"
-	ProcessUnknown Gap = "process-unknown"
-	ReadError      Gap = "read-error"
-	Truncated      Gap = "truncated"
+	GapFromProcfs     Gap = "from-procfs"
+	GapParentMissing  Gap = "parent-missing"
+	GapProcessUnknown Gap = "process-unknown"
+	GapReadError      Gap = "read-error"
+	GapTruncated      Gap = "truncated"
 )
 
 // Valid indicates whether the value is a known member of the Gap enum.
 func (e Gap) Valid() bool {
 	switch e {
-	case FromProcfs:
+	case GapFromProcfs:
 		return true
-	case ParentMissing:
+	case GapParentMissing:
 		return true
-	case ProcessUnknown:
+	case GapProcessUnknown:
 		return true
-	case ReadError:
+	case GapReadError:
 		return true
-	case Truncated:
+	case GapTruncated:
 		return true
 	default:
 		return false
@@ -45,34 +45,34 @@ func (e Gap) Valid() bool {
 
 // Defines values for Kind.
 const (
-	Exec       Kind = "exec"
-	Exit       Kind = "exit"
-	Kprobe     Kind = "kprobe"
-	Loader     Kind = "loader"
-	Lsm        Kind = "lsm"
-	Tracepoint Kind = "tracepoint"
-	Uprobe     Kind = "uprobe"
-	Usdt       Kind = "usdt"
+	KindExec       Kind = "exec"
+	KindExit       Kind = "exit"
+	KindKprobe     Kind = "kprobe"
+	KindLSM        Kind = "lsm"
+	KindLoader     Kind = "loader"
+	KindTracepoint Kind = "tracepoint"
+	KindUSDT       Kind = "usdt"
+	KindUprobe     Kind = "uprobe"
 )
 
 // Valid indicates whether the value is a known member of the Kind enum.
 func (e Kind) Valid() bool {
 	switch e {
-	case Exec:
+	case KindExec:
 		return true
-	case Exit:
+	case KindExit:
 		return true
-	case Kprobe:
+	case KindKprobe:
 		return true
-	case Loader:
+	case KindLSM:
 		return true
-	case Lsm:
+	case KindLoader:
 		return true
-	case Tracepoint:
+	case KindTracepoint:
 		return true
-	case Uprobe:
+	case KindUSDT:
 		return true
-	case Usdt:
+	case KindUprobe:
 		return true
 	default:
 		return false
@@ -81,22 +81,22 @@ func (e Kind) Valid() bool {
 
 // Defines values for Severity.
 const (
-	Critical Severity = "critical"
-	High     Severity = "high"
-	Low      Severity = "low"
-	Medium   Severity = "medium"
+	SeverityCritical Severity = "critical"
+	SeverityHigh     Severity = "high"
+	SeverityLow      Severity = "low"
+	SeverityMedium   Severity = "medium"
 )
 
 // Valid indicates whether the value is a known member of the Severity enum.
 func (e Severity) Valid() bool {
 	switch e {
-	case Critical:
+	case SeverityCritical:
 		return true
-	case High:
+	case SeverityHigh:
 		return true
-	case Low:
+	case SeverityLow:
 		return true
-	case Medium:
+	case SeverityMedium:
 		return true
 	default:
 		return false
@@ -105,7 +105,7 @@ func (e Severity) Valid() bool {
 
 // Container defines model for Container.
 type Container struct {
-	Id    string `json:"id"`
+	ID    string `json:"id"`
 	Image string `json:"image"`
 	Name  string `json:"name"`
 }
@@ -123,7 +123,7 @@ type Entry struct {
 
 	// Hook The probed function or hook; empty for exec and exit.
 	Hook string `json:"hook"`
-	Id   string `json:"id"`
+	ID   string `json:"id"`
 
 	// Kind The type of event an entry records.
 	Kind Kind   `json:"kind"`
@@ -182,20 +182,20 @@ type Process struct {
 	Args   string `json:"args"`
 	Binary string `json:"binary"`
 
-	// ContainerId Empty for a process outside any container.
-	ContainerId string `json:"container_id"`
-	ExecId      string `json:"exec_id"`
+	// ContainerID Empty for a process outside any container.
+	ContainerID string `json:"container_id"`
+	ExecID      string `json:"exec_id"`
 	ExitSignal  string `json:"exit_signal"`
 
 	// Exited Null while the process is not known to have exited.
 	Exited     *time.Time `json:"exited"`
 	InInitTree bool       `json:"in_init_tree"`
 
-	// ParentExecId Empty when the parent is unknown.
-	ParentExecId string    `json:"parent_exec_id"`
-	Pid          int64     `json:"pid"`
+	// ParentExecID Empty when the parent is unknown.
+	ParentExecID string    `json:"parent_exec_id"`
+	PID          int64     `json:"pid"`
 	Started      time.Time `json:"started"`
-	Uid          int64     `json:"uid"`
+	UID          int64     `json:"uid"`
 }
 
 // ProcessTree defines model for ProcessTree.
@@ -545,7 +545,7 @@ type BadRequestApplicationProblemPlusJSONResponse Problem
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
 type GetContainerTreeRequestObject struct {
-	Id string `json:"id"`
+	ID string `json:"id"`
 }
 
 type GetContainerTreeResponseObject interface {
@@ -621,7 +621,7 @@ func (response ListEntries400ApplicationProblemPlusJSONResponse) VisitListEntrie
 }
 
 type GetEntryRequestObject struct {
-	Id string `json:"id"`
+	ID string `json:"id"`
 }
 
 type GetEntryResponseObject interface {
@@ -717,7 +717,7 @@ type strictHandler struct {
 func (sh *strictHandler) GetContainerTree(w http.ResponseWriter, r *http.Request, id string) {
 	var request GetContainerTreeRequestObject
 
-	request.Id = id
+	request.ID = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetContainerTree(ctx, request.(GetContainerTreeRequestObject))
@@ -769,7 +769,7 @@ func (sh *strictHandler) ListEntries(w http.ResponseWriter, r *http.Request, par
 func (sh *strictHandler) GetEntry(w http.ResponseWriter, r *http.Request, id string) {
 	var request GetEntryRequestObject
 
-	request.Id = id
+	request.ID = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetEntry(ctx, request.(GetEntryRequestObject))

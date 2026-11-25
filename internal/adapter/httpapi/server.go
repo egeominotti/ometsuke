@@ -58,7 +58,7 @@ func (s *server) ListEntries(ctx context.Context, req apitypes.ListEntriesReques
 
 // GetEntry answers getEntry.
 func (s *server) GetEntry(ctx context.Context, req apitypes.GetEntryRequestObject) (apitypes.GetEntryResponseObject, error) {
-	d, err := s.viewer.Entry(ctx, ledger.EntryID(req.Id))
+	d, err := s.viewer.Entry(ctx, ledger.EntryID(req.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (s *server) GetEntry(ctx context.Context, req apitypes.GetEntryRequestObjec
 
 // GetContainerTree answers getContainerTree.
 func (s *server) GetContainerTree(ctx context.Context, req apitypes.GetContainerTreeRequestObject) (apitypes.GetContainerTreeResponseObject, error) {
-	roots, err := s.viewer.Tree(ctx, ledger.ContainerID(req.Id))
+	roots, err := s.viewer.Tree(ctx, ledger.ContainerID(req.ID))
 	if err != nil {
 		return nil, err
 	}

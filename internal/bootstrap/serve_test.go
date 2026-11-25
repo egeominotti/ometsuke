@@ -121,7 +121,7 @@ func TestServeEndToEnd(t *testing.T) {
 	}
 
 	var detail apitypes.EntryDetail
-	get(t, r.base+"/api/v1/entries/"+entries[1].Id, &detail)
+	get(t, r.base+"/api/v1/entries/"+entries[1].ID, &detail)
 	if got, want := binaries(detail.Lineage), []string{"/bin/sh", "/bin/sh", "/usr/bin/node"}; !equal(got, want) {
 		t.Errorf("lineage = %v, want %v", got, want)
 	}
