@@ -17,7 +17,7 @@ const sentence = () => within(watch()).getByText(/the kernel reported/, { select
 const latest = () => screen.getByRole('table', { name: 'Latest entries' })
 
 function withPolicies(client: ConsoleClient, rows: { name: string; to: string; mode: string; note: string }[]): ConsoleClient {
-  return { ...client, policies: { overview: () => Promise.resolve({ clause: [], rows }) } }
+  return { ...client, policies: { ...client.policies, overview: () => Promise.resolve({ clause: [], rows }) } }
 }
 
 /** Waits until every section has its answer. */

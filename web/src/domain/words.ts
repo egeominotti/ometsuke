@@ -65,3 +65,19 @@ const CASE_STATUS: Record<string, { words: string; tone: Extract<Tone, 'warning'
 export function caseStatusLook(status: string): { words: string; tone: Extract<Tone, 'warning' | 'info'> } {
   return own(CASE_STATUS, status) ?? { words: status, tone: 'info' }
 }
+
+const STANDING: Record<string, { tone: Extract<Tone, 'success' | 'live' | 'warning' | 'danger'>; filled: boolean }> = {
+  enforcing: { tone: 'success', filled: true },
+  watching: { tone: 'live', filled: false },
+  'partly attached': { tone: 'warning', filled: false },
+  'not loaded': { tone: 'danger', filled: false },
+  unproven: { tone: 'warning', filled: false },
+}
+
+/**
+ * The tag of a policy's standing (Policies:84-90): filled green while it enforces, an outline
+ * otherwise. The tag prints the word itself; an unknown standing is an outline in the neutral tone.
+ */
+export function policyStandingLook(standing: string): { tone: Tone; filled: boolean } {
+  return own(STANDING, standing) ?? { tone: 'info', filled: false }
+}

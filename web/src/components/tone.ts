@@ -23,3 +23,8 @@ export const FILL_TONE: Record<ToneOrMuted, string> = {
 export function fillTone(tone: string): string {
   return Object.hasOwn(FILL_TONE, tone) ? FILL_TONE[tone as ToneOrMuted] : FILL_TONE.muted
 }
+
+/** The text colour of a tone the API sent; a word the table does not hold is drawn muted. */
+export function textTone(tone: string): string {
+  return Object.hasOwn(TEXT_TONE, tone) ? TEXT_TONE[tone as ToneOrMuted] : TEXT_TONE.muted
+}

@@ -93,6 +93,19 @@ describe('PolicyBlock', () => {
     expect(unproven).toHaveAttribute('stroke-dasharray', '2 2')
     expect(watching).not.toHaveAttribute('stroke-dasharray')
   })
+
+  it('draws a standing it does not know, one named like an object property included, in the quiet outline', () => {
+    const { container } = render(
+      <>
+        <PolicyBlock standing="constructor" size={40} />
+        <PolicyBlock standing="retired" size={40} drawing="outline" className="shrink-0" />
+      </>,
+    )
+    const [property, unknown] = [...container.querySelectorAll('svg')]
+    expect(property).toHaveAttribute('class', 'stroke-ink-muted')
+    expect([...(property?.querySelectorAll('path') ?? [])].every((path) => !path.hasAttribute('class'))).toBe(true)
+    expect(unknown).toHaveAttribute('class', 'text-ink-muted shrink-0')
+  })
 })
 
 describe('DensityStrip', () => {

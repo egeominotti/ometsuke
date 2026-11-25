@@ -30,4 +30,8 @@ export const screens: ScreenCase[] = [
   { mockup: 'DecisionDetail.dc.html', path: '/decisions/0142' },
   // The graph exec-in-container and its judged question are the pending graphs' fixtures (fixtures/graphs.ts).
   { mockup: 'Graphs.dc.html', path: '/graphs' },
+  // The six policies, shadow-write-guard and its sealed switch are the pending policies' fixtures (fixtures/policies.ts).
+  { mockup: 'Policies.dc.html', path: '/policies' },
+  { mockup: 'PolicyDetail.dc.html', path: '/policies/shadow-write-guard' },
+  { mockup: 'ConfirmEnforce.dc.html', path: '/policies/shadow-write-guard/enforce' },
 ]

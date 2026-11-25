@@ -13,6 +13,9 @@ import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
 import { GraphsPage } from '@/features/graphs/GraphsPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
+import { EnforcePage } from '@/features/policies/EnforcePage'
+import { PoliciesPage } from '@/features/policies/PoliciesPage'
+import { PolicyPage } from '@/features/policies/PolicyPage'
 import { TreePage } from '@/features/tree/TreePage'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
@@ -116,12 +119,37 @@ function Graphs() {
   )
 }
 
-const Policies = pending('policies', '令', () => 'Policies')
-const PolicyDetail = pending('policies', '令', (p) => `Policy ${p.name ?? ''}`)
+// Without the policies backend the three pages draw the area's unavailable screen themselves.
+function Policies() {
+  return (
+    <Titled title="Policies">
+      <PoliciesPage />
+    </Titled>
+  )
+}
+
+function PolicyDetail() {
+  const name = useParams().name ?? ''
+  return (
+    <Titled title={`Policy ${printable(name)}`}>
+      <PolicyPage name={name} />
+    </Titled>
+  )
+}
+
+// Keyed by the policy, so a reason or a name typed for one policy never goes with another.
+function ConfirmEnforcement() {
+  const name = useParams().name ?? ''
+  return (
+    <Titled title="Confirm enforcement">
+      <EnforcePage key={name} name={name} />
+    </Titled>
+  )
+}
+
 const Health = pending('health', '機', () => 'Health')
 const Audit = pending('audit', '録', () => 'Audit log')
 const Settings = pending('settings', '機', () => 'Settings')
-const ConfirmEnforcement = pending('policies', '令', () => 'Confirm enforcement')
 
 function NotFound() {
   return (

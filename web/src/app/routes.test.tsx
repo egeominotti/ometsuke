@@ -2,25 +2,29 @@ import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DeskApi } from '@/api/pending/desk'
 import type { GraphsApi } from '@/api/pending/graphs'
+import type { PoliciesApi } from '@/api/pending/policies'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
 
 const PENDING = [
-  ['/policies', 'No policies to show yet', 'Policies'],
-  ['/policies/shadow-write-guard', 'No policies to show yet', 'Policy shadow-write-guard'],
-  ['/policies/shadow-write-guard/enforce', 'No policies to show yet', 'Confirm enforcement'],
   ['/health', 'No health readings yet', 'Health'],
   ['/audit', 'Nothing has been sealed yet', 'Audit log'],
   ['/settings', 'Nothing to set yet', 'Settings'],
 ] as const
 
 describe('the routes', () => {
-  it('shows Policies with its heading and its document title', async () => {
-    await renderAt('/policies', createFixtureClient())
-    expect(screen.getByRole('heading', { level: 1, name: 'Policies' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'No policies to show yet' })).toBeInTheDocument()
-    expect(document.title).toBe('Policies · Ometsuke')
+  // The fixtures answer for the policies; production does not, and the screens say so.
+  it.each([
+    ['/policies', 'Policies'],
+    ['/policies/shadow-write-guard', 'Policy shadow-write-guard'],
+    ['/policies/shadow-write-guard/enforce', 'Confirm enforcement'],
+  ])('%s shows its area without the policies backend and sets the title', async (path, title) => {
+    await renderAt(path, { ...createFixtureClient(), policies: createUnavailable<PoliciesApi>('policies') })
+    expect(await screen.findByRole('heading', { name: 'No policies to show yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(document.title).toBe(`${title} · Ometsuke`)
   })
 
   it.each(PENDING)('%s shows its area and sets the title', async (path, heading, title) => {

@@ -50,7 +50,7 @@ function Rows({ policies }: { policies: Loadable<PoliciesOverview> }) {
             <span className="font-mono text-code wrap-anywhere">{printable(row.name)}</span>
             <span className="text-caption text-ink-muted">{printable(row.note)}</span>
           </span>
-          <span className={`shrink-0 text-label uppercase ${MODE[row.mode] ?? 'text-ink-muted'}`}>{printable(row.mode)}</span>
+          <span className={`shrink-0 text-label uppercase ${(Object.hasOwn(MODE, row.mode) ? MODE[row.mode] : undefined) ?? 'text-ink-muted'}`}>{printable(row.mode)}</span>
         </AppLink>
       ))}
       <div className="px-[16px] py-[10px] text-caption text-ink-muted">A solid block is enforcing. An outline is watching only.</div>

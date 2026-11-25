@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionTone, actionWords, caseStatusLook, gapWords, headline, hookArgsLabel, lineageWords } from './words'
+import { actionTone, actionWords, caseStatusLook, gapWords, headline, hookArgsLabel, lineageWords, policyStandingLook } from './words'
 import { severityLook, severityRank } from './severity'
 
 describe('words', () => {
@@ -76,5 +76,15 @@ describe('words', () => {
     expect(caseStatusLook('escalated')).toEqual({ words: 'escalated', tone: 'info' })
     expect(caseStatusLook('toString')).toEqual({ words: 'toString', tone: 'info' })
     expect(caseStatusLook('__proto__')).toEqual({ words: '__proto__', tone: 'info' })
+  })
+
+  it('draws a policy standing as its tag: filled only while it enforces, an unknown one neutral', () => {
+    expect(policyStandingLook('enforcing')).toEqual({ tone: 'success', filled: true })
+    expect(policyStandingLook('watching')).toEqual({ tone: 'live', filled: false })
+    expect(policyStandingLook('partly attached')).toEqual({ tone: 'warning', filled: false })
+    expect(policyStandingLook('not loaded')).toEqual({ tone: 'danger', filled: false })
+    expect(policyStandingLook('unproven')).toEqual({ tone: 'warning', filled: false })
+    expect(policyStandingLook('retired')).toEqual({ tone: 'info', filled: false })
+    expect(policyStandingLook('constructor')).toEqual({ tone: 'info', filled: false })
   })
 })

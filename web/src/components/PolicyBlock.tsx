@@ -1,3 +1,4 @@
+import { cx } from './cx'
 import { PolicyIcon } from './icons/generated'
 
 export type Standing = 'enforcing' | 'watching' | 'partial' | 'not loaded' | 'unproven'
@@ -40,6 +41,7 @@ export interface PolicyBlockProps {
   /** `faces` is the block of the list and the switch; `outline` is the generated icon with round joins. */
   drawing?: 'faces' | 'outline'
   strokeWidth?: 1 | 1.2
+  className?: string
 }
 
 /**
@@ -47,15 +49,16 @@ export interface PolicyBlockProps {
  * when it is not in the kernel. A picture beside the standing's word, never instead of it, so it
  * is hidden from assistive technology.
  */
-export function PolicyBlock({ standing, size, drawing = 'faces', strokeWidth = 1.2 }: PolicyBlockProps) {
-  const look = LOOK[standing] ?? UNKNOWN
+export function PolicyBlock({ standing, size, drawing = 'faces', strokeWidth = 1.2, className }: PolicyBlockProps) {
+  // An own property only: a standing named like a property of every object (`constructor`) is unknown.
+  const look = (Object.hasOwn(LOOK, standing) ? LOOK[standing] : undefined) ?? UNKNOWN
   const dash = look.dashed ? '2 2' : undefined
   if (drawing === 'outline') {
     return (
       <PolicyIcon
         size={size}
         data-standing={standing}
-        className={look.text}
+        className={cx(look.text, className)}
         strokeWidth={strokeWidth}
         strokeLinejoin="round"
         strokeDasharray={dash}
@@ -69,7 +72,7 @@ export function PolicyBlock({ standing, size, drawing = 'faces', strokeWidth = 1
       viewBox="0 0 24 24"
       aria-hidden="true"
       data-standing={standing}
-      className={look.stroke}
+      className={cx(look.stroke, className)}
       strokeWidth={strokeWidth}
       strokeLinejoin="round"
       strokeDasharray={dash}
