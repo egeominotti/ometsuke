@@ -35,7 +35,8 @@ function Frame({ children }: { children: ReactNode }) {
 /**
  * Confirm enforcement (ConfirmEnforce:23-74): the one place a policy is switched to enforce. It
  * says what will change and asks for a person's seal, when the API says the policy may be
- * switched. Escape and "Keep watching" go back to the policy. `name` comes from the address.
+ * switched. Escape and the dialog's link go back to the policy: "Keep watching", or "Back to the
+ * policy" while a seal is on its way and when the API refuses the switch. `name` comes from the address.
  */
 export function EnforcePage({ name }: { name: string }) {
   const back = policyPath(name)

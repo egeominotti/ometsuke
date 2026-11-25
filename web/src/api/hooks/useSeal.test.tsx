@@ -66,6 +66,20 @@ describe('useSeal', () => {
     expect(done).toHaveBeenCalledOnce()
   })
 
+  it('never calls again once a seal is recorded, while the page is still on its way out', async () => {
+    const { result } = renderHook(() => useSeal<'reason'>(), { wrapper })
+    const call = vi.fn(() => Promise.resolve())
+    const done = vi.fn()
+    act(() => result.current.run([], call, done))
+    await settled()
+    expect(done).toHaveBeenCalledOnce()
+    act(() => result.current.run([], call, done))
+    await settled()
+    expect(call).toHaveBeenCalledOnce()
+    expect(done).toHaveBeenCalledOnce()
+    expect(result.current.busy).toBe(true)
+  })
+
   it('does not move a person who left before the seal was recorded, and still refreshes what it changed', async () => {
     const invalidate = vi.fn()
     const { result, unmount } = renderHook(() => useSeal<'reason'>({ invalidate: ['pending', 'desk'] }), { wrapper })

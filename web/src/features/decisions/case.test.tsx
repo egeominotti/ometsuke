@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
@@ -133,6 +133,42 @@ describe('one case', () => {
     expect(seal).toHaveBeenCalledOnce()
     pending.resolve()
     await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
+  })
+
+  it('makes no second call once the seal is recorded, before the audit log opens', async () => {
+    const client = createFixtureClient()
+    const pending = deferred()
+    const seal = vi.spyOn(client.desk, 'seal').mockReturnValue(pending.promise)
+    const rendered = await openCase(client)
+    const approve = screen.getByRole('button', { name: 'Approve and isolate' })
+    const reject = screen.getByRole('button', { name: 'Reject' })
+    await userEvent.click(approve)
+    await act(async () => {
+      pending.resolve()
+      await pending.promise
+      await Promise.resolve()
+      // The page has not left yet: these presses come after the API recorded the seal.
+      fireEvent.click(reject)
+      fireEvent.click(approve)
+    })
+    expect(seal).toHaveBeenCalledOnce()
+    await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
+  })
+
+  it('names the reason alert on the field and announces a failure beside the buttons', async () => {
+    const client = createFixtureClient()
+    vi.spyOn(client.desk, 'seal').mockRejectedValue(new Error('down'))
+    await openCase(client)
+    await userEvent.clear(reason())
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(reason()).toHaveAccessibleDescription(NO_REASON)
+    await userEvent.type(reason(), 'Known job.')
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Ometsuke did not answer. Try again.')
+    expect(reason()).not.toHaveAttribute('aria-describedby')
+    const buttons = screen.getByRole('button', { name: 'Reject' }).parentElement as HTMLElement
+    expect(buttons.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('stays where the person went when a slow seal is recorded after they left the case', async () => {

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
@@ -141,6 +141,25 @@ describe('the sealed switch to enforce', () => {
     await userEvent.click(sealButton())
     expect(enforce).toHaveBeenCalledOnce()
     pending.resolve()
+    await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
+  })
+
+  it('makes no second switch once it is recorded, before the audit log opens', async () => {
+    const client = createFixtureClient()
+    const pending = deferred()
+    const enforce = vi.spyOn(client.policies, 'switchToEnforce').mockReturnValue(pending.promise)
+    const rendered = await openSwitch(client)
+    await userEvent.type(reason(), REASON)
+    await userEvent.type(typed(), NAME)
+    await userEvent.click(sealButton())
+    await act(async () => {
+      pending.resolve()
+      await pending.promise
+      await Promise.resolve()
+      // The page has not left yet: this press comes after the API recorded the switch.
+      fireEvent.click(sealButton())
+    })
+    expect(enforce).toHaveBeenCalledOnce()
     await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
   })
 
