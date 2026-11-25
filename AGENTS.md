@@ -79,6 +79,16 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 - **One source of truth per concept**, listed in `docs/architecture/quality.md`. Generate from it, never copy it. Never edit generated files by hand.
 - **Every external system is behind a port** in `internal/app/port`, with one shared fake in `porttest` and a contract suite that the fake and the real adapter both pass.
 - **Newest Go, newest idioms.** The project tracks the latest stable Go (1.27 today) and uses its features. `go fix -diff ./...` must report nothing; CI checks it.
+- **Enterprise grade, everywhere.** The maintainer's standing bar for every change, not only the UI. That means:
+  - **Security:** strict security headers, loopback and Host checks, data files readable by the owner only, and event text always shown through `printable()`.
+  - **Supply chain:** releases ship with an SBOM and a build-provenance attestation, and CI runs dependency audits.
+  - **Accessibility:** an automated check passes on every screen in both themes.
+  - **Reliability:** behaviour under bursts and failures is tested.
+  - **Operability:** structured logs and clear errors with exit codes.
+  - **Docs:** professional documentation.
+  
+  A change that lowers any of these is not done.
+- **Test for real on Linux.** Anything touching Tetragon or the binary's behaviour is tested on the lab VM with real Tetragon and realistic, monitor-only scenarios, not only on recordings made by hand. macOS cannot run eBPF.
 - **End-to-end tests are required.** Every plan that changes what the binary does adds tests in `e2e/` that build the real binary, run it as a separate process on recorded events, and check it only from outside, as a user or an agent would.
 
 ## Working conventions
