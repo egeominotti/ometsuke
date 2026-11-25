@@ -26,10 +26,14 @@ export function CaseSeal({ view }: { view: CaseView }) {
   return view.canSeal ? <OpenSeal view={view} /> : <Recorded status={view.status} sealed={view.sealed} />
 }
 
+/** A verdict this interface draws; a newer server's word is printed as it came, with no seal drawn. */
+const knownVerdict = (verdict: string): verdict is Verdict => Object.hasOwn(VERDICT_WORDS, verdict)
+
 /** What the panel says of a case it does not offer to seal: the seal it has, or why there is none. */
 function recordedWords(status: string, sealed: RecordedSeal | undefined): string {
-  if (sealed !== undefined) return `${VERDICT_WORDS[sealed.verdict]} by ${printable(sealed.by)}, ${dayMinute(sealed.at)}`
-  return status === 'sealed' ? 'Sealed' : 'This case cannot be sealed now.'
+  if (sealed === undefined) return status === 'sealed' ? 'Sealed' : 'This case cannot be sealed now.'
+  const verdict = knownVerdict(sealed.verdict) ? VERDICT_WORDS[sealed.verdict] : printable(sealed.verdict)
+  return `${verdict} by ${printable(sealed.by)}, ${dayMinute(sealed.at)}`
 }
 
 /**
@@ -44,7 +48,7 @@ function Recorded({ status, sealed }: { status: string; sealed: RecordedSeal | u
           <h2 className="m-0 text-subtitle">The seal</h2>
           <p className="m-0 text-ink-muted">{recordedWords(status, sealed)}</p>
         </div>
-        {sealed !== undefined && <Seal verdict={sealed.verdict} size={64} className="shrink-0" />}
+        {sealed !== undefined && knownVerdict(sealed.verdict) && <Seal verdict={sealed.verdict} size={64} className="shrink-0" />}
       </div>
       {sealed !== undefined && (
         <div className="flex flex-col gap-[4px]">

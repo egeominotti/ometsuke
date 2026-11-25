@@ -52,6 +52,13 @@ describe('a case that cannot be sealed', () => {
     expect(within(screen.getByRole('region', { name: 'The seal' })).getByText('This case cannot be sealed now.')).toBeInTheDocument()
   })
 
+  it('prints a verdict this interface does not know as it came, without a seal it cannot draw', async () => {
+    await openCase({ status: 'sealed', canSeal: false, sealed: { ...SEALED, verdict: 'constructor' as 'approved' } })
+    const panel = screen.getByRole('region', { name: 'The seal' })
+    expect(within(panel).getByText('constructor by Night shift, 24 Nov 22:18Z')).toBeInTheDocument()
+    expect(within(panel).queryByRole('img')).toBeNull()
+  })
+
   it('shows hostile words of the record as text', async () => {
     await openCase({ status: 'sealed', canSeal: false, sealed: { ...SEALED, by: 'Eve\u202E<b>x', reason: 'a\u0000b' } })
     const panel = screen.getByRole('region', { name: 'The seal' })
