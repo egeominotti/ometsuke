@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt, withInstruments } from '@/test/render'
 
@@ -42,8 +42,18 @@ describe('the top bar', () => {
     }
   })
 
+  it('takes the host from the newest entry, asking for it once', async () => {
+    const client = withInstruments(createFixtureClient(), {})
+    const entries = vi.spyOn(client.ledger, 'entries')
+    await renderAt('/policies', client)
+    expect(block('Host')).toHaveTextContent('lab-vm-01')
+    expect(entries.mock.calls.filter(([q]) => q.limit === 1)).toHaveLength(1)
+  })
+
   it('says "not available" for the host too when there is none', async () => {
-    await renderAt('/policies', withInstruments(createFixtureClient(), {}))
+    const client = withInstruments(createFixtureClient(), {})
+    client.ledger.entries = () => Promise.resolve({ entries: [], next: null })
+    await renderAt('/policies', client)
     expect(block('Host')).toHaveTextContent('not available')
   })
 })

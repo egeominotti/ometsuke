@@ -27,13 +27,14 @@ export interface SealProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'childr
 
 /**
  * A person's seal, or the dashed square of what Ometsuke did itself. An owed seal is the empty
- * place where a seal will go, so it says nothing to assistive technology.
+ * place where a seal will go, so it says nothing to assistive technology and, holding no
+ * character, carries no language (Main:78).
  */
 export function Seal({ verdict, size, glyph = 16, className, style, ...props }: SealProps) {
   const look = LOOK[verdict]
   return (
     <span
-      lang="ja"
+      lang={verdict === 'owed' ? undefined : 'ja'}
       {...(look.name === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': look.name })}
       data-verdict={verdict}
       data-size={size}

@@ -1,0 +1,180 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import type { ConsoleClient } from '@/api/client'
+import type { components } from '@/api/generated/schema'
+import type { DeskApi } from '@/api/pending/desk'
+import type { HealthApi } from '@/api/pending/health'
+import type { PoliciesApi } from '@/api/pending/policies'
+import { createUnavailable } from '@/api/unavailable'
+import { createFixtureClient } from '@/fixtures/client'
+import { renderAt } from '@/test/render'
+
+type Density = components['schemas']['Density']
+
+const watch = () => screen.getByRole('region', { name: 'The watch' })
+const sentence = () => within(watch()).getByText(/the kernel reported/, { selector: 'p' })
+const latest = () => screen.getByRole('table', { name: 'Latest entries' })
+
+/** Waits until every section has its answer. */
+async function shown(): Promise<void> {
+  await waitFor(() => expect(within(latest()).getAllByRole('row').length).toBeGreaterThan(0))
+  await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+}
+
+function withDensity(client: ConsoleClient, density: () => Promise<Density>): ConsoleClient {
+  return { ...client, ledger: { ...client.ledger, density } }
+}
+
+/** The recording's counts: 11 entries, the last bucket 7 low and 1 critical. */
+function recording(): Density {
+  const from = Date.parse('2026-11-25T13:47:30Z')
+  const buckets = Array.from({ length: 30 }, (_, i) => ({
+    start: new Date(from + i * 30_000).toISOString(),
+    low: i === 29 ? 7 : [21, 23, 26].includes(i) ? 1 : 0,
+    medium: 0,
+    high: 0,
+    critical: i === 29 ? 1 : 0,
+  }))
+  return { from: '2026-11-25T13:47:30Z', until: '2026-11-25T14:02:30Z', bucket_seconds: 30, total: 11, buckets }
+}
+
+const pending = (client: ConsoleClient): ConsoleClient => ({
+  ...client,
+  now: () => new Date('2026-11-25T16:00:00Z'),
+  desk: createUnavailable<DeskApi>('decisions'),
+  policies: createUnavailable<PoliciesApi>('policies'),
+  health: createUnavailable<HealthApi>('health'),
+})
+
+describe('the overview', () => {
+  it('says what the kernel reported, in the mockup\'s text nodes', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    expect(sentence()).toHaveTextContent(
+      'In the last 15 minutes the kernel reported 6,180 events through 5 policies. None were lost. Two are waiting for your seal.',
+    )
+    // Main:32: one text node per run of words, the count in mono, the loss in success, the desk a link.
+    const nodes = [...sentence().childNodes].map((n) => n.textContent)
+    expect(nodes).toEqual([
+      'In the last 15 minutes the kernel reported ',
+      '6,180',
+      ' events through 5 policies. ',
+      'None were lost.',
+      ' ',
+      'Two are waiting for your seal.',
+    ])
+    expect(within(sentence()).getByText('6,180')).toHaveClass('font-mono')
+    expect(within(sentence()).getByText('None were lost.')).toHaveClass('text-success')
+    expect(within(sentence()).getByRole('link', { name: 'Two are waiting for your seal.' })).toHaveAttribute('href', '/decisions')
+    expect(document.title).toBe('Overview · Ometsuke')
+  })
+
+  it('draws the strip, its axis and its legend', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    expect(within(watch()).getByText('Each column is 30 seconds, each square about 50 events.')).toBeInTheDocument()
+    for (const label of ['13:47', '13:52', '13:57', '14:02 UTC']) expect(within(watch()).getByText(label)).toBeInTheDocument()
+    const columns = watch().querySelectorAll('[aria-hidden="true"] > div')
+    expect(columns).toHaveLength(30)
+    expect(columns[29]?.querySelectorAll('[data-level="high"]')).toHaveLength(3)
+  })
+
+  it('puts the two cases on the desk, the first framed with the primary action', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    const desk = screen.getByRole('region', { name: 'On your desk' })
+    const cases = within(desk).getAllByRole('article')
+    expect(cases).toHaveLength(2)
+    expect(cases.map((c) => c.getAttribute('data-ticks'))).toEqual(['true', 'false'])
+    expect(within(cases[0]!).getByText('14:02:11.482Z, checkout-api')).toBeInTheDocument()
+    expect(within(cases[0]!).getByRole('heading', { level: 3, name: 'A downloaded binary was executed and called out' })).toBeInTheDocument()
+    expect(within(cases[0]!).getByRole('link', { name: 'Read the case' })).toHaveAttribute('data-variant', 'primary')
+    expect(within(cases[1]!).getByRole('link', { name: 'Read the case' })).toHaveAttribute('data-variant', 'outline')
+    expect(within(cases[1]!).getByText(/^legitimate administration/)).toHaveTextContent('legitimate administration 0.52, uncertain')
+    expect(within(desk).getByRole('link', { name: 'All decisions' })).toHaveAttribute('href', '/decisions')
+  })
+
+  it('lists the five policies with their standing', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    const policies = screen.getByRole('region', { name: 'Policies' })
+    const rows = within(policies).getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/policies/'))
+    expect(rows).toHaveLength(5)
+    expect(rows[0]).toHaveAttribute('href', '/policies/tmp-binary-connect')
+    expect(rows[3]).toHaveTextContent('etc-file-integrity4 of 5 hooks attachedpartial')
+    expect(rows[4]?.querySelector('[data-standing]')).toHaveAttribute('data-standing', 'not loaded')
+    expect(within(policies).getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/policies')
+  })
+
+  it('shows the six latest entries with their container', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    const rows = within(latest()).getAllByRole('row')
+    expect(rows).toHaveLength(6)
+    expect(rows[0]).toHaveTextContent('14:02:11.482Zcritical/tmp/.x/kworkerd --pool 203.0.113.7:444452714checkout-apitmp-binary-connect')
+    expect(within(rows[4]!).getByText('billing-worker')).toBeInTheDocument()
+    expect(within(rows[5]!).getByText('host')).toBeInTheDocument()
+    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the ledger' })).toHaveAttribute('href', '/events')
+  })
+
+  it('announces that the time range cannot be changed yet', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    await userEvent.click(screen.getByRole('button', { name: 'Last 15 minutes' }))
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Not available yet')
+  })
+
+  it('leaves out the clauses of the areas that are not available', async () => {
+    await renderAt('/', pending(withDensity(createFixtureClient(), () => Promise.resolve(recording()))))
+    await shown()
+    expect(sentence()).toHaveTextContent(/^In the 15 minutes before 14:02 UTC the kernel reported 11 events\.$/)
+    expect(within(watch()).getByText('Each column is 30 seconds, each square one event.')).toBeInTheDocument()
+    expect(screen.getByText('Cases appear here when decision graphs run.')).toBeInTheDocument()
+    expect(screen.getByText('Policies appear here when Ometsuke is connected to Tetragon.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All decisions' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
+  })
+
+  it('says "no events" and "1 event"', async () => {
+    const empty = { ...recording(), total: 0, buckets: [] }
+    await renderAt('/', withDensity(pending(createFixtureClient()), () => Promise.resolve(empty)))
+    await shown()
+    expect(sentence()).toHaveTextContent(/^In the 15 minutes before 14:02 UTC the kernel reported no events\.$/)
+  })
+
+  it('says "1 event" for one', async () => {
+    const one = { ...recording(), total: 1 }
+    await renderAt('/', withDensity(pending(createFixtureClient()), () => Promise.resolve(one)))
+    await shown()
+    expect(sentence()).toHaveTextContent(/^In the 15 minutes before 14:02 UTC the kernel reported 1 event\.$/)
+  })
+
+  it('is busy while the counts are read', async () => {
+    await renderAt('/', withDensity(createFixtureClient(), () => new Promise<Density>(() => {})))
+    expect(watch()).toHaveAttribute('aria-busy', 'true')
+    expect(within(watch()).getByRole('status')).toHaveTextContent('Reading the ledger')
+  })
+
+  it('offers to try again when the counts do not answer', async () => {
+    let calls = 0
+    const client = withDensity(createFixtureClient(), () => {
+      calls += 1
+      return calls <= 2 ? Promise.reject(new Error('offline')) : Promise.resolve(recording())
+    })
+    await renderAt('/', client)
+    const alert = await within(watch()).findByRole('alert')
+    expect(alert).toHaveTextContent('Ometsuke did not answer. Try again.')
+    await userEvent.click(within(watch()).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(sentence()).toHaveTextContent('11 events'))
+  })
+
+  it('shows a desk that does not answer as a failure it can retry', async () => {
+    const client = createFixtureClient()
+    client.desk.overview = () => Promise.reject(new Error('offline'))
+    await renderAt('/', client)
+    const desk = screen.getByRole('region', { name: 'On your desk' })
+    expect(await within(desk).findByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
+  })
+})

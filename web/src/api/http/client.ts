@@ -22,7 +22,7 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
   return {
     now: deps.now ?? (() => new Date()),
     ledger,
-    status: createHttpStatus(ledger),
+    status: createHttpStatus(),
     desk: createUnavailable<DeskApi>('decisions'),
     graphs: createUnavailable<GraphsApi>('graphs'),
     policies: createUnavailable<PoliciesApi>('policies'),

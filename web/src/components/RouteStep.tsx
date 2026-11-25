@@ -57,7 +57,7 @@ export interface Hop {
   text: string
   /** A number the step produced, in mono: the judge's probability (Main:72). */
   value?: string
-  /** The judge was not sure; the hop takes the `warning` colour. */
+  /** The judge was not sure: the hop's mark takes the `warning` colour and its words end in ", uncertain" (Main:94). */
   uncertain?: boolean
   /** The route ends in an action: a square, in bold. */
   action?: boolean
@@ -74,23 +74,24 @@ export function RouteLine({ hops }: { hops: Hop[] }) {
   )
 }
 
+// The words are direct children of the hop, as in the mockup: each run of words is one text node
+// (Main:71, :94), and the flex gap falls between the mark, the words and the number.
 function HopItem({ hop, first }: { hop: Hop; first: boolean }) {
   const action = hop.action === true
   const uncertain = hop.uncertain === true
+  const doubt = uncertain ? ', uncertain' : ''
   return (
     <>
       {!first && <span aria-hidden="true" className="h-px w-[20px] bg-live" />}
       <span role="listitem" className={cx('inline-flex items-center gap-[8px]', action && 'font-semibold')}>
-        <span aria-hidden="true" className={cx('size-[8px]', action ? 'bg-ink' : cx('rotate-45', uncertain ? 'bg-warning' : 'bg-live'))} />
-        <span>
-          {hop.text}
-          {hop.value !== undefined && ' '}
-        </span>
-        {hop.value !== undefined && (
-          <span data-uncertain={String(uncertain)} className={cx('font-mono', uncertain && 'text-warning')}>
-            {hop.value}
-          </span>
-        )}
+        <span
+          aria-hidden="true"
+          data-uncertain={String(uncertain)}
+          className={cx('size-[8px]', action ? 'bg-ink' : cx('rotate-45', uncertain ? 'bg-warning' : 'bg-live'))}
+        />
+        {hop.value === undefined ? `${hop.text}${doubt}` : `${hop.text} `}
+        {hop.value !== undefined && <span className="font-mono">{hop.value}</span>}
+        {hop.value !== undefined && uncertain && doubt}
       </span>
     </>
   )

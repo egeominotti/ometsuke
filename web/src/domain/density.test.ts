@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { windowWords } from './density'
+import { axisLabels, densityColumns, legendWords, windowWords } from './density'
 
 const window15 = { from: '2026-11-25T13:47:30Z', until: '2026-11-25T14:02:30Z', bucket_seconds: 30, total: 6180, buckets: [] }
 
@@ -18,5 +18,80 @@ describe('windowWords', () => {
   it('counts the window from its own bounds', () => {
     const hour = { ...window15, from: '2026-11-25T13:02:30Z' }
     expect(windowWords(hour, new Date('2026-11-25T14:02:30Z'))).toBe('In the last 60 minutes')
+  })
+})
+
+const bucket = (i: number, counts: Partial<Record<'low' | 'medium' | 'high' | 'critical', number>> = {}) => ({
+  start: new Date(Date.parse(window15.from) + i * 30_000).toISOString(),
+  low: 0,
+  medium: 0,
+  high: 0,
+  critical: 0,
+  ...counts,
+})
+
+/** The heights of Main:159; routine squares x 50 - 17 (- 27 in bucket 0), and the two loud buckets. */
+const HEIGHTS = [4, 4, 5, 4, 4, 5, 4, 4, 4, 5, 4, 4, 4, 5, 4, 4, 4, 5, 4, 4, 5, 4, 4, 4, 5, 4, 6, 4, 4, 9]
+const mockupBuckets = HEIGHTS.map((h, i) => {
+  if (i === 26) return bucket(i, { low: (h - 1) * 50 - 17, medium: 50 })
+  if (i === 29) return bucket(i, { low: (h - 4) * 50 - 17, medium: 50, high: 100, critical: 50 })
+  return bucket(i, { low: h * 50 - (i === 0 ? 27 : 17) })
+})
+
+describe('densityColumns', () => {
+  it('draws the counts of the mockup at 50 events a square', () => {
+    const d = { ...window15, buckets: mockupBuckets }
+    expect(mockupBuckets.reduce((n, b) => n + b.low + b.medium + b.high + b.critical, 0)).toBe(6180)
+    const { perSquare, columns } = densityColumns(d)
+    expect(perSquare).toBe(50)
+    expect(columns.map((c) => c.routine + c.medium + c.high)).toEqual(HEIGHTS)
+    expect(columns[26]).toEqual({ routine: 5, medium: 1, high: 0 })
+    expect(columns[29]).toEqual({ routine: 5, medium: 1, high: 3 })
+  })
+
+  it('draws the recording one event a square', () => {
+    const buckets = Array.from({ length: 30 }, (_, i) =>
+      i === 29 ? bucket(i, { low: 7, critical: 1 }) : [21, 23, 26].includes(i) ? bucket(i, { low: 1 }) : bucket(i),
+    )
+    const { perSquare, columns } = densityColumns({ ...window15, total: 11, buckets })
+    expect(perSquare).toBe(1)
+    expect(columns[29]).toEqual({ routine: 7, medium: 0, high: 1 })
+    expect(columns[21]).toEqual({ routine: 1, medium: 0, high: 0 })
+    expect(columns[0]).toEqual({ routine: 0, medium: 0, high: 0 })
+  })
+
+  it('takes the next step of the scale when a column would need more than 9 squares', () => {
+    expect(densityColumns({ ...window15, buckets: [bucket(0, { low: 10 })] }).perSquare).toBe(2)
+    expect(densityColumns({ ...window15, buckets: [bucket(0, { low: 9 })] }).perSquare).toBe(1)
+    expect(densityColumns({ ...window15, buckets: [bucket(0, { low: 4501 })] }).perSquare).toBe(1000)
+  })
+
+  it('draws an empty window one event a square, without squares', () => {
+    const { perSquare, columns } = densityColumns({ ...window15, total: 0, buckets: [bucket(0), bucket(1)] })
+    expect(perSquare).toBe(1)
+    expect(columns).toEqual([
+      { routine: 0, medium: 0, high: 0 },
+      { routine: 0, medium: 0, high: 0 },
+    ])
+  })
+})
+
+describe('axisLabels', () => {
+  it('names the start, the two thirds and the end of the window', () => {
+    expect(axisLabels(window15)).toEqual(['13:47', '13:52', '13:57', '14:02 UTC'])
+  })
+})
+
+describe('legendWords', () => {
+  it('names the column and what a square stands for', () => {
+    expect(legendWords(30, 50)).toBe('Each column is 30 seconds, each square about 50 events.')
+    expect(legendWords(60, 1000)).toBe('Each column is 1 minute, each square about 1,000 events.')
+    expect(legendWords(120, 2)).toBe('Each column is 2 minutes, each square about 2 events.')
+    expect(legendWords(90, 5)).toBe('Each column is 90 seconds, each square about 5 events.')
+    expect(legendWords(1, 5)).toBe('Each column is 1 second, each square about 5 events.')
+  })
+
+  it('says "each square one event" at one event a square', () => {
+    expect(legendWords(30, 1)).toBe('Each column is 30 seconds, each square one event.')
   })
 })

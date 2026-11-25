@@ -1,4 +1,5 @@
-import { Outlet, type RouteObject, useParams, useRoutes } from 'react-router'
+import { Navigate, Outlet, type RouteObject, useParams, useRoutes } from 'react-router'
+import { useNewest } from '@/api/hooks/useNewest'
 import { AppLink } from '@/components/AppLink'
 import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
@@ -6,6 +7,8 @@ import { Panel } from '@/components/Panel'
 import type { SectionChar } from '@/components/SectionSeal'
 import type { Area } from '@/domain/sentence'
 import { EventsPage } from '@/features/events/EventsPage'
+import { FirstRunPage } from '@/features/first-run/FirstRunPage'
+import { OverviewPage } from '@/features/overview/OverviewPage'
 import { TreePage } from '@/features/tree/TreePage'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
@@ -38,6 +41,28 @@ function pending(area: Pending, seal: SectionChar, title: (params: Readonly<Reco
       </Titled>
     )
   }
+}
+
+/**
+ * The overview, or the first run while the ledger is empty. Only `/` goes there: a page opened by
+ * its address stays, also on an empty ledger. The newest entry is the top bar's query too.
+ */
+function Overview() {
+  const newest = useNewest()
+  if (newest.status === 'ready' && newest.data === null) return <Navigate to="/first-run" replace />
+  return (
+    <Titled title="Overview">
+      <OverviewPage />
+    </Titled>
+  )
+}
+
+function FirstRun() {
+  return (
+    <Titled title="First run">
+      <FirstRunPage />
+    </Titled>
+  )
 }
 
 function Events() {
@@ -85,6 +110,7 @@ export const appRoutes: RouteObject[] = [
   {
     element: <PageLayout />,
     children: [
+      { path: '/', element: <Overview /> },
       { path: '/events', element: <Events /> },
       { path: '/tree/:container?', element: <Tree /> },
       { path: '/decisions', element: <Decisions /> },
@@ -98,6 +124,8 @@ export const appRoutes: RouteObject[] = [
       { path: '*', element: <NotFound /> },
     ],
   },
+  // The first run has its own header and no sidebar (FirstRun:18-22).
+  { path: '/first-run', element: <FirstRun /> },
   // The dialog stands in the dialog frame; its feature never imports the shell.
   {
     element: <DialogLayout />,

@@ -231,8 +231,21 @@ describe('RouteStep and RouteLine', () => {
     expect(list).toEqual(['not in the image', 'downloaded and executed 0.94', 'isolate the container'])
   })
 
-  it('draws an uncertain hop in the warning colour', () => {
-    render(<RouteLine hops={[{ text: 'judged', value: '0.52', uncertain: true }]} />)
-    expect(screen.getByText('0.52')).toHaveAttribute('data-uncertain', 'true')
+  it('says an uncertain hop is uncertain and draws its mark in the warning colour (Main:94)', () => {
+    render(<RouteLine hops={[{ text: 'legitimate administration', value: '0.52', uncertain: true }, { text: 'unsure', uncertain: true }]} />)
+    const [hop, bare] = screen.getAllByRole('listitem')
+    expect(hop).toHaveTextContent('legitimate administration 0.52, uncertain')
+    expect(bare).toHaveTextContent('unsure, uncertain')
+    expect(hop?.querySelector('[data-uncertain="true"]')).toHaveClass('bg-warning')
+    // The number keeps the line's colour; only the mark tells the judge was unsure.
+    expect(screen.getByText('0.52')).not.toHaveClass('text-warning')
+  })
+
+  it('writes each run of a hop\'s words as one text node, as the mockup does', () => {
+    render(<RouteLine hops={[{ text: 'legitimate administration', value: '0.52', uncertain: true }]} />)
+    const texts = [...screen.getByRole('listitem').childNodes]
+      .filter((n) => n.nodeType === Node.TEXT_NODE)
+      .map((n) => n.textContent)
+    expect(texts).toEqual(['legitimate administration ', ', uncertain'])
   })
 })

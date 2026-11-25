@@ -1,4 +1,5 @@
 import type { components } from '../api/generated/schema'
+import { count } from './ids'
 import { clockMinutes } from './time'
 
 type Density = components['schemas']['Density']
@@ -15,4 +16,61 @@ export function windowWords(d: Density, now: Date): string {
   const minutes = Math.round((until - new Date(d.from).getTime()) / 60_000)
   if (Math.abs(now.getTime() - until) <= NOW_WITHIN_MS) return `In the last ${String(minutes)} minutes`
   return `In the ${String(minutes)} minutes before ${clockMinutes(d.until)} UTC`
+}
+
+/** The most squares a column of the strip holds (Main:33: 84px of 8px squares 2px apart). */
+const MOST_SQUARES = 9
+
+export interface DensityColumns {
+  /** About how many events one square stands for: 1, 2, 5, 10, 20, 50, 100 and so on. */
+  perSquare: number
+  /** One per bucket, oldest first: the squares of each class, `high` for high and critical. */
+  columns: { routine: number; medium: number; high: number }[]
+}
+
+/** 1, 2, 5, 10, 20, 50, ... */
+function* steps(): Generator<number> {
+  for (let power = 1; ; power *= 10) for (const m of [1, 2, 5]) yield m * power
+}
+
+function squaresOf(b: Density['buckets'][number], per: number) {
+  return { routine: Math.ceil(b.low / per), medium: Math.ceil(b.medium / per), high: Math.ceil((b.high + b.critical) / per) }
+}
+
+/**
+ * The strip's columns: the smallest step of the scale at which the fullest bucket needs at most
+ * 9 squares, and each class of each bucket as `ceil(count / perSquare)` squares.
+ */
+export function densityColumns(d: Density): DensityColumns {
+  const fullest = (per: number) =>
+    Math.max(0, ...d.buckets.map((b) => {
+      const s = squaresOf(b, per)
+      return s.routine + s.medium + s.high
+    }))
+  let perSquare = 1
+  for (const step of steps()) {
+    perSquare = step
+    if (fullest(step) <= MOST_SQUARES) break
+  }
+  return { perSquare, columns: d.buckets.map((b) => squaresOf(b, perSquare)) }
+}
+
+/** The strip's axis: the start of the window, the two thirds between, and its end in UTC. */
+export function axisLabels(d: Density): [string, string, string, string] {
+  const from = new Date(d.from).getTime()
+  const span = new Date(d.until).getTime() - from
+  const at = (share: number) => clockMinutes(new Date(from + span * share).toISOString())
+  return [at(0), at(1 / 3), at(2 / 3), `${clockMinutes(d.until)} UTC`]
+}
+
+function lengthWords(seconds: number): string {
+  if (seconds === 60) return '1 minute'
+  if (seconds > 60 && seconds % 60 === 0) return `${String(seconds / 60)} minutes`
+  return seconds === 1 ? '1 second' : `${String(seconds)} seconds`
+}
+
+/** "Each column is 30 seconds, each square about 50 events." and "each square one event" at 1. */
+export function legendWords(bucketSeconds: number, perSquare: number): string {
+  const square = perSquare === 1 ? 'one event' : `about ${count(perSquare)} events`
+  return `Each column is ${lengthWords(bucketSeconds)}, each square ${square}.`
 }

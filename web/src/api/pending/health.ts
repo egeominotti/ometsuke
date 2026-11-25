@@ -1,3 +1,7 @@
+import type { Sentence } from '../../domain/sentence'
+
 // Loss by stage and kernel capabilities. Fed by the live Tetragon plan.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- methods are added by the task that builds the screen
-export interface HealthApi {}
+export interface HealthApi {
+  /** The health's clause of the overview's sentence: "None were lost." */
+  overview(): Promise<{ clause: Sentence }>
+}

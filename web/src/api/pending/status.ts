@@ -8,7 +8,8 @@ export interface Reading {
 
 /**
  * What the top bar shows. A field without a source is absent and the bar says "not available".
- * Over HTTP only `host` is set; the readings follow with the live Tetragon plan.
+ * Over HTTP none is set; the top bar takes the host from the newest entry, and the readings follow
+ * with the live Tetragon plan.
  */
 export interface Instruments {
   host?: string

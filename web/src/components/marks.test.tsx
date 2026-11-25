@@ -83,7 +83,8 @@ describe('Seal', () => {
     const { container } = render(<Seal verdict="owed" size={64} />)
     expect(screen.queryByRole('img')).toBeNull()
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
-    expect(container.firstElementChild).toHaveAttribute('lang', 'ja')
+    // An empty place holds no Japanese text (Main:78, Decisions:52, DecisionDetail:147).
+    expect(container.firstElementChild).not.toHaveAttribute('lang')
   })
 })
 

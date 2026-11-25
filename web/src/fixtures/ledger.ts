@@ -3,11 +3,14 @@ import type { components } from '../api/generated/schema'
 import { severityRank } from '../domain/severity'
 import { fixtureDensity } from './density'
 import { CHECKOUT, CONTAINERS, FIRST_DETAIL, FIRST_ENTRY, LEDGER_EVENTS } from './ledger-events'
+import { LEDGER_OVERVIEW } from './ledger-overview'
 import { TREE, TREE_ENTRIES } from './ledger-tree'
 
 type S = components['schemas']
 
 const PAGE = 100
+/** The Overview's first page: its six latest entries (Main:187-192). */
+const OVERVIEW = 6
 
 const notFound = () => Promise.reject(new ProblemError({ title: 'Not found', status: 404 }))
 
@@ -19,8 +22,11 @@ function tree(id: string): Promise<S['ProcessTree']> {
 
 /** What the API would keep of the fixture entries for a query; the cursor is an index. */
 function page(q: EntryQuery): S['EntryPage'] {
-  // The tree reads a container at the API's largest page and gets the entries only it needs too (ledger-tree.ts).
-  const source = q.container === CHECKOUT && q.limit === 500 ? TREE_ENTRIES : LEDGER_EVENTS
+  // The tree reads a container at the API's largest page and gets the entries only it needs too
+  // (ledger-tree.ts); the Overview's first page of six gets the rows of its mockup (ledger-overview.ts).
+  let source = LEDGER_EVENTS
+  if (q.container === CHECKOUT && q.limit === 500) source = TREE_ENTRIES
+  else if (q.limit === OVERVIEW) source = LEDGER_OVERVIEW
   const kept = source.filter(
     (e) =>
       (q.kind === undefined || q.kind.length === 0 || q.kind.includes(e.kind)) &&

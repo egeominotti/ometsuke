@@ -1,0 +1,106 @@
+import { type FormEvent, useCallback, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { NotAvailableError } from '@/api/client'
+import { messageOf } from '@/api/hooks/loadable'
+import { useArrival } from '@/api/hooks/useNewest'
+import { useClient } from '@/api/provider'
+import { AppLink } from '@/components/AppLink'
+import { Wordmark } from '@/components/brand/generated/Wordmark'
+import { TextInput } from '@/components/Field'
+import icon from '@brand/ometsuke-icon.svg'
+
+const SOCKET = 'unix:///var/run/tetragon/tetragon.sock'
+const NOT_IN_THIS_RELEASE = 'Connecting to an agent is not available in this release. Start Ometsuke with a recording to replay.'
+
+const FIRST = [
+  'A Linux kernel, 4.19 or later, built with BTF. Tetragon does not start without it.',
+  'Tetragon is running on this host, as a service or a container.',
+  'The account running Ometsuke may open the socket.',
+]
+
+/** The socket form (FirstRun:33-40). The page never submits: `connect` is asked instead. */
+function ConnectForm() {
+  const client = useClient()
+  const [socket, setSocket] = useState(SOCKET)
+  const [refusal, setRefusal] = useState<string | undefined>(undefined)
+  const connect = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setRefusal(undefined)
+    client.agent.connect(socket).catch((error: unknown) => {
+      setRefusal(error instanceof NotAvailableError ? NOT_IN_THIS_RELEASE : messageOf(error))
+    })
+  }
+  return (
+    <form onSubmit={connect} className="corner-ticks flex flex-col gap-[8px] border border-border bg-surface p-[20px]">
+      <label htmlFor="fr-socket" className="text-label text-ink-muted uppercase">
+        Tetragon socket
+      </label>
+      <div className="flex flex-wrap gap-[8px]">
+        <TextInput id="fr-socket" mono height={36} value={socket} onChange={(event) => setSocket(event.target.value)} className="flex-[1_1_280px]" />
+        <button
+          type="submit"
+          className="inline-flex h-[36px] cursor-pointer items-center rounded-sm border-0 bg-accent px-[16px] py-0 text-body font-semibold text-on-accent [font-family:inherit]"
+        >
+          Connect
+        </button>
+      </div>
+      <span className="text-caption text-ink-muted">
+        The socket has no sign-in of its own. Whoever can open it can change kernel policy, so Ometsuke stays on this host.
+      </span>
+      {refusal !== undefined && (
+        <p role="alert" className="m-0 text-caption text-warning">
+          {refusal}
+        </p>
+      )}
+    </form>
+  )
+}
+
+/**
+ * First run (FirstRun:17-51): no agent is connected and the ledger is empty. Its own header, the
+ * inspector, the socket form and what has to be true first. The first entry the stream delivers
+ * opens the overview.
+ */
+export function FirstRunPage() {
+  const navigate = useNavigate()
+  useArrival(useCallback(() => void navigate('/', { replace: true }), [navigate]))
+  return (
+    <div className="dot-grid box-border flex min-h-screen flex-col bg-bg font-sans text-body text-ink">
+      <header className="box-border flex min-h-[48px] items-center gap-[16px] border-b border-border bg-surface px-[24px]">
+        <Wordmark />
+        <div className="grow" />
+        <span className="flex items-center gap-[6px] font-mono text-[13px] leading-[18px] text-warning">
+          <span className="size-[7px] bg-warning" />
+          no agent connected
+        </span>
+      </header>
+      <main className="mx-auto box-border flex w-full max-w-[1120px] grow flex-wrap items-center gap-[48px] px-[24px] py-[48px]">
+        <img src={icon} alt="The Ometsuke inspector standing in front of the moon" className="h-auto w-[380px] max-w-full flex-[0_1_380px]" />
+        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-[24px]">
+          <div className="flex flex-col gap-[12px]">
+            <h1 className="m-0 font-display text-display text-balance">No kernel to watch yet</h1>
+            <p className="m-0 max-w-[56ch] text-[15px] leading-[22px] text-ink-muted">
+              Ometsuke reads what Tetragon sees. Point it at the agent&apos;s socket on this host and the ledger starts filling. Nothing
+              is enforced until you seal it.
+            </p>
+          </div>
+          <ConnectForm />
+          <div className="flex flex-col gap-[10px]">
+            <h2 className="m-0 text-subtitle">What has to be true first</h2>
+            {FIRST.map((condition) => (
+              <div key={condition} className="flex items-start gap-[12px]">
+                <span aria-hidden="true" className="mt-[3px] box-border size-[14px] shrink-0 border-[1.5px] border-solid border-ink-muted" />
+                <span>{condition}</span>
+              </div>
+            ))}
+            <p className="m-0 text-caption text-ink-muted">
+              {'On a Mac there is no kernel for Tetragon to watch. '}
+              <AppLink href="/settings">Replay a recorded ledger instead</AppLink>
+              {', or run both inside a Linux machine.'}
+            </p>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
