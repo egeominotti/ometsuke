@@ -1,0 +1,49 @@
+package port
+
+import (
+	"context"
+
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+// UnitOfWork runs fn against the repositories as one atomic change: when fn
+// returns an error nothing it did is kept, and Do returns that error.
+type UnitOfWork interface {
+	Do(ctx context.Context, fn func(Repos) error) error
+}
+
+// Repos gives access to the repositories inside a UnitOfWork.
+type Repos interface {
+	Entries() EntryRepository
+	Processes() ProcessRepository
+	Containers() ContainerRepository
+}
+
+// EntryRepository stores ledger entries.
+type EntryRepository interface {
+	// Add stores entries, skipping any whose ID is already stored.
+	Add(ctx context.Context, es []ledger.Entry) error
+	// Get returns the entry with the given ID, or errs.ErrNotFound.
+	Get(ctx context.Context, id ledger.EntryID) (ledger.Entry, error)
+	// List expects a normalized query and returns its page, newest first by
+	// (At, ID).
+	List(ctx context.Context, q ledger.Query) (ledger.Page, error)
+}
+
+// ProcessRepository stores processes keyed by exec ID.
+type ProcessRepository interface {
+	// Upsert merges each process into the stored one with ledger.Process.Merge.
+	Upsert(ctx context.Context, ps []ledger.Process) error
+	// Get returns the process with the given exec ID, or errs.ErrNotFound.
+	Get(ctx context.Context, id ledger.ExecID) (ledger.Process, error)
+	// ByContainer returns the processes that run in the container.
+	ByContainer(ctx context.Context, id ledger.ContainerID) ([]ledger.Process, error)
+}
+
+// ContainerRepository stores container descriptions.
+type ContainerRepository interface {
+	// Put stores c, replacing any container with the same ID.
+	Put(ctx context.Context, c ledger.Container) error
+	// Get returns the container with the given ID, or errs.ErrNotFound.
+	Get(ctx context.Context, id ledger.ContainerID) (ledger.Container, error)
+}

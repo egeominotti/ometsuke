@@ -1,0 +1,167 @@
+package porttest
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"sync"
+
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+// data is the whole state of the fake store.
+type data struct {
+	entries    map[ledger.EntryID]ledger.Entry
+	processes  map[ledger.ExecID]ledger.Process
+	containers map[ledger.ContainerID]ledger.Container
+}
+
+func (d data) clone() data {
+	return data{
+		entries:    maps.Clone(d.entries),
+		processes:  maps.Clone(d.processes),
+		containers: maps.Clone(d.containers),
+	}
+}
+
+// store is an in-memory port.UnitOfWork.
+type store struct {
+	mu   sync.Mutex
+	data data
+}
+
+// NewStore returns an empty in-memory store. Do works on a copy of the state
+// and keeps it only when the function succeeds, so a failed Do leaves nothing
+// behind.
+func NewStore() port.UnitOfWork {
+	return &store{data: data{
+		entries:    map[ledger.EntryID]ledger.Entry{},
+		processes:  map[ledger.ExecID]ledger.Process{},
+		containers: map[ledger.ContainerID]ledger.Container{},
+	}}
+}
+
+func (s *store) Do(_ context.Context, fn func(port.Repos) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	work := s.data.clone()
+	if err := fn(repos{&work}); err != nil {
+		return err
+	}
+	s.data = work
+	return nil
+}
+
+type repos struct{ d *data }
+
+func (r repos) Entries() port.EntryRepository        { return entryRepo(r) }
+func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
+func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
+
+type entryRepo struct{ d *data }
+
+func (r entryRepo) Add(_ context.Context, es []ledger.Entry) error {
+	for _, e := range es {
+		if _, ok := r.d.entries[e.ID]; !ok {
+			r.d.entries[e.ID] = e
+		}
+	}
+	return nil
+}
+
+func (r entryRepo) Get(_ context.Context, id ledger.EntryID) (ledger.Entry, error) {
+	e, ok := r.d.entries[id]
+	if !ok {
+		return ledger.Entry{}, fmt.Errorf("entry %q: %w", id, errs.ErrNotFound)
+	}
+	return e, nil
+}
+
+// List applies the domain rules: Query.Matches filters, newest first by
+// (At, ID), and Next is set only when more entries follow the page.
+func (r entryRepo) List(_ context.Context, q ledger.Query) (ledger.Page, error) {
+	q, err := q.Normalized()
+	if err != nil {
+		return ledger.Page{}, err
+	}
+	var matched []ledger.Entry
+	for _, e := range r.d.entries {
+		if q.Matches(e) {
+			matched = append(matched, e)
+		}
+	}
+	slices.SortFunc(matched, newestFirst)
+	if len(matched) <= q.Limit {
+		return ledger.Page{Entries: matched}, nil
+	}
+	page := matched[:q.Limit]
+	next := page[len(page)-1].Cursor()
+	return ledger.Page{Entries: page, Next: &next}, nil
+}
+
+func newestFirst(a, b ledger.Entry) int {
+	if c := b.At.Compare(a.At); c != 0 {
+		return c
+	}
+	switch {
+	case a.ID < b.ID:
+		return 1
+	case a.ID > b.ID:
+		return -1
+	}
+	return 0
+}
+
+type processRepo struct{ d *data }
+
+func (r processRepo) Upsert(_ context.Context, ps []ledger.Process) error {
+	for _, p := range ps {
+		if old, ok := r.d.processes[p.ExecID]; ok {
+			p = old.Merge(p)
+		}
+		r.d.processes[p.ExecID] = p
+	}
+	return nil
+}
+
+func (r processRepo) Get(_ context.Context, id ledger.ExecID) (ledger.Process, error) {
+	p, ok := r.d.processes[id]
+	if !ok {
+		return ledger.Process{}, fmt.Errorf("process %q: %w", id, errs.ErrNotFound)
+	}
+	return p, nil
+}
+
+func (r processRepo) ByContainer(_ context.Context, id ledger.ContainerID) ([]ledger.Process, error) {
+	var out []ledger.Process
+	for _, p := range r.d.processes {
+		if p.Container == id {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b ledger.Process) int {
+		if c := a.Started.Compare(b.Started); c != 0 {
+			return c
+		}
+		return slices.Compare([]byte(a.ExecID), []byte(b.ExecID))
+	})
+	return out, nil
+}
+
+type containerRepo struct{ d *data }
+
+func (r containerRepo) Put(_ context.Context, c ledger.Container) error {
+	r.d.containers[c.ID] = c
+	return nil
+}
+
+func (r containerRepo) Get(_ context.Context, id ledger.ContainerID) (ledger.Container, error) {
+	c, ok := r.d.containers[id]
+	if !ok {
+		return ledger.Container{}, fmt.Errorf("container %q: %w", id, errs.ErrNotFound)
+	}
+	return c, nil
+}
