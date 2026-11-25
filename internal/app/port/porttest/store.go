@@ -215,3 +215,28 @@ func (r containerRepo) List(_ context.Context) ([]ledger.Container, error) {
 	})
 	return out, nil
 }
+
+// Match applies ledger.NamesContainer to every container ID of the stored
+// entries, processes and containers.
+func (r containerRepo) Match(_ context.Context, ref ledger.ContainerID, limit int) ([]ledger.ContainerID, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("container match limit %d: %w", limit, errs.ErrInvalid)
+	}
+	found := map[ledger.ContainerID]bool{}
+	add := func(id ledger.ContainerID) {
+		if id != "" && ledger.NamesContainer(ref, id) {
+			found[id] = true
+		}
+	}
+	for _, e := range r.d.entries {
+		add(e.Process.Container)
+	}
+	for _, p := range r.d.processes {
+		add(p.Container)
+	}
+	for id := range r.d.containers {
+		add(id)
+	}
+	out := slices.Sorted(maps.Keys(found))
+	return out[:min(limit, len(out))], nil
+}

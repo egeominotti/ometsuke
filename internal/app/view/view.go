@@ -101,17 +101,17 @@ func (s *Service) Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree,
 }
 
 // resolveContainer finds the stored container ID that asked names, among
-// every container the ledger has seen.
+// the few stored IDs the repository matches by prefix.
 func resolveContainer(ctx context.Context, r port.Repos, asked ledger.ContainerID) (ledger.ContainerID, error) {
-	cs, err := r.Containers().List(ctx)
+	ref, err := ledger.ParseContainerRef(string(asked))
 	if err != nil {
 		return "", err
 	}
-	known := make([]ledger.ContainerID, 0, len(cs))
-	for _, c := range cs {
-		known = append(known, c.ID)
+	candidates, err := r.Containers().Match(ctx, ref, ledger.ContainerMatchLimit)
+	if err != nil {
+		return "", err
 	}
-	return ledger.MatchContainer(string(asked), known)
+	return ledger.MatchContainer(string(ref), candidates)
 }
 
 func process(ctx context.Context, r port.Repos, e ledger.Entry) (ledger.Process, error) {

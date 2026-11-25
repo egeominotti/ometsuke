@@ -56,4 +56,9 @@ type ContainerRepository interface {
 	// or a stored container, with the name and image when known: the named
 	// ones first by name, then the unnamed by ID.
 	List(ctx context.Context) ([]ledger.Container, error)
+	// Match returns, in ID order, at most limit distinct non-empty container
+	// IDs carried by a stored entry, process or container that ref names
+	// (ledger.NamesContainer). ref must come from ledger.ParseContainerRef.
+	// A limit below 1 is errs.ErrInvalid.
+	Match(ctx context.Context, ref ledger.ContainerID, limit int) ([]ledger.ContainerID, error)
 }

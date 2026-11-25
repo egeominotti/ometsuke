@@ -71,3 +71,20 @@ func TestAmbiguousContainerIsInvalid(t *testing.T) {
 		t.Errorf("Entries: err = %v, want ErrInvalid", err)
 	}
 }
+
+// TestEntriesOfAContainerKnownOnlyFromEntries covers a ledger written before
+// every event recorded its process: the container is in no process row.
+func TestEntriesOfAContainerKnownOnlyFromEntries(t *testing.T) {
+	uow := porttest.NewStore()
+	e := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindKprobe, Exec: "k", Container: cid, Hook: "h", At: base})
+	err := uow.Do(context.Background(), func(r port.Repos) error {
+		return porttest.AddEntries(context.Background(), r.Entries(), e)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := view.New(uow).Entries(context.Background(), ledger.Query{Container: ledger.ContainerID(string(cid)[:12])})
+	if err != nil || len(page.Entries) != 1 {
+		t.Fatalf("entries = %d, %v; want the one kprobe", len(page.Entries), err)
+	}
+}

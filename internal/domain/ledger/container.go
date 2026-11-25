@@ -13,23 +13,44 @@ import (
 const (
 	MinContainerIDLength = 12
 	MaxContainerIDLength = 64
+	// ContainerMatchLimit is the most stored IDs one lookup reads: enough to
+	// tell one match from several, and to name them.
+	ContainerMatchLimit = 10
 )
 
-// MatchContainer returns the one known container ID that asked names. asked
-// must be 12 to 64 hex characters, in either case; it names a known ID when
-// one is a prefix of the other, so a full or short Docker ID finds the
-// 31-character ID Tetragon reported. A malformed ID, or one that names more
-// than one known ID, is errs.ErrInvalid; one that names none is
-// errs.ErrNotFound.
-func MatchContainer(asked string, known []ContainerID) (ContainerID, error) {
+// ParseContainerRef checks that asked is 12 to 64 hex characters, in either
+// case, and returns it in lower case; anything else is errs.ErrInvalid. A
+// stored ID with other characters cannot be named this way.
+func ParseContainerRef(asked string) (ContainerID, error) {
 	id := strings.ToLower(asked)
 	if len(id) < MinContainerIDLength || len(id) > MaxContainerIDLength || strings.Trim(id, "0123456789abcdef") != "" {
 		return "", fmt.Errorf("container id %q is not %d to %d hex characters: %w",
 			asked, MinContainerIDLength, MaxContainerIDLength, errs.ErrInvalid)
 	}
+	return ContainerID(id), nil
+}
+
+// NamesContainer reports whether ref, a parsed reference, names the stored
+// ID: ref is a prefix of it, or it is a prefix of ref and at least
+// MinContainerIDLength long, so a full or short Docker ID finds the
+// 31-character ID Tetragon reported.
+func NamesContainer(ref, stored ContainerID) bool {
+	return strings.HasPrefix(string(stored), string(ref)) ||
+		(len(stored) >= MinContainerIDLength && strings.HasPrefix(string(ref), string(stored)))
+}
+
+// MatchContainer returns the one known container ID that asked names (see
+// ParseContainerRef and NamesContainer). A malformed ID, or one that names
+// more than one known ID, is errs.ErrInvalid; one that names none is
+// errs.ErrNotFound.
+func MatchContainer(asked string, known []ContainerID) (ContainerID, error) {
+	ref, err := ParseContainerRef(asked)
+	if err != nil {
+		return "", err
+	}
 	var found []string
 	for _, k := range known {
-		if strings.HasPrefix(string(k), id) || (len(k) >= MinContainerIDLength && strings.HasPrefix(id, string(k))) {
+		if NamesContainer(ref, k) {
 			found = append(found, string(k))
 		}
 	}

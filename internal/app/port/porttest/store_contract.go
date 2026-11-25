@@ -39,6 +39,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"DensityOfEmptyStore", densityOfEmptyStore},
 		{"DensityRejectsEmptyWindow", densityRejectsEmptyWindow},
 		{"ContainersList", containersList},
+		{"ContainersMatch", containersMatch},
 	} {
 		t.Run(c.name, func(t *testing.T) { c.run(t, open(t)) })
 	}
