@@ -98,6 +98,12 @@ func scanProcess(s scanner) (ledger.Process, error) {
 	p.ExecID, p.Parent, p.Container = ledger.ExecID(execID), ledger.ExecID(parent), ledger.ContainerID(container)
 	p.PID, p.UID = uint32(pid), uint32(uid)
 	p.Started, p.Exited = fromNanos(started), fromNanos(exited)
-	p.AUID, p.ExitStatus, p.ReplacedBy = fromNullable(auid), fromNullable(status), ledger.ExecID(replacedBy)
+	p.ReplacedBy = ledger.ExecID(replacedBy)
+	if p.AUID, err = fromNullable(auid); err != nil {
+		return ledger.Process{}, fmt.Errorf("auid: %w", err)
+	}
+	if p.ExitStatus, err = fromNullable(status); err != nil {
+		return ledger.Process{}, fmt.Errorf("exit_status: %w", err)
+	}
 	return p, nil
 }

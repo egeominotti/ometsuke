@@ -180,7 +180,12 @@ func scanEntry(s scanner) (ledger.Entry, error) {
 	e.ID, e.Severity, e.At, e.Kind = ledger.EntryID(id), ledger.Severity(severity), fromNanos(at), ledger.Kind(kind)
 	e.Process.ExecID, e.Process.Parent, e.Process.Container = ledger.ExecID(execID), ledger.ExecID(parent), ledger.ContainerID(container)
 	e.Process.PID, e.Process.UID, e.Process.Started = uint32(pid), uint32(uid), fromNanos(started)
-	e.Process.AUID, e.ExitStatus = fromNullable(auid), fromNullable(status)
+	if e.Process.AUID, err = fromNullable(auid); err != nil {
+		return ledger.Entry{}, fmt.Errorf("proc_auid: %w", err)
+	}
+	if e.ExitStatus, err = fromNullable(status); err != nil {
+		return ledger.Entry{}, fmt.Errorf("exit_status: %w", err)
+	}
 	e.Action = ledger.Action(action)
 	if e.Args, err = fromJSON[string](argsJSON); err != nil {
 		return ledger.Entry{}, err

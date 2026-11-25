@@ -85,3 +85,38 @@ func TestMigration3KeepsOlderRows(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestOutOfRangeNumbersAreErrors stores an auid and an exit status that do
+// not fit in 32 bits, as only a damaged or foreign database could, and
+// checks that reading them fails instead of wrapping.
+func TestOutOfRangeNumbersAreErrors(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ometsuke.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, q := range []string{
+		`INSERT INTO processes (exec_id, parent, pid, uid, binary, args, container_id, in_init_tree, started, exited, exit_signal, auid)
+		 VALUES ('p', '', 1, 0, '', '', '', 0, 0, 0, '', 4294967296)`,
+		`INSERT INTO entries (id, severity, at, node, kind, proc_exec_id, proc_parent, proc_pid, proc_uid, proc_binary, proc_args,
+		 container_id, proc_in_init_tree, proc_started, hook, args, policy, tags, action, gaps, exit_signal, exit_status)
+		 VALUES ('e', 0, 1, 'n', 'exit', 'p', '', 1, 0, '', '', '', 0, 0, '', '[]', '', '[]', '', '[]', '', -1)`,
+	} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err = s.Do(context.Background(), func(r port.Repos) error {
+		if p, err := r.Processes().Get(context.Background(), "p"); err == nil {
+			t.Errorf("process with auid 2^32 read as %+v, want an error", p)
+		}
+		if e, err := r.Entries().Get(context.Background(), "e"); err == nil {
+			t.Errorf("entry with exit status -1 read as %+v, want an error", e)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

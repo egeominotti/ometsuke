@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -55,10 +56,14 @@ func nullable(p *uint32) any {
 	return int64(*p)
 }
 
-// fromNullable is the inverse of nullable.
-func fromNullable(n sql.NullInt64) *uint32 {
+// fromNullable is the inverse of nullable. A number that does not fit in
+// 32 bits without a sign, which only a damaged database holds, is an error.
+func fromNullable(n sql.NullInt64) (*uint32, error) {
 	if !n.Valid {
-		return nil
+		return nil, nil
 	}
-	return new(uint32(n.Int64))
+	if n.Int64 < 0 || n.Int64 > math.MaxUint32 {
+		return nil, fmt.Errorf("stored number %d does not fit in 32 bits", n.Int64)
+	}
+	return new(uint32(n.Int64)), nil
 }
