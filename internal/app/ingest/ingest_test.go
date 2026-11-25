@@ -1,0 +1,223 @@
+package ingest_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/app/ingest"
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+var (
+	base    = time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	errBoom = errors.New("boom")
+)
+
+// trio is exec A, exec B (child of A), and exit A, all in container c1.
+func trio(t *testing.T) []ledger.Entry {
+	t.Helper()
+	return []ledger.Entry{
+		porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExec, Exec: "A", Binary: "/bin/sh", Container: "c1", At: base}),
+		porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExec, Exec: "B", Parent: "A", Binary: "/bin/ls", Container: "c1", At: base.Add(time.Second)}),
+		porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExit, Exec: "A", Container: "c1", At: base.Add(2 * time.Second), ExitSignal: "SIGTERM"}),
+	}
+}
+
+func fourIn(t *testing.T, c ledger.ContainerID) []ledger.Entry {
+	t.Helper()
+	var es []ledger.Entry
+	for i, id := range []ledger.ExecID{"w", "x", "y", "z"} {
+		es = append(es, porttest.MakeEntry(t, porttest.Spec{
+			Kind: ledger.KindExec, Exec: id, Binary: "/bin/true", Container: c,
+			At: base.Add(time.Duration(i) * time.Second),
+		}))
+	}
+	return es
+}
+
+type rig struct {
+	uow  port.UnitOfWork
+	rec  *porttest.Recorder
+	dir  *porttest.Containers
+	conf ingest.Config
+}
+
+func newRig(batch int) *rig {
+	return &rig{
+		uow:  porttest.NewStore(),
+		rec:  &porttest.Recorder{},
+		dir:  &porttest.Containers{Known: map[ledger.ContainerID]ledger.Container{"c1": {ID: "c1", Name: "web", Image: "nginx"}}},
+		conf: ingest.Config{BatchSize: batch, FlushEvery: time.Hour},
+	}
+}
+
+func (r *rig) service(src port.EventSource) *ingest.Service {
+	return ingest.New(src, r.dir, r.uow, r.rec, r.conf, slog.New(slog.DiscardHandler))
+}
+
+func (r *rig) list(t *testing.T) []ledger.Entry {
+	t.Helper()
+	var out []ledger.Entry
+	err := r.uow.Do(context.Background(), func(rp port.Repos) error {
+		page, err := rp.Entries().List(context.Background(), ledger.Query{})
+		out = page.Entries
+		return err
+	})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	return out
+}
+
+func (r *rig) container(t *testing.T, id ledger.ContainerID) (ledger.Container, error) {
+	t.Helper()
+	var c ledger.Container
+	err := r.uow.Do(context.Background(), func(rp port.Repos) (err error) {
+		c, err = rp.Containers().Get(context.Background(), id)
+		return err
+	})
+	return c, err
+}
+
+func TestIngestStoresAndPublishesInOrder(t *testing.T) {
+	r, es := newRig(2), trio(t)
+	if err := r.service(porttest.Source(es...)).Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := r.list(t); len(got) != 3 {
+		t.Fatalf("List = %d entries, want 3", len(got))
+	}
+	pub := r.rec.Entries()
+	if len(pub) != 3 {
+		t.Fatalf("published %d entries, want 3", len(pub))
+	}
+	for i := range es {
+		if pub[i].ID != es[i].ID {
+			t.Errorf("published[%d] = %s, want %s", i, pub[i].ID, es[i].ID)
+		}
+	}
+}
+
+func TestIngestMergesProcesses(t *testing.T) {
+	r, es := newRig(2), trio(t)
+	if err := r.service(porttest.Source(es...)).Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	var p ledger.Process
+	err := r.uow.Do(context.Background(), func(rp port.Repos) (err error) {
+		p, err = rp.Processes().Get(context.Background(), "A")
+		return err
+	})
+	if err != nil {
+		t.Fatalf("Processes().Get: %v", err)
+	}
+	if p.Binary != "/bin/sh" || !p.Exited.Equal(es[2].At) || p.ExitSignal != "SIGTERM" {
+		t.Errorf("process = binary %q exited %v signal %q", p.Binary, p.Exited, p.ExitSignal)
+	}
+}
+
+func TestIngestLooksUpEachContainerOnce(t *testing.T) {
+	r := newRig(2)
+	if err := r.service(porttest.Source(fourIn(t, "c1")...)).Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r.dir.Lookups != 1 {
+		t.Errorf("Lookups = %d, want 1", r.dir.Lookups)
+	}
+	c, err := r.container(t, "c1")
+	if err != nil || c.Name != "web" {
+		t.Errorf("container = %+v, %v, want name web", c, err)
+	}
+}
+
+func TestIngestStoresUnknownContainer(t *testing.T) {
+	r := newRig(2)
+	if err := r.service(porttest.Source(fourIn(t, "c2")...)).Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r.dir.Lookups != 1 {
+		t.Errorf("Lookups = %d, want 1", r.dir.Lookups)
+	}
+	c, err := r.container(t, "c2")
+	if err != nil || c != (ledger.Container{ID: "c2"}) {
+		t.Errorf("container = %+v, %v, want {ID: c2}", c, err)
+	}
+}
+
+func TestIngestRetriesFailedLookup(t *testing.T) {
+	r := newRig(2)
+	r.dir.Err = errBoom
+	if err := r.service(porttest.Source(fourIn(t, "c2")...)).Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := r.list(t); len(got) != 4 {
+		t.Errorf("List = %d entries, want 4", len(got))
+	}
+	if _, err := r.container(t, "c2"); err == nil {
+		t.Error("container c2 stored after a failed lookup")
+	}
+	if r.dir.Lookups != 2 {
+		t.Errorf("Lookups = %d, want 2", r.dir.Lookups)
+	}
+}
+
+func TestIngestSkipsLookupOfEmptyContainer(t *testing.T) {
+	r := newRig(2)
+	if err := r.service(porttest.Source(fourIn(t, "")...)).Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r.dir.Lookups != 0 {
+		t.Errorf("Lookups = %d, want 0", r.dir.Lookups)
+	}
+}
+
+func TestIngestFlushesOnTimer(t *testing.T) {
+	r := newRig(100)
+	r.conf.FlushEvery = 10 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- r.service(porttest.HoldingSource(trio(t)[0])).Run(ctx) }()
+	deadline := time.Now().Add(time.Second)
+	for len(r.list(t)) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("entry not stored within 1s")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("Run returned early: %v", err)
+	default:
+	}
+	cancel()
+	<-done
+}
+
+func TestIngestReturnsSourceError(t *testing.T) {
+	r, es := newRig(100), trio(t)
+	err := r.service(porttest.FailingSource(errBoom, es[0])).Run(context.Background())
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Run = %v, want errBoom", err)
+	}
+	if got := r.list(t); len(got) != 1 {
+		t.Errorf("List = %d entries, want 1", len(got))
+	}
+}
+
+func TestIngestFlushesOnCancel(t *testing.T) {
+	r := newRig(100)
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	err := r.service(porttest.HoldingSource(trio(t)[0])).Run(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run = %v, want context.Canceled", err)
+	}
+	if got := r.list(t); len(got) != 1 {
+		t.Errorf("List = %d entries, want 1", len(got))
+	}
+}
