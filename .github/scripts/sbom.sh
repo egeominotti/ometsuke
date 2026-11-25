@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Writes the release's CycloneDX SBOMs (JSON) into OUT_DIR:
+#   ometsuke_<tag>_<os>_<arch>.go.cdx.json  one per release target: the Go
+#       modules linked into that binary, and the standard library
+#       (cyclonedx-gomod, app mode, with the target's build constraints)
+#   ometsuke_<tag>_web.cdx.json  the embedded console: the runtime dependencies
+#       (pnpm sbom --prod) and the four font packages the build subsets into it,
+#       which are development dependencies only because they are used at build
+#       time
+#
+# Usage: .github/scripts/sbom.sh TAG OUT_DIR, from the repository root, after
+# `pnpm --dir web install --frozen-lockfile`. Needs go, pnpm and jq.
+set -euo pipefail
+
+tag="$1"
+out="$2"
+targets=(linux/amd64 linux/arm64 darwin/arm64)
+# Pinned; the Go checksum database verifies the module it downloads.
+cyclonedx_gomod=github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0
+
+mkdir -p "$out"
+bin="$(mktemp -d)"
+trap 'rm -rf "$bin"' EXIT
+# Built for this machine first: under the target's GOOS, `go run` would build
+# the tool for the target instead.
+GOBIN="$bin" go install "$cyclonedx_gomod"
+
+for target in "${targets[@]}"; do
+  os="${target%/*}"
+  arch="${target#*/}"
+  GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 "$bin/cyclonedx-gomod" app \
+    -json -licenses -std -main cmd/ometsuke \
+    -output "$out/ometsuke_${tag}_${os}_${arch}.go.cdx.json" .
+done
+
+prod="$bin/web-prod.cdx.json"
+all="$bin/web-all.cdx.json"
+pnpm --dir web sbom --sbom-format cyclonedx --sbom-type application --prod >"$prod"
+pnpm --dir web sbom --sbom-format cyclonedx --sbom-type application >"$all"
+# The fonts join the runtime list, as dependencies of the console itself.
+root="$(jq -r '.metadata.component."bom-ref"' "$prod")"
+jq --slurpfile all "$all" --arg root "$root" '
+  ($all[0].components | map(select(.group == "@fontsource"))) as $fonts
+  | if ($fonts | length) != 4 then error("expected 4 @fontsource packages, found \($fonts | length)") else . end
+  | .components += $fonts
+  | .dependencies |= map(
+      if .ref == $root then .dependsOn += ($fonts | map(."bom-ref")) else . end
+    )
+  | .dependencies += ($fonts | map({ref: ."bom-ref", dependsOn: []}))
+' "$prod" >"$out/ometsuke_${tag}_web.cdx.json"

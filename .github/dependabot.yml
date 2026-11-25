@@ -12,3 +12,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # The console's packages (pnpm reads the npm ecosystem's updates). Each update
+  # needs its rebuilt internal/adapter/web/dist before CI passes.
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly

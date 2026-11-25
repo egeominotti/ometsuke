@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ometsuke API
-  version: 0.0.1
+  version: 0.0.2
   description: |
     Read access to the Ometsuke ledger: the Tetragon events it recorded, the
     processes behind them and the containers they ran in. This document is the

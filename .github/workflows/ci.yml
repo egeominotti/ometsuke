@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -56,7 +58,9 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # Includes the architecture tests and the end-to-end tests of the built binary.
+      # Includes the architecture tests, the end-to-end tests of the built binary
+      # and the long tests, such as the bound of the SQLite write-ahead log
+      # (TestWALStaysBoundedUnderReaders): never -short here.
       - name: Test
         run: go test -race ./...
 
@@ -71,3 +75,97 @@ jobs:
             echo "building $target"
             GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/ometsuke
           done
+
+  # The web console: its sources, its generated files, the build committed at
+  # internal/adapter/web/dist, the identity with the mockups, and the end-to-end
+  # tests of the built binary in a browser.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The end-to-end tests build the binary.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Installs the pnpm that "packageManager" in web/package.json names.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install
+        id: install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      # Design tokens, icons, API types and the subset fonts.
+      - name: Generated sources are current
+        run: |
+          pnpm generate
+          changed="$(git status --porcelain)"
+          if [ -n "$changed" ]; then
+            echo "pnpm generate changed these files; run pnpm --dir web generate and commit:"
+            echo "$changed"
+            git diff --stat
+            exit 1
+          fi
+
+      # Untracked files count too: a new hashed asset is a difference.
+      - name: The embedded build is current
+        run: |
+          pnpm build
+          changed="$(git status --porcelain -- ../internal/adapter/web/dist)"
+          if [ -n "$changed" ]; then
+            echo "run pnpm --dir web build and commit internal/adapter/web/dist"
+            echo "$changed"
+            exit 1
+          fi
+
+      - name: Browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Every screen against its mockup, in both themes.
+      - name: Identity
+        run: pnpm visual
+
+      # The built binary on both recordings, with the accessibility check.
+      - name: End to end
+        run: pnpm e2e
+
+      # Reported on every run that got past the install, whatever failed after it.
+      - name: Known vulnerabilities
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm audit --prod --audit-level high
+
+      - name: Keep the test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            web/test-results
+            web/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
