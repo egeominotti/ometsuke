@@ -82,27 +82,21 @@ func (s *Service) Run(ctx context.Context) error {
 		select {
 		case it, ok := <-items:
 			if !ok {
-				if err := ctx.Err(); err != nil {
-					return s.finish(ctx, drain(items, batch), err)
-				}
-				return s.flush(ctx, batch)
+				return s.flushOrFinish(ctx, items, batch, nil)
 			}
 			if it.err != nil {
-				if err := s.flush(ctx, batch); err != nil {
-					return err
-				}
-				return fmt.Errorf("ingest: read events: %w", it.err)
+				return s.flushOrFinish(ctx, items, batch, fmt.Errorf("ingest: read events: %w", it.err))
 			}
 			batch = append(batch, it.entry)
 			if len(batch) < s.cfg.BatchSize {
 				continue
 			}
-			if err := s.flush(ctx, batch); err != nil {
+			if err := s.flushOrFinish(ctx, items, batch, nil); err != nil {
 				return err
 			}
 			batch = batch[:0]
 		case <-ticker.C:
-			if err := s.flush(ctx, batch); err != nil {
+			if err := s.flushOrFinish(ctx, items, batch, nil); err != nil {
 				return err
 			}
 			batch = batch[:0]
@@ -126,6 +120,24 @@ func (s *Service) read(ctx context.Context, items chan<- item) {
 			return
 		}
 	}
+}
+
+// flushOrFinish flushes the batch and returns end (nil to go on). If ctx has
+// ended, before the flush or while it ran, the cancel path replaces all of
+// that: it flushes with a fresh context and returns ctx.Err(), so a cancelled
+// context never costs the held batch. A store error with a live ctx is
+// returned as is.
+func (s *Service) flushOrFinish(ctx context.Context, items <-chan item, batch []ledger.Entry, end error) error {
+	if ctx.Err() == nil {
+		err := s.flush(ctx, batch)
+		if err == nil {
+			return end
+		}
+		if ctx.Err() == nil {
+			return err
+		}
+	}
+	return s.finish(ctx, drain(items, batch), ctx.Err())
 }
 
 // finish flushes the held batch after ctx ended, using a fresh context, and

@@ -3,6 +3,7 @@ package ingest_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ type rig struct {
 
 func newRig(batch int) *rig {
 	return &rig{
-		uow:  porttest.NewStore(),
+		uow:  porttest.ContextAware(porttest.NewStore()),
 		rec:  &porttest.Recorder{},
 		dir:  &porttest.Containers{Known: map[ledger.ContainerID]ledger.Container{"c1": {ID: "c1", Name: "web", Image: "nginx"}}},
 		conf: ingest.Config{BatchSize: batch, FlushEvery: time.Hour},
@@ -64,7 +65,7 @@ func (r *rig) list(t *testing.T) []ledger.Entry {
 	t.Helper()
 	var out []ledger.Entry
 	err := r.uow.Do(context.Background(), func(rp port.Repos) error {
-		page, err := rp.Entries().List(context.Background(), ledger.Query{})
+		page, err := rp.Entries().List(context.Background(), ledger.Query{Limit: ledger.MaxLimit})
 		out = page.Entries
 		return err
 	})
@@ -181,7 +182,8 @@ func TestIngestFlushesOnTimer(t *testing.T) {
 	r.conf.FlushEvery = 10 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- r.service(porttest.HoldingSource(trio(t)[0])).Run(ctx) }()
+	src := porttest.HoldingSource(trio(t)[0])
+	go func() { done <- r.service(src).Run(ctx) }()
 	deadline := time.Now().Add(time.Second)
 	for len(r.list(t)) == 0 {
 		if time.Now().After(deadline) {
@@ -219,5 +221,35 @@ func TestIngestFlushesOnCancel(t *testing.T) {
 	}
 	if got := r.list(t); len(got) != 1 {
 		t.Errorf("List = %d entries, want 1", len(got))
+	}
+}
+
+// TestIngestCancelNeverLosesTheHeldBatch cancels a run while the reader is
+// still feeding it and the ticker is firing. The store refuses a done context
+// like a real transaction, so any flush that still used the cancelled context
+// would fail with a wrapped error instead of the plain cancellation.
+func TestIngestCancelNeverLosesTheHeldBatch(t *testing.T) {
+	var es []ledger.Entry
+	for i := range 400 {
+		es = append(es, porttest.MakeEntry(t, porttest.Spec{
+			Kind: ledger.KindExec, Exec: ledger.ExecID(fmt.Sprintf("x%d", i)), Binary: "/bin/true",
+			At: base.Add(time.Duration(i) * time.Second),
+		}))
+	}
+	for i := range 200 {
+		r := newRig(3)
+		r.conf.FlushEvery = time.Millisecond
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		src := porttest.HoldingSource(es...)
+		go func() { done <- r.service(src).Run(ctx) }()
+		time.Sleep(time.Duration(i%5) * 200 * time.Microsecond)
+		cancel()
+		if err := <-done; err != context.Canceled {
+			t.Fatalf("run %d: Run = %v, want exactly context.Canceled", i, err)
+		}
+		if stored, published := len(r.list(t)), len(r.rec.Entries()); stored != published {
+			t.Fatalf("run %d: %d entries stored but %d published", i, stored, published)
+		}
 	}
 }
