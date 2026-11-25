@@ -3,6 +3,7 @@ import { BrowserRouter, type RouteObject } from 'react-router'
 import type { ConsoleClient } from '@/api/client'
 import { ClientProvider } from '@/api/provider'
 import { NotYetProvider } from '@/components/NotYet'
+import { RootBoundary } from './boundaries'
 import { AppRoutes } from './routes'
 import { ThemeProvider } from './theme/ThemeProvider'
 
@@ -19,10 +20,12 @@ export function Providers({ client, children }: { client: ConsoleClient; childre
 
 export function App({ client, extra }: { client: ConsoleClient; extra?: RouteObject[] }) {
   return (
-    <Providers client={client}>
-      <BrowserRouter>
-        <AppRoutes extra={extra} />
-      </BrowserRouter>
-    </Providers>
+    <RootBoundary>
+      <Providers client={client}>
+        <BrowserRouter>
+          <AppRoutes extra={extra} />
+        </BrowserRouter>
+      </Providers>
+    </RootBoundary>
   )
 }

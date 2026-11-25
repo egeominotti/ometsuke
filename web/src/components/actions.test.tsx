@@ -86,6 +86,17 @@ describe('RichText', () => {
     expect(container.querySelector('p')?.lastChild?.textContent).toBe('<b>x</b>')
   })
 
+  it('draws nothing for a part that is null or of no known shape, and the rest as it is', () => {
+    const broken = ['a', null, { nope: 1 }, { ref: 'x' }, undefined, 'b'] as unknown as Sentence
+    const { container } = render(
+      <p>
+        <RichText value={broken} />
+      </p>,
+    )
+    expect(container.querySelector('p')).toHaveTextContent(/^ab$/)
+    expect(container.querySelector('a')).toBeNull()
+  })
+
   it('renders without a router, and strong text and references', () => {
     const { container } = render(
       <p>

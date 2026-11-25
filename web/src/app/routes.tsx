@@ -18,13 +18,16 @@ import { PoliciesPage } from '@/features/policies/PoliciesPage'
 import { PolicyPage } from '@/features/policies/PolicyPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TreePage } from '@/features/tree/TreePage'
+import { PageBoundary } from './boundaries'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
 
 function PageLayout() {
   return (
     <Shell>
-      <Outlet />
+      <PageBoundary>
+        <Outlet />
+      </PageBoundary>
     </Shell>
   )
 }
@@ -32,7 +35,9 @@ function PageLayout() {
 function DialogLayout() {
   return (
     <Shell variant="dialog">
-      <Outlet />
+      <PageBoundary>
+        <Outlet />
+      </PageBoundary>
     </Shell>
   )
 }
@@ -125,7 +130,7 @@ export const appRoutes: RouteObject[] = [
     ],
   },
   // The first run has its own header and no sidebar (FirstRun:18-22).
-  { path: '/first-run', element: titled('First run', <FirstRunPage />) },
+  { path: '/first-run', element: <PageBoundary>{titled('First run', <FirstRunPage />)}</PageBoundary> },
   // The dialog stands in the dialog frame; its feature never imports the shell.
   {
     element: <DialogLayout />,

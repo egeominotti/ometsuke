@@ -24,6 +24,8 @@ function Toned({ tone, children }: { tone: Tone; children: string }) {
 
 function Piece({ part, refTo }: { part: Part; refTo?: string }) {
   if (typeof part === 'string') return printable(part)
+  // A part of no known shape (null, a newer kind) draws nothing; the rest of the sentence stands.
+  if (typeof part !== 'object' || part === null) return null
   // A link may carry `code` too, so it is told apart first. Only a place inside the interface is
   // followed; a link anywhere else is shown as its words (the text is a model's, not ours).
   if ('link' in part) {
@@ -43,7 +45,8 @@ function Piece({ part, refTo }: { part: Part; refTo?: string }) {
     return part.tone === undefined ? text : <Toned tone={part.tone}>{text}</Toned>
   }
   if ('tone' in part) return <Toned tone={part.tone}>{printable(part.text)}</Toned>
-  return <RefMark n={part.ref} to={refTo} />
+  if ('ref' in part && typeof part.ref === 'number') return <RefMark n={part.ref} to={refTo} />
+  return null
 }
 
 /**
@@ -52,6 +55,8 @@ function Piece({ part, refTo }: { part: Part; refTo?: string }) {
  * `refTo` is where the numbered references point; without it they are plain.
  */
 export function RichText({ value, refTo }: { value: Sentence; refTo?: string }) {
+  // A view model that sent no list draws no sentence rather than failing the page.
+  if (!Array.isArray(value)) return null
   return (
     <>
       {value.map((part, i) => (

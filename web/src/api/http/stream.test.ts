@@ -54,6 +54,32 @@ describe('the live stream', () => {
     expect(onEntry).toHaveBeenCalledWith(makeEntry('b'))
   })
 
+  it('skips an entry of the wrong shape, counts it and says so on the console at most once a second', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { source, onEntry } = start()
+    source().opens()
+    const good = makeEntry('c')
+    const malformed = [
+      '{"id":"x"}',
+      JSON.stringify({ ...good, process: null }),
+      JSON.stringify({ ...good, args: 'not a list' }),
+      JSON.stringify({ ...good, gaps: [1] }),
+      JSON.stringify({ ...good, process: { ...good.process, pid: '1' } }),
+      JSON.stringify({ ...good, exit_status: '0' }),
+      '[]',
+    ]
+    for (const line of malformed) source().emit('entry', line)
+    source().entry(good)
+    expect(onEntry).toHaveBeenCalledExactlyOnceWith(good)
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn.mock.calls[0]?.[0]).toBe('Ometsuke skipped 1 malformed stream entry so far')
+    vi.advanceTimersByTime(1000)
+    source().emit('entry', '{}')
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn.mock.calls[1]?.[0]).toBe(`Ometsuke skipped ${String(malformed.length + 1)} malformed stream entries so far`)
+    warn.mockRestore()
+  })
+
   it('reset reloads and reconnects', () => {
     const { source, onReset } = start()
     const first = source()

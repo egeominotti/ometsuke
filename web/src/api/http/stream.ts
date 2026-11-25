@@ -1,5 +1,6 @@
 import type { components } from '../generated/schema'
 import type { LiveStatus, StreamHandlers } from '../client'
+import { isEntry } from './entryShape'
 
 type Entry = components['schemas']['Entry']
 
@@ -11,17 +12,15 @@ const REPORT_EVERY = 1000
 // EventSource.CLOSED; the constant is not defined where the tests run.
 const CLOSED = 2
 
+/** The entry a data line carries, or undefined when it does not parse or lacks the contract's shape. */
 function parseEntry(data: unknown): Entry | undefined {
   if (typeof data !== 'string') return undefined
   try {
     const value: unknown = JSON.parse(data)
-    if (typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string') {
-      return value as Entry
-    }
+    return isEntry(value) ? value : undefined
   } catch {
-    // A line that does not parse is skipped.
+    return undefined
   }
-  return undefined
 }
 
 /**
@@ -41,6 +40,17 @@ export function openLedgerStream(
   let received: number[] = []
   let reported: LiveStatus | undefined
   let reportedAt = Number.NEGATIVE_INFINITY
+  let skipped = 0
+  let warnedAt = Number.NEGATIVE_INFINITY
+
+  // A malformed entry is skipped and counted; the count is said on the console at most once a second.
+  const skip = (): void => {
+    skipped++
+    const now = Date.now()
+    if (now - warnedAt < REPORT_EVERY) return
+    warnedAt = now
+    console.warn(`Ometsuke skipped ${String(skipped)} malformed stream ${skipped === 1 ? 'entry' : 'entries'} so far`)
+  }
 
   const perMinute = (): number => {
     const from = Date.now() - WINDOW
@@ -73,7 +83,10 @@ export function openLedgerStream(
     current.addEventListener('entry', (event) => {
       if (stopped || source !== current) return
       const entry = parseEntry(event.data)
-      if (!entry) return
+      if (!entry) {
+        skip()
+        return
+      }
       received.push(Date.now())
       report(false)
       h.onEntry(entry)
