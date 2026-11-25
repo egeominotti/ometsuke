@@ -1,0 +1,9 @@
+/* Tailwind 4 without its preflight: element defaults stay the browser's, as in the mockups. */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './base.css' layer(base);
+
+/* Tests name classes and colours as data; they must not generate any. */
+@source not "../**/*.test.{ts,tsx}";

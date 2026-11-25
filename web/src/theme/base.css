@@ -1,0 +1,53 @@
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--link);
+}
+
+a:hover {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+.dot-grid {
+  background-image: radial-gradient(circle, var(--accent-soft) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+}
+
+.corner-ticks {
+  background-image:
+    linear-gradient(var(--live), var(--live)), linear-gradient(var(--live), var(--live)),
+    linear-gradient(var(--live), var(--live)), linear-gradient(var(--live), var(--live)),
+    linear-gradient(var(--live), var(--live)), linear-gradient(var(--live), var(--live)),
+    linear-gradient(var(--live), var(--live)), linear-gradient(var(--live), var(--live));
+  background-repeat: no-repeat;
+  background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+}

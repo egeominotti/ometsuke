@@ -1,2 +1,8 @@
 .superpowers/
 ometsuke-data/
+
+# web workspace
+web/node_modules/
+web/dist-fixtures/
+web/test-results/
+web/playwright-report/

@@ -16,7 +16,7 @@ const maxLines = 300
 var (
 	skipDirs  = []string{".git", "node_modules", "dist"}
 	skipExts  = []string{".svg", ".ttf", ".woff2", ".png", ".jpg"}
-	skipNames = []string{"go.sum", "package-lock.json"}
+	skipNames = []string{"go.sum", "package-lock.json", "pnpm-lock.yaml"}
 )
 
 // countLines counts lines the way an editor does: a final line without a
