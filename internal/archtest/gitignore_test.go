@@ -92,12 +92,11 @@ func walkFiles(root string) ([]string, error) {
 		if parent == "." {
 			parent = ""
 		}
-		var active []ignoreRule
-		for dir := parent; ; dir = path.Dir(dir) {
-			active = append(active, rules[strings.TrimPrefix(dir, ".")]...)
-			if dir == "." || dir == "" {
-				break
-			}
+		// The rules of every directory from the parent up to the root, whose
+		// key is "" (path.Dir gives "." for a top-level directory).
+		active := slices.Clone(rules[""])
+		for dir := parent; dir != "" && dir != "."; dir = path.Dir(dir) {
+			active = append(active, rules[dir]...)
 		}
 		ignored := slices.ContainsFunc(active, func(r ignoreRule) bool { return r.matches(rel, d.IsDir()) })
 		switch {

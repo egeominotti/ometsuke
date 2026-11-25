@@ -44,10 +44,13 @@ func TestFileLengthWithoutGit(t *testing.T) {
 		"web/generated/big.ts": long,
 		"kept/big.md":          long,
 		"kept/small.md":        "ok\n",
+		".hidden/.gitignore":   "local.md\n",
+		".hidden/local.md":     long,
+		".hidden/big.md":       long,
 	})
 	got := lengthViolations(t, root)
 	slices.Sort(got)
-	want := []string{"deep/anchored.md has 301 lines, limit is 300", "kept/big.md has 301 lines, limit is 300"}
+	want := []string{".hidden/big.md has 301 lines, limit is 300", "deep/anchored.md has 301 lines, limit is 300", "kept/big.md has 301 lines, limit is 300"}
 	if !slices.Equal(got, want) {
 		t.Errorf("lengthViolations = %q, want %q", got, want)
 	}
