@@ -37,7 +37,7 @@ a:hover {
 }
 
 .dot-grid {
-  background-image: radial-gradient(circle, var(--accent-soft) 1px, transparent 1.5px);
+  background-image: radial-gradient(circle, var(--figure-dot-grid) 1px, transparent 1.5px);
   background-size: 24px 24px;
 }
 
