@@ -1,6 +1,7 @@
 // Package graphfile reads decision graphs from YAML files: the format of
 // docs/decision-graph.md section 3. It decodes strictly, an unknown key
-// being an error, and keeps the file's order of steps; what the file means
+// being an error that names its line and place (keys.go), and keeps the
+// file's order of steps; what the file means
 // is validated by decision.NewGraph, not here.
 package graphfile
 
@@ -95,9 +96,16 @@ func parse(data []byte) (decision.Fields, error) {
 	if len(data) > MaxFileBytes {
 		return decision.Fields{}, fmt.Errorf("it is %d bytes, more than %d", len(data), MaxFileBytes)
 	}
-	var doc fileDoc
-	if err := yaml.Load(data, &doc, yaml.WithKnownFields()); err != nil {
+	var root yaml.Node
+	if err := yaml.Load(data, &root); err != nil {
+		return decision.Fields{}, words(err)
+	}
+	if err := checkKeys(&root, fileShape, ""); err != nil {
 		return decision.Fields{}, err
+	}
+	var doc fileDoc
+	if err := root.Load(&doc, yaml.WithKnownFields()); err != nil {
+		return decision.Fields{}, words(err)
 	}
 	steps, err := parseSteps(&doc.Steps)
 	if err != nil {
@@ -131,7 +139,7 @@ func parseSteps(n *yaml.Node) ([]decision.Step, error) {
 		}
 		var d stepDoc
 		if err := value.Load(&d, yaml.WithKnownFields()); err != nil {
-			return nil, fmt.Errorf("step %q: %w", key.Value, err)
+			return nil, fmt.Errorf("step %q: %w", key.Value, words(err))
 		}
 		steps = append(steps, decision.Step{
 			Name:        key.Value,

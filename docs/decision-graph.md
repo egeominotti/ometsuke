@@ -123,6 +123,8 @@ The bounds, because the facts are attacker-controlled:
 
 - **At compile:** at most 1,024 characters; it must parse and type-check, and its result must be a bool (or dyn, checked when it runs). Of CEL's macros only `has`, `all`, `exists` and `exists_one` are available: none that builds a new list (`map`, `filter`). No extension library is loaded.
 - **At evaluation:** a cost limit of 100,000 and the caller's context, cut at 100 ms. A result that is not a bool, a missing key and a cost overrun are errors, never "no": the walk stops and the entry is not decided.
+- **The facts:** each text at most 64 KiB, each list of text at most 256 items, at most 128 related entries and 1 MiB of text in all. A fact over a bound is an error, not cut short, so that a cut text never answers differently from the whole one.
+- **The 100 ms limit is soft.** The context is checked between iterations of a comprehension, so on a saturated CPU an evaluation was seen to end after about 430 ms; the cost limit is the hard bound. Expressions are written by the operator, never taken from events.
 
 Tetragon compiles the same expression language for its own event filters ([research/tetragon-api.md](research/tetragon-api.md)), which is why CEL was chosen.
 

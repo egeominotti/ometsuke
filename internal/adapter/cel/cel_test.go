@@ -76,7 +76,12 @@ func TestLabFactsAreTheRecording(t *testing.T) {
 	}
 	want := porttest.LabFacts()
 	got := decision.Facts{Entry: *exec, Container: want.Container, Entries: []ledger.Entry{*exec, *connect}}
-	if g, w := activation(got), activation(want); !reflect.DeepEqual(g, w) {
+	g, gerr := activation(got)
+	w, werr := activation(want)
+	if gerr != nil || werr != nil {
+		t.Fatal(gerr, werr)
+	}
+	if !reflect.DeepEqual(g, w) {
 		t.Errorf("activation of the recording:\n%#v\nwant (porttest.LabFacts):\n%#v", g, w)
 	}
 }

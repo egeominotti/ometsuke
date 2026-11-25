@@ -88,15 +88,19 @@ type predicate struct {
 }
 
 // Eval implements port.Predicate. An evaluation cut by ctx, or by Timeout,
-// returns the context's error; any other failure, a cost overrun included,
-// is errs.ErrInvalid.
+// returns the context's error; any other failure, a cost overrun and a fact
+// over the bounds of facts.go included, is errs.ErrInvalid.
 func (p predicate) Eval(ctx context.Context, f decision.Facts) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
+	vars, err := activation(f)
+	if err != nil {
+		return false, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
-	out, _, err := p.prg.ContextEval(ctx, activation(f))
+	out, _, err := p.prg.ContextEval(ctx, vars)
 	if err != nil {
 		if cerr := ctx.Err(); cerr != nil {
 			return false, fmt.Errorf("the expression was cut short: %w", cerr)
