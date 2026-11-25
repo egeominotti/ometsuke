@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from 'react'
+import { printable } from '../domain/ids'
 import { severityLook } from '../domain/severity'
 import type { Tone } from '../domain/sentence'
 import { cx } from './cx'
@@ -47,12 +48,12 @@ export function Tag({ tone, filled = false, size = 'row', className, children, .
   )
 }
 
-/** A severity as the API sent it: the look comes from `severityLook`, the word is untouched. */
+/** A severity as the API sent it: the look comes from `severityLook`, the word is untouched but `printable`. */
 export function SeverityTag({ severity, size, ...props }: { severity: string; size?: 'row' | 'head' } & Omit<TagProps, 'tone' | 'filled' | 'children'>) {
   const { tone, filled } = severityLook(severity)
   return (
     <Tag tone={tone} filled={filled} size={size} {...props}>
-      {severity}
+      {printable(severity)}
     </Tag>
   )
 }

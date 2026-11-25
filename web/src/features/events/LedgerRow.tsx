@@ -17,20 +17,20 @@ const helper = createColumnHelper<typeof features, Entry>()
 
 /** The columns of Events:58-80, in the mockup's order; two have no header. */
 export const columns = helper.columns([
-  helper.display({ id: 'time', header: 'Time, UTC', cell: ({ row }) => clock(row.original.at) }),
+  helper.display({ id: 'time', header: 'Time, UTC', cell: ({ row }) => printable(clock(row.original.at)) }),
   helper.display({
     id: 'mark',
     header: '',
     cell: ({ row }) => <Mark tone={severityLook(row.original.severity).tone} shape="square" size={7} />,
   }),
   helper.display({ id: 'severity', header: 'Severity', cell: ({ row }) => <SeverityTag severity={row.original.severity} /> }),
-  helper.display({ id: 'kind', header: 'Kind', cell: ({ row }) => row.original.kind }),
+  helper.display({ id: 'kind', header: 'Kind', cell: ({ row }) => printable(row.original.kind) }),
   helper.display({ id: 'process', header: 'Process', cell: ({ row }) => printable(commandLine(row.original.process)) }),
   helper.display({ id: 'pid', header: 'PID', cell: ({ row }) => String(row.original.process.pid) }),
   helper.display({
     id: 'gap',
     header: '',
-    cell: ({ row }) => (row.original.gaps.length > 0 ? <IncompleteMark label={gapWords(row.original.gaps)} /> : null),
+    cell: ({ row }) => (row.original.gaps.length > 0 ? <IncompleteMark label={printable(gapWords(row.original.gaps))} /> : null),
   }),
 ])
 

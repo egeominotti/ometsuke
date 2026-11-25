@@ -125,24 +125,52 @@ describe('the selected entry', () => {
   it('names control characters in the well and the rows, and copies the command as it came', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    const args = 'harmless ‮fdp.exe -- and more'
+    const args = 'harmless \u202Efdp.exe -- and more'
     const entry = makeEntry('r', {
-      process: { ...makeEntry('r').process, binary: '/tmp/‮x', args, container_id: 'c1' },
-      args: ['to‮ol'],
+      process: { ...makeEntry('r').process, binary: '/tmp/\u202Ex', args, container_id: 'c1' },
+      args: ['to\u202Eol'],
       hook: 'tcp_connect',
-      policy: 'p‮q',
+      policy: 'p\u202Eq',
     })
-    const parent = { ...entry.process, binary: '/bin/‮sh', pid: 7 }
+    const parent = { ...entry.process, binary: '/bin/\u202Esh', pid: 7 }
     await renderAt('/events?entry=r', withOne(entry, [parent]))
     const box = within(await shown())
     expect(box.getByText('/tmp/⟨U+202E⟩x harmless ⟨U+202E⟩fdp.exe -- and more')).toBeInTheDocument()
     expect(box.getByText('/bin/⟨U+202E⟩sh, pid 7')).toBeInTheDocument()
     expect(box.getByText('to⟨U+202E⟩ol')).toBeInTheDocument()
-    expect(box.getByRole('link', { name: 'p⟨U+202E⟩q' })).toHaveAttribute('href', `/policies/${encodeURIComponent('p‮q')}`)
-    expect(aside().textContent).not.toContain('‮')
+    expect(box.getByRole('link', { name: 'p⟨U+202E⟩q' })).toHaveAttribute('href', `/policies/${encodeURIComponent('p\u202Eq')}`)
+    expect(aside().textContent).not.toContain('\u202E')
     await userEvent.click(box.getByRole('button', { name: 'Copy the command line' }))
-    expect(writeText).toHaveBeenCalledWith(`/tmp/‮x ${args}`)
+    expect(writeText).toHaveBeenCalledWith(`/tmp/\u202Ex ${args}`)
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+  })
+  it('names control characters in the title, the head and the IDs', async () => {
+    const process = { ...makeEntry('k').process, exec_id: 'aaaaaaaaaa\u202Ebcdefgh', container_id: 'c\u202E1' }
+    const entry = makeEntry('k', { kind: 'kprobe', hook: 'tcp\u202E_connect', process })
+    await renderAt('/events?entry=k', withOne(entry))
+    const box = within(await shown())
+    expect(box.getByRole('heading', { level: 2, name: 'A kprobe event on tcp⟨U+202E⟩_connect' })).toBeInTheDocument()
+    expect(box.getByText('14:02:11.480Z, kprobe on tcp⟨U+202E⟩_connect')).toBeInTheDocument()
+    expect(box.getByText('…⟨U+202E⟩bcdefgh')).toBeInTheDocument()
+    expect(box.getByText('c⟨U+202E⟩1')).toBeInTheDocument()
+    expect(aside().textContent).not.toContain('\u202E')
+  })
+
+  it('names control characters in what the desk says', async () => {
+    const entry = makeEntry('d')
+    const client = {
+      ...withOne(entry),
+      desk: {
+        ...createFixtureClient().desk,
+        forEntry: () =>
+          Promise.resolve({ title: 'An odd \u202Etitle', explanation: ['plain \u202Etext ', { strong: 'b\u200Bold' }], caseTo: '/decisions/1' }),
+      },
+    }
+    await renderAt('/events?entry=d', client)
+    const box = within(await shown())
+    expect(box.getByRole('heading', { level: 2, name: 'An odd ⟨U+202E⟩title' })).toBeInTheDocument()
+    expect(box.getByText('b⟨U+200B⟩old')).toBeInTheDocument()
+    expect(aside().textContent).not.toMatch(/[\u202E\u200B]/)
   })
 })
 

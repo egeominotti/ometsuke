@@ -112,4 +112,11 @@ describe('the filters', () => {
     act(() => report?.({ state: 'reconnecting', perMinute: 0 }))
     expect(screen.getByText('reconnecting')).toHaveAttribute('data-tone', 'warning')
   })
+  it('names control characters in a kind taken from the address', async () => {
+    await renderAt(`/events?kind=${encodeURIComponent('ex\u202Eec')}`, createFixtureClient())
+    const kind = screen.getByLabelText<HTMLSelectElement>('Kind')
+    expect(kind.selectedOptions[0]?.text).toBe('ex⟨U+202E⟩ec')
+    expect(kind).toHaveValue('ex\u202Eec')
+  })
 })
+

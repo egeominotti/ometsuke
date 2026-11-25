@@ -19,21 +19,37 @@ export function count(n: number): string {
 }
 
 // Bidirectional controls reorder the text around them; Trojan Source hides a command this way.
-const BIDI = new Set([0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069])
+const BIDI = [0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]
+// Invisible format characters can disguise a path (`/bin/ba` U+200B `sh`): zero-width spaces and
+// joiners, word joiners and invisible operators, the byte order mark, the soft hyphen, the line
+// and paragraph separators.
+const INVISIBLE = [0x00ad, 0x200b, 0x200c, 0x2028, 0x2029, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0xfeff]
+const NAMED = new Set([...BIDI, ...INVISIBLE])
+const ZWJ = 0x200d
 const ESCAPES: Record<string, string> = { '\n': '\\n', '\t': '\\t' }
+const PICTOGRAPH = /\p{Extended_Pictographic}/u
+// What may end an emoji before a joiner: the pictograph, a skin tone, the emoji presentation selector.
+const EMOJI_END = /[\p{Extended_Pictographic}\p{Emoji_Modifier}️]/u
+
+function named(n: number): boolean {
+  return n <= 0x1f || (n >= 0x7f && n <= 0x9f) || NAMED.has(n) || (n >= 0xe0000 && n <= 0xe007f)
+}
 
 /**
- * Event text as it can be read: a bidirectional control or a C0 or C1 control is named instead
- * of obeyed, a newline and a tab as a backslash and `n` or `t`, any other as `⟨U+0007⟩`. Every other
- * character is left alone. Used wherever a binary, an argument, a path or a name is printed; what
- * is copied stays the raw value.
+ * Event text as it can be read: a bidirectional control, an invisible format character or a C0
+ * or C1 control is named instead of obeyed, a newline and a tab as a backslash and `n` or `t`,
+ * any other as `⟨U+200B⟩`. A zero-width joiner between two emoji (a family, a profession) is
+ * kept; anywhere else it is named. Every other character is left alone. Used wherever a binary,
+ * an argument, a path or a name is printed; what is copied stays the raw value.
  */
 export function printable(text: string): string {
-  let out = ''
-  for (const c of text) {
-    const n = c.codePointAt(0) ?? 0
-    const control = n <= 0x1f || (n >= 0x7f && n <= 0x9f) || BIDI.has(n)
-    out += control ? (ESCAPES[c] ?? `⟨U+${n.toString(16).toUpperCase().padStart(4, '0')}⟩`) : c
-  }
-  return out
+  const chars = Array.from(text)
+  return chars
+    .map((c, i) => {
+      const n = c.codePointAt(0) ?? 0
+      const joinsEmoji = n === ZWJ && EMOJI_END.test(chars[i - 1] ?? '') && PICTOGRAPH.test(chars[i + 1] ?? '')
+      if (!named(n) && (n !== ZWJ || joinsEmoji)) return c
+      return ESCAPES[c] ?? `⟨U+${n.toString(16).toUpperCase().padStart(4, '0')}⟩`
+    })
+    .join('')
 }

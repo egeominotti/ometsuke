@@ -1,7 +1,7 @@
 import type { components } from '@/api/generated/schema'
 import type { EntryInsight } from '@/api/pending/desk'
 import { commandLine, printable, shortContainerId, shortExecId } from '@/domain/ids'
-import type { Sentence } from '@/domain/sentence'
+import type { Part, Sentence } from '@/domain/sentence'
 import { clock } from '@/domain/time'
 import { actionTone, actionWords, gapWords, headline, hookArgsLabel, lineageWords } from '@/domain/words'
 
@@ -35,18 +35,35 @@ export interface EntryView {
 
 function containerRow(process: S['Process'], container: S['Container']): DetailRow {
   if (process.container_id === '') return { label: 'Container', kind: 'text', text: 'host' }
-  if (container.name === '') return { label: 'Container', kind: 'mono', text: shortContainerId(process.container_id) }
-  return { label: 'Container', kind: 'container', name: printable(container.name), id: shortContainerId(process.container_id) }
+  const id = printable(shortContainerId(process.container_id))
+  if (container.name === '') return { label: 'Container', kind: 'mono', text: id }
+  return { label: 'Container', kind: 'container', name: printable(container.name), id }
 }
 
-/** The aside of the selected entry, from its detail and what the desk says of it, if anything. */
+/** A sentence with every word it carries made printable; links keep their targets. */
+function printableSentence(sentence: Sentence): Sentence {
+  return sentence.map((part): Part => {
+    if (typeof part === 'string') return printable(part)
+    if ('link' in part) return { ...part, link: printable(part.link) }
+    if ('strong' in part) return { strong: printable(part.strong) }
+    if ('code' in part) return { code: printable(part.code) }
+    if ('tone' in part) return { ...part, text: printable(part.text) }
+    return part
+  })
+}
+
+/**
+ * The aside of the selected entry, from its detail and what the desk says of it, if anything.
+ * Every word that comes from the event or the desk is `printable`; the targets of links and the
+ * copied values stay raw.
+ */
 export function detailRows(detail: S['EntryDetail'], insight?: EntryInsight): EntryView {
   const { entry, process, container, lineage } = detail
   const parent = lineage[0]
   const inContainer = process.container_id !== ''
   const rows: DetailRow[] = [
     { label: 'PID', kind: 'mono', text: String(process.pid) },
-    { label: 'Exec ID', kind: 'execId', text: shortExecId(process.exec_id), full: process.exec_id },
+    { label: 'Exec ID', kind: 'execId', text: printable(shortExecId(process.exec_id)), full: process.exec_id },
     { label: 'Parent', kind: 'mono', text: parent === undefined ? 'unknown' : `${printable(parent.binary)}, pid ${String(parent.pid)}` },
     { label: 'User', kind: 'mono', text: `uid ${String(process.uid)}` },
     containerRow(process, container),
@@ -59,18 +76,21 @@ export function detailRows(detail: S['EntryDetail'], insight?: EntryInsight): En
     rows.push({
       label: 'What the kernel did',
       kind: 'action',
-      text: actionWords(entry.action),
+      text: printable(actionWords(entry.action)),
       danger: actionTone(entry.action) === 'danger',
     })
   }
+  const kind = printable(entry.kind)
+  const hook = printable(entry.hook)
+  const at = printable(clock(entry.at))
   return {
     severity: entry.severity,
-    head: entry.hook === '' ? `${clock(entry.at)}, ${entry.kind}` : `${clock(entry.at)}, ${entry.kind} on ${printable(entry.hook)}`,
-    title: insight?.title ?? headline(entry.kind, entry.hook),
-    gaps: gapWords(entry.gaps),
+    head: hook === '' ? `${at}, ${kind}` : `${at}, ${kind} on ${hook}`,
+    title: insight?.title === undefined ? headline(kind, hook) : printable(insight.title),
+    gaps: printable(gapWords(entry.gaps)),
     command: commandLine(process),
     rows,
-    explanation: insight?.explanation,
+    explanation: insight?.explanation === undefined ? undefined : printableSentence(insight.explanation),
     askTo: insight?.askTo,
     caseTo: insight?.caseTo,
     lineageTo: inContainer

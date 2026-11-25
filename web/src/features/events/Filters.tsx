@@ -76,7 +76,10 @@ export function Filters({ kind, policy, severity, policies, onChange }: FiltersP
       <Field label="Kind" htmlFor="ev-type" className="flex-[1_1_150px]">
         <Select id="ev-type" value={kind ?? EVERY_KIND} onChange={pick('kind', EVERY_KIND)}>
           {[EVERY_KIND, ...withCurrent(KINDS, kind)].map((k) => (
-            <option key={k}>{k}</option>
+            // A kind may come from the address: it is shown printable and kept whole as the value.
+            <option key={k} value={k}>
+              {printable(k)}
+            </option>
           ))}
         </Select>
       </Field>

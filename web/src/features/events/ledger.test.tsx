@@ -187,7 +187,7 @@ describe('the ledger', () => {
 
   it('shows control characters in a command line by name', async () => {
     const tricky = makeEntry('t', {
-      process: { ...makeEntry('t').process, binary: '/bin/x', args: 'harmless ‮fdp.exe -- a\tb\u0000c\nd' },
+      process: { ...makeEntry('t').process, binary: '/bin/x', args: 'harmless \u202Efdp.exe -- a\tb\u0000c\nd' },
     })
     await renderAt('/events', withEntries(page([tricky])))
     const [row] = await rowsShown(1)
