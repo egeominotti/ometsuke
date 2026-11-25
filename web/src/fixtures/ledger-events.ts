@@ -5,9 +5,12 @@ type S = components['schemas']
 /** The container of the Events mockup (Events:105). */
 export const CHECKOUT = '9c41d07be2a1f3c5d8e0b7a6c4f2e1d'
 
+// Chromium on Linux sizes a closed select by its widest option, and the Process tree mockup's widest is
+// "checkout-api, 9c41d07be2a1" (ProcessTree:31). "billing-worker, 4b7e19c03fa2" is 2px wider there, so the
+// second container's short ID is made of narrow letters: the closed select is as wide as the mockup's everywhere.
 export const CONTAINERS: S['Container'][] = [
   { id: CHECKOUT, name: 'checkout-api', image: 'registry.example/checkout-api:2.4.1' },
-  { id: '4b7e19c03fa2d6815e0c9a7b3d2f1e60', name: 'billing-worker', image: 'registry.example/billing-worker:1.9.0' },
+  { id: 'afafafafafafd6815e0c9a7b3d2f1e60', name: 'billing-worker', image: 'registry.example/billing-worker:1.9.0' },
 ]
 
 /** A Tetragon exec ID: the node, the kernel time and the PID, in base64. */
