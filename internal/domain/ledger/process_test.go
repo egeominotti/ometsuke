@@ -31,20 +31,23 @@ func TestProcessUpdates(t *testing.T) {
 		procEntry(t, ledger.KindExec, "B", t0.Add(2*time.Second), ""),
 	}
 	got := ledger.ProcessUpdates(es)
-	if len(got) != 3 {
-		t.Fatalf("got %d processes, want 3", len(got))
+	if len(got) != 4 {
+		t.Fatalf("got %d processes, want 4", len(got))
 	}
-	if got[0].ExecID != "A" || !got[0].Exited.IsZero() || got[0].ExitSignal != "" {
-		t.Errorf("first = %+v", got[0])
+	if got[0].ExecID != "A" || !got[0].ExecSeen || !got[0].Exited.IsZero() || got[0].ExitSignal != "" {
+		t.Errorf("exec = %+v", got[0])
 	}
-	if got[1].ExecID != "A" || !got[1].Exited.Equal(exitAt) || got[1].ExitSignal != "SIGKILL" {
-		t.Errorf("second = %+v", got[1])
+	if got[1].ExecID != "A" || got[1].ExecSeen || !got[1].Exited.IsZero() {
+		t.Errorf("kprobe = %+v, want an inferred, running record", got[1])
 	}
-	if got[1].Binary != "/bin/A" {
-		t.Errorf("exit process lost its reference: %+v", got[1])
+	if got[2].ExecID != "A" || !got[2].Exited.Equal(exitAt) || got[2].ExitSignal != "SIGKILL" {
+		t.Errorf("exit = %+v", got[2])
 	}
-	if got[2].ExecID != "B" {
-		t.Errorf("third = %+v", got[2])
+	if got[2].Binary != "/bin/A" {
+		t.Errorf("exit process lost its reference: %+v", got[2])
+	}
+	if got[3].ExecID != "B" {
+		t.Errorf("last = %+v", got[3])
 	}
 }
 

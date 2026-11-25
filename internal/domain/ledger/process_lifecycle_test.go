@@ -182,3 +182,27 @@ func TestExitCarriesItsStatus(t *testing.T) {
 		t.Fatalf("updates = %+v, want one exited with status 127", ps)
 	}
 }
+
+func TestEveryEventUpsertsItsOwnProcess(t *testing.T) {
+	t0 := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	for _, kind := range []ledger.Kind{ledger.KindKprobe, ledger.KindTracepoint, ledger.KindLSM, ledger.KindUprobe, ledger.KindUSDT, ledger.KindLoader} {
+		e := mustEntry(t, ledger.EntryFields{At: t0, Kind: kind, Hook: "h",
+			Process: ledger.ProcessRef{ExecID: "x", Parent: "p", Binary: "/tmp/x", Container: "c"}})
+		store := map[ledger.ExecID]ledger.Process{}
+		upsert(store, ledger.ProcessUpdates([]ledger.Entry{e}))
+		got, ok := store["x"]
+		if !ok || got.Binary != "/tmp/x" || got.Container != "c" || got.ExecSeen || !got.Exited.IsZero() {
+			t.Errorf("%s: process = %+v, %v, want an inferred, running record", kind, got, ok)
+		}
+	}
+	// A later kprobe never overwrites what the exec recorded.
+	exec := mustEntry(t, ledger.EntryFields{At: t0, Kind: ledger.KindExec,
+		Process: ledger.ProcessRef{ExecID: "x", Binary: "/tmp/x", Args: "-c real"}})
+	kprobe := mustEntry(t, ledger.EntryFields{At: t0.Add(time.Second), Kind: ledger.KindKprobe, Hook: "h",
+		Process: ledger.ProcessRef{ExecID: "x", Binary: "/tmp/other", Args: "-c other"}})
+	store := map[ledger.ExecID]ledger.Process{}
+	upsert(store, ledger.ProcessUpdates([]ledger.Entry{exec, kprobe}))
+	if p := store["x"]; p.Binary != "/tmp/x" || p.Args != "-c real" || !p.ExecSeen {
+		t.Errorf("after exec then kprobe = %+v, want the exec record", p)
+	}
+}

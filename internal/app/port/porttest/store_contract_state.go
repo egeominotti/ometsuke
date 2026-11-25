@@ -81,6 +81,31 @@ func upsertClosesReplacedImage(t *testing.T, u port.UnitOfWork) {
 	})
 }
 
+// upsertKprobeOnlyContainer checks that a kprobe whose process was never
+// seen to exec still records that process, inferred, so its container is
+// known: listed, with a tree, and its parent on the host recorded too.
+func upsertKprobeOnlyContainer(t *testing.T, u port.UnitOfWork) {
+	kprobe := MakeEntry(t, Spec{Kind: ledger.KindKprobe, Exec: "k", Parent: "host-sh", PID: 7,
+		Binary: "/tmp/x", Container: "k1", Hook: "tcp_connect", At: epoch})
+	kprobe.ParentProcess = ledger.ProcessRef{ExecID: "host-sh", PID: 6, Binary: "/bin/sh"}
+	upsertBoth(t, u, kprobe)
+	do(t, u, func(ctx context.Context, r port.Repos) error {
+		p, err := r.Processes().Get(ctx, "k")
+		if err != nil || p.Binary != "/tmp/x" || p.Container != "k1" || p.ExecSeen || !p.Exited.IsZero() {
+			t.Errorf("kprobe's process = %+v, %v, want an inferred, running /tmp/x in k1", p, err)
+		}
+		byc, err := r.Processes().ByContainer(ctx, "k1", 10)
+		if err != nil || len(byc) != 1 || byc[0].ExecID != "k" {
+			t.Errorf("ByContainer(k1) = %+v, %v, want the kprobe's process", byc, err)
+		}
+		cs, err := r.Containers().List(ctx)
+		if err != nil || !slices.Equal(cs, []ledger.Container{{ID: "k1"}}) {
+			t.Errorf("Containers().List = %+v, %v, want k1", cs, err)
+		}
+		return nil
+	})
+}
+
 // byContainer checks that ByContainer keeps to the container and, within
 // the limit, returns the most recently started processes, newest first, ties
 // by exec ID descending, and an unknown start counts as the oldest.

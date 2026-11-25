@@ -23,9 +23,10 @@ type Process struct {
 // ProcessUpdates returns the process records the entries imply, in order.
 // For each entry, first the parent the event described, as an inferred
 // record; then, for an exec that replaced its parent's image, the parent
-// closed at the entry's time with ReplacedBy; then the exec's own process,
-// or the exit's process with its exit time, signal and status. Other kinds
-// give only their parent.
+// closed at the entry's time with ReplacedBy; then the entry's own process:
+// for an exec as its exec record, for an exit with its exit time, signal
+// and status, and for any other kind as an inferred record, so a process
+// whose exec came before the recording, and its container, are still known.
 func ProcessUpdates(es []Entry) []Process {
 	var out []Process
 	for _, e := range es {
@@ -44,6 +45,8 @@ func ProcessUpdates(es []Entry) []Process {
 			out = append(out, Process{ProcessRef: e.Process, ExecSeen: true})
 		case KindExit:
 			out = append(out, Process{ProcessRef: e.Process, Exited: e.At, ExitSignal: e.ExitSignal, ExitStatus: e.ExitStatus})
+		default:
+			out = append(out, Process{ProcessRef: e.Process})
 		}
 	}
 	return out

@@ -30,6 +30,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"RoundTripAbsent", roundTripAbsent},
 		{"UpsertMergesExit", upsertMergesExit},
 		{"UpsertClosesReplacedImage", upsertClosesReplacedImage},
+		{"UpsertKprobeOnlyContainer", upsertKprobeOnlyContainer},
 		{"UpsertExitFirst", upsertExitFirst},
 		{"ByContainer", byContainer},
 		{"ContainersPutGet", containersPutGet},
