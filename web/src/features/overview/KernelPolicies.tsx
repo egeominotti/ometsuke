@@ -12,8 +12,9 @@ import { SectionHead } from './SectionHead'
 const UNAVAILABLE = 'Policies appear here when Ometsuke is connected to Tetragon.'
 const NOTHING = 'No policy is loaded.'
 
-// The colour of each standing's word, as its block's (Main:169-174). Whole class names for Tailwind.
-const MODE: Record<PolicyMode, string> = {
+// The colour of each standing's word, as its block's (Main:169-174); a word this interface does not
+// know is printed as it came, in the quiet grey (reference section 4). Whole class names for Tailwind.
+const MODE: Partial<Record<string, string>> & Record<PolicyMode, string> = {
   enforcing: 'text-success',
   watching: 'text-live',
   partial: 'text-warning',
@@ -26,7 +27,7 @@ export function usePoliciesOverview(): Loadable<PoliciesOverview> {
 }
 
 function Rows({ policies }: { policies: Loadable<PoliciesOverview> }) {
-  if (policies.status === 'loading') return null
+  if (policies.status === 'loading') return <StatePanel state="loading">Reading the policies</StatePanel>
   if (policies.status === 'unavailable') return <NotAvailableInline sentence={UNAVAILABLE} />
   if (policies.status === 'error') {
     return (
@@ -49,7 +50,7 @@ function Rows({ policies }: { policies: Loadable<PoliciesOverview> }) {
             <span className="font-mono text-code wrap-anywhere">{printable(row.name)}</span>
             <span className="text-caption text-ink-muted">{printable(row.note)}</span>
           </span>
-          <span className={`shrink-0 text-label uppercase ${MODE[row.mode]}`}>{printable(row.mode)}</span>
+          <span className={`shrink-0 text-label uppercase ${MODE[row.mode] ?? 'text-ink-muted'}`}>{printable(row.mode)}</span>
         </AppLink>
       ))}
       <div className="px-[16px] py-[10px] text-caption text-ink-muted">A solid block is enforcing. An outline is watching only.</div>

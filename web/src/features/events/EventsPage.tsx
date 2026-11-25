@@ -12,12 +12,12 @@ import { LiveMark } from '@/components/Mark'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
-import { StatePanel } from '@/components/StatePanel'
+import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
 import { windowWords } from '@/domain/density'
 import { count } from '@/domain/ids'
 import { type FilterName, Filters } from './Filters'
 import { Ledger } from './Ledger'
-import { EMPTY, SelectedEntry } from './SelectedEntry'
+import { SelectedEntry } from './SelectedEntry'
 
 type S = components['schemas']
 
@@ -153,7 +153,7 @@ export function EventsPage() {
                 {ledger.message}
               </StatePanel>
             )}
-            {ledger.status === 'ready' && <StatePanel state="empty">{EMPTY}</StatePanel>}
+            {ledger.status === 'ready' && <StatePanel state="empty">{NO_ENTRIES}</StatePanel>}
           </section>
         )}
         <SelectedEntry id={entry} ledger={ledger} />

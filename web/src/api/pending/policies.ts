@@ -8,7 +8,8 @@ export interface PolicyRow {
   name: string
   /** Where the policy is read. */
   to: string
-  mode: PolicyMode
+  /** A standing a newer server sends and this interface does not know is printed as it came. */
+  mode: PolicyMode | (string & {})
   /** What it did lately, or why it is not loaded. */
   note: string
 }

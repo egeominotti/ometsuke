@@ -32,7 +32,9 @@ function Case({ item, framed }: { item: DeskCase; framed: boolean }) {
         </div>
         <h3 className="m-0 text-title">{printable(item.title)}</h3>
         <CommandWell>{item.command}</CommandWell>
-        <RouteLine hops={item.hops.map((hop) => ({ ...hop, text: printable(hop.text) }))} />
+        <RouteLine
+          hops={item.hops.map((hop) => ({ ...hop, text: printable(hop.text), value: hop.value === undefined ? undefined : printable(hop.value) }))}
+        />
         <div>
           <ButtonLink variant={framed ? 'primary' : 'outline'} href={item.to}>
             Read the case
@@ -48,7 +50,7 @@ function Case({ item, framed }: { item: DeskCase; framed: boolean }) {
 }
 
 function Cases({ desk }: { desk: Loadable<DeskOverview> }) {
-  if (desk.status === 'loading') return null
+  if (desk.status === 'loading') return <StatePanel state="loading">Reading the cases</StatePanel>
   if (desk.status === 'unavailable') return <NotAvailableInline sentence={UNAVAILABLE} />
   if (desk.status === 'error') {
     return (

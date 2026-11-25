@@ -1,8 +1,8 @@
 import { type FormEvent, useCallback, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Navigate, useNavigate } from 'react-router'
 import { NotAvailableError } from '@/api/client'
 import { messageOf } from '@/api/hooks/loadable'
-import { useArrival } from '@/api/hooks/useNewest'
+import { useArrival, useNewest } from '@/api/hooks/useNewest'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Wordmark } from '@/components/brand/generated/Wordmark'
@@ -18,17 +18,26 @@ const FIRST = [
   'The account running Ometsuke may open the socket.',
 ]
 
-/** The socket form (FirstRun:33-40). The page never submits: `connect` is asked instead. */
+/**
+ * The socket form (FirstRun:33-40). The page never submits: `connect` is asked instead, and the
+ * button is busy until it answers. The field is described by its hint and by a refusal.
+ */
 function ConnectForm() {
   const client = useClient()
   const [socket, setSocket] = useState(SOCKET)
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
+  const [pending, setPending] = useState(false)
   const connect = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (pending) return
     setRefusal(undefined)
-    client.agent.connect(socket).catch((error: unknown) => {
-      setRefusal(error instanceof NotAvailableError ? NOT_IN_THIS_RELEASE : messageOf(error))
-    })
+    setPending(true)
+    client.agent
+      .connect(socket)
+      .catch((error: unknown) => {
+        setRefusal(error instanceof NotAvailableError ? NOT_IN_THIS_RELEASE : messageOf(error))
+      })
+      .finally(() => setPending(false))
   }
   return (
     <form onSubmit={connect} className="corner-ticks flex flex-col gap-[8px] border border-border bg-surface p-[20px]">
@@ -36,19 +45,29 @@ function ConnectForm() {
         Tetragon socket
       </label>
       <div className="flex flex-wrap gap-[8px]">
-        <TextInput id="fr-socket" mono height={36} value={socket} onChange={(event) => setSocket(event.target.value)} className="flex-[1_1_280px]" />
+        <TextInput
+          id="fr-socket"
+          mono
+          height={36}
+          value={socket}
+          onChange={(event) => setSocket(event.target.value)}
+          aria-describedby={refusal === undefined ? 'fr-socket-hint' : 'fr-socket-hint fr-socket-refusal'}
+          className="flex-[1_1_280px]"
+        />
         <button
           type="submit"
-          className="inline-flex h-[36px] cursor-pointer items-center rounded-sm border-0 bg-accent px-[16px] py-0 text-body font-semibold text-on-accent [font-family:inherit]"
+          disabled={pending}
+          aria-busy={pending ? true : undefined}
+          className="inline-flex h-[36px] cursor-pointer items-center disabled:cursor-wait rounded-sm border-0 bg-accent px-[16px] py-0 text-body font-semibold text-on-accent [font-family:inherit]"
         >
           Connect
         </button>
       </div>
-      <span className="text-caption text-ink-muted">
+      <span id="fr-socket-hint" className="text-caption text-ink-muted">
         The socket has no sign-in of its own. Whoever can open it can change kernel policy, so Ometsuke stays on this host.
       </span>
       {refusal !== undefined && (
-        <p role="alert" className="m-0 text-caption text-warning">
+        <p id="fr-socket-refusal" role="alert" className="m-0 text-caption text-warning">
           {refusal}
         </p>
       )}
@@ -58,12 +77,15 @@ function ConnectForm() {
 
 /**
  * First run (FirstRun:17-51): no agent is connected and the ledger is empty. Its own header, the
- * inspector, the socket form and what has to be true first. The first entry the stream delivers
- * opens the overview.
+ * inspector, the socket form and what has to be true first. The overview opens as soon as the
+ * ledger has an entry: the newest-entry query finds one (the page was opened by its address), or
+ * the stream delivers one. An empty answer keeps the page.
  */
 export function FirstRunPage() {
   const navigate = useNavigate()
+  const newest = useNewest()
   useArrival(useCallback(() => void navigate('/', { replace: true }), [navigate]))
+  if (newest.status === 'ready' && newest.data !== null) return <Navigate to="/" replace />
   return (
     <div className="dot-grid box-border flex min-h-screen flex-col bg-bg font-sans text-body text-ink">
       <header className="box-border flex min-h-[48px] items-center gap-[16px] border-b border-border bg-surface px-[24px]">

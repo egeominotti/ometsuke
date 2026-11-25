@@ -16,6 +16,10 @@ const watch = () => screen.getByRole('region', { name: 'The watch' })
 const sentence = () => within(watch()).getByText(/the kernel reported/, { selector: 'p' })
 const latest = () => screen.getByRole('table', { name: 'Latest entries' })
 
+function withPolicies(client: ConsoleClient, rows: { name: string; to: string; mode: string; note: string }[]): ConsoleClient {
+  return { ...client, policies: { overview: () => Promise.resolve({ clause: [], rows }) } }
+}
+
 /** Waits until every section has its answer. */
 async function shown(): Promise<void> {
   await waitFor(() => expect(within(latest()).getAllByRole('row').length).toBeGreaterThan(0))
@@ -117,6 +121,54 @@ describe('the overview', () => {
     expect(within(rows[5]!).getByText('host')).toBeInTheDocument()
     expect(screen.getByText('Live')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the ledger' })).toHaveAttribute('href', '/events')
+  })
+
+  it('gives one accessible name to the section and one to its table', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    expect(screen.getByRole('region', { name: 'Latest from policies' })).toContainElement(latest())
+    expect(screen.queryByRole('region', { name: 'Latest entries' })).toBeNull()
+  })
+
+  it('tells a screen reader what the strip draws', async () => {
+    await renderAt('/', createFixtureClient())
+    await shown()
+    expect(within(watch()).getByText(/^By severity:/)).toHaveTextContent(
+      'By severity: 5,930 low, 100 medium, 150 high or critical. High or critical events came in the 30 seconds from 14:02:00Z.',
+    )
+    expect(within(watch()).getByText(/^By severity:/)).toHaveClass('sr-only')
+  })
+
+  it('prints a policy standing it does not know as it came, in a neutral look', async () => {
+    const client = withPolicies(createFixtureClient(), [{ name: 'quarantine', to: '/policies/quarantine', mode: 'quarantined', note: 'new' }])
+    await renderAt('/', client)
+    await shown()
+    const policies = screen.getByRole('region', { name: 'Policies' })
+    const word = within(policies).getByText('quarantined')
+    expect(word).toHaveClass('text-ink-muted')
+    expect(word.className).not.toMatch(/undefined/)
+    expect(policies.querySelector('[data-standing]')).toHaveAttribute('data-standing', 'quarantined')
+  })
+
+  it('prints control characters in a case by name, the number of a hop too', async () => {
+    const client = createFixtureClient()
+    const base = await client.desk.overview()
+    client.desk.overview = () =>
+      Promise.resolve({ ...base, cases: [{ ...base.cases[0]!, hops: [{ text: 'judged', value: '0.9\u202e4' }] }] })
+    await renderAt('/', client)
+    await shown()
+    expect(screen.getByText('0.9⟨U+202E⟩4')).toBeInTheDocument()
+  })
+
+  it('shows the desk and the policies as loading while they are read', async () => {
+    const client = createFixtureClient()
+    client.desk.overview = () => new Promise(() => {})
+    client.policies.overview = () => new Promise(() => {})
+    await renderAt('/', client)
+    const desk = screen.getByRole('region', { name: 'On your desk' })
+    const policies = screen.getByRole('region', { name: 'Policies' })
+    expect(within(desk).getByRole('status')).toHaveTextContent('Reading the cases')
+    expect(within(policies).getByRole('status')).toHaveTextContent('Reading the policies')
   })
 
   it('announces that the time range cannot be changed yet', async () => {

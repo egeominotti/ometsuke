@@ -1,13 +1,14 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { ConsoleClient, StreamHandlers } from '@/api/client'
+import { type ConsoleClient, NotAvailableError, type StreamHandlers } from '@/api/client'
 import type { AgentApi } from '@/api/pending/agent'
 import { makeEntry } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt, withInstruments } from '@/test/render'
 
+const HINT = 'The socket has no sign-in of its own. Whoever can open it can change kernel policy, so Ometsuke stays on this host.'
 const ALERT = 'Connecting to an agent is not available in this release. Start Ometsuke with a recording to replay.'
 
 /** A fixture client whose ledger is empty and whose stream a test drives. */
@@ -24,7 +25,7 @@ function emptyLedger(): { client: ConsoleClient; handlers: () => StreamHandlers[
 
 describe('the first run', () => {
   it('draws its own header, the picture and the form', async () => {
-    await renderAt('/first-run', createFixtureClient())
+    await renderAt('/first-run', emptyLedger().client)
     expect(screen.getByRole('img', { name: 'ometsuke' })).toBeInTheDocument()
     expect(screen.getByText('no agent connected')).toHaveClass('text-warning')
     expect(screen.getByRole('img', { name: 'The Ometsuke inspector standing in front of the moon' })).toBeInTheDocument()
@@ -37,7 +38,7 @@ describe('the first run', () => {
   })
 
   it('says connecting is not available, keeping what was typed', async () => {
-    const client = { ...createFixtureClient(), agent: createUnavailable<AgentApi>('agent') }
+    const client = { ...emptyLedger().client, agent: createUnavailable<AgentApi>('agent') }
     await renderAt('/first-run', client)
     const field = screen.getByRole('textbox', { name: 'Tetragon socket' })
     await userEvent.clear(field)
@@ -49,7 +50,7 @@ describe('the first run', () => {
   })
 
   it('passes the socket to the agent', async () => {
-    const client = createFixtureClient()
+    const { client } = emptyLedger()
     const asked: string[] = []
     client.agent.connect = (socket) => {
       asked.push(socket)
@@ -69,6 +70,38 @@ describe('the first run', () => {
     act(() => handlers()[0]!.onEntry(makeEntry('first', { node: 'lab-vm-01' })))
     await waitFor(() => expect(rendered.location().pathname).toBe('/'))
     expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+  })
+
+  it('goes to the overview when opened by its address on a ledger with entries', async () => {
+    const rendered = await renderAt('/first-run', createFixtureClient())
+    await waitFor(() => expect(rendered.location().pathname).toBe('/'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+  })
+
+  it('stays while the ledger is empty', async () => {
+    const { client, handlers } = emptyLedger()
+    const rendered = await renderAt('/first-run', client)
+    await waitFor(() => expect(handlers()).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(rendered.location().pathname).toBe('/first-run')
+  })
+
+  it('ties the field to its hint and its refusal, and is busy while connecting', async () => {
+    const { client } = emptyLedger()
+    let refuse: (reason: unknown) => void = () => {}
+    client.agent.connect = () => new Promise<void>((_, reject) => (refuse = reject))
+    await renderAt('/first-run', client)
+    const field = screen.getByRole('textbox', { name: 'Tetragon socket' })
+    expect(field).toHaveAccessibleDescription(HINT)
+    const connect = screen.getByRole('button', { name: 'Connect' })
+    await userEvent.click(connect)
+    expect(connect).toBeDisabled()
+    expect(connect).toHaveAttribute('aria-busy', 'true')
+    act(() => refuse(new NotAvailableError('agent')))
+    await screen.findByRole('alert')
+    expect(connect).toBeEnabled()
+    expect(connect).not.toHaveAttribute('aria-busy')
+    expect(field).toHaveAccessibleDescription(`${HINT} ${ALERT}`)
   })
 
   it('opens from the overview when the ledger is empty', async () => {

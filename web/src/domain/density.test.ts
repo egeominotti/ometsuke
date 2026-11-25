@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axisLabels, densityColumns, legendWords, windowWords } from './density'
+import { axisLabels, densityColumns, densitySummary, legendWords, windowWords } from './density'
 
 const window15 = { from: '2026-11-25T13:47:30Z', until: '2026-11-25T14:02:30Z', bucket_seconds: 30, total: 6180, buckets: [] }
 
@@ -93,5 +93,29 @@ describe('legendWords', () => {
 
   it('says "each square one event" at one event a square', () => {
     expect(legendWords(30, 1)).toBe('Each column is 30 seconds, each square one event.')
+  })
+})
+
+describe('densitySummary', () => {
+  it('counts the classes and says when the loud ones came', () => {
+    const d = { ...window15, buckets: mockupBuckets }
+    expect(densitySummary(d)).toBe(
+      'By severity: 5,930 low, 100 medium, 150 high or critical. High or critical events came in the 30 seconds from 14:02:00Z.',
+    )
+  })
+
+  it('names up to three columns, then how many and the latest', () => {
+    const loud = (i: number) => bucket(i, { high: 1 })
+    expect(densitySummary({ ...window15, buckets: [loud(0), loud(2)] })).toBe(
+      'By severity: 0 low, 0 medium, 2 high or critical. High or critical events came in the 30 seconds from 13:47:30Z and 13:48:30Z.',
+    )
+    expect(densitySummary({ ...window15, buckets: [loud(0), loud(1), loud(2), loud(3)] })).toBe(
+      'By severity: 0 low, 0 medium, 4 high or critical. High or critical events came in 4 columns, the latest the 30 seconds from 13:49:00Z.',
+    )
+  })
+
+  it('says nothing of loud ones when there are none, and nothing at all for an empty window', () => {
+    expect(densitySummary({ ...window15, buckets: [bucket(0, { low: 3 })] })).toBe('By severity: 3 low, 0 medium, 0 high or critical.')
+    expect(densitySummary({ ...window15, buckets: [bucket(0)] })).toBe('')
   })
 })

@@ -7,7 +7,7 @@ import { Button } from '@/components/Button'
 import { DensityStrip } from '@/components/DensityStrip'
 import { Panel } from '@/components/Panel'
 import { RichText } from '@/components/RichText'
-import { axisLabels, densityColumns, legendWords, windowWords } from '@/domain/density'
+import { axisLabels, densityColumns, densitySummary, legendWords, windowWords } from '@/domain/density'
 import { count } from '@/domain/ids'
 import type { Part, Sentence } from '@/domain/sentence'
 import { useDeskOverview } from './Desk'
@@ -63,15 +63,19 @@ const LEGEND = [
 function Counts({ density, clauses }: { density: Density; clauses: [Sentence, Sentence, Sentence] }) {
   const client = useClient()
   const { perSquare, columns } = densityColumns(density)
+  const summary = densitySummary(density)
   return (
     <>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
         <Words parts={sentenceOf(density, client.now(), ...clauses)} />
       </p>
       <DensityStrip columns={columns} />
+      {/* The strip is a picture; this is what it shows, for a screen reader. Out of the flow, it changes no pixel. */}
+      {summary !== '' && <p className="sr-only">{summary}</p>}
       <div className="flex justify-between font-mono text-code-sm text-ink-muted">
-        {axisLabels(density).map((label) => (
-          <span key={label}>{label}</span>
+        {/* A short window can name the same minute twice. */}
+        {axisLabels(density).map((label, i) => (
+          <span key={i}>{label}</span>
         ))}
       </div>
       <div className="flex flex-wrap gap-x-[20px] gap-y-[4px] text-caption text-ink-muted">

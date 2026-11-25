@@ -15,7 +15,7 @@ interface Look {
 
 // Every class is written whole so Tailwind finds it (Main:169-174, Policies:84-90). The enforcing
 // block's top and right are figure colours, not tokens (reference section 3); its left face is `success`.
-const LOOK: Record<Standing, Look> = {
+const LOOK: Partial<Record<string, Look>> & Record<Standing, Look> = {
   enforcing: {
     text: 'text-success',
     stroke: 'stroke-none',
@@ -30,8 +30,12 @@ const LOOK: Record<Standing, Look> = {
   unproven: { text: 'text-warning', stroke: 'stroke-warning', dashed: true },
 }
 
+/** A standing a newer server sends and this interface does not know: an outline in the quiet grey. */
+const UNKNOWN: Look = { text: 'text-ink-muted', stroke: 'stroke-ink-muted', dashed: false }
+
 export interface PolicyBlockProps {
-  standing: Standing
+  /** A standing this interface does not know is drawn in a neutral look (reference section 4). */
+  standing: Standing | (string & {})
   size: 18 | 26 | 40 | 44
   /** `faces` is the block of the list and the switch; `outline` is the generated icon with round joins. */
   drawing?: 'faces' | 'outline'
@@ -44,7 +48,7 @@ export interface PolicyBlockProps {
  * is hidden from assistive technology.
  */
 export function PolicyBlock({ standing, size, drawing = 'faces', strokeWidth = 1.2 }: PolicyBlockProps) {
-  const look = LOOK[standing]
+  const look = LOOK[standing] ?? UNKNOWN
   const dash = look.dashed ? '2 2' : undefined
   if (drawing === 'outline') {
     return (

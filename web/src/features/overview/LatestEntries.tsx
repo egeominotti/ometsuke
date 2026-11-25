@@ -4,12 +4,11 @@ import { useContainers } from '@/api/hooks/useContainers'
 import { type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
 import { LiveMark, Mark } from '@/components/Mark'
 import { Panel } from '@/components/Panel'
-import { StatePanel } from '@/components/StatePanel'
+import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
 import { commandLine, printable, shortContainerId } from '@/domain/ids'
 import { severityLook } from '@/domain/severity'
 import { clock } from '@/domain/time'
-import { EMPTY } from '@/features/events/SelectedEntry'
 import { SectionHead } from './SectionHead'
 
 type S = components['schemas']
@@ -76,7 +75,7 @@ export function LatestEntries() {
   const named = containers.status === 'ready' ? containers.data : []
   const busy = ledger.status === 'loading' || containers.status === 'loading'
   return (
-    <section aria-label="Latest entries" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-col gap-[12px]">
+    <section aria-label="Latest from policies" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-col gap-[12px]">
       <SectionHead title="Latest entries" to="/events" link="Open the ledger">
         <LiveMark tone={ledger.live.state === 'reconnecting' ? 'warning' : 'live'}>{liveWords(ledger.live)}</LiveMark>
       </SectionHead>
@@ -86,7 +85,7 @@ export function LatestEntries() {
           {ledger.message}
         </StatePanel>
       )}
-      {ledger.status === 'ready' && ledger.rows.length === 0 && <StatePanel state="empty">{EMPTY}</StatePanel>}
+      {ledger.status === 'ready' && ledger.rows.length === 0 && <StatePanel state="empty">{NO_ENTRIES}</StatePanel>}
       {ledger.status === 'ready' && ledger.rows.length > 0 && (
         <Panel className="overflow-x-auto">
           <div role="table" aria-label="Latest entries" className="min-w-[820px] tabular-nums">

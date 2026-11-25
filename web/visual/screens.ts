@@ -14,7 +14,8 @@ export type ScreenCase = {
 export const screens: ScreenCase[] = [
   // The density, the cases, the policies and the six latest entries are the fixtures' (Main:159-192).
   { mockup: 'Main.dc.html', path: '/' },
-  { mockup: 'FirstRun.dc.html', path: '/first-run' },
+  // The fixtures' ledger has entries, so /first-run would open the overview; the board shows it on an empty one.
+  { mockup: 'FirstRun.dc.html', path: '/__board/first-run' },
   { mockup: 'Topbar.dc.html', path: '/__board/topbar' },
   { mockup: 'Sidebar.dc.html', path: '/__board/sidebar' },
   // The selected entry is the first of fixtures/ledger-events.ts.

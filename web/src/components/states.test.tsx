@@ -45,11 +45,12 @@ describe('NotAvailable', () => {
 })
 
 describe('StatePanel', () => {
-  it('is busy while loading and says what it reads', () => {
-    const { container } = render(<StatePanel state="loading">ignored</StatePanel>)
+  it('is busy while loading and says what it reads: the ledger, or what it is given', () => {
+    const { container } = render(<StatePanel state="loading" />)
     expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByText('Reading the ledger')).toBeInTheDocument()
-    expect(screen.queryByText('ignored')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the ledger')
+    render(<StatePanel state="loading">Reading the cases</StatePanel>)
+    expect(screen.getAllByRole('status')[1]).toHaveTextContent('Reading the cases')
   })
 
   it('shows the empty message and is not busy', () => {

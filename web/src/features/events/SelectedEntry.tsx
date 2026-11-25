@@ -9,11 +9,9 @@ import { IncompleteMark } from '@/components/IncompleteMark'
 import { Notice } from '@/components/Notice'
 import { Panel } from '@/components/Panel'
 import { RichText } from '@/components/RichText'
-import { StatePanel } from '@/components/StatePanel'
+import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
 import { type DetailRow, detailRows } from './detailRows'
-
-export const EMPTY = 'No entries yet. They appear here as the kernel reports them.'
 
 const ASIDE = 'min-w-0 flex-[2_1_360px]'
 const LABEL = 'text-label text-ink-muted uppercase'
@@ -176,7 +174,7 @@ export function SelectedEntry({ id, ledger }: SelectedEntryProps) {
           {ledger.message}
         </StatePanel>
       )}
-      {ledger.status === 'ready' && <StatePanel state="empty">{EMPTY}</StatePanel>}
+      {ledger.status === 'ready' && <StatePanel state="empty">{NO_ENTRIES}</StatePanel>}
     </aside>
   )
 }
