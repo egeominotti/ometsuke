@@ -1,0 +1,94 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+const processColumns = `exec_id, parent, pid, uid, binary, args, container_id, in_init_tree, started, exited, exit_signal`
+
+const upsertProcess = `INSERT OR REPLACE INTO processes (` + processColumns + `)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+type processRepo struct{ tx querier }
+
+// Upsert reads the stored process, merges the new one into it with
+// ledger.Process.Merge and writes the result back.
+func (r processRepo) Upsert(ctx context.Context, ps []ledger.Process) error {
+	for _, p := range ps {
+		old, err := r.Get(ctx, p.ExecID)
+		switch {
+		case err == nil:
+			p = old.Merge(p)
+		case !errors.Is(err, errs.ErrNotFound):
+			return err
+		}
+		_, err = r.tx.ExecContext(ctx, upsertProcess,
+			string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
+			string(p.Container), p.InInitTree, nanos(p.Started), nanos(p.Exited), p.ExitSignal)
+		if err != nil {
+			return fmt.Errorf("upsert process %q: %w", p.ExecID, err)
+		}
+	}
+	return nil
+}
+
+func (r processRepo) Get(ctx context.Context, id ledger.ExecID) (ledger.Process, error) {
+	row := r.tx.QueryRowContext(ctx, `SELECT `+processColumns+` FROM processes WHERE exec_id = ?`, string(id))
+	p, err := scanProcess(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ledger.Process{}, fmt.Errorf("process %q: %w", id, errs.ErrNotFound)
+	}
+	if err != nil {
+		return ledger.Process{}, fmt.Errorf("get process %q: %w", id, err)
+	}
+	return p, nil
+}
+
+// ByContainer returns the container's processes ordered by start time, then
+// exec ID.
+func (r processRepo) ByContainer(ctx context.Context, id ledger.ContainerID) ([]ledger.Process, error) {
+	rows, err := r.tx.QueryContext(ctx,
+		`SELECT `+processColumns+` FROM processes WHERE container_id = ? ORDER BY started, exec_id`, string(id))
+	if err != nil {
+		return nil, fmt.Errorf("processes of container %q: %w", id, err)
+	}
+	defer rows.Close()
+	var out []ledger.Process
+	for rows.Next() {
+		p, err := scanProcess(rows)
+		if err != nil {
+			return nil, fmt.Errorf("processes of container %q: %w", id, err)
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("processes of container %q: %w", id, err)
+	}
+	return out, nil
+}
+
+// scanner is satisfied by *sql.Row and *sql.Rows.
+type scanner interface{ Scan(dest ...any) error }
+
+func scanProcess(s scanner) (ledger.Process, error) {
+	var (
+		p                         ledger.Process
+		execID, parent, container string
+		pid, uid, started, exited int64
+	)
+	err := s.Scan(&execID, &parent, &pid, &uid, &p.Binary, &p.Args, &container,
+		&p.InInitTree, &started, &exited, &p.ExitSignal)
+	if err != nil {
+		return ledger.Process{}, err
+	}
+	p.ExecID, p.Parent, p.Container = ledger.ExecID(execID), ledger.ExecID(parent), ledger.ContainerID(container)
+	p.PID, p.UID = uint32(pid), uint32(uid)
+	p.Started, p.Exited = fromNanos(started), fromNanos(exited)
+	return p, nil
+}
