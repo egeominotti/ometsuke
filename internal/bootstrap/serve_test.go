@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -174,5 +175,26 @@ func TestServeTwiceKeepsOneCopy(t *testing.T) {
 	second.entries(t, 11)
 	if err := second.stop(t); err != nil {
 		t.Fatalf("second Serve: %v", err)
+	}
+}
+
+func TestServeServesTheConsole(t *testing.T) {
+	r := start(t, filepath.Join(t.TempDir(), "data"))
+	for _, path := range []string{"/", "/events"} {
+		resp, err := http.Get(r.base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "text/html; charset=utf-8" {
+			t.Fatalf("GET %s = %d %s, want 200 text/html", path, resp.StatusCode, resp.Header.Get("Content-Type"))
+		}
+		if !strings.Contains(string(body), `<div id="root"></div>`) {
+			t.Errorf("GET %s is not the console's index:\n%s", path, body)
+		}
 	}
 }

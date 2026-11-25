@@ -1,6 +1,8 @@
 // Package httpapi serves the ledger over HTTP: the operations of
 // api/openapi.yaml through the generated strict server, and the live stream
-// of new entries as server-sent events.
+// of new entries as server-sent events. Every path outside /api goes to the
+// console handler it is given, behind the same Host check and with the same
+// security headers.
 package httpapi
 
 import (
@@ -24,11 +26,13 @@ type server struct {
 var _ apitypes.StrictServerInterface = (*server)(nil)
 
 // New returns the HTTP API: the contract's operations and GET /api/v1/stream
-// on one mux, behind a check that the request names a loopback host. Open
-// streams end when shutdown is closed, which only the stream watches, so the
-// server's other requests keep their grace; a nil shutdown never fires. A
-// nil log means slog.Default().
-func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger) http.Handler {
+// on one mux, and console, which answers every path outside /api; a nil
+// console serves the API only. Both are behind one check that the request
+// names a loopback host, and every response carries the security headers.
+// Open streams end when shutdown is closed, which only the stream watches,
+// so the server's other requests keep their grace; a nil shutdown never
+// fires. A nil log means slog.Default().
+func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger, console http.Handler) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -46,7 +50,7 @@ func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger) h
 	// Without a method in the pattern, so that the handler, not the mux's
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
-	return s.loopbackOnly(mux)
+	return secured(s.loopbackOnly(routed(mux, console)))
 }
 
 // ListEntries answers listEntries. Errors go to the strict server's error

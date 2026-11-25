@@ -12,8 +12,12 @@ export interface MenuProps {
 }
 
 export function Menu({ trigger, children }: MenuProps) {
+  /* Not modal: a modal menu locks the page's scroll by adding a <style> element, which the
+     console's content security policy (style-src 'self', no inline styles) refuses. Focus, the
+     keyboard and Escape behave the same; a click outside closes the menu and also reaches what
+     it lands on, and the page still scrolls under it. */
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

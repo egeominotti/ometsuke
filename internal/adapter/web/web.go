@@ -1,0 +1,193 @@
+// Package web serves the console: the static build of web/, which Vite
+// writes to dist and the repository commits, so that building the binary
+// never needs Node. The security headers every response carries are set by
+// httpapi, which wraps this handler.
+package web
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"path"
+	"strings"
+	"time"
+)
+
+//go:embed all:dist
+var dist embed.FS
+
+const (
+	indexName = "index.html"
+	// assetsDir holds the files Vite names by their content hash, which can
+	// therefore be cached for good.
+	assetsDir = "assets/"
+	immutable = "public, max-age=31536000, immutable"
+	// revalidate lets a browser keep a copy but ask, with its ETag, before
+	// each use: index.html names the current hashed assets, and the other
+	// unhashed files keep their names across builds.
+	revalidate = "no-cache"
+)
+
+// contentTypes maps the extensions of a build to their media types. It is
+// fixed here rather than read from the operating system's tables, which
+// differ between machines and lack some of these. Any other file is sent as
+// application/octet-stream.
+var contentTypes = map[string]string{
+	".html":  "text/html; charset=utf-8",
+	".js":    "text/javascript; charset=utf-8",
+	".css":   "text/css; charset=utf-8",
+	".svg":   "image/svg+xml",
+	".woff2": "font/woff2",
+	".txt":   "text/plain; charset=utf-8",
+	".json":  "application/json",
+	".png":   "image/png",
+	".ico":   "image/x-icon",
+	".map":   "application/json",
+}
+
+// file is one file of the build, read once.
+type file struct {
+	name  string
+	data  []byte
+	etag  string
+	ctype string
+	cache string
+}
+
+// Handler serves the embedded build of the console.
+func Handler() http.Handler {
+	sub, err := fs.Sub(dist, "dist")
+	if err != nil {
+		panic(fmt.Sprintf("web: the embedded build: %v", err))
+	}
+	return handler(sub)
+}
+
+// handler serves the build in fsys, which it reads in full at once. It
+// answers GET and HEAD only. A path that names a file serves it. A missing
+// file is 404 when its last segment has a dot and it lies at the top level
+// (/favicon.ico) or in one of the build's directories (/assets/x.js); any
+// other path is a route of the console and gets index.html, so that a
+// reload of /events, or of /policies/a.b, works. A path that is not clean is
+// redirected to its clean form, so that no spelling of a path reaches a
+// file, or the index, by another name. It panics when fsys cannot be read
+// or has no index.html: the build is embedded, so either is a defect of the
+// binary.
+func handler(fsys fs.FS) http.Handler {
+	files, err := load(fsys)
+	if err != nil {
+		panic(fmt.Sprintf("web: read the build: %v", err))
+	}
+	index, ok := files[indexName]
+	if !ok {
+		panic("web: the build has no " + indexName)
+	}
+	dirs := topDirs(files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		p := r.URL.Path
+		if clean := cleanPath(p); clean != p {
+			u := *r.URL
+			u.Path, u.RawPath = clean, ""
+			http.Redirect(w, r, u.RequestURI(), http.StatusMovedPermanently)
+			return
+		}
+		name := strings.TrimPrefix(p, "/")
+		f, ok := files[name]
+		if !ok {
+			if isMissingFile(name, dirs) {
+				http.NotFound(w, r)
+				return
+			}
+			f = index
+		}
+		send(w, r, f)
+	})
+}
+
+// isMissingFile reports whether name, a path absent from the build, asks
+// for a file rather than a route: its last segment has a dot, and it lies
+// at the top level or under one of dirs, the build's top-level directories.
+func isMissingFile(name string, dirs map[string]bool) bool {
+	slash := strings.LastIndexByte(name, '/')
+	if !strings.Contains(name[slash+1:], ".") {
+		return false
+	}
+	top, _, nested := strings.Cut(name, "/")
+	return !nested || dirs[top]
+}
+
+// topDirs is the set of the first path segments of the files that lie in a
+// directory.
+func topDirs(files map[string]*file) map[string]bool {
+	dirs := make(map[string]bool)
+	for name := range files {
+		if top, _, nested := strings.Cut(name, "/"); nested {
+			dirs[top] = true
+		}
+	}
+	return dirs
+}
+
+// cleanPath is p with dot segments and repeated slashes removed, keeping a
+// trailing slash, as http.ServeMux cleans the paths it routes.
+func cleanPath(p string) string {
+	if p == "" || p[0] != '/' {
+		p = "/" + p
+	}
+	clean := path.Clean(p)
+	if strings.HasSuffix(p, "/") && clean != "/" {
+		clean += "/"
+	}
+	return clean
+}
+
+// send writes f, or 304 when the request already holds its ETag.
+// http.ServeContent also answers HEAD and ranges.
+func send(w http.ResponseWriter, r *http.Request, f *file) {
+	h := w.Header()
+	h.Set("Content-Type", f.ctype)
+	h.Set("Cache-Control", f.cache)
+	h.Set("ETag", f.etag)
+	http.ServeContent(w, r, f.name, time.Time{}, bytes.NewReader(f.data))
+}
+
+// load reads every regular file of fsys, keyed by its slash-separated path.
+func load(fsys fs.FS) (map[string]*file, error) {
+	files := make(map[string]*file)
+	err := fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		data, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		ctype, ok := contentTypes[path.Ext(name)]
+		if !ok {
+			ctype = "application/octet-stream"
+		}
+		cache := revalidate
+		if strings.HasPrefix(name, assetsDir) {
+			cache = immutable
+		}
+		files[name] = &file{
+			name:  name,
+			data:  data,
+			etag:  `"` + hex.EncodeToString(sum[:16]) + `"`,
+			ctype: ctype,
+			cache: cache,
+		}
+		return nil
+	})
+	return files, err
+}

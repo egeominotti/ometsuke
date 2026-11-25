@@ -11,7 +11,7 @@ import (
 
 func TestOnlyLoopbackHostsAreServed(t *testing.T) {
 	sub := apptest.NewSubscription()
-	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, nil)
+	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, nil, nil)
 	for _, tc := range []struct {
 		host string
 		ok   bool

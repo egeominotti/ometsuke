@@ -108,4 +108,12 @@ describe('the Operator menu', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     await waitFor(() => expect(operator).toHaveFocus())
   })
+
+  it('opens without adding a style element, which the console content security policy refuses', async () => {
+    mockSystemTheme(true)
+    await renderAt('/policies', createFixtureClient())
+    const before = document.querySelectorAll('style').length
+    await openMenu()
+    expect(document.querySelectorAll('style')).toHaveLength(before)
+  })
 })

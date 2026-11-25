@@ -99,7 +99,7 @@ func TestShutdownEndsStreamsAndLetsRequestsFinish(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	v := &slowViewer{entered: make(chan struct{}), release: make(chan struct{})}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
-		return httpapi.New(v, live.NewHub(1), shutdown, log)
+		return httpapi.New(v, live.NewHub(1), shutdown, log, nil)
 	})
 	ln := listen(t)
 	serveC := make(chan error, 1)

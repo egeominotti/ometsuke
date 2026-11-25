@@ -50,7 +50,7 @@ func ParseConfig(args []string, getenv func(string) string) (Config, error) {
 	var usage bytes.Buffer
 	fs := flag.NewFlagSet("ometsuke", flag.ContinueOnError)
 	fs.SetOutput(&usage)
-	fs.StringVar(&cfg.Listen, "listen", env("OMETSUKE_LISTEN", defaultListen), "loopback `address` to serve the API on (OMETSUKE_LISTEN)")
+	fs.StringVar(&cfg.Listen, "listen", env("OMETSUKE_LISTEN", defaultListen), "loopback `address` to serve the API and the console on (OMETSUKE_LISTEN)")
 	fs.StringVar(&cfg.DataDir, "data", env("OMETSUKE_DATA", defaultDataDir), "`directory` for the database (OMETSUKE_DATA)")
 	fs.StringVar(&cfg.Replay, "replay", getenv("OMETSUKE_REPLAY"), "recording of Tetragon events to ingest, required (OMETSUKE_REPLAY)")
 	fs.Float64Var(&cfg.ReplaySpeed, "replay-speed", 0, "replay speed factor, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")

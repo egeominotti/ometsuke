@@ -13,6 +13,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/replay"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
+	"github.com/egeominotti/ometsuke/internal/adapter/web"
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/app/view"
@@ -44,15 +45,15 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	return Serve(ctx, cfg, ln, log)
 }
 
-// Serve wires the adapters and use cases and serves the API on ln, which
-// must be bound to a loopback address. It opens the recording before it
-// creates the data directory and the store, so a bad recording leaves
-// nothing behind, and refuses a data directory another ometsuke holds. It
-// logs "listening" only once it is about to serve. It
-// ingests the recording while serving and keeps serving after the recording
-// ends; ingest stops when ctx ends. Serve returns nil once ctx has ended and
-// the server and ingest have stopped, or the error of the component that
-// failed. The store is closed last, and ln is closed on every return.
+// Serve wires the adapters and use cases and serves the API and the console
+// on ln, which must be bound to a loopback address. It opens the recording
+// before it creates the data directory and the store, so a bad recording
+// leaves nothing behind, and refuses a data directory another ometsuke
+// holds. It logs "listening" only once it is about to serve. It ingests the
+// recording while serving and keeps serving after the recording ends; ingest
+// stops when ctx ends. Serve returns nil once ctx has ended and the server
+// and ingest have stopped, or the error of the component that failed. The
+// store is closed last, and ln is closed on every return.
 func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (err error) {
 	defer ln.Close()
 	if err := boundToLoopback(ln.Addr()); err != nil {
@@ -83,7 +84,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (
 	hub := live.NewHub(hubBuffer)
 	ingestor := ingest.New(rec, rec, store, hub, ingest.Config{}, log)
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
-		return httpapi.New(view.New(store), hub, shutdown, log)
+		return httpapi.New(view.New(store), hub, shutdown, log, web.Handler())
 	})
 	finished := func() {
 		log.Info("replay finished", "stored", ingestor.Stored(), "skipped", rec.Skipped())
