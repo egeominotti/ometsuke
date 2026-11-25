@@ -172,7 +172,7 @@ Measured on the project's own data, from [docs/architecture/quality.md](docs/arc
 | Process tree, 2,000 of 57,000 processes, p95 | 5.3 ms (10.8 ms) |
 | Density of 24 hours over 300,000 rows, p95 | 99 ms (83 ms) |
 | One live entry to one viewer | 1.3 µs, 754 bytes on the wire |
-| Write-ahead log during a 300,000-event ingest under 8 readers | at most 22 MB, batch p99 within 45 ms |
+| Write-ahead log during a 300,000-event ingest under 8 readers | about 22 MB at most; batch p99 under 50 ms on the VM, inside the 200 ms budget |
 
 ## Roadmap
 
