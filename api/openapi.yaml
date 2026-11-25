@@ -13,6 +13,10 @@ info:
     errors with `application/problem+json` documents, and any of them may
     also answer 500 with a `Problem` that carries no `detail`. A path or
     method outside this document gets the router's plain-text 404 or 405.
+    Every answer under `/api`, errors and the stream included, carries
+    `Cache-Control: no-store`. An optional query parameter that is absent
+    takes the server's default; one that is present must be in its range,
+    so `0` is not a way to ask for the default.
     Every request must name a loopback host in its `Host` header
     (`localhost`, `127.0.0.0/8` or `::1`, on any port); any other host gets
     403 with a `Problem` titled `Forbidden host`, which keeps pages on other
@@ -20,8 +24,11 @@ info:
 
     Live stream: `GET /api/v1/stream` serves server-sent events
     (`text/event-stream`). Each new entry arrives as `event: entry` with one
-    `data:` line holding an `Entry` as JSON. A `: ping` comment is sent every
-    15 seconds. When the client fell behind, the server sends `event: reset`
+    `data:` line holding an `Entry` as JSON. The stream opens with a `: open`
+    comment, so that a proxy that holds the headers until the body starts
+    passes it through at once, and a `: ping` comment is sent every 15
+    seconds; a client ignores comments, as the server-sent events format
+    says. When the client fell behind, the server sends `event: reset`
     with `data: {}` and ends the stream; the client reloads with `listEntries`
     and reconnects. The stream also ends when the server shuts down. Any
     method but GET, HEAD included, gets a plain-text 405. The stream is kept
@@ -35,8 +42,10 @@ info:
     ID, and the ledger stores them so (`container_id`, `Container.id`).
     Where a request names a container it accepts 12 to 64 hex characters,
     such as Docker's short or full ID, and finds the stored ID by prefix in
-    either direction. An ID that is malformed, or that matches more than one
-    stored container, is answered 400 with a `Problem` that names them.
+    either direction. A stored ID equal to the one asked, in lower case, is
+    the answer even when the asked ID names others too. Otherwise an ID that
+    is malformed, or that matches more than one stored container, is
+    answered 400 with a `Problem` that names them.
     Docker, containerd and CRI-O IDs are hex; a stored ID with other
     characters is listed by `listContainers` but cannot be named here.
 paths:

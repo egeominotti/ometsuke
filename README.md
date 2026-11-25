@@ -170,7 +170,7 @@ Report a vulnerability as described in [SECURITY.md](SECURITY.md).
 | Console end to end | `pnpm e2e` runs the built binary on both recordings in Chromium: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and an axe accessibility check of every screen in both themes |
 | Real Tetragon | Changes to ingest and the binary's behaviour are checked on a Linux lab VM with Tetragon v1.8.0 and monitor-only scenarios; `lab-docker-exec.jsonl` comes from it |
 
-CI runs all of it on every push and pull request, with `gofmt`, `go fix -diff`, `go vet`, `govulncheck`, ESLint, the TypeScript compiler and `pnpm audit`.
+CI runs all of it but the lab VM on every push and pull request, with `gofmt`, `go fix -diff`, `go vet`, `govulncheck`, ESLint, the TypeScript compiler and `pnpm audit`; the real-Tetragon checks run on the VM by hand.
 
 ## Performance
 

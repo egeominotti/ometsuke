@@ -57,7 +57,8 @@ func ProcessUpdates(es []Entry) []Process {
 // are kept and its zero ones filled from the other; between two of the same
 // kind, p wins. The end of the process (exit time, signal, status and
 // ReplacedBy) is taken from newer field by field when newer sets it, and is
-// never cleared, so a merge never reopens a process that ended.
+// never cleared, so a merge never reopens a process that ended. A PID or
+// UID of 0 counts as unknown, root's UID included (see fill).
 func (p Process) Merge(newer Process) Process {
 	base, other := p, newer
 	if newer.ExecSeen && !p.ExecSeen {
@@ -82,7 +83,12 @@ func (p Process) Merge(newer Process) Process {
 	return out
 }
 
-// fill returns r with each zero field taken from other.
+// fill returns r with each zero field taken from other. A zero PID or UID
+// reads as unknown, because the mapping gives 0 to an event that carried
+// no pid or uid; but UID 0 is also root's, so a root process whose other
+// record names a non-zero UID takes that UID. Tetragon's uid is the
+// effective UID at exec (docs/research/tetragon-events.md), so two records
+// of one exec ID should not name different UIDs (inferred, not observed).
 func (r ProcessRef) fill(other ProcessRef) ProcessRef {
 	if r.ExecID == "" {
 		r.ExecID = other.ExecID

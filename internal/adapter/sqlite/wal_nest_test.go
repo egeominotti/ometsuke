@@ -115,18 +115,13 @@ func (l *levels) count(level slog.Level) int {
 	return l.n[level]
 }
 
-// TestFailingCheckpointsBackOffAndLogOnce makes every commit ask for a
-// checkpoint and holds a read open past the drain bound, so checkpoints
-// fail: the first failure is logged once, as a warning, and the commits
-// that follow during the backoff ask for none. Once the read ends, the
-// next checkpoint after the backoff works and says so once.
-func TestFailingCheckpointsBackOffAndLogOnce(t *testing.T) {
-	logs := &levels{n: map[slog.Level]int{}}
-	s, err := Open(filepath.Join(t.TempDir(), "ometsuke.db"), slog.New(logs))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
+// TestFailingCheckpointsBackOff makes every commit ask for a checkpoint
+// and holds a read open past the drain bound, so the checkpoint gives up:
+// at debug level, as one give-up is no cause for a warning, and the commits
+// that follow during the backoff ask for none. Once the read ends, the next
+// checkpoint after the backoff works, quietly, as nothing was warned of.
+func TestFailingCheckpointsBackOff(t *testing.T) {
+	s, logs := openLogged(t)
 	s.wal.atSize, s.wal.drain = 1, 20*time.Millisecond
 	ctx := context.Background()
 	put := func(i int) {
@@ -145,7 +140,7 @@ func TestFailingCheckpointsBackOffAndLogOnce(t *testing.T) {
 	}()
 	<-reading
 	put(0)
-	waitFor(t, func() bool { return s.wal.attempts.Load() == 1 && logs.count(slog.LevelWarn) == 1 })
+	waitFor(t, func() bool { return s.wal.attempts.Load() == 1 && logs.count(slog.LevelDebug) == 1 })
 	for i := 1; i < 10; i++ {
 		put(i)
 	}
@@ -160,8 +155,8 @@ func TestFailingCheckpointsBackOffAndLogOnce(t *testing.T) {
 	time.Sleep(firstBackoff)
 	put(10)
 	waitFor(t, func() bool { return s.wal.checkpoints.Load() == 1 })
-	if w, i := logs.count(slog.LevelWarn), logs.count(slog.LevelInfo); w != 1 || i != 1 {
-		t.Fatalf("logged %d warnings and %d infos, want 1 and 1", w, i)
+	if w, i := logs.count(slog.LevelWarn), logs.count(slog.LevelInfo); w != 0 || i != 0 {
+		t.Fatalf("logged %d warnings and %d infos, want none", w, i)
 	}
 }
 

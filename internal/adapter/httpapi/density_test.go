@@ -110,3 +110,17 @@ func TestGetDensityHugeWindowCannotWrap(t *testing.T) {
 		t.Errorf("viewer got %v, want a window past the maximum", window)
 	}
 }
+
+// TestGetDensityExplicitZeroIs400: only an absent parameter means the
+// default; a zero one is out of the contract's range like any other.
+func TestGetDensityExplicitZeroIs400(t *testing.T) {
+	for _, query := range []string{"window_seconds=0", "buckets=0", "window_seconds=0&buckets=0"} {
+		v := &apptest.Viewer{DensityResult: densityOf(t)}
+		srv := serve(t, v, nil)
+		resp, body := get(t, srv, "/api/v1/density?"+query)
+		problem(t, resp, body, http.StatusBadRequest, "Invalid request")
+		if window, buckets := v.LastDensity(); window != 0 || buckets != 0 {
+			t.Errorf("%s reached the viewer with %v and %d", query, window, buckets)
+		}
+	}
+}

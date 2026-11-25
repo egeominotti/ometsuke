@@ -252,10 +252,14 @@ func (r containerRepo) List(_ context.Context) ([]ledger.Container, error) {
 }
 
 // Match applies ledger.NamesContainer to every container ID of the stored
-// entries, processes and containers.
+// entries, processes and containers. Like the port, it refuses a limit
+// below 1 and a reference that ledger.ParseContainerRef did not return.
 func (r containerRepo) Match(_ context.Context, ref ledger.ContainerID, limit int) ([]ledger.ContainerID, error) {
 	if limit <= 0 {
 		return nil, fmt.Errorf("container match limit %d: %w", limit, errs.ErrInvalid)
+	}
+	if err := ledger.CheckContainerRef(ref); err != nil {
+		return nil, fmt.Errorf("container match: %w", err)
 	}
 	found := map[ledger.ContainerID]bool{}
 	add := func(id ledger.ContainerID) {

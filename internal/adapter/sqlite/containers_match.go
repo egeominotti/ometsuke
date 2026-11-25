@@ -24,8 +24,8 @@ func (r containerRepo) Match(ctx context.Context, ref ledger.ContainerID, limit 
 	if limit <= 0 {
 		return nil, fmt.Errorf("container match limit %d: %w", limit, errs.ErrInvalid)
 	}
-	if _, err := ledger.ParseContainerRef(string(ref)); err != nil || ledger.ContainerID(strings.ToLower(string(ref))) != ref {
-		return nil, fmt.Errorf("container match of %q, which is not a parsed reference: %w", ref, errs.ErrInvalid)
+	if err := ledger.CheckContainerRef(ref); err != nil {
+		return nil, fmt.Errorf("container match: %w", err)
 	}
 	query, args := matchQuery(ref, limit)
 	rows, err := r.tx.QueryContext(ctx, query, args...)

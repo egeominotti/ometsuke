@@ -64,13 +64,17 @@ func TestBinaryCountsDensity(t *testing.T) {
 		}
 	}
 
-	resp, err := client.Get(p.base + "/api/v1/density?window_seconds=10")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("window_seconds=10 status = %d, want 400", resp.StatusCode)
+	// Out of range, and present but zero: only an absent parameter means
+	// the default.
+	for _, query := range []string{"window_seconds=10", "window_seconds=0", "buckets=0"} {
+		resp, err := client.Get(p.base + "/api/v1/density?" + query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s status = %d, want 400", query, resp.StatusCode)
+		}
 	}
 }
 
@@ -164,16 +168,23 @@ func TestBinaryServesConsole(t *testing.T) {
 
 	resp, _ = p.fetch(http.MethodGet, "/assets/missing.js", "")
 	expect(t, "GET /assets/missing.js", resp, http.StatusNotFound, secure)
+	// Nothing under /api is kept by a cache, errors included.
 	resp, body := p.fetch(http.MethodGet, "/api/v1/nope", "")
-	expect(t, "GET /api/v1/nope", resp, http.StatusNotFound, with(map[string]string{"Content-Type": "text/plain; charset=utf-8"}))
+	expect(t, "GET /api/v1/nope", resp, http.StatusNotFound, with(map[string]string{"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}))
 	if strings.Contains(body, "root") {
 		t.Error("an unknown API path answered the console")
 	}
 	resp, _ = p.fetch(http.MethodGet, "/api/v1/entries", "")
-	expect(t, "GET /api/v1/entries", resp, http.StatusOK, with(map[string]string{"Content-Type": "application/json"}))
+	expect(t, "GET /api/v1/entries", resp, http.StatusOK, with(map[string]string{"Content-Type": "application/json", "Cache-Control": "no-store"}))
+	resp, _ = p.fetch(http.MethodGet, "/api/v1/density?buckets=0", "")
+	expect(t, "GET /api/v1/density?buckets=0", resp, http.StatusBadRequest, with(map[string]string{"Content-Type": "application/problem+json", "Cache-Control": "no-store"}))
 
 	for _, path := range []string{"/", "/events", script[1], "/theme-boot.js", "/api/v1/entries"} {
 		resp, _ = p.fetch(http.MethodGet, path, "evil.example")
-		expect(t, "GET "+path+" for evil.example", resp, http.StatusForbidden, with(map[string]string{"Content-Type": "application/problem+json"}))
+		refusal := map[string]string{"Content-Type": "application/problem+json"}
+		if strings.HasPrefix(path, "/api/") {
+			refusal["Cache-Control"] = "no-store"
+		}
+		expect(t, "GET "+path+" for evil.example", resp, http.StatusForbidden, with(refusal))
 	}
 }

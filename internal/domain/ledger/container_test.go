@@ -52,3 +52,36 @@ func TestMatchContainerRejectsMalformedIDs(t *testing.T) {
 		}
 	}
 }
+
+// TestMatchContainerExactWinsOverPrefix: a stored ID that is exactly the
+// asked one is the answer, even when it is also a prefix of another stored
+// ID or another stored ID is a prefix of it.
+func TestMatchContainerExactWinsOverPrefix(t *testing.T) {
+	longer := ledger.ContainerID(string(stored) + "0")
+	short := ledger.ContainerID(full[:12])
+	for _, c := range []struct {
+		asked string
+		known []ledger.ContainerID
+	}{
+		{string(stored), []ledger.ContainerID{stored, longer}},
+		{string(stored), []ledger.ContainerID{short, stored}},
+		{strings.ToUpper(string(stored)), []ledger.ContainerID{short, stored, longer}},
+		{full[:12], []ledger.ContainerID{short, stored}},
+	} {
+		want := ledger.ContainerID(strings.ToLower(c.asked))
+		if got, err := ledger.MatchContainer(c.asked, c.known); err != nil || got != want {
+			t.Errorf("MatchContainer(%q, %v) = %q, %v, want %q", c.asked, c.known, got, err, want)
+		}
+	}
+}
+
+func TestCheckContainerRef(t *testing.T) {
+	if err := ledger.CheckContainerRef(stored); err != nil {
+		t.Errorf("CheckContainerRef(%q) = %v, want nil", stored, err)
+	}
+	for _, ref := range []ledger.ContainerID{"", "c1", stored[:11], ledger.ContainerID(strings.ToUpper(string(stored))), "79468db89ca1-x", full + "0"} {
+		if err := ledger.CheckContainerRef(ref); !errors.Is(err, errs.ErrInvalid) {
+			t.Errorf("CheckContainerRef(%q) = %v, want ErrInvalid", ref, err)
+		}
+	}
+}

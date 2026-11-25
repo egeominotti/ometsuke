@@ -81,7 +81,8 @@ type ContainerRepository interface {
 	List(ctx context.Context) ([]ledger.Container, error)
 	// Match returns, in ID order, at most limit distinct non-empty container
 	// IDs carried by a stored entry, process or container that ref names
-	// (ledger.NamesContainer). ref must come from ledger.ParseContainerRef.
-	// A limit below 1 is errs.ErrInvalid.
+	// (ledger.NamesContainer). ref must come from ledger.ParseContainerRef;
+	// any other ref (ledger.CheckContainerRef), or a limit below 1, is
+	// errs.ErrInvalid.
 	Match(ctx context.Context, ref ledger.ContainerID, limit int) ([]ledger.ContainerID, error)
 }

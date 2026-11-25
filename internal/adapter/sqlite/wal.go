@@ -45,6 +45,9 @@ const (
 	// maxBackoff; a checkpoint that succeeds resets it.
 	firstBackoff = time.Second
 	maxBackoff   = time.Minute
+	// giveUpsBeforeWarn is how many checkpoints in a row may give up on a
+	// bounded wait before a warning: one alone is expected now and then.
+	giveUpsBeforeWarn = 5
 )
 
 // walKeeper bounds the -wal file of a store, as above.
@@ -61,11 +64,13 @@ type walKeeper struct {
 	// The limits above, fields so that tests can change them.
 	atSize        int64
 	drain, writer time.Duration
+	warnAfter     int
 
 	mu       sync.Mutex // guards the backoff state
-	retryAt  time.Time  // no checkpoint is asked for before it
+	retryAt  time.Time  // no checkpoint runs before it
 	backoff  time.Duration
-	failing  bool // the last checkpoint failed
+	failures int  // checkpoints failed in a row
+	warned   bool // a warning was logged since the last success
 	attempts atomic.Int64
 
 	checkpoints atomic.Int64 // completed, for tests and benchmarks
@@ -76,7 +81,7 @@ func newWALKeeper(db *sql.DB, path string, log *slog.Logger) *walKeeper {
 	k := &walKeeper{
 		wal: path + "-wal", db: db, log: log,
 		request: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
-		atSize: walCheckpointAt, drain: drainWait, writer: writerWait, backoff: firstBackoff,
+		atSize: walCheckpointAt, drain: drainWait, writer: writerWait, warnAfter: giveUpsBeforeWarn, backoff: firstBackoff,
 	}
 	go k.run()
 	return k
@@ -87,13 +92,7 @@ func newWALKeeper(db *sql.DB, path string, log *slog.Logger) *walKeeper {
 // wait.
 func (k *walKeeper) committed() {
 	fi, err := os.Stat(k.wal)
-	if err != nil || fi.Size() < k.atSize {
-		return
-	}
-	k.mu.Lock()
-	wait := time.Now().Before(k.retryAt)
-	k.mu.Unlock()
-	if wait {
+	if err != nil || fi.Size() < k.atSize || k.backingOff() {
 		return
 	}
 	select {
@@ -102,6 +101,16 @@ func (k *walKeeper) committed() {
 	}
 }
 
+// backingOff reports whether a failed checkpoint asks the next to wait.
+func (k *walKeeper) backingOff() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return time.Now().Before(k.retryAt)
+}
+
+// run serves the requests. A request asked for while a checkpoint ran is
+// dropped when that checkpoint failed and its backoff has not ended: the
+// next commit after the backoff asks again.
 func (k *walKeeper) run() {
 	defer close(k.done)
 	for {
@@ -109,6 +118,9 @@ func (k *walKeeper) run() {
 		case <-k.stop:
 			return
 		case <-k.request:
+			if k.backingOff() {
+				continue
+			}
 			k.attempts.Add(1)
 			start := time.Now()
 			k.settle(k.checkpoint())
@@ -120,27 +132,32 @@ func (k *walKeeper) run() {
 }
 
 // settle records how a checkpoint ended. A failure pauses the requests for
-// a backoff that doubles up to maxBackoff. It logs once when checkpoints
-// start failing and once when they work again; the failures between are
-// logged at debug level.
+// a backoff that doubles up to maxBackoff. A checkpoint that gave up on one
+// of its bounded waits is logged at debug level, until warnAfter of them
+// in a row warn; any other failure warns at once. Each run of failures
+// warns once, and the success that ends a run that warned says so.
 func (k *walKeeper) settle(err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if err == nil {
 		k.checkpoints.Add(1)
-		if k.failing {
-			k.log.Info("sqlite: checkpoints of the write-ahead log work again")
+		if k.warned {
+			k.log.Info("sqlite: checkpoints of the write-ahead log work again", "failures", k.failures)
 		}
-		k.failing, k.backoff, k.retryAt = false, firstBackoff, time.Time{}
+		k.failures, k.warned, k.backoff, k.retryAt = 0, false, firstBackoff, time.Time{}
 		return
 	}
-	if k.failing {
-		k.log.Debug("sqlite: checkpoint of the write-ahead log failed again", "err", err, "retry_in", k.backoff)
+	k.failures++
+	gaveUp := errors.Is(err, errDrain) || errors.Is(err, errWriter)
+	if !k.warned && (!gaveUp || k.failures >= k.warnAfter) {
+		k.log.Warn("sqlite: checkpoints of the write-ahead log fail; the log grows until one succeeds",
+			"err", err, "failures", k.failures, "retry_in", k.backoff)
+		k.warned = true
 	} else {
-		k.log.Warn("sqlite: checkpoint of the write-ahead log failed; the log grows until one succeeds",
-			"err", err, "retry_in", k.backoff)
+		k.log.Debug("sqlite: checkpoint of the write-ahead log failed; it is tried again later",
+			"err", err, "failures", k.failures, "retry_in", k.backoff)
 	}
-	k.failing, k.retryAt = true, time.Now().Add(k.backoff)
+	k.retryAt = time.Now().Add(k.backoff)
 	k.backoff = min(2*k.backoff, maxBackoff)
 }
 

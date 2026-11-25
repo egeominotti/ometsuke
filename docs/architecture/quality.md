@@ -30,7 +30,7 @@ Generated files are never edited by hand; a check in CI fails if regenerating th
 | Domain | Table tests of every constructor and method. No fakes, no I/O |
 | Application | Use cases against the fakes in `porttest` |
 | Ports | One contract suite per port in `porttest`. The fake and the real adapter both run it, so a fake cannot drift from the real thing |
-| Adapters | The contract suite, plus their own cases: golden files for `tetragonmap` from real recorded events, an in-memory SQLite for `sqlite` |
+| Adapters | The contract suite, plus their own cases: golden files for `tetragonmap` from real recorded events, a SQLite database file in a temporary directory for `sqlite` |
 | Architecture | `internal/archtest`: the dependency rule and the 300-line limit, as in [README.md](README.md) section 4 |
 | Whole binary | Replay a recording through the built binary and check the API's answers (`e2e/`) |
 | Console units | Vitest with Testing Library and jsdom: display functions, components, the client, the stream's reset and reconnect, the unavailable states (`pnpm test`) |
@@ -59,7 +59,7 @@ go test -run '^$' -bench . -benchmem -count 10 \
 benchstat old.txt new.txt   # golang.org/x/perf/cmd/benchstat
 ```
 
-The tables below come from single runs (three for the WAL bound, on the VM), which is enough for the differences they show; compare a change of a few percent with `-count 10` and `benchstat`. The long test `TestWALStaysBoundedUnderReaders` (`sqlite`, skipped with `-short`) checks the WAL bound and the batch budget on every full test run.
+The tables below come from single runs (three for the WAL bound, on the VM), which is enough for the differences they show; compare a change of a few percent with `-count 10` and `benchstat`. The long test `TestWALStaysBoundedUnderReaders` (`sqlite`, skipped with `-short`) checks the WAL bound on every full test run. Its time budgets (batch p99 and read p99, 200 ms each) are asserted only without `-race`: the race detector slows everything about tenfold, so under it the test ingests 60,000 events instead of 300,000 and only logs the times. CI runs `go test -race ./...`, so it checks the bound but not the budgets; check them with `go test -run TestWALStaysBoundedUnderReaders ./internal/adapter/sqlite/`.
 
 | Benchmark | What it measures |
 |---|---|

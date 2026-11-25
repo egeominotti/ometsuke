@@ -55,3 +55,34 @@ func TestOnlyLoopbackHostsAreServed(t *testing.T) {
 		t.Error("a request from a foreign host subscribed to the feed")
 	}
 }
+
+// TestAPIResponsesAreNotStored checks that every answer under /api, a
+// refusal or an unknown path included, tells caches not to keep it, and
+// that the console's paths are left to the console.
+func TestAPIResponsesAreNotStored(t *testing.T) {
+	console := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Header().Set("Cache-Control", "no-cache") })
+	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, nil, console)
+	for _, tc := range []struct {
+		path, host string
+		status     int
+		cache      string
+	}{
+		{"/api/v1/entries", "127.0.0.1", http.StatusOK, "no-store"},
+		{"/api/v1/containers", "127.0.0.1", http.StatusOK, "no-store"},
+		{"/api/v1/density?buckets=many", "127.0.0.1", http.StatusBadRequest, "no-store"},
+		{"/api/v1/nope", "127.0.0.1", http.StatusNotFound, "no-store"},
+		{"/api", "127.0.0.1", http.StatusNotFound, "no-store"},
+		{"/api/v1/entries", "evil.example", http.StatusForbidden, "no-store"},
+		{"/events", "127.0.0.1", http.StatusOK, "no-cache"},
+		{"/apiary", "127.0.0.1", http.StatusOK, "no-cache"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		req.Host = tc.host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != tc.status || rec.Header().Get("Cache-Control") != tc.cache {
+			t.Errorf("GET %s for %s = %d with Cache-Control %q, want %d with %q",
+				tc.path, tc.host, rec.Code, rec.Header().Get("Cache-Control"), tc.status, tc.cache)
+		}
+	}
+}

@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -18,8 +20,18 @@ func (s *server) ListContainers(ctx context.Context, _ apitypes.ListContainersRe
 }
 
 // GetDensity answers getDensity. The generated server does not check the
-// parameters' bounds; the domain does and answers errs.ErrInvalid.
+// parameters' bounds; the domain does and answers errs.ErrInvalid. The
+// domain reads a zero window or bucket count as its default, which the
+// contract gives only an absent parameter, so a zero one is refused here.
 func (s *server) GetDensity(ctx context.Context, req apitypes.GetDensityRequestObject) (apitypes.GetDensityResponseObject, error) {
+	for _, param := range []struct {
+		name  string
+		value *int
+	}{{"window_seconds", req.Params.WindowSeconds}, {"buckets", req.Params.Buckets}} {
+		if param.value != nil && *param.value == 0 {
+			return nil, fmt.Errorf("%s is 0; leave it out for the default: %w", param.name, errs.ErrInvalid)
+		}
+	}
 	var window time.Duration
 	var buckets int
 	if p := req.Params.WindowSeconds; p != nil {

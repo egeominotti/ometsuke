@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -66,5 +67,16 @@ func containersMatch(t *testing.T, u port.UnitOfWork) {
 	})
 	if !errors.Is(err, errs.ErrInvalid) {
 		t.Errorf("Match with limit 0 = %v, want ErrInvalid", err)
+	}
+	// Match takes a reference from ledger.ParseContainerRef only: upper case,
+	// a short or a malformed one, even one stored as it is, is refused.
+	for _, ref := range []ledger.ContainerID{ledger.ContainerID(strings.ToUpper(string(fromProc))), "", "q", short, "79468db89ca1-x"} {
+		err := u.Do(context.Background(), func(r port.Repos) error {
+			_, err := r.Containers().Match(context.Background(), ref, 10)
+			return err
+		})
+		if !errors.Is(err, errs.ErrInvalid) {
+			t.Errorf("Match(%q), not a parsed reference, = %v, want ErrInvalid", ref, err)
+		}
 	}
 }

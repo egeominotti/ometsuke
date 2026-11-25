@@ -72,6 +72,31 @@ func TestAmbiguousContainerIsInvalid(t *testing.T) {
 	}
 }
 
+// TestExactContainerIDWinsOverAPrefixMatch stores an ID that is a prefix
+// of another stored one: asked for exactly, it is the answer.
+func TestExactContainerIDWinsOverAPrefixMatch(t *testing.T) {
+	uow := porttest.NewStore()
+	seed(t, uow)
+	longer := cid + "0"
+	err := uow.Do(context.Background(), func(r port.Repos) error {
+		return r.Processes().Upsert(context.Background(), []ledger.Process{{ExecID: "other", Container: longer, Binary: "/bin/other"}})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := view.New(uow)
+	for asked, binary := range map[ledger.ContainerID]string{cid: "/usr/bin/node", longer: "/bin/other"} {
+		tree, err := v.Tree(context.Background(), asked)
+		if err != nil || len(tree.Roots) != 1 || tree.Roots[0].Process.Binary != binary {
+			t.Errorf("Tree(%s) = %+v, %v, want the tree of %s", asked, tree.Roots, err, binary)
+		}
+	}
+	page, err := v.Entries(context.Background(), ledger.Query{Container: cid})
+	if err != nil || len(page.Entries) != 5 {
+		t.Errorf("Entries(container=%s) = %d entries, %v; want the seeded 5", cid, len(page.Entries), err)
+	}
+}
+
 // TestEntriesOfAContainerKnownOnlyFromEntries covers a ledger written before
 // every event recorded its process: the container is in no process row.
 func TestEntriesOfAContainerKnownOnlyFromEntries(t *testing.T) {

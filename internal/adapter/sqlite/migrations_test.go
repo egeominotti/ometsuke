@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
 func TestLoadMigrationsRejectsDuplicateVersions(t *testing.T) {
@@ -83,6 +84,74 @@ func TestMigration3KeepsOlderRows(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestUpgradeFromV001 opens a database as v0.0.1 left it, with migration 1
+// only and a container, a process and its exit in it: the store migrates it
+// in place, reads the old rows with the new fields absent, and the v0.0.1
+// migrations then refuse the database.
+func TestUpgradeFromV001(t *testing.T) {
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "ometsuke.db")
+	db, err := sql.Open("sqlite", dsn(path, writerPragmas))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(ctx, db, all[:1]); err != nil {
+		t.Fatalf("migrate as v0.0.1: %v", err)
+	}
+	const cid = "79468db89ca1f24eedc282e9a74ba93"
+	for _, q := range []string{
+		`INSERT INTO containers VALUES ('` + cid + `', 'web', 'nginx:1')`,
+		`INSERT INTO processes VALUES ('p', '', 7, 0, '/bin/sh', '-c true', '` + cid + `', 0, 5, 9, '')`,
+		`INSERT INTO entries VALUES ('e', 0, 9, 'n', 'exit', 'p', '', 7, 0, '/bin/sh', '-c true', '` + cid + `', 0, 5, '', '[]', '', '[]', '', '[]', '')`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	db.Close()
+
+	s, err := Open(path, nil)
+	if err != nil {
+		t.Fatalf("Open a v0.0.1 database: %v", err)
+	}
+	err = s.Read(ctx, func(r port.Repos) error {
+		ps, err := r.Processes().ByContainer(ctx, cid, 10)
+		if err != nil || len(ps) != 1 || ps[0].ExecID != "p" || ps[0].Exited.IsZero() || ps[0].ExitStatus != nil || ps[0].ExecSeen {
+			t.Errorf("ByContainer after the upgrade = %+v, %v, want p, exited, with no exit status", ps, err)
+		}
+		e, err := r.Entries().Get(ctx, "e")
+		if err != nil || e.ExitStatus != nil || e.Process.Container != cid {
+			t.Errorf("entry after the upgrade = %+v, %v", e, err)
+		}
+		ids, err := r.Containers().Match(ctx, ledger.ContainerID(cid[:12]), 10)
+		if err != nil || len(ids) != 1 || ids[0] != cid {
+			t.Errorf("Match after the upgrade = %v, %v, want %s", ids, err, cid)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var version int
+	if err := s.db.QueryRowContext(ctx, `SELECT MAX(version) FROM schema_migrations`).Scan(&version); err != nil || version != all[len(all)-1].version {
+		t.Errorf("schema version after the upgrade = %d, %v, want %d", version, err, all[len(all)-1].version)
+	}
+	s.Close()
+
+	db, err = sql.Open("sqlite", dsn(path, writerPragmas))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := migrate(ctx, db, all[:1]); err == nil || !strings.Contains(err.Error(), "newer ometsuke") {
+		t.Errorf("the v0.0.1 migrations on the upgraded database = %v, want a refusal", err)
 	}
 }
 

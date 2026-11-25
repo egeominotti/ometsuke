@@ -94,6 +94,10 @@ func upsertKprobeOnlyContainer(t *testing.T, u port.UnitOfWork) {
 		if err != nil || p.Binary != "/tmp/x" || p.Container != "k1" || p.ExecSeen || !p.Exited.IsZero() {
 			t.Errorf("kprobe's process = %+v, %v, want an inferred, running /tmp/x in k1", p, err)
 		}
+		parent, err := r.Processes().Get(ctx, "host-sh")
+		if err != nil || parent.PID != 6 || parent.Binary != "/bin/sh" || parent.Container != "" || parent.ExecSeen || !parent.Exited.IsZero() {
+			t.Errorf("kprobe's parent = %+v, %v, want an inferred, running /bin/sh, PID 6, on the host", parent, err)
+		}
 		byc, err := r.Processes().ByContainer(ctx, "k1", 10)
 		if err != nil || len(byc) != 1 || byc[0].ExecID != "k" {
 			t.Errorf("ByContainer(k1) = %+v, %v, want the kprobe's process", byc, err)

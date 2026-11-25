@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -39,14 +40,28 @@ func NamesContainer(ref, stored ContainerID) bool {
 		(len(stored) >= MinContainerIDLength && strings.HasPrefix(string(ref), string(stored)))
 }
 
+// CheckContainerRef refuses, with errs.ErrInvalid, a reference that is not
+// what ParseContainerRef returns: one a repository must not be asked to
+// match.
+func CheckContainerRef(ref ContainerID) error {
+	if parsed, err := ParseContainerRef(string(ref)); err != nil || parsed != ref {
+		return fmt.Errorf("container reference %q is not parsed: %w", ref, errs.ErrInvalid)
+	}
+	return nil
+}
+
 // MatchContainer returns the one known container ID that asked names (see
-// ParseContainerRef and NamesContainer). A malformed ID, or one that names
-// more than one known ID, is errs.ErrInvalid; one that names none is
+// ParseContainerRef and NamesContainer). A known ID equal to asked is the
+// answer whatever else asked names. Otherwise a malformed ID, or one that
+// names more than one known ID, is errs.ErrInvalid; one that names none is
 // errs.ErrNotFound.
 func MatchContainer(asked string, known []ContainerID) (ContainerID, error) {
 	ref, err := ParseContainerRef(asked)
 	if err != nil {
 		return "", err
+	}
+	if slices.Contains(known, ref) {
+		return ref, nil
 	}
 	var found []string
 	for _, k := range known {

@@ -21,7 +21,9 @@ const (
 )
 
 // secured sets the security headers before next answers, so that every
-// response has them, refusals included.
+// response has them, refusals included. Every answer under /api is
+// no-store: ledger data, and refusals that a later request may not get,
+// are never kept by a cache; the console sets its own caching.
 func secured(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -31,6 +33,9 @@ func secured(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("Permissions-Policy", permissionsPolicy)
+		if apiPath(r.URL.Path) {
+			h.Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -45,10 +50,13 @@ func routed(api, console http.Handler) http.Handler {
 		console = http.NotFoundHandler()
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p := r.URL.Path; p == "/api" || strings.HasPrefix(p, "/api/") {
+		if apiPath(r.URL.Path) {
 			api.ServeHTTP(w, r)
 			return
 		}
 		console.ServeHTTP(w, r)
 	})
 }
+
+// apiPath reports whether p is /api or under /api/.
+func apiPath(p string) bool { return p == "/api" || strings.HasPrefix(p, "/api/") }
