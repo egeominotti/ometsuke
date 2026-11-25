@@ -6,7 +6,12 @@ import (
 	"os"
 	"testing"
 
+	"github.com/cilium/tetragon/api/v1/tetragon"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/egeominotti/ometsuke/internal/adapter/replay/replaytest"
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/tetragonmap"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -61,6 +66,31 @@ func BenchmarkParse(b *testing.B) {
 	i := 0
 	for b.Loop() {
 		if _, err := parse(lines[i%len(lines)]); err != nil {
+			b.Fatal(err)
+		}
+		i++
+	}
+}
+
+// BenchmarkParseReused is BenchmarkParse with one message reset and reused
+// for every line, the tuning protojson allows: it saves one allocation of
+// 141, and no time, so parse keeps a new message per line.
+func BenchmarkParseReused(b *testing.B) {
+	src, err := os.ReadFile(replaytest.RepoFile(b, replaytest.LabRecording))
+	if err != nil {
+		b.Fatal(err)
+	}
+	lines := bytes.Split(bytes.TrimSpace(src), []byte("\n"))
+	opts := protojson.UnmarshalOptions{DiscardUnknown: true}
+	ev := &tetragon.GetEventsResponse{}
+	b.ReportAllocs()
+	i := 0
+	for b.Loop() {
+		proto.Reset(ev)
+		if err := opts.Unmarshal(lines[i%len(lines)], ev); err != nil {
+			b.Fatal(err)
+		}
+		if _, err := tetragonmap.Entry(ev); err != nil {
 			b.Fatal(err)
 		}
 		i++
