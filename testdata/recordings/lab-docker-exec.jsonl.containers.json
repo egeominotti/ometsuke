@@ -1,0 +1,6 @@
+{
+  "79468db89ca1f24eedc282e9a74ba93": {
+    "name": "lab-scenario",
+    "image": "debian:trixie-slim"
+  }
+}
