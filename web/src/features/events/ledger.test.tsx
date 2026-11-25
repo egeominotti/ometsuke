@@ -158,4 +158,78 @@ describe('the ledger', () => {
     await rowsShown(11)
     expect(entries).toHaveBeenCalledWith(expect.objectContaining({ before: 'cursor' }), expect.anything())
   })
+
+  it('selects the newest row again when the address loses its entry', async () => {
+    const app = await renderAt('/events?entry=entry-03', createFixtureClient())
+    await rowsShown(16)
+    await waitFor(() => expect(rows()[2]).toHaveAttribute('aria-selected', 'true'))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Events' }))
+    await waitFor(() => expect(param(app, 'entry')).toBe(FIRST_ENTRY))
+    expect(rows()[0]).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText(EMPTY)).toBeNull()
+  })
+
+  it('never counts fewer entries in the window than it shows', async () => {
+    const base = createFixtureClient()
+    const density = () => base.ledger.density().then((d) => ({ ...d, total: 3 }))
+    await renderAt('/events', { ...base, ledger: { ...base.ledger, density } })
+    expect(await screen.findByText('16 of 16 entries in the last 15 minutes.')).toBeInTheDocument()
+  })
+
+  it('does not claim a row count while older pages remain', async () => {
+    const first = Array.from({ length: 10 }, (_, i) => makeEntry(`p${String(i)}`))
+    const entries = (q: { before?: string }) =>
+      q.before === undefined ? Promise.resolve({ entries: first, next: 'more' }) : new Promise<never>(() => {})
+    await renderAt('/events', withEntries(entries))
+    await rowsShown(10)
+    expect(grid()).toHaveAttribute('aria-rowcount', '-1')
+  })
+
+  it('shows control characters in a command line by name', async () => {
+    const tricky = makeEntry('t', {
+      process: { ...makeEntry('t').process, binary: '/bin/x', args: 'harmless ‮fdp.exe -- a\tb\u0000c\nd' },
+    })
+    await renderAt('/events', withEntries(page([tricky])))
+    const [row] = await rowsShown(1)
+    expect(row).toHaveTextContent('/bin/x harmless ⟨U+202E⟩fdp.exe -- a\\tb⟨U+0000⟩c\\nd')
+  })
 })
+
+describe('the ledger far from its top', () => {
+  const many = Array.from({ length: 5000 }, (_, i) => makeEntry(`m${String(i)}`))
+
+  // jsdom has no scrolling; a test that installs `scrollTo` takes it away again.
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo')
+  })
+
+  it('scrolls a row reached with the keyboard to below the sticky header', async () => {
+    // The viewport has scrolled to row 100, which sits right under the sticky header.
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(3200)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(32 * 5001)
+    const scrollTo = vi.fn()
+    HTMLElement.prototype.scrollTo = scrollTo
+    await renderAt('/events?entry=m100', withEntries(page(many)))
+    await waitFor(() => expect(within(grid()).getByRole('row', { selected: true })).toBeInTheDocument())
+    fireEvent.scroll(grid().parentElement!)
+    await waitFor(() => expect(rows()[0]).not.toHaveAttribute('aria-rowindex', '2'))
+    fireEvent.keyDown(within(grid()).getByRole('row', { selected: true }), { key: 'ArrowUp' })
+    // Row 99 starts at 32 + 99 × 32 = 3200; it is scrolled to 32px below the viewport's top.
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 3168 })))
+  })
+
+  it('keeps the tab stop on the selected row while it is scrolled out of the window', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(3200)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(32 * 5001)
+    await renderAt('/events?entry=m4000', withEntries(page(many)))
+    await waitFor(() => expect(within(grid()).getByRole('row', { selected: true })).toBeInTheDocument())
+    fireEvent.scroll(grid().parentElement!)
+    await waitFor(() => expect(rows()[0]).not.toHaveAttribute('aria-rowindex', '2'))
+    expect(rows().length).toBeLessThan(100)
+    const stops = grid().querySelectorAll('[role="row"][tabindex="0"]')
+    expect(stops).toHaveLength(1)
+    expect(stops[0]).toHaveAttribute('aria-selected', 'true')
+    expect(stops[0]).toHaveAttribute('aria-rowindex', '4002')
+  })
+})
+

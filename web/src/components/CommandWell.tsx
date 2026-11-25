@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { printable } from '../domain/ids'
 import { CopyIcon } from './icons/generated'
 import { cx } from './cx'
 
@@ -10,9 +11,12 @@ function clipboardAvailable(): boolean {
 
 /**
  * A command line on the sunken ground (Main:67). With `copyText` and a clipboard it carries the
- * copy button of Events:96-99. The text is always a React child, so markup in it stays text.
+ * copy button of Events:96-99. The text is always a React child, so markup in it stays text, and a
+ * string's control characters are shown by name (`printable`); `copyText` is copied as it came.
  */
-export function CommandWell({ children, copyText }: { children: ReactNode; copyText?: string }) {
+export function CommandWell({ children: given, copyText }: { children: ReactNode; copyText?: string }) {
+  // A command line is event text: its controls are named, not obeyed. The copy keeps them.
+  const children = typeof given === 'string' ? printable(given) : given
   const [result, setResult] = useState<Result>('idle')
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])

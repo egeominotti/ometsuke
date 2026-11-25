@@ -1,5 +1,5 @@
 import { FlexRender, useTable } from '@tanstack/react-table'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef } from 'react'
 import type { components } from '@/api/generated/schema'
 import { cx } from '@/components/cx'
@@ -39,6 +39,17 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
   const elements = useRef(new Map<string, HTMLDivElement>())
   const focusNext = useRef<string | undefined>(undefined)
 
+  // The selected row is always drawn, also when it is scrolled out of the window: it is the
+  // grid's one tab stop.
+  const selectedIndex = rows.findIndex((r) => r.id === selected)
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      const shown = defaultRangeExtractor(range)
+      return selectedIndex < 0 || shown.includes(selectedIndex) ? shown : [...shown, selectedIndex].sort((a, b) => a - b)
+    },
+    [selectedIndex],
+  )
+
   // TanStack Virtual returns functions that cannot be memoised; it is used as its examples do.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
@@ -46,15 +57,18 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW,
     scrollMargin: HEAD,
+    // A row scrolled into view stops below the sticky header, not under it.
+    scrollPaddingStart: HEAD,
     overscan: 8,
+    rangeExtractor,
     getItemKey: (index) => rows[index]?.id ?? index,
   })
   const items = virtualizer.getVirtualItems()
-  const lastShown = items.at(-1)?.index
+  const lastInWindow = virtualizer.range?.endIndex
 
   // The end is reached when the last row is in the window; the effect runs again whenever the
   // ledger can load more, so a request made during a read is not lost.
-  const endReached = lastShown !== undefined && lastShown >= rows.length - 1
+  const endReached = lastInWindow !== undefined && lastInWindow >= rows.length - 1
   useEffect(() => {
     if (endReached && hasOlder) loadOlder()
   }, [endReached, hasOlder, loadOlder, rows.length])
@@ -89,17 +103,36 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
     onSelect(target.id)
   }
 
+  // Spacers stand for the rows not drawn, before each drawn row that does not follow the last one.
   const total = virtualizer.getTotalSize()
-  const first = items[0]
-  const last = items.at(-1)
-  const above = first === undefined ? 0 : first.start - HEAD
-  const below = last === undefined ? total : total - (last.end - HEAD)
-  const selectedShown = items.some((item) => rows[item.index]?.id === selected)
+  let drawnTo = 0
+  const drawn: ReactNode[] = []
+  items.forEach((item, k) => {
+    const row = rows[item.index]
+    if (row === undefined) return
+    const gap = item.start - HEAD - drawnTo
+    if (gap > 0) drawn.push(<div key={`gap-${String(item.index)}`} aria-hidden="true" style={{ height: gap }} />)
+    drawnTo = item.end - HEAD
+    drawn.push(
+      <LedgerRow
+        key={row.id}
+        row={row}
+        rowIndex={item.index + 2}
+        selected={row.id === selected}
+        tabbable={selectedIndex < 0 ? k === 0 : row.id === selected}
+        onSelect={onSelect}
+        onKey={onKey}
+        register={register}
+      />,
+    )
+  })
+  if (total > drawnTo) drawn.push(<div key="gap-end" aria-hidden="true" style={{ height: total - drawnTo }} />)
 
   return (
     <>
-      <div ref={scroller} className="max-h-[max(512px,calc(100vh-305px))] overflow-auto">
-        <div role="grid" aria-label="Event ledger" aria-rowcount={rows.length + 1} className="min-w-[700px] tabular-nums">
+      <div ref={scroller} className="max-h-[max(512px,calc(100vh-305px))] scroll-pt-[32px] overflow-auto">
+        {/* While older pages remain the number of rows is unknown: -1, as ARIA says. */}
+        <div role="grid" aria-label="Event ledger" aria-rowcount={hasOlder ? -1 : rows.length + 1} className="min-w-[700px] tabular-nums">
           {table.getHeaderGroups().map((group) => (
             <div
               key={group.id}
@@ -114,24 +147,7 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
               ))}
             </div>
           ))}
-          {above > 0 && <div aria-hidden="true" style={{ height: above }} />}
-          {items.map((item, k) => {
-            const row = rows[item.index]
-            if (row === undefined) return null
-            return (
-              <LedgerRow
-                key={row.id}
-                row={row}
-                rowIndex={item.index + 2}
-                selected={row.id === selected}
-                tabbable={selectedShown ? row.id === selected : k === 0}
-                onSelect={onSelect}
-                onKey={onKey}
-                register={register}
-              />
-            )
-          })}
-          {below > 0 && <div aria-hidden="true" style={{ height: below }} />}
+          {drawn}
         </div>
       </div>
       {footer}

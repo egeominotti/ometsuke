@@ -4,6 +4,7 @@ import { usePending } from '@/api/hooks/usePending'
 import { Field, InputWell, Select, TextInput } from '@/components/Field'
 import { FilterIcon } from '@/components/icons/generated'
 import { Panel } from '@/components/Panel'
+import { printable } from '@/domain/ids'
 
 type Kind = components['schemas']['Kind']
 
@@ -82,7 +83,10 @@ export function Filters({ kind, policy, severity, policies, onChange }: FiltersP
       <Field label="Policy" htmlFor="ev-policy" className="flex-[1_1_150px]">
         <Select id="ev-policy" value={policy ?? EVERY_POLICY} onChange={pick('policy', EVERY_POLICY)}>
           {[EVERY_POLICY, ...withCurrent(policies, policy)].map((p) => (
-            <option key={p}>{p}</option>
+            // A name seen in an entry is event text: it is shown printable and kept whole as the value.
+            <option key={p} value={p}>
+              {printable(p)}
+            </option>
           ))}
         </Select>
       </Field>

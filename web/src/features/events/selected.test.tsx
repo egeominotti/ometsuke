@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { components } from '@/api/generated/schema'
@@ -89,8 +90,8 @@ describe('the selected entry', () => {
     await renderAt('/events?entry=h', withOne(entry))
     const box = within(await shown())
     const row = within(screen.getByRole('grid', { name: 'Event ledger' })).getAllByRole('row')[1]!
-    expect(row).toHaveTextContent('/bin/x "><img src=x onerror=alert(1)> second line')
-    expect(box.getByText(/onerror=alert\(1\)>/)).toHaveTextContent('/bin/x "><img src=x onerror=alert(1)> second line')
+    expect(row).toHaveTextContent('/bin/x "><img src=x onerror=alert(1)>\\nsecond line')
+    expect(box.getByText(/onerror=alert\(1\)>/)).toHaveTextContent('/bin/x "><img src=x onerror=alert(1)>\\nsecond line')
     expect(document.querySelector('img[src="x"], [onerror]')).toBeNull()
   })
 
@@ -120,4 +121,28 @@ describe('the selected entry', () => {
     await renderAt(`/events?entry=${FIRST_ENTRY}`, client)
     expect(await within(aside()).findByRole('button', { name: 'Try again' }, { timeout: 2000 })).toBeInTheDocument()
   })
+
+  it('names control characters in the well and the rows, and copies the command as it came', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const args = 'harmless ‮fdp.exe -- and more'
+    const entry = makeEntry('r', {
+      process: { ...makeEntry('r').process, binary: '/tmp/‮x', args, container_id: 'c1' },
+      args: ['to‮ol'],
+      hook: 'tcp_connect',
+      policy: 'p‮q',
+    })
+    const parent = { ...entry.process, binary: '/bin/‮sh', pid: 7 }
+    await renderAt('/events?entry=r', withOne(entry, [parent]))
+    const box = within(await shown())
+    expect(box.getByText('/tmp/⟨U+202E⟩x harmless ⟨U+202E⟩fdp.exe -- and more')).toBeInTheDocument()
+    expect(box.getByText('/bin/⟨U+202E⟩sh, pid 7')).toBeInTheDocument()
+    expect(box.getByText('to⟨U+202E⟩ol')).toBeInTheDocument()
+    expect(box.getByRole('link', { name: 'p⟨U+202E⟩q' })).toHaveAttribute('href', `/policies/${encodeURIComponent('p‮q')}`)
+    expect(aside().textContent).not.toContain('‮')
+    await userEvent.click(box.getByRole('button', { name: 'Copy the command line' }))
+    expect(writeText).toHaveBeenCalledWith(`/tmp/‮x ${args}`)
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+  })
 })
+

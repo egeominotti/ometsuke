@@ -5,7 +5,7 @@ import { cx } from '@/components/cx'
 import { IncompleteMark } from '@/components/IncompleteMark'
 import { Mark } from '@/components/Mark'
 import { SeverityTag } from '@/components/Tag'
-import { commandLine } from '@/domain/ids'
+import { commandLine, printable } from '@/domain/ids'
 import { severityLook } from '@/domain/severity'
 import { clock } from '@/domain/time'
 import { gapWords } from '@/domain/words'
@@ -25,7 +25,7 @@ export const columns = helper.columns([
   }),
   helper.display({ id: 'severity', header: 'Severity', cell: ({ row }) => <SeverityTag severity={row.original.severity} /> }),
   helper.display({ id: 'kind', header: 'Kind', cell: ({ row }) => row.original.kind }),
-  helper.display({ id: 'process', header: 'Process', cell: ({ row }) => commandLine(row.original.process) }),
+  helper.display({ id: 'process', header: 'Process', cell: ({ row }) => printable(commandLine(row.original.process)) }),
   helper.display({ id: 'pid', header: 'PID', cell: ({ row }) => String(row.original.process.pid) }),
   helper.display({
     id: 'gap',

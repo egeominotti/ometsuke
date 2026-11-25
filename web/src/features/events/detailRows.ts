@@ -1,6 +1,6 @@
 import type { components } from '@/api/generated/schema'
 import type { EntryInsight } from '@/api/pending/desk'
-import { commandLine, shortContainerId, shortExecId } from '@/domain/ids'
+import { commandLine, printable, shortContainerId, shortExecId } from '@/domain/ids'
 import type { Sentence } from '@/domain/sentence'
 import { clock } from '@/domain/time'
 import { actionTone, actionWords, gapWords, headline, hookArgsLabel, lineageWords } from '@/domain/words'
@@ -18,11 +18,12 @@ export type DetailRow =
 /** Everything the aside shows of an entry, in the words the mockup prints. */
 export interface EntryView {
   severity: string
-  /** "14:02:11.482Z, kprobe on tcp_connect" (Events:93). */
+  /** "14:02:11.482Z, kprobe on tcp_connect" (Events:93). Event text in the view is `printable`. */
   head: string
   title: string
   /** The gaps in words, empty when nothing was missing. */
   gaps: string
+  /** The command line as it came; the well shows it `printable` and copies it whole. */
   command: string
   rows: DetailRow[]
   explanation?: Sentence
@@ -35,7 +36,7 @@ export interface EntryView {
 function containerRow(process: S['Process'], container: S['Container']): DetailRow {
   if (process.container_id === '') return { label: 'Container', kind: 'text', text: 'host' }
   if (container.name === '') return { label: 'Container', kind: 'mono', text: shortContainerId(process.container_id) }
-  return { label: 'Container', kind: 'container', name: container.name, id: shortContainerId(process.container_id) }
+  return { label: 'Container', kind: 'container', name: printable(container.name), id: shortContainerId(process.container_id) }
 }
 
 /** The aside of the selected entry, from its detail and what the desk says of it, if anything. */
@@ -46,15 +47,15 @@ export function detailRows(detail: S['EntryDetail'], insight?: EntryInsight): En
   const rows: DetailRow[] = [
     { label: 'PID', kind: 'mono', text: String(process.pid) },
     { label: 'Exec ID', kind: 'execId', text: shortExecId(process.exec_id), full: process.exec_id },
-    { label: 'Parent', kind: 'mono', text: parent === undefined ? 'unknown' : `${parent.binary}, pid ${String(parent.pid)}` },
+    { label: 'Parent', kind: 'mono', text: parent === undefined ? 'unknown' : `${printable(parent.binary)}, pid ${String(parent.pid)}` },
     { label: 'User', kind: 'mono', text: `uid ${String(process.uid)}` },
     containerRow(process, container),
   ]
-  if (container.image !== '') rows.push({ label: 'Image', kind: 'mono', text: container.image })
+  if (container.image !== '') rows.push({ label: 'Image', kind: 'mono', text: printable(container.image) })
   if (inContainer) rows.push({ label: 'Lineage', kind: 'text', text: lineageWords(process.in_init_tree) })
-  if (entry.args.length > 0) rows.push({ label: hookArgsLabel(entry.hook), kind: 'mono', text: entry.args.join(', ') })
+  if (entry.args.length > 0) rows.push({ label: hookArgsLabel(entry.hook), kind: 'mono', text: printable(entry.args.join(', ')) })
   if (entry.policy !== '') {
-    rows.push({ label: 'Policy', kind: 'policy', text: entry.policy, to: `/policies/${encodeURIComponent(entry.policy)}` })
+    rows.push({ label: 'Policy', kind: 'policy', text: printable(entry.policy), to: `/policies/${encodeURIComponent(entry.policy)}` })
     rows.push({
       label: 'What the kernel did',
       kind: 'action',
@@ -64,7 +65,7 @@ export function detailRows(detail: S['EntryDetail'], insight?: EntryInsight): En
   }
   return {
     severity: entry.severity,
-    head: entry.hook === '' ? `${clock(entry.at)}, ${entry.kind}` : `${clock(entry.at)}, ${entry.kind} on ${entry.hook}`,
+    head: entry.hook === '' ? `${clock(entry.at)}, ${entry.kind}` : `${clock(entry.at)}, ${entry.kind} on ${printable(entry.hook)}`,
     title: insight?.title ?? headline(entry.kind, entry.hook),
     gaps: gapWords(entry.gaps),
     command: commandLine(process),

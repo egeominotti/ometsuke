@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveStatus } from '@/api/client'
 import type { components } from '@/api/generated/schema'
@@ -39,7 +39,9 @@ function Footer({ ledger }: { ledger: LedgerState }) {
   let words = `${shown} entries.`
   if (density.status === 'ready') {
     const span = windowWords(density.data, client.now())
-    words = `${shown} of ${count(density.data.total)} entries ${span.charAt(0).toLowerCase()}${span.slice(1)}.`
+    // Live rows arrive before the counts are read again; the total never reads below the rows shown.
+    const total = Math.max(density.data.total, ledger.rows.length)
+    words = `${shown} of ${count(total)} entries ${span.charAt(0).toLowerCase()}${span.slice(1)}.`
   }
   return (
     <div
@@ -106,14 +108,12 @@ export function EventsPage() {
   )
   const select = useCallback((id: string) => write('entry', id), [write])
 
-  // Without an entry in the address the newest row is chosen, once.
-  const chosen = useRef(entry !== undefined)
+  // Whenever the address names no entry (the first visit, the sidebar's link, going back to a bare
+  // address), the newest row is chosen. Once chosen it stays, while newer rows arrive above it.
   const newest = ledger.rows[0]?.id
   useEffect(() => {
-    if (chosen.current || newest === undefined) return
-    chosen.current = true
-    select(newest)
-  }, [newest, select])
+    if (entry === undefined && newest !== undefined) select(newest)
+  }, [entry, newest, select])
 
   return (
     <>

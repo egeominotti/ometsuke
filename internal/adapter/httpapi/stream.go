@@ -39,7 +39,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	if err := send(w, rc, ""); err != nil {
+	// A comment as the first bytes: a proxy that holds the headers until the
+	// body starts passes the stream through at once, not at the first ping.
+	if err := send(w, rc, ": open\n\n"); err != nil {
 		s.log.ErrorContext(r.Context(), "stream cannot flush", "err", err)
 		return
 	}

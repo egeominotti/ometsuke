@@ -224,3 +224,24 @@ func TestStreamOutlivesServerWriteTimeout(t *testing.T) {
 
 	pings(t, bufio.NewReader(openStream(t, timeout(t), srv).Body), 4)
 }
+
+// A proxy may hold the response headers until the first body bytes; the
+// stream writes a comment at once, so they arrive long before the first ping.
+func TestStreamSendsFirstBytesAtOnce(t *testing.T) {
+	shortPings(t, time.Hour)
+	srv, _ := streamServer(t)
+	body := openStream(t, timeout(t), srv).Body
+	got := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(body).ReadString('\n')
+		got <- line
+	}()
+	select {
+	case line := <-got:
+		if line != ": open\n" {
+			t.Fatalf("first line %q, want %q", line, ": open\n")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no bytes before the first ping")
+	}
+}
