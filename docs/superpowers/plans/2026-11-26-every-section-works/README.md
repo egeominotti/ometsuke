@@ -142,4 +142,4 @@ Stated once; each task's last step but one runs the set that applies and names a
 
 - **Go:** `gofmt -l . && go fix -diff ./... && go generate ./... && git diff --exit-code && go vet ./... && go test -race ./...`
 - **Console:** `pnpm lint && pnpm typecheck && pnpm test && pnpm generate && pnpm build && pnpm visual && pnpm e2e`
-- **Lab** (on the VM, as an account that may open the socket): `OMETSUKE_LAB_TETRAGON=unix:///var/run/tetragon/tetragon.sock go test -race -run Lab ./internal/adapter/... ./e2e/...`
+- **Lab** (on the VM, as an account that may open the socket): `OMETSUKE_LAB_TETRAGON=unix:///var/run/tetragon/tetragon.sock OMETSUKE_LAB_DOCKER=unix:///var/run/docker.sock go test -race -run Lab ./internal/adapter/... ./e2e/...`
