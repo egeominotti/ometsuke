@@ -32,7 +32,9 @@ func (d data) clone() data {
 
 // store is an in-memory port.UnitOfWork. The committed state is never
 // changed in place: a Do replaces it with a changed copy, so a Read can keep
-// reading the state it started on without a lock.
+// reading the state it started on without a lock. The copy costs time and
+// memory in the size of the whole state on every Do, which is fine for the
+// few hundred items a test holds and is why the fake is not a cache.
 type store struct {
 	mu        sync.Mutex // one Do at a time
 	committed atomic.Pointer[data]

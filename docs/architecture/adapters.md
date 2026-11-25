@@ -11,13 +11,15 @@ Every adapter implements one or more ports from [application.md](application.md)
 | `replay` | EventSource | Reads `tetra getevents -o json` output: one event per line, protobuf JSON with snake_case names, the same format as Tetragon's export file |
 | `docker` | ContainerDirectory | Plain HTTP over `/var/run/docker.sock`; Docker accepts the ID prefix Tetragon provides. Results are cached |
 | `metrics` | LossMeter | Reads Tetragon's metrics endpoint |
-| `sqlite` | UnitOfWork and repositories | One file in WAL mode: one connection writes, four read-only (`query_only`) connections serve Read beside it. Statements are prepared once per transaction. Migrations are embedded and run at start. The audit table rejects updates and deletes with triggers |
+| `sqlite` | UnitOfWork and repositories | One file in WAL mode: one connection writes, four read-only connections (`mode=ro`, `query_only`) serve Read beside it. The -wal file is bounded: see below. Statements are prepared once per transaction. Migrations are embedded and run at start. The audit table rejects updates and deletes with triggers |
 | `cel` | ExpressionEngine | The same expression language Tetragon uses in its filters |
 | `graphfile` | none | YAML into a DTO, then `decision.NewGraph`. It validates nothing itself |
 | `policyschema` | PolicySchema | Tetragon's JSON Schema for the pinned version, embedded |
 | `judge/jev`, `judge/liquid` | Judge | Each maps a domain question to its vendor's request. HTTP, retries and cost accounting come from `shared/httpjson` |
 | `llm` | Explainer | Prompts are built from domain types only, with event text fenced as untrusted data. Answers must parse into `casework.Explanation`, or they are discarded. HTTP comes from `shared/httpjson` |
 | `screen` | Screener | Flags text that addresses a model |
+
+**The write-ahead log and its bound.** SQLite starts the -wal file again from its beginning only when a writer finds no reader using it. Viewers that read without a pause never leave such a moment, so on its own the file grows with everything ingest writes: 300 MB and more over a 300,000-event ingest under 8 readers. The `sqlite` adapter bounds it. After a commit leaves the file at 16 MB or more, a goroutine closes a gate in front of `Read`, waits for the reads in flight, runs `wal_checkpoint(TRUNCATE)` on the writer and opens the gate again; `journal_size_limit` caps the file at 8 MB whenever SQLite restarts it on its own. The trade-off: while the gate is closed, new reads wait for the checkpoint, and the writer waits for it between two batches. Both are short because the log is never large (measured in [quality.md](quality.md) section 4: the file stays near 22 MB, batches stay within the 200 ms budget, and ingest under readers gets faster, as readers search a short log). A unit of work may run a Do inside a Read, but never a Read inside a Read, which could wait on itself while the gate is closing.
 
 `shared/tetragonmap`, `shared/httpjson` and `shared/apitypes` are helpers, not adapters: they implement no port, and they are the only packages adapters may import from one another. `shared/apitypes` holds the code generated from `api/openapi.yaml` (wire types and the server interface) and the single hand-written mapping from domain types to wire types.
 

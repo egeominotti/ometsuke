@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"sync"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 )
@@ -14,18 +15,30 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// txn is a querier that prepares each statement once per transaction, on
-// its first use: a batch of entries runs the same few statements hundreds
-// of times, and a lineage walk the same lookup up to 32 times. The
-// statements close with the transaction.
+// txn is a querier that prepares each statement of ExecContext and
+// QueryRowContext once per transaction, on its first use: a batch of
+// entries runs the same few statements hundreds of times, and a lineage
+// walk the same lookup up to 32 times. The statements close with the
+// transaction.
+//
+// One prepared statement runs one query at a time. A repository scans the
+// row of QueryRowContext before it returns, so on the goroutine that runs
+// the unit of work two runs of one statement never overlap. QueryContext
+// is not cached: its rows stay open while the caller iterates, and a
+// second run of the same text meanwhile would break the first (SQLite's
+// "misuse", 21). The map is behind a lock, so a Repos used from another
+// goroutine, which the port does not allow, cannot corrupt it.
 type txn struct {
 	tx    *sql.Tx
+	mu    sync.Mutex
 	stmts map[string]*sql.Stmt
 }
 
 func newTxn(tx *sql.Tx) *txn { return &txn{tx: tx, stmts: map[string]*sql.Stmt{}} }
 
 func (t *txn) prepare(ctx context.Context, query string) (*sql.Stmt, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if st, ok := t.stmts[query]; ok {
 		return st, nil
 	}
@@ -46,11 +59,7 @@ func (t *txn) ExecContext(ctx context.Context, query string, args ...any) (sql.R
 }
 
 func (t *txn) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	st, err := t.prepare(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	return st.QueryContext(ctx, args...)
+	return t.tx.QueryContext(ctx, query, args...)
 }
 
 // QueryRowContext reports a statement that does not prepare through the

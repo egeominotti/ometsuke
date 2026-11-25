@@ -22,6 +22,7 @@ const readConns = 4
 type Store struct {
 	db    *sql.DB // the writer
 	reads *sql.DB // the read-only pool
+	wal   *walKeeper
 }
 
 var _ port.UnitOfWork = (*Store)(nil)
@@ -69,11 +70,13 @@ func Open(path string) (*Store, error) {
 		}
 		return nil, fmt.Errorf("open %s for reading: %w", path, err)
 	}
-	return &Store{db: db, reads: reads}, nil
+	return &Store{db: db, reads: reads, wal: newWALKeeper(db, path)}, nil
 }
 
 // The pragmas of each connection. WAL is a property of the file, set by
-// the writer. A reader is query_only, so any write on it fails. Each
+// the writer, which also caps the -wal file it leaves after a restart
+// (walSizeLimit, wal.go). A reader opens the file read-only (mode=ro) and
+// is query_only as well, so any write on it fails. Each
 // connection's page cache may grow to 16 MiB, 8 times SQLite's default
 // (measured: density over 300,000 entries 13% faster, the process tree 11%;
 // 64 MiB gained nothing more), so at most 80 MiB for the five connections.
@@ -81,8 +84,9 @@ func Open(path string) (*Store, error) {
 // NORMAL nor a 256 MiB map was faster in the benchmarks, so neither the
 // durability of a commit nor the handling of I/O errors is traded away.
 const (
-	writerPragmas = "_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)"
-	readerPragmas = "_pragma=query_only(1)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)"
+	writerPragmas = "_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)" +
+		"&_pragma=journal_size_limit(8388608)" // walSizeLimit
+	readerPragmas = "mode=ro&_pragma=query_only(1)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)"
 )
 
 // dsn is the driver's file: URI for path, with pragmas. The path is
@@ -92,8 +96,11 @@ func dsn(path, pragmas string) string {
 	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + pragmas
 }
 
-// Close closes the readers and the writer.
-func (s *Store) Close() error { return errors.Join(s.reads.Close(), s.db.Close()) }
+// Close stops the WAL checkpoints and closes the readers and the writer.
+func (s *Store) Close() error {
+	s.wal.close()
+	return errors.Join(s.reads.Close(), s.db.Close())
+}
 
 // Do runs fn in one transaction: it commits when fn returns nil and rolls
 // back otherwise, also when fn panics or ends its goroutine with
@@ -116,17 +123,23 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
+	s.wal.committed()
 	return nil
 }
 
-// Read runs fn in a read-only transaction on a reader. The snapshot it
-// reads is taken at its first read. It always rolls back, as there is
-// nothing to keep, and returns fn's error unchanged.
+// Read runs fn in a read transaction on a reader, inside the WAL gate (see
+// wal.go). The snapshot it reads is taken at its first read. It always
+// rolls back, as there is nothing to keep, and returns fn's error
+// unchanged. TxOptions.ReadOnly only makes modernc begin a deferred
+// transaction, which it does anyway; what refuses writes is the reader
+// itself, opened read-only and query_only.
 func (s *Store) Read(ctx context.Context, fn func(port.Repos) error) error {
-	tx, err := s.reads.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return fmt.Errorf("begin read: %w", err)
-	}
-	defer tx.Rollback() //nolint:errcheck // nothing to keep
-	return fn(repos{tx: newTxn(tx)})
+	return s.wal.read(func() error {
+		tx, err := s.reads.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return fmt.Errorf("begin read: %w", err)
+		}
+		defer tx.Rollback() //nolint:errcheck // nothing to keep
+		return fn(repos{tx: newTxn(tx)})
+	})
 }

@@ -6,7 +6,11 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
-// UnitOfWork runs units of work against the repositories.
+// UnitOfWork runs units of work against the repositories. The Repos a
+// unit of work hands to fn belongs to the goroutine fn runs on, and only
+// until fn returns. fn may run a Do inside a Read, but not a Read inside a
+// Read: a store may hold new reads back for a moment, which would then
+// wait on the read that holds it.
 type UnitOfWork interface {
 	// Do runs fn as one atomic change: when fn returns an error nothing it
 	// did is kept, and Do returns that error. Changes are made one Do at a

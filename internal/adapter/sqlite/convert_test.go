@@ -35,11 +35,13 @@ func TestListJSONRoundTrips(t *testing.T) {
 }
 
 func TestListJSONReadsWhatEarlierBuildsStored(t *testing.T) {
-	// encoding/json's v1 API escaped <, > and & and wrote [] for no items.
+	// encoding/json's v1 API escaped <, > and & and wrote [] for no items;
+	// json/v2 writes them as they are. Both forms read back the same.
 	for stored, want := range map[string][]string{
-		`[]`:             nil,
-		`["</script>&"]`: {"</script>&"},
-		`["�"]`:          {"�"},
+		`[]`:                                 nil,
+		"[\"\\u003c/script\\u003e\\u0026\"]": {"</script>&"},
+		`["</script>&"]`:                     {"</script>&"},
+		"[\"\\ufffd\"]":                      {"\uFFFD"},
 	} {
 		got, err := fromJSON[string](stored)
 		if err != nil || !slices.Equal(got, want) || (got == nil) != (want == nil) {

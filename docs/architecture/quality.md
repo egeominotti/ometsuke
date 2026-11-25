@@ -48,8 +48,12 @@ Generated files are never edited by hand; a check in CI fails if regenerating th
 Measured, not assumed: a change for speed is kept only when its benchmark improves. The benchmarks run on our own data: the real lab recording, a synthetic recording of 300,000 lines built from it at benchmark time (`replay/replaytest`: exec IDs, pids and times vary per round, all inside 12 hours), and on the lab VM the full real export (7,916 events, `OMETSUKE_BENCH_RECORDING`).
 
 ```
-go test -run '^$' -bench . ./internal/adapter/replay/ ./internal/adapter/httpapi/ ./internal/bootstrap/perf/
+go test -run '^$' -bench . -benchmem -count 10 \
+  ./internal/adapter/replay/ ./internal/adapter/httpapi/ ./internal/adapter/sqlite/ ./internal/bootstrap/perf/ > new.txt
+benchstat old.txt new.txt   # golang.org/x/perf/cmd/benchstat
 ```
+
+The tables below come from single runs (three for the WAL bound, on the VM), which is enough for the differences they show; compare a change of a few percent with `-count 10` and `benchstat`. The long test `TestWALStaysBoundedUnderReaders` (`sqlite`, skipped with `-short`) checks the WAL bound and the batch budget on every full test run.
 
 | Benchmark | What it measures |
 |---|---|
@@ -57,7 +61,8 @@ go test -run '^$' -bench . ./internal/adapter/replay/ ./internal/adapter/httpapi
 | `perf` `BenchmarkIngest` | recording to committed SQLite rows in a new database, events/s and allocations |
 | `perf` `BenchmarkAPI` | each read operation through handler, use case, SQLite and JSON on a 300,000-entry ledger, p50/p95/p99 |
 | `perf` `BenchmarkAPIUnderIngest` | `listEntries` and `getEntry` latency while 300,000 events are ingested into the same store |
-| `httpapi` `BenchmarkStream` | one live entry to one viewer: SSE framing, JSON and flush |
+| `perf` `BenchmarkIngestUnderReaders` | ingest of 300,000 events while 8 viewers read without a pause: events/s and the largest -wal file |
+| `httpapi` `BenchmarkStream` | one live entry to one viewer: SSE framing, JSON and flush. `bytes/entry` is what goes on the wire; B/op divided by the 53 entries of an op is what it allocates |
 
 Machines: **Mac**, Apple M5 Max (18 cores), macOS, Go 1.27.4 darwin/arm64; **VM**, the lab VM, AMD Ryzen 9 9950X (8 vCPU), Debian 13, kernel 6.12, Go 1.27.4 linux/amd64. One run each; ingest of 300,000 events is a single iteration, so its rate moves by about 10% between runs.
 
@@ -74,13 +79,13 @@ Baseline (commit of the benchmarks), Mac / VM:
 | getContainerTree (2,000 of 57,000 processes) p95 | 65.7 ms | 69.1 ms |
 | getDensity 24 h (300,000 rows) p95 | 113 ms | 89.8 ms |
 | listEntries/getEntry under ingest p95 | 40.1 ms | 41.5 ms |
-| Stream, per entry | 1,556 ns, 754 bytes | 2,180 ns |
+| Stream, per entry | 1,556 ns; 754 bytes on the wire, 4.1 KB allocated | 2,180 ns |
 
 Changes, before → after, Mac / VM:
 
 | Change | Benchmark | Mac | VM | Verdict |
 |---|---|---|---|---|
-| JSON: the stream encodes each entry with `json.MarshalWrite` (v2) into one buffer per stream, with options that keep v1's bytes | Stream, per entry | 1,556 → 1,256 ns; 4.1 → 1.9 KB, 10.8 → 7.9 allocs | 2,180 → 1,765 ns | kept |
+| JSON: the stream encodes each entry with `json.MarshalWrite` (v2) into one buffer per stream, with options that keep v1's bytes | Stream, per entry | 1,556 → 1,256 ns; allocated 4.1 → 1.9 KB in 10.8 → 7.9 allocs (754 bytes on the wire, unchanged) | 2,180 → 1,765 ns | kept |
 | JSON: row lists decode with `json.Unmarshal` (v2, invalid UTF-8 kept as U+FFFD), and `[]` skips the codec | listEntries (100); 500 | 400 → 394 µs, 5,629 → 5,036 allocs; 1,696 → 1,600 µs | 525 → 487 µs; 2,647 → 2,516 µs | kept |
 | JSON: v2 API for the API's responses (the generated strict server already writes through `json.Encoder`) | `httpapi` `BenchmarkJSON`, page of 100 | v1 Encoder 67.7 µs, v2 MarshalWrite 68.4 µs | 81.0 vs 82.2 µs | not changed: no gain |
 | JSON: `bytedance/sonic` v1.15.5 (measured outside the repository) | page of 100, `ConfigStd` | 94.9 µs vs v1 73.0 µs (slower on arm64) | 48.1 vs 94.5 µs | rejected: slower on darwin/arm64, and JSON is under a fifth of `listEntries` |
@@ -88,6 +93,8 @@ Changes, before → after, Mac / VM:
 | SQLite: `Read` on a pool of 4 `query_only` connections beside the one writer (WAL); `view` reads only through it | reads under ingest p95 | 40.1 ms → 0.67 ms | 41.5 → 1.11 ms | kept |
 | SQLite: index `(container_id, started DESC, exec_id DESC)` replaces `(container_id)` (migration 4) | getContainerTree p95 | 65.7 → 5.3 ms | 69.1 → 10.8 ms | kept |
 | SQLite: container list by a loose index scan (needed once the old index went: 5.8 → 9.9 ms without it) | listContainers p95 | 6.4 ms → 36 µs | 5.6 ms → 104 µs | kept |
+| SQLite: bound the -wal file: a checkpoint (`TRUNCATE`) behind a read gate once it reaches 16 MB, and `journal_size_limit` 8 MB (fix round 1; numbers from 3 runs on the VM) | 300k ingest under 8 readers: largest -wal; ingest events/s; batch p99 | 199 → 22 MB; 6,437 → 7,315 events/s | 153–314 → 22 MB; 7,422 → 9,305 events/s (mean); `TestWALStaysBoundedUnderReaders`: -wal ≤ 21.4 MB, batch p99 42–45 ms, the longest checkpoint 13.7 ms | kept: inside the budget (64 MB, 200 ms) |
+| …the same change, without readers | ingest synthetic-50k; synthetic-300k; listEntries; reads under ingest p95 | 38,379 → 38,415 events/s; 382 → 381 µs | 35,025 → 35,131; 32,078 → 32,380 events/s; 511 → 508 µs; 1.12 → 1.15 ms | kept: no loss (the gate costs a read lock per Read; a stat of the -wal file per commit) |
 | SQLite: `cache_size` 16 MiB per connection (64 MiB gained nothing more) | getDensity 24 h p95 | 111 → 99 ms | 89.8 → 82.9 ms | kept |
 | SQLite: `synchronous=NORMAL`; `mmap_size` 256 MiB | ingest, reads | no change beyond noise | — | rejected: no gain, so no durability traded |
 | SQLite: keep `(container_id)` beside the new index | ingest synthetic-50k | 37.4k → 34.8k events/s | — | rejected |
