@@ -4,9 +4,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserContext, Page, Route } from '@playwright/test'
-import { BRAND, LOGOS, LOGO_ROUTE, renderMockup, type Theme } from './render.ts'
+import { BRAND, ROOT, type Theme } from '../sources.ts'
+import { LOGOS, LOGO_ROUTE, renderMockup } from './render.ts'
 
-const ASSETS = join(import.meta.dirname, '../../dist-fixtures/assets')
+const ASSETS = join(ROOT, 'web/dist-fixtures/assets')
 const PAGE = /^\/__mockup\/([A-Za-z][A-Za-z0-9]*)$/
 
 /** The address of a reference page. */

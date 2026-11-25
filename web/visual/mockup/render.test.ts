@@ -2,7 +2,8 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
-import { BRAND, MOCKUPS, logoPath, mockupNames, renderMockup } from './render.ts'
+import { BRAND, MOCKUPS, THEMES, boardFile, mockupNames } from '../sources.ts'
+import { logoPath, parseComponent, renderMockup } from './render.ts'
 
 function parse(html: string): Document {
   return new JSDOM(html).window.document
@@ -36,9 +37,9 @@ describe('renderMockup', () => {
     const files = readdirSync(MOCKUPS).filter((f) => f.endsWith('.dc.html'))
     const names = mockupNames()
     expect(names).toHaveLength(15)
-    expect(names.flatMap((n) => [`${n}.dc.html`, `${n}Light.dc.html`]).sort()).toEqual(files.sort())
+    expect(names.flatMap((n) => THEMES.map((t) => boardFile(n, t))).sort()).toEqual(files.sort())
     for (const name of names) {
-      for (const theme of ['dark', 'light'] as const) {
+      for (const theme of THEMES) {
         const html = renderMockup(name, { theme })
         for (const left of ['<sc-for', '<sc-if', '<dc-import', '<helmet', '<x-dc', '{{', 'fonts.googleapis.com', '/_blob/', 'support.js', 'text/x-dc']) {
           expect(html, `${name} ${theme}: ${left}`).not.toContain(left)
@@ -73,6 +74,16 @@ describe('renderMockup', () => {
     const light = parse(renderMockup('Main', { theme: 'light' }))
     expect(light.documentElement.getAttribute('style')).toBe('color-scheme: light; background: #f4f4f2')
     expect(light.title).toBe('Overview, light')
+  })
+
+  it('refuses a source head that would style the page', () => {
+    const file = (head: string): string =>
+      `<!doctype html><html><head><meta charset="utf-8"><title>T</title>${head}</head><body><x-dc><p>x</p></x-dc>` +
+      '<script type="text/x-dc" data-props="{}">class Component extends DCLogic { renderVals() { return {} } }</script></body></html>'
+    expect(parseComponent(file('<script src="./support.js"></script>'), 'T.dc.html').title).toBe('T')
+    expect(() => parseComponent(file('<style>p{color:red}</style>'), 'T.dc.html')).toThrow(/<head> holds <style>/)
+    expect(() => parseComponent(file('<link rel="stylesheet" href="x.css">'), 'T.dc.html')).toThrow(/<head> holds <link>/)
+    expect(() => parseComponent(file('<meta name="viewport" content="width=1">'), 'T.dc.html')).toThrow(/<head> holds <meta>/)
   })
 
   it('passes props to the root component and rejects unknown ones', () => {

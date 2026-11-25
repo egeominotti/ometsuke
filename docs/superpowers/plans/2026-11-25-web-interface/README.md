@@ -42,7 +42,7 @@ These complete the maintainer's rulings; each is applied in the task named.
 5. **Seven figure colours are not tokens.** They live in `web/src/theme/figure.css`, the only hand-written file with colour literals: the four of reference section 3 (`--figure-routine`, `--figure-block-top`, `--figure-block-side`, `--figure-seal-on-action`) and the three light-only ones the light mockups use and `tokens.json` lacks (`--figure-dot-grid` #d9d9d5, `--figure-selected` #eeeeeb, `--figure-on-filled` #ffffff). Both themes' values are read from the mockups; `tokens.json` has drifted from the canvas and should gain the three.
 6. **Reference images are rendered by a test-only renderer** of the mockup component format, because the canvas runtime (`support.js`) is not in the repository (Task 5).
 7. **Light references are the canvas's light files** (`docs/design/mockups/*Light.dc.html`), rendered like the dark ones; reference section 3.
-8. **Identity means:** at most 0.1% of pixels differ at `pixelmatch` threshold 0.1, and the visible text is equal. A difference passes only when listed in `web/visual/approved-differences.json`.
+8. **Identity means** (the strict gate of `web/visual/gate.ts`, Task 5): the page's scroll width and height equal the mockup's within 1px; whole pages are compared, overflow included; a pixel differs when `pixelmatch` (anti-aliased pixels left out) finds it further from the mockup's than the closest pair of distinct colours of `tokens.json` and `figure.css` in either theme are from each other (the threshold is derived at test start, slightly below that pair's distance); no 8-connected cluster of differing pixels exceeds 8 pixels and at most 200 differ in all; the visible text is equal; the seals and filled tags have the mockup's computed colours. A difference passes only when listed in `web/visual/approved-differences.json`; an approval whose difference did not occur fails as stale, and one for a screen without a row is reported as pending.
 9. **Later areas return provisional view models**, hand-written in `web/src/api/pending/`. The generated-types rule covers the wire contract; these are replaced or fed by generated types when each area's plan adds its operations.
 10. **Marks on the process tree are joined in the browser** from `listEntries` for the container, at most 2,000 entries, and the screen says so when it stopped there. A server-side aggregate belongs to the plan that revisits read performance.
 11. **Live entries are never matched against filters in TypeScript.** Without filters they are prepended; with filters the first page is refetched, at most once a second.
@@ -72,7 +72,7 @@ web/scripts/{gen-tokens,gen-icons,gen-api,gen-seal-font}.ts (+ tests)   Task 4
 web/src/theme/{generated/,base.css,figure.css,fonts.css}             Tasks 3–4
 web/src/components/icons/generated/, components/brand/generated/     Task 4
 web/src/api/generated/schema.d.ts                                    Task 4
-web/visual/{mockup/,compare.ts,screens.ts,identity.spec.ts,approved-differences.json}   Task 5, a row per screen task
+web/visual/{mockup/,sources.ts,compare.ts,gate.ts,capture.ts,screens.ts,*.spec.ts,approved-differences.json}   Task 5, a row per screen task
 web/src/domain/{time,ids,words,severity}.ts                          Task 6
 web/src/components/*.tsx                                             Tasks 6–7
 web/src/api/{client.ts,unavailable.ts,provider.tsx,http/,hooks/}     Task 8

@@ -4,9 +4,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { JSDOM, type DOMWindow } from 'jsdom'
+import { MOCKUPS, themedName, tokenValue, type Theme } from '../sources.ts'
 import { expand, type Values } from './template.ts'
-
-export type Theme = 'dark' | 'light'
 
 export interface RenderOptions {
   theme: Theme
@@ -16,9 +15,6 @@ export interface RenderOptions {
   props?: Record<string, unknown>
 }
 
-const ROOT = join(import.meta.dirname, '../../..')
-export const MOCKUPS = join(ROOT, 'docs/design/mockups')
-export const BRAND = join(ROOT, 'brand')
 export const LOGO_ROUTE = '/__mockup/logo/'
 
 /** The two canvas assets, which are the logos of brand/ (the mockups' README). */
@@ -36,39 +32,6 @@ export function logoPath(blob: string): string {
   const file = BLOBS[blob]
   if (file === undefined) throw new Error(`unknown canvas asset ${blob}: only the two logos of brand/ are mapped`)
   return LOGO_ROUTE + file
-}
-
-interface Canvas {
-  order: string[]
-  boards: Record<string, { w: number; h: number }>
-}
-
-function canvas(): Canvas {
-  return JSON.parse(readFileSync(join(MOCKUPS, 'canvas.json'), 'utf8')) as Canvas
-}
-
-/** The board size of a mockup file in canvas.json, the viewport of its reference. */
-export function canvasSize(file: string): { width: number; height: number } {
-  const board = canvas().boards[file]
-  if (board === undefined) throw new Error(`canvas.json has no board ${file}`)
-  return { width: board.w, height: board.h }
-}
-
-/** The mockups in canvas order, without the theme suffix: each has a file and a Light twin. */
-export function mockupNames(): string[] {
-  return canvas()
-    .order.filter((file) => !file.endsWith('Light.dc.html'))
-    .map((file) => file.replace(/\.dc\.html$/, ''))
-}
-
-function ground(theme: Theme): string {
-  const tokens = JSON.parse(readFileSync(join(ROOT, 'docs/design/tokens.json'), 'utf8')) as {
-    color: { tokens: { name: string; value: unknown }[] }
-  }
-  const bg = tokens.color.tokens.find((t) => t.name === 'bg')?.value as Partial<Record<Theme, string>> | undefined
-  const value = bg?.[theme]
-  if (value === undefined) throw new Error(`tokens.json has no ${theme} bg`)
-  return value
 }
 
 /** The base class of a component script: it only stores the props. */
@@ -121,12 +84,21 @@ function one(doc: Document, selector: string, file: string): Element {
   return first
 }
 
-/** Reads a mockup file: its markup, its head styles and the values of its script. */
-export function loadComponent(name: string, overrides: Record<string, unknown> = {}, window?: DOMWindow): Component {
-  if (!NAME.test(name)) throw new Error(`"${name}" is not a component name`)
-  const file = `${name}.dc.html`
-  const text = readFileSync(join(MOCKUPS, file), 'utf8')
+/** A source head holds its charset, its title and the runtime script, nothing that would style the page. */
+function checkHead(doc: Document, file: string): void {
+  for (const el of doc.head.children) {
+    const allowed =
+      (el.localName === 'meta' && el.hasAttribute('charset') && el.attributes.length === 1) ||
+      el.localName === 'title' ||
+      (el.localName === 'script' && el.getAttribute('src') === './support.js')
+    if (!allowed) throw new Error(`${file}: <head> holds <${el.localName}>, which the renderer would drop`)
+  }
+}
+
+/** Reads a component from the text of its file: its markup, its head styles and the values of its script. */
+export function parseComponent(text: string, file: string, overrides: Record<string, unknown> = {}, window?: DOMWindow): Component {
   const doc = new (window ?? new JSDOM('').window).DOMParser().parseFromString(text, 'text/html')
+  checkHead(doc, file)
   const root = one(doc, 'x-dc', file)
   const script = one(doc, 'script[type="text/x-dc"]', file)
   for (const s of doc.querySelectorAll('script')) {
@@ -150,6 +122,13 @@ export function loadComponent(name: string, overrides: Record<string, unknown> =
     title: doc.title,
     values: valuesOf(script.textContent, propsOf(script, overrides, file), file),
   }
+}
+
+/** Reads a mockup file by its component name. */
+export function loadComponent(name: string, overrides: Record<string, unknown> = {}, window?: DOMWindow): Component {
+  if (!NAME.test(name)) throw new Error(`"${name}" is not a component name`)
+  const file = `${name}.dc.html`
+  return parseComponent(readFileSync(join(MOCKUPS, file), 'utf8'), file, overrides, window)
 }
 
 interface Rendered {
@@ -184,8 +163,7 @@ function mapBlobs(root: ParentNode): void {
 
 /** A complete HTML document for `<name>.dc.html`, or for `<name>Light.dc.html` when the theme is light. */
 export function renderMockup(name: string, opts: RenderOptions): string {
-  if (name.endsWith('Light')) throw new Error(`${name}: name the dark file; the theme picks its Light twin`)
-  const file = opts.theme === 'light' ? `${name}Light` : name
+  const file = themedName(name, opts.theme)
   const { window } = new JSDOM('')
   const styles: string[] = []
   const { component, nodes } = renderComponent(file, opts.props ?? {}, styles, window, [])
@@ -194,7 +172,7 @@ export function renderMockup(name: string, opts: RenderOptions): string {
     out.documentElement.setAttribute(key, value)
   }
   // As the interface's base.css does: native controls and the ground around a board match the theme.
-  out.documentElement.setAttribute('style', `color-scheme: ${opts.theme}; background: ${ground(opts.theme)}`)
+  out.documentElement.setAttribute('style', `color-scheme: ${opts.theme}; background: ${tokenValue('bg', opts.theme)}`)
   const head = (tag: string, text?: string): Element => {
     const el = out.createElement(tag)
     if (text !== undefined) el.textContent = text

@@ -2,9 +2,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Region } from './compare.ts'
+import { isLightTwin, type Theme } from './sources.ts'
 import type { TextDiff } from './text.ts'
-
-export type Theme = 'dark' | 'light'
 
 export interface Approval {
   screen: string
@@ -42,7 +41,7 @@ function approval(entry: unknown, index: number): Approval {
   if (!isRecord(entry)) return problem('not an object')
   for (const key of Object.keys(entry)) if (!KEYS.includes(key)) problem(`unknown key ${key}`)
   const { screen, theme, kind, expected, actual, reason } = entry
-  if (typeof screen !== 'string' || !SCREEN.test(screen) || screen.endsWith('Light.dc.html')) {
+  if (typeof screen !== 'string' || !SCREEN.test(screen) || isLightTwin(screen)) {
     problem('screen must name a mockup file such as "Main.dc.html", not its Light twin')
   }
   if (theme !== 'dark' && theme !== 'light' && theme !== 'both') problem('theme must be dark, light or both')
@@ -74,6 +73,17 @@ export function parseApprovals(json: unknown): Approval[] {
 
 export function loadApprovals(): Approval[] {
   return parseApprovals(JSON.parse(readFileSync(join(import.meta.dirname, 'approved-differences.json'), 'utf8')))
+}
+
+/**
+ * Approvals that no screen test checks: for a screen that is not a mockup (an error), and for a
+ * mockup that has no row in `screens` yet (pending until its task adds the row).
+ */
+export function approvalCoverage(list: Approval[], mockups: string[], rows: string[]): { unknown: Approval[]; pending: Approval[] } {
+  return {
+    unknown: list.filter((a) => !mockups.includes(a.screen)),
+    pending: list.filter((a) => mockups.includes(a.screen) && !rows.includes(a.screen)),
+  }
 }
 
 export function approvalsFor(list: Approval[], screen: string, theme: Theme): Approval[] {

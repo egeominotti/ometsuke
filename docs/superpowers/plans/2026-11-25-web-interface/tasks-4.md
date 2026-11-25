@@ -9,7 +9,7 @@ These four tasks build the screens whose backend comes in later plans. Each foll
 - The page reads through `usePending`. `unavailable` renders `NotAvailable` for its area, which is what the production build shows; `loading` and `error` render `StatePanel`.
 - The route element of Task 9 is replaced by the page; `fixtures/client.ts` gets the area; `screens.ts` gets the rows.
 - Static copy that is the same for every case, policy or host (legends, notes under a list) lives in the page, word for word from the mockup.
-- Step 4 of each task runs `pnpm lint && pnpm typecheck && pnpm test && pnpm visual`; it passes when every check is green and each new screen is within the limit and equal in text in both themes.
+- Step 4 of each task runs `pnpm lint && pnpm typecheck && pnpm test && pnpm visual`; it passes when every check is green and each new screen passes the identity gate (Decision 8) in both themes.
 
 ### Task 13: Decisions and one case
 

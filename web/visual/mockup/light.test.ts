@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
-import { mockupNames, renderMockup } from './render.ts'
-
-const ROOT = join(import.meta.dirname, '../../..')
+import { figureBlock, mockupNames, tokenValues } from '../sources.ts'
+import { renderMockup } from './render.ts'
 
 function light(name: string): Document {
   return new JSDOM(renderMockup(name, { theme: 'light' })).window.document
@@ -23,22 +20,9 @@ function byText<T extends HTMLElement>(doc: Document, selector: string, text: st
   return found
 }
 
-/** The light values of tokens.json, the colours of its light shadows, and the light block of figure.css. */
+/** The light values of tokens.json (colours and the colours of shadows) and the light block of figure.css. */
 function allowedLightColours(): Set<string> {
-  const tokens = JSON.parse(readFileSync(join(ROOT, 'docs/design/tokens.json'), 'utf8')) as {
-    color: { tokens: { value: string | { light: string } }[] }
-    shadow: { tokens: { value: string | { light: string } }[] }
-  }
-  const lightOf = (v: string | { light: string }): string => (typeof v === 'string' ? v : v.light)
-  const allowed = new Set<string>()
-  for (const t of [...tokens.color.tokens, ...tokens.shadow.tokens]) {
-    for (const c of colourLiterals(lightOf(t.value))) allowed.add(c)
-  }
-  const figure = readFileSync(join(ROOT, 'web/src/theme/figure.css'), 'utf8')
-  const block = /:root\[data-theme='light'\]\s*\{([^}]*)\}/.exec(figure)?.[1]
-  if (block === undefined) throw new Error('figure.css has no light block')
-  for (const c of colourLiterals(block)) allowed.add(c)
-  return allowed
+  return new Set([...tokenValues('light'), figureBlock('light')].flatMap(colourLiterals))
 }
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g

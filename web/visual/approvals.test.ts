@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { approvalsFor, loadApprovals, parseApprovals, settleText, type Approval } from './approvals.ts'
-import { MOCKUPS } from './mockup/render.ts'
+import { approvalCoverage, approvalsFor, loadApprovals, parseApprovals, settleText, type Approval } from './approvals.ts'
+import { MOCKUPS } from './sources.ts'
 import { diffLines, textLines } from './text.ts'
 
 const SEED = {
@@ -45,6 +45,13 @@ describe('approved differences', () => {
     for (const entry of bad) expect(() => parseApprovals([entry]), JSON.stringify(entry)).toThrow()
     expect(() => parseApprovals({})).toThrow(/array/)
     expect(parseApprovals([{ screen: 'Main.dc.html', theme: 'dark', kind: 'region', region, reason: 'r' }])).toHaveLength(1)
+  })
+
+  it('sorts out approvals for unknown screens and for screens that have no row yet', () => {
+    const list = parseApprovals([SEED, { ...SEED, screen: 'Main.dc.html' }, { ...SEED, screen: 'Mian.dc.html' }])
+    const { unknown, pending } = approvalCoverage(list, ['Main.dc.html', 'ProcessTree.dc.html'], ['Main.dc.html'])
+    expect(unknown.map((a) => a.screen)).toEqual(['Mian.dc.html'])
+    expect(pending.map((a) => a.screen)).toEqual(['ProcessTree.dc.html'])
   })
 
   it('selects the approvals of a screen and a theme', () => {
