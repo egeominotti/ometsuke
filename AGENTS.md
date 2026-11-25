@@ -18,14 +18,14 @@ Decided:
 - **Frontend:** React, TypeScript and Vite, built to static files embedded in the Go binary. React Flow for the process tree and the decision graph, Tailwind with shadcn/ui, TanStack Query plus `EventSource` for data, TanStack Table with virtualisation for the event list, CodeMirror for the policy editor (its schema-validation plugin is still to be verified).
 - **Design bar: enterprise grade and fully custom.** The UI must read as a professional security console with its own identity. No generic dashboard patterns: no rounded cards, no pills, no row of big-number tiles, no neon glow, no stock icon set.
 - **Design language:** four-cornered shapes; flat tags for machine states and square seals (可 approved, 否 rejected) for human decisions; a decision drawn as a route of diamonds over a dot grid, with a probability gauge showing thresholds; isometric blocks for policies; events as a ledger on a time rail; four corner ticks on the selected panel. Palette: neutral near-black with four signal colours (green for on or allowed, amber for attention and the primary action, coral red for blocked or lost, blue for live, selected and links), shared with the maintainer's Interlock console, in a dark and a light theme. The logo keeps its own illustration colours.
-- **Design system:** tokens, type, usage rules, logo and icons live in the Ometsuke design system at https://claude.ai/artifact/1VTnG8X5nDDthiFETJyo7k, and the screen mockups at https://claude.ai/artifact/WLd2RNm2PxqGUwavWH6zeR (both private to the maintainer). There are no coded components yet, and the tokens are not yet mirrored as files in this repository. shadcn/ui components must be restyled to this language, not used with their defaults.
+- **Design system:** tokens, type, usage rules, logo and icons live in the Ometsuke design system at https://claude.ai/artifact/1VTnG8X5nDDthiFETJyo7k, and the screen mockups at https://claude.ai/artifact/WLd2RNm2PxqGUwavWH6zeR (both private to the maintainer). A copy of the rules and tokens is in `docs/design/`, so agents that cannot open the links can still follow them. There are no coded components yet. shadcn/ui components must be restyled to this language, not used with their defaults.
 
 Proposed, **not yet approved by the maintainer**. Do not build on these as if settled; ask first:
 
 - **First prototype scope:** one Linux host, live events with a process tree, one decision subgraph (exec inside containers), no automatic enforcement.
 - **Rest of the stack:** SQLite, Server-Sent Events, gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
 
-A written design must be approved by the maintainer before any product code is scaffolded.
+The written design is in `docs/product-requirements.md`, `docs/architecture.md` and `docs/decision-graph.md`. All three are drafts. The maintainer must approve them before any product code is scaffolded.
 
 ## Hard rules
 
@@ -43,7 +43,9 @@ A written design must be approved by the maintainer before any product code is s
 |---|---|
 | `README.md` | Public description and status |
 | `brand/` | Logo (`ometsuke-mark.svg`, `ometsuke-icon.svg`, `ometsuke-lockup.svg`, `ometsuke-wordmark.svg`), the 24 custom icons in `brand/icons/`, and the scripts that generate both |
-| `docs/research/` | Study notes on Tetragon and eBPF; start at `docs/research/README.md` |
+| `docs/` | Product requirements, architecture and the decision graph (drafts awaiting review); start at `docs/README.md` |
+| `docs/design/` | The design language and its tokens, copied from the design system |
+| `docs/research/` | Study notes on Tetragon, eBPF and the decision models; start at `docs/research/README.md` |
 | `.agents/skills/` | Project skills, one folder per skill with a `SKILL.md` |
 
 The logo and icons are generated: change `brand/make_logo.py` or `brand/make_icons.py` and run it, rather than hand-editing the SVG paths. The logo is flat inks with a dark keyline, with no gradients or glow; the wordmark is custom squared letterforms, not a typeface. `make_logo.py` needs a folder holding `NotoSansJP.ttf` (SIL OFL) for the three characters in the lockup. Icons use a 24px grid, a 1.5px stroke, square ends and mitred corners; do not add icons from another set.
