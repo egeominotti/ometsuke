@@ -87,6 +87,7 @@ internal/domain/{health,audit,policy}/                                  Tasks 3,
 internal/domain/{disclosure,budget,decision,casework}/                  Tasks 12, 13, 16
 internal/app/port/{agent,health,policy,audit,decide,store}.go, porttest/   Tasks 3–17, one port at a time
 internal/app/{agent,health,audits,policies,decide,cases,settings}/      Tasks 4, 6, 7, 10, 16, 17, 20
+internal/app/{words,spend}/                                             Tasks 6, 12
 internal/app/api.go                                                     grows with every API task
 internal/adapter/tetragon/{client,events,info,policies}.go, tetragontest/   Tasks 3, 9
 internal/adapter/{docker,metrics,hostinfo}/                             Tasks 5, 6

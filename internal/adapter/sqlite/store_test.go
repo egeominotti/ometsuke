@@ -80,8 +80,12 @@ func TestReopenKeepsData(t *testing.T) {
 	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
 		t.Fatalf("count migrations: %v", err)
 	}
-	if n != 5 { // one row per embedded migration; reopening must not add any
-		t.Errorf("schema_migrations has %d rows, want 5", n)
+	files, err := filepath.Glob(filepath.Join("migrations", "*.sql"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("list the migrations: %v, %d files", err, len(files))
+	}
+	if n != len(files) { // one row per embedded migration; reopening must not add any
+		t.Errorf("schema_migrations has %d rows, want %d", n, len(files))
 	}
 }
 
