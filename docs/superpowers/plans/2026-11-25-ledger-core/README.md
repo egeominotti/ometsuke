@@ -10,7 +10,7 @@
 
 **Spec:** `docs/product-requirements.md`, `docs/architecture/` (all six files), `AGENTS.md`.
 
-**Files of this plan:** this file (constraints, review focus, file map); [tasks-1.md](tasks-1.md) (Tasks 1–4); [tasks-2.md](tasks-2.md) (Tasks 5–8); [tasks-3.md](tasks-3.md) (Tasks 9–12); [fixture.md](fixture.md) (the recorded events, verbatim).
+**Files of this plan:** this file (constraints, review focus, file map); [tasks-1.md](tasks-1.md) (Tasks 1–4); [tasks-2.md](tasks-2.md) (Tasks 5–8); [tasks-3.md](tasks-3.md) (Tasks 9–12); [tasks-4.md](tasks-4.md) (Task 13); [fixture.md](fixture.md) (the recorded events, verbatim).
 
 ## Global Constraints
 
@@ -59,6 +59,8 @@ internal/adapter/shared/apitypes/{generate.go,mapping.go,cursor.go,api.gen.go} +
 internal/adapter/httpapi/{server,errors,stream}.go + server_test.go, stream_test.go       Task 11
 internal/bootstrap/{config,serve}.go + config_test.go, serve_test.go   Task 12
 cmd/ometsuke/main.go                             Task 12
+e2e/binary_test.go                               Task 12: end-to-end tests of the built binary, from outside, over HTTP
+.github/workflows/{ci,release}.yml, .github/dependabot.yml   Task 13
 ```
 
 ## Task index
@@ -76,4 +78,5 @@ cmd/ometsuke/main.go                             Task 12
 | 9 | Ingest | tasks-3.md |
 | 10 | View and the driving interfaces | tasks-3.md |
 | 11 | Wire contract and HTTP API | tasks-3.md |
-| 12 | Composition root, binary, end-to-end test | tasks-3.md |
+| 12 | Composition root, binary, end-to-end tests | tasks-3.md |
+| 13 | Continuous integration and delivery | tasks-4.md |

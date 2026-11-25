@@ -70,6 +70,7 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 - **Business rules live in the domain.** Use cases coordinate, handlers translate, the UI displays. None of them re-implements a rule.
 - **One source of truth per concept**, listed in `docs/architecture/quality.md`. Generate from it, never copy it. Never edit generated files by hand.
 - **Every external system is behind a port** in `internal/app/port`, with one shared fake in `porttest` and a contract suite that the fake and the real adapter both pass.
+- **End-to-end tests are required.** Every plan that changes what the binary does adds tests in `e2e/` that build the real binary, run it as a separate process on recorded events, and check it only from outside, as a user or an agent would.
 
 ## Working conventions
 

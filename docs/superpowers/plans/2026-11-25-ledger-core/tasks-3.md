@@ -163,7 +163,7 @@ Constraints, review focus and file map are in [README.md](README.md).
 ### Task 12: Composition root, binary, end-to-end test
 
 **Files:**
-- Create: `internal/bootstrap/{config,serve}.go`, `internal/bootstrap/{config,serve}_test.go`, `cmd/ometsuke/main.go`
+- Create: `internal/bootstrap/{config,serve}.go`, `internal/bootstrap/{config,serve}_test.go`, `cmd/ometsuke/main.go`, `e2e/binary_test.go`
 - Modify: `AGENTS.md`, the "Commands" section
 
 **Interfaces:**
@@ -217,11 +217,17 @@ Constraints, review focus and file map are in [README.md](README.md).
       - that `/bin/sh` child's children: `["/bin/sh", "/usr/bin/curl"]`.
     - Shutdown: cancelling returns nil within 5 seconds.
   - `TestServeTwiceKeepsOneCopy`: a second `Serve` on the same data directory still lists 11 entries.
-- [ ] **Step 2: Run them.** `go test ./internal/bootstrap/` → FAIL.
-- [ ] **Step 3: Implement** `config.go`, `serve.go` and `main.go`.
-- [ ] **Step 4: Run the whole suite.** `go vet ./... && go test -race ./...` → PASS.
-- [ ] **Step 5: Try the binary.**
+- [ ] **Step 2: Write the failing end-to-end tests of the built binary** in `e2e/binary_test.go` (package `e2e`, standard library only; skipped under `go test -short`). `TestMain` builds `./cmd/ometsuke` once into a temporary directory. Each test starts the binary as a separate process on a free loopback port, with its own temporary data directory, polls `GET /api/v1/entries` until the server answers (at most 5 seconds), and stops the process with SIGINT in cleanup.
+  - `TestBinaryServesRecording`: with `-replay` on the fixture → within 5 seconds the API lists 11 entries; the kprobe entry's detail has container `checkout-api` and lineage binaries `["/bin/sh", "/bin/sh", "/usr/bin/node"]`; the tree of `9c41d07be2a1f3c5d8e0b7a6c4f2e1d` has the single root `/usr/bin/node`.
+  - `TestBinaryStreamsLive`: with `-replay-speed 50` (about five seconds for the whole recording), open `GET /api/v1/stream` as soon as the server answers → at least one `event: entry` arrives within 10 seconds, and its `data:` line decodes to an entry.
+  - `TestBinaryShutsDownCleanly`: SIGINT → the process exits with status 0 within 5 seconds.
+  - `TestBinaryRefusesNonLoopback`: `-listen 0.0.0.0:0` → exit status 2, and stderr names loopback.
+  - `TestBinaryRestartKeepsOneCopy`: run on a data directory, stop it, run again on the same directory → still 11 entries.
+- [ ] **Step 3: Run them.** `go test ./internal/bootstrap/ ./e2e/` → FAIL.
+- [ ] **Step 4: Implement** `config.go`, `serve.go` and `main.go`.
+- [ ] **Step 5: Run the whole suite.** `go vet ./... && go test -race ./...` → PASS, including `e2e`.
+- [ ] **Step 6: Try the binary by hand.**
   - `go run ./cmd/ometsuke -replay testdata/recordings/checkout-attack.jsonl`, then `curl -s '127.0.0.1:7070/api/v1/entries?limit=3'` → three entries, newest first.
   - `go run ./cmd/ometsuke -replay x -listen 0.0.0.0:7070` exits 2, naming loopback.
-- [ ] **Step 6: Record the commands in `AGENTS.md`** under "Commands": `go test -race ./...`, `go generate ./...`, and the run command above.
-- [ ] **Step 7: Commit** — "Add the composition root and the ometsuke binary".
+- [ ] **Step 7: Record the commands in `AGENTS.md`** under "Commands": `go test -race ./...` (everything, end-to-end included), `go test -short ./...` (without the end-to-end tests), `go generate ./...`, and the run command above.
+- [ ] **Step 8: Commit** — "Add the composition root, the ometsuke binary and end-to-end tests".
