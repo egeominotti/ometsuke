@@ -101,12 +101,12 @@ func violation(pkg, imp string) string {
 	)
 	switch {
 	case underPath(pkg, domain):
-		if !isStdlib(imp) {
-			return "internal/domain may import only the standard library"
+		if !isStdlib(imp) && !underPath(imp, domain) {
+			return "internal/domain may import only the standard library and internal/domain"
 		}
 	case underPath(pkg, app):
-		if !isStdlib(imp) && !underPath(imp, domain) {
-			return "internal/app may import only the standard library and internal/domain"
+		if !isStdlib(imp) && !underPath(imp, domain) && !underPath(imp, app) {
+			return "internal/app may import only the standard library, internal/domain and internal/app"
 		}
 	case inAdapters:
 		shared := adapter + "/shared"
