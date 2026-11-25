@@ -1,6 +1,6 @@
 # Ometsuke: product requirements
 
-**Status:** draft for the maintainer's review. The ledger core is built: recorded events replayed into the ledger, queryable over the HTTP API and streamed live. The rest is not built. Sections marked *proposed* are the author's suggestions and need a yes or a change before work starts.
+**Status:** draft for the maintainer's review. Built (v0.0.2): recorded events replayed into the ledger, queryable over the HTTP API and streamed live, and the web console embedded in the binary, with Overview, Events and Process tree live and the other screens showing "Not available yet". The rest is not built. Sections marked *proposed* are the author's suggestions and need a yes or a change before work starts.
 
 ## 1. The problem
 

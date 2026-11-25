@@ -9,8 +9,11 @@ What keeps the code DRY and correct. Back to the [overview](README.md).
 | Event model | Tetragon's protobuf, `api` v1.8.0 | One mapper into domain types, used by live and replay |
 | Domain rules | `internal/domain` | Used by use cases, replay and tests; never re-implemented in handlers or the UI |
 | Wire contract | `api/openapi.yaml` | Generated into `shared/apitypes` for Go, used by both `httpapi` and `mcp`; TypeScript client types are generated from it too |
-| Design values | `docs/design/tokens.json` | CSS variables and the Tailwind theme are generated from it |
-| Icons | `brand/icons/*.svg` | React icon components are generated from them |
+| Design values | `docs/design/tokens.json` | CSS variables and the Tailwind theme are generated from it; the seven figure colours it lacks live in `web/src/theme/figure.css` only |
+| Icons | `brand/icons/*.svg` | React icon components are generated from them, and the wordmark from `brand/` |
+| Fonts | `@fontsource` packages at the locked versions | Bundled by the build from `web/src/theme/fonts.css`; the seven seal characters subset from Noto Sans JP by `pnpm generate`; the licences in `web/public/licenses/` |
+| The console build | `web/src` and `web/pnpm-lock.yaml` | `internal/adapter/web/dist`, built by `pnpm build`, committed and embedded |
+| Screens | `docs/design/mockups/` | The console is checked against them pixel by pixel (`web/visual/`) |
 | Policy schema | Tetragon's JSON Schema at the pinned version | Embedded in `policyschema` |
 | Severity | One function in `domain/ledger` | The API sends it; the UI only displays it |
 | Thresholds to verdict | `decision.Thresholds.Verdict` | Live evaluation, replay and the gauge's labels |
@@ -18,7 +21,7 @@ What keeps the code DRY and correct. Back to the [overview](README.md).
 | Fakes | `app/port/porttest` | Every test uses these; no test defines its own fake of a port |
 | Configuration | `bootstrap.Config` | Flags, environment and file only fill it |
 
-Generated files are never edited by hand; a check in CI fails if regenerating them changes anything.
+Generated files are never edited by hand; a check in CI fails if regenerating them changes anything: `go generate ./...` for the Go API types, `pnpm generate` for the theme, icons, TypeScript API types and the seal font, and `pnpm build` for the committed console build, which must equal what the commit's sources produce.
 
 ## 2. Testing
 
@@ -29,14 +32,17 @@ Generated files are never edited by hand; a check in CI fails if regenerating th
 | Ports | One contract suite per port in `porttest`. The fake and the real adapter both run it, so a fake cannot drift from the real thing |
 | Adapters | The contract suite, plus their own cases: golden files for `tetragonmap` from real recorded events, an in-memory SQLite for `sqlite` |
 | Architecture | `internal/archtest`: the dependency rule and the 300-line limit, as in [README.md](README.md) section 4 |
-| Whole binary | Replay a recording through the built binary and check the API's answers |
+| Whole binary | Replay a recording through the built binary and check the API's answers (`e2e/`) |
+| Console units | Vitest with Testing Library and jsdom: display functions, components, the client, the stream's reset and reconnect, the unavailable states (`pnpm test`) |
+| Console identity | Every screen against its mockup in both themes, on the fixtures build: page size, pixels at a threshold derived from the closest pair of token colours, text, seal and tag colours; approved differences listed with a reason (`pnpm visual`) |
+| Console end to end | Playwright on the built binary, both recordings: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and axe on every screen in both themes (`pnpm e2e`) |
 | On a kernel | Policy loading, counters and enforcement, on the Linux machine only |
 
 ## 3. Verified, assumed, open
 
-- **Verified:** `github.com/cilium/tetragon/api` v1.8.0 imports into a separate module with Go 1.27, and parses an exported event with protobuf JSON.
+- **Verified:** `github.com/cilium/tetragon/api` v1.8.0 imports into a separate module with Go 1.27, and parses an exported event with protobuf JSON. `modernc.org/sqlite` builds a single static binary (`CGO_ENABLED=0`) for linux/amd64, linux/arm64 and darwin/arm64. `oapi-codegen` generates the Go server and types, and `openapi-typescript` 7 (on TypeScript 6.0) the TypeScript types, from `api/openapi.yaml`; both run in CI's drift checks.
 - **Found, not yet tried:** the official MCP Go SDK, `github.com/modelcontextprotocol/go-sdk`, at v1.7.0 with the streamable HTTP transport ([releases](https://github.com/modelcontextprotocol/go-sdk/releases)).
-- **Assumed, not yet checked:** a pure-Go SQLite driver (`modernc.org/sqlite`) builds a single static binary; `oapi-codegen` and `openapi-typescript` for the generated contract, and whether their output can be split to stay readable.
+- **Assumed, not yet checked:** whether the generators' output can be split to stay readable.
 - **Open:**
   - How to tell that a binary is not part of its container's image.
   - How the two judges' question types map onto one `decision.Question`; this waits on their documentation.
@@ -102,3 +108,9 @@ Changes, before → after, Mac / VM:
 | SQLite: `modernc.org/sqlite` v1.64.0 | — | — | — | not published: the changelog lists it (2026-11-23, an opt-in VFS lock API only) but the module proxy and GitLab tags end at v1.63.0, which we use |
 | protojson: one message reset and reused per line (`BenchmarkParseReused`); `DiscardUnknown` and the reused line buffer were already in place | Parse, per line, mean of 8 | 6,182 → 6,119 ns (1%, noise), 141 → 140 allocs | 9,066 → 9,094 ns | rejected: no gain; decode also runs beside the store, at 3 to 4 times ingest's rate, so it is not what ingest waits for |
 | protojson: `sudorandom/protojsonx` v0.0.10, runtime tables (information only: experimental, unsafe) | Parse, per line | 2,925 ns, 39 allocs (2.1×) | 2,958 ns (3.1×) | not adopted, per the ruling |
+
+## 5. Supply chain
+
+- Every GitHub Action is pinned to a full commit SHA, resolved with `gh api`; Dependabot proposes updates weekly for Go modules, actions and the console's packages.
+- CI runs `govulncheck` on the Go code and `pnpm audit --prod --audit-level high` on the console's runtime packages; installs use the lockfiles only (`go.sum`, `pnpm install --frozen-lockfile`).
+- A release is built from the tagged commit after CI passes, in jobs that use no cache. It carries CycloneDX SBOMs (`cyclonedx-gomod` per target, `pnpm sbom` for the console with its fonts), `THIRD_PARTY_NOTICES` in each archive (`.github/scripts/third-party-notices.sh`), `checksums.txt`, and a build-provenance attestation of each archive (`actions/attest-build-provenance`). The job that writes the SBOMs and notices installs packages and holds no write or signing permission; the job that signs and publishes runs no package code.

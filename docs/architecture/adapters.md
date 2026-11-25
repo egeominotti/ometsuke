@@ -29,7 +29,7 @@ Every adapter implements one or more ports from [application.md](application.md)
 |---|---|
 | `httpapi` | Implements the server interface generated into `shared/apitypes` from `api/openapi.yaml`. Handlers call use cases and return the shared wire types. Domain errors become HTTP statuses in one function |
 | `mcp` | The interface for AI agents: an MCP server, using the official Go SDK (`github.com/modelcontextprotocol/go-sdk`), on the streamable HTTP transport at `/mcp` of the same loopback listener. Off unless configured. Each tool calls one use case and returns the shared wire types, so agents and the web interface see the same shapes. Event text in results is wrapped as untrusted data. There is no tool that seals |
-| `web` | Serves the built UI from the binary |
+| `web` | Serves the console's build, committed at `internal/adapter/web/dist` and embedded with `go:embed`, through the `httpapi` listener: one Host check and one set of security headers cover the API and the console. GET and HEAD only. Hashed files under `assets/` are served as immutable; a missing file is 404, and any other path is a route of the console and gets `index.html`. Sent uncompressed on purpose: see [runtime.md](runtime.md) section 5 |
 
 The MCP tools, in the order they arrive:
 
@@ -42,17 +42,24 @@ The MCP tools, in the order they arrive:
 
 ## 3. Web interface
 
-The same rule in TypeScript: inner folders never import outer ones.
+`web/` is a Vite application in the same inward-only layering as the Go code. ESLint (`eslint-plugin-boundaries`) enforces the table below, as `internal/archtest` does for Go.
 
 ```
-ui/src/
-  api/          generated types, the fetch client and the live stream hook. The only code that knows a URL
-  domain/       pure functions: format a time, shorten an exec ID, label a probability. No React
-  theme/        generated from tokens.json; never edited by hand
-  components/   the design language as components: Tag, Seal, Gauge, Route, PolicyBlock, LedgerRow, CornerTicks.
-                Built on shadcn/ui where it helps, always restyled to the tokens. They never fetch data
+web/src/
+  api/          ConsoleClient (client.ts), the only door to data: the HTTP client on the generated types
+                (generated/, from api/openapi.yaml), the live stream, the query hooks, and the provisional
+                interfaces of later plans (pending/). The only code that knows a URL
+  domain/       pure functions: format a time, shorten an exec ID, printable() for event text. No React
+  theme/        generated from tokens.json (generated/), the fonts, and figure.css; never edited by hand
+                except figure.css
+  components/   the design language as components: Tag, Seal, Gauge, RouteStep, PolicyBlock, Panel,
+                the state panels, the one menu on radix-ui. They never fetch data
   features/     one folder per screen. Composes components with queries
+  fixtures/     a ConsoleClient on fixed data, for the identity check and `pnpm dev:fixtures`; never in
+                the production build
   app/          router, providers, the shell (top bar and sidebar)
+web/visual/     the identity check: a renderer of the mockups, and the gate that compares each screen
+web/e2e/        Playwright on the built binary
 ```
 
 | Folder | May import |
@@ -62,8 +69,13 @@ ui/src/
 | `api` | `domain` |
 | `components` | `domain`, `theme` |
 | `features` | `api`, `components`, `domain` |
+| `fixtures` | `api`, `domain`; imported only by `app/main.tsx`, in the fixtures build |
 | `app` | everything |
 
-React Query holds server state; the UI keeps no copy of domain rules. It does not decide severity, verdicts or whether a seal is allowed; it shows what the API says and sends what the person chose.
+**`ConsoleClient` is the door to data.** Every screen asks it, through the hooks in `api/hooks`. A later plan that adds an area's operations replaces that area's implementation in `api/`; no component changes. An area whose backend does not exist answers `NotAvailableError`, and the screen shows the unavailable state; the production build contains no fixture.
+
+React Query holds server state; the UI keeps no copy of domain rules. It does not decide severity, verdicts or whether a seal is allowed; it shows what the API says, in the order it says it, and sends what the person chose.
+
+**`web/visual/` is the identity check.** A test-only renderer turns each mockup in `docs/design/mockups/` into a page; Playwright compares it with the console on fixtures, in both themes: page size, every pixel against a threshold derived from the closest pair of token colours, the visible text, and the computed colours of seals and filled tags. A difference passes only when `web/visual/approved-differences.json` lists it with its reason.
 
 The design language and the screens it must produce are in [../design/README.md](../design/README.md).

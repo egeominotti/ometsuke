@@ -101,9 +101,32 @@ jobs:
           name: inventory
           path: inventory
 
+      # The notes are the version's section of CHANGELOG.md; a release whose
+      # version has no section there is not made, so this runs before the build.
+      - name: Release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          awk -v v="${TAG#v}" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[|^\[[^]]+\]: / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no section for ${TAG#v}"
+            exit 1
+          fi
+          {
+            echo
+            echo "Verify a download with \`sha256sum --ignore-missing -c checksums.txt\` and \`gh attestation verify <archive> --repo ${GITHUB_REPOSITORY}\`; the README explains both."
+          } >> notes.md
+
       # The console is the build committed at internal/adapter/web/dist, which
       # CI has just proved equal to what its sources produce: no Node here.
-      # Archives are reproducible: fixed order, owner and times, no gzip name.
+      #
+      # Each archive holds the binary, the licences, the docs a user needs and
+      # the two recordings the quick start replays. Archives are reproducible:
+      # fixed order, owner and times, no gzip name.
       - name: Build
         env:
           CGO_ENABLED: "0"
@@ -119,9 +142,11 @@ jobs:
               -ldflags "-s -w -X main.version=${TAG}" \
               -o "$dir/ometsuke" ./cmd/ometsuke
             cp LICENSE README.md CHANGELOG.md inventory/THIRD_PARTY_NOTICES "$dir/"
+            mkdir "$dir/recordings"
+            cp testdata/recordings/README.md testdata/recordings/*.jsonl testdata/recordings/*.containers.json "$dir/recordings/"
             tar -C "$dir" --sort=name --owner=0 --group=0 --numeric-owner \
               --mtime="@${epoch}" -cf - \
-              ometsuke LICENSE README.md CHANGELOG.md THIRD_PARTY_NOTICES |
+              ometsuke LICENSE README.md CHANGELOG.md THIRD_PARTY_NOTICES recordings |
               gzip -9 -n > "dist/ometsuke_${TAG}_${os}_${arch}.tar.gz"
           done
           cp inventory/*.cdx.json dist/
@@ -143,26 +168,6 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/ometsuke_*.tar.gz
-
-      # The notes are the version's section of CHANGELOG.md; a release whose
-      # version has no section there is not made.
-      - name: Release notes
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          awk -v v="${TAG#v}" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[/ { exit }
-            on { print }
-          ' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "CHANGELOG.md has no section for ${TAG#v}"
-            exit 1
-          fi
-          {
-            echo
-            echo "Verify a download with \`sha256sum --ignore-missing -c checksums.txt\` and \`gh attestation verify <archive> --repo ${GITHUB_REPOSITORY}\`; the README explains both."
-          } >> notes.md
 
       - name: Create the release
         env:

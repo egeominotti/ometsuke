@@ -1,0 +1,18 @@
+# Contributing to Ometsuke
+
+[AGENTS.md](AGENTS.md) is the single source of instructions for everyone who changes this repository, people and coding agents alike: what is decided, the hard rules, the architecture rules, the commands and what CI checks. Read it before your first change.
+
+The essentials:
+
+- **The mockups are the specification of the console.** Before changing anything a person sees, open the screen's mockup in [docs/design/mockups/](docs/design/mockups/README.md), dark and light. The console must be identical to it; `pnpm --dir web visual` checks every screen in both themes.
+- **Clean architecture and small files.** Dependencies point inward; no hand-written file passes 300 lines. `internal/archtest` and ESLint enforce both.
+- **One source per concept.** Generated files (API types, theme, icons, fonts, the console build) are regenerated from their source, never edited.
+- **The console build is committed.** A change under `web/src` is committed with `internal/adapter/web/dist` rebuilt by `pnpm --dir web build` from a clean tree; CI fails if they differ.
+- **Tetragon and eBPF facts come from `docs/research/` or the Tetragon source**, not from memory. Anything touching Tetragon is tested on Linux.
+- **No automatic enforcement**, anywhere, ever: every action needs a person's seal.
+- **Real event data can hold secrets.** Keep it out of commits, issues and requests to external services.
+- Project skills, such as writing a Tetragon TracingPolicy, are in [.agents/skills/](.agents/skills/).
+
+Before opening a pull request, run what CI runs (AGENTS.md, "Commands") and add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md). Code, comments, documents and commit messages are in English.
+
+Report security problems privately, as [SECURITY.md](SECURITY.md) says. By contributing you agree that your contribution is licensed under the [Apache License, Version 2.0](LICENSE).

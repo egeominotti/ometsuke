@@ -86,13 +86,13 @@ internal/
     screen/                   Screener: flags instructions hidden in event text
     httpapi/                  REST and server-sent events, implementing the generated contract
     mcp/                      The interface for AI agents: MCP tools over the same use cases
-    web/                      The built UI, embedded
+    web/                      The console's committed build (dist/), embedded and served
   bootstrap/                  Config type, loading, validation, wiring
   archtest/                   Dependency-rule and file-length tests
 api/openapi.yaml              The HTTP contract
 graphs/                       Decision graph files
 testdata/recordings/          Recorded Tetragon events in its JSON export format
-ui/                           The web interface (adapters.md, section 3)
+web/                          The web console, built into internal/adapter/web/dist (adapters.md, section 3)
 ```
 
 ## 4. Rules enforced by tests

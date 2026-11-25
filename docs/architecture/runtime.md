@@ -19,6 +19,7 @@ How the parts behave while running. Back to the [overview](README.md).
 ## 3. Concurrency and back-pressure
 
 - **Ingest** is a pipeline of goroutines joined by bounded channels. Entries are written in batches, by size or every 100 ms, whichever comes first.
+- **Storage:** one SQLite file in WAL mode, one connection that writes and a pool of four `query_only` connections that read beside it, so the API does not wait for ingest (reads during a 300,000-event ingest stay near 1 ms at p95). The write-ahead log is bounded: once a commit leaves it at 16 MB or more, a checkpoint runs behind a short gate in front of reads ([adapters.md](adapters.md) section 1).
 - **Evaluation** runs in a bounded worker pool, off the ingest path. If its queue is full, the entry is stored as "not evaluated" and counted; it is never dropped silently.
 - **Live viewers** each get a bounded buffer. A viewer that falls behind is disconnected and told to reload, so a slow browser cannot slow ingest. Ometsuke must keep up with Tetragon, which drops events for a listener that does not.
 
@@ -30,13 +31,14 @@ How the parts behave while running. Back to the [overview](README.md).
 
 ## 5. Security model
 
-- **Reach.** Loopback only. Tetragon's socket has no authentication, so anything that can reach Ometsuke's API could change kernel policy through it.
-- **The console** is embedded in the binary and served on the API's loopback listener, behind the same Host check, with a strict Content-Security-Policy on every response. It is sent uncompressed on purpose: on loopback, compression costs CPU and saves nothing. Revisit this if Ometsuke is ever served beyond loopback, behind a proxy.
-- **Event text is hostile.** It is escaped in the UI, screened before reaching any model, and fenced as data in every prompt.
+- **Reach.** Loopback only, and no authentication. The listen address must be loopback or the binary does not start, and every request whose `Host` is not a loopback address or `localhost` gets 403, which also defeats DNS rebinding. Tetragon's socket has no authentication either, so anything that can reach Ometsuke's API could change kernel policy through it once policies arrive. Never expose the port.
+- **The console** is embedded in the binary and served on the API's loopback listener, behind the same Host check. Every response, the API's included, carries a strict Content-Security-Policy (`'self'` only, no inline script or style, no `data:` images, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device. The page loads nothing from another host. Because no inline style is allowed, a Radix overlay must be non-modal: a modal one injects a `<style>` element to lock scrolling. It is sent uncompressed on purpose: on loopback, compression costs CPU and saves nothing. Revisit this if Ometsuke is ever served beyond loopback, behind a proxy.
+- **Event text is hostile.** The console renders it as text only (`dangerouslySetInnerHTML` is banned by lint) through `printable()`, which makes invisible and control characters visible; it is screened before reaching any model, and fenced as data in every prompt.
 - **Models cannot act.** No port gives a judge or the model a path to Tetragon, Docker or the audit log.
 - **Agents cannot act.** The MCP interface is off by default, loopback only, and has no sealing tool. An agent's proposals are drafts and recommendations, recorded with its name, that a person must seal. Tetragon's socket is never exposed to agents.
 - **Seals.** Domain types make an unsealed mode change or case decision impossible to construct.
 - **Secrets.** Redacted before leaving the host; API keys only from the environment.
+- **Data at rest.** The data directory is created `0700`, and the database and its write-ahead files `0600`, whatever the umask; files an earlier run left are reset to it. An exclusive lock on the data directory refuses a second instance.
 - **Limits.** With root on the host, an attacker can forge events and stop the agent. Ometsuke says so where it matters.
 
 ## 6. When something fails

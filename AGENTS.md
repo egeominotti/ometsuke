@@ -2,9 +2,9 @@
 
 ## What this is
 
-Ometsuke is a planned open web UI for [Tetragon](https://github.com/cilium/tetragon) (eBPF runtime security). What sets it apart is AI-assisted triage: calibrated probabilities from jev (TypeSafe) and an explicit decision graph that shows why each action was proposed.
+Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon) (eBPF runtime security). What sets it apart is AI-assisted triage: calibrated probabilities from jev (TypeSafe) and an explicit decision graph that shows why each action was proposed.
 
-**Status: the ledger core exists and runs on recorded events: replay, then SQLite, then an HTTP API with a live stream. It has a build, unit tests and end-to-end tests. The rest of the design (the UI, the decision graph, the judge and the LLM, the live Tetragon connection) is planned and not built.**
+**Status (v0.0.2): the ledger core and the web console exist and run on recorded events: replay, then SQLite, then an HTTP API with a live stream, and the console embedded in the binary. Overview, Events and Process tree are live on the real API; Decisions, the case, Decision graphs, Policies, Health, Audit log and Settings are built from the mockups on provisional interfaces (`web/src/api/pending/`) and show "Not available yet" in the released binary. The decision graph, the judge and the LLM, the MCP interface and the live Tetragon connection are planned and not built.**
 
 ## What is decided and what is not
 
@@ -16,7 +16,8 @@ Decided:
 - **Everything is an API.** Each external service (Tetragon, jev, the LLM, Docker) sits behind a Go interface, and the web UI is only a client of Ometsuke's own HTTP API. Development on macOS runs against a fake Tetragon that replays recorded events; the Linux VM is for real tests.
 - **Storage and live updates:** SQLite holds the ledger, and Server-Sent Events carry new entries to live viewers. Both are built in the ledger core.
 
-- **Frontend:** React, TypeScript and Vite, built to static files embedded in the Go binary. React Flow for the process tree and the decision graph, Tailwind with shadcn/ui, TanStack Query plus `EventSource` for data, TanStack Table with virtualisation for the event list, CodeMirror for the policy editor (its schema-validation plugin is still to be verified).
+- **Frontend:** React, TypeScript and Vite in `web/`, built into `internal/adapter/web/dist`, which is committed and embedded in the Go binary, so building the binary needs no Node. Tailwind without its preflight, TanStack Query plus `EventSource` for data, TanStack Table with virtualisation for the event list, `radix-ui` for the one menu (written in the shadcn manner and owned here; shadcn's CLI is not used). The process tree is drawn as indented rows, as the mockups draw it; React Flow arrives with graph editing and CodeMirror with policy editing (its schema-validation plugin is still to be verified).
+- **Radix overlays must be non-modal or otherwise CSP-safe.** The Content-Security-Policy allows no inline style, and a modal Radix overlay locks the page's scroll by injecting a `<style>` element, which the browser refuses. Use `modal={false}` (as `web/src/components/Menu.tsx` does), or prove another overlay injects no `<style>` before using it.
 - **Design bar: enterprise grade and fully custom.** The UI must read as a professional security console with its own identity. No generic dashboard patterns: no rounded cards, no pills, no row of big-number tiles, no neon glow, no stock icon set.
 - **Design language:** four-cornered shapes; flat tags for machine states and square seals (可 approved, 否 rejected) for human decisions; a decision drawn as a route of diamonds over a dot grid, with a probability gauge showing thresholds; isometric blocks for policies; events as a ledger on a time rail; four corner ticks on the selected panel. Palette: neutral near-black with four signal colours (green for on or allowed, amber for attention and the primary action, coral red for blocked or lost, blue for live, selected and links), shared with the maintainer's Interlock console, in a dark and a light theme. The logo keeps its own illustration colours.
 - **Design system:** tokens, type, usage rules, logo and icons live in the Ometsuke design system at https://claude.ai/artifact/1VTnG8X5nDDthiFETJyo7k, and the screen mockups at https://claude.ai/artifact/WLd2RNm2PxqGUwavWH6zeR (both private to the maintainer). A copy of the rules and tokens is in `docs/design/`, so agents that cannot open the links can still follow them. The coded components are in `web/src/components/`.
@@ -43,15 +44,17 @@ The written design is in `docs/product-requirements.md`, `docs/architecture/` an
 
 | Path | Contents |
 |---|---|
-| `README.md` | Public description and status |
+| `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` | Public description, status and screenshots; changes per version; how to report a vulnerability; how to contribute; Apache-2.0 |
 | `cmd/` | The `ometsuke` binary's entry point |
-| `internal/` | The Go code in clean-architecture layers: `domain/`, `app/` (use cases, ports and their fakes), `adapter/` (replay, SQLite, HTTP API), `bootstrap/` (wiring) and `archtest/` (the architecture tests) |
+| `internal/` | The Go code in clean-architecture layers: `domain/`, `app/` (use cases, ports and their fakes), `adapter/` (replay, SQLite, HTTP API, web), `bootstrap/` (wiring) and `archtest/` (the architecture tests) |
+| `internal/adapter/web/` | Serves the console from `dist/`, the committed build of `web/`, embedded with `go:embed` |
+| `web/` | The web console: `src/` (`api`, `domain`, `theme`, `components`, `features`, `app`, `fixtures`), `scripts/` (the generators), `visual/` (the identity check against the mockups), `e2e/` (Playwright on the built binary) |
 | `api/` | `openapi.yaml`, the single source of the wire format, and the generator's configuration |
 | `e2e/` | End-to-end tests that build the binary and drive it from outside |
 | `testdata/` | Recorded Tetragon events the replay and the tests use |
-| `.github/` | GitHub Actions workflows (checks and releases) and Dependabot |
+| `.github/` | GitHub Actions workflows (checks and releases), the release's SBOM and notice scripts in `scripts/`, and Dependabot |
 | `brand/` | Logo (`ometsuke-mark.svg`, `ometsuke-icon.svg`, `ometsuke-lockup.svg`, `ometsuke-wordmark.svg`), the 24 custom icons in `brand/icons/`, and the scripts that generate both |
-| `docs/` | Product requirements, architecture and the decision graph (drafts awaiting review); start at `docs/README.md` |
+| `docs/` | Product requirements, architecture and the decision graph (drafts awaiting review); start at `docs/README.md`. `docs/screenshots/` holds the README's screenshots |
 | `docs/design/` | The design language and its tokens, copied from the design system |
 | `docs/superpowers/plans/` | The implementation plans: a roadmap of seven, and the detailed plan for the one in progress |
 | `docs/research/` | Study notes on Tetragon, eBPF and the decision models; start at `docs/research/README.md` |
@@ -96,20 +99,37 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 - **Language:** talk to the maintainer in Italian. Write everything in the repository (code, docs, commit messages) in English.
 - **Git:** work happens on feature branches, merged to `main` after CI passes. Commit and push only when the maintainer asks.
 - **Research notes:** if you find a note wrong or out of date, correct it in the same change and update its provenance.
-- **Environment:** the maintainer develops on an Apple Silicon Mac. A Linux VM for Tetragon has not been set up yet.
+- **Environment:** the maintainer develops on an Apple Silicon Mac. The lab VM (`ometsuke-lab`: Debian 13, kernel 6.12, Tetragon v1.8.0) is where Tetragon runs for real tests.
 
 ## Commands
 
-- `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` included.
-- `go test -short ./...`: the same without the end-to-end tests.
+Go, from the repository root:
+
+- `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` and the long tests (such as the WAL bound) included.
+- `go test -short ./...`: the same without the end-to-end and the long tests.
 - `go generate ./...`: regenerate the API types from `api/openapi.yaml`; never edit the generated files by hand.
-- `go run ./cmd/ometsuke -replay testdata/recordings/checkout-attack.jsonl`: run the console on a recording at `127.0.0.1:7070`. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`. The listen address must be loopback.
+- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`. The listen address must be loopback.
 
-CI (`.github/workflows/ci.yml`) runs on every branch push and pull request and must pass before a merge. In order: `gofmt -l .` prints nothing, `go fix -diff ./...` prints nothing, `go generate ./...` leaves `git diff` clean, `go vet ./...`, `go test -race ./...`, `govulncheck ./...`, and `CGO_ENABLED=0 go build ./cmd/ometsuke` for `linux/amd64`, `linux/arm64` and `darwin/arm64`. Run the same commands before you commit.
+The console, in `web/` (Node 26 and the pnpm that `packageManager` names; `pnpm --dir web <script>` from the root):
 
-A release is built by `.github/workflows/release.yml` only when the maintainer pushes a `v*` tag (`v0.0.1`, then `0.0.x` for fixes and each later plan, `v0.1.0` when the seven plans are done, `v1.0.0` when the API and the data format are stable). Never create or push a tag yourself. Every action in the workflows is pinned to a full commit SHA; Dependabot proposes updates weekly.
+- `pnpm install --frozen-lockfile`: install exactly what `pnpm-lock.yaml` pins.
+- `pnpm dev`: Vite on `127.0.0.1:5173`, proxying `/api` to a binary on `127.0.0.1:7070`. `pnpm dev:fixtures`: every screen on the fixtures, no binary needed.
+- `pnpm generate`: regenerate the theme from `docs/design/tokens.json`, the icons and the wordmark from `brand/`, the API types from `api/openapi.yaml` and the subset fonts. Never edit what it writes.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`: ESLint (with the import boundaries and `max-lines`), the TypeScript compiler, and the Vitest unit tests.
+- `pnpm build`: build the console into `internal/adapter/web/dist`.
+- `pnpm visual`: the identity check, every screen against its mockup in both themes (builds and serves the fixtures itself).
+- `pnpm e2e`: the end-to-end tests, the built binary on both recordings in Chromium, with axe on every screen.
 
-No lint command exists yet.
+**The embedded build is committed.** A change under `web/src` (or to anything the build reads) is committed together with its rebuilt `internal/adapter/web/dist`. Build it only from a clean, committed tree with the locked packages (`pnpm install --frozen-lockfile`, then `pnpm build`), never from a tree with uncommitted changes, or the embedded bytes will not be what the commit's sources produce. CI rebuilds it and fails on any difference.
+
+CI (`.github/workflows/ci.yml`) runs on every branch push and pull request and must pass before a merge. Two jobs:
+
+- `check` (Go), in order: `gofmt -l .` prints nothing, `go fix -diff ./...` prints nothing, `go generate ./...` leaves `git diff` clean, `go vet ./...`, `go test -race ./...` (never `-short`), `govulncheck ./...`, and `CGO_ENABLED=0 go build ./cmd/ometsuke` for `linux/amd64`, `linux/arm64` and `darwin/arm64`.
+- `web`, in `web/`, in order: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm generate` leaves `git status` clean, `pnpm build` leaves `internal/adapter/web/dist` unchanged, `playwright install --with-deps chromium`, `pnpm visual`, `pnpm e2e`, and `pnpm audit --prod --audit-level high`. On a failure the Playwright reports and traces are kept as an artifact for seven days.
+
+Run the same commands before you commit; `actionlint` must pass on any change to a workflow.
+
+A release is built by `.github/workflows/release.yml` only when the maintainer pushes a `v*` tag (`v0.0.1`, then `0.0.x` for fixes and each later plan, `v0.1.0` when the seven plans are done, `v1.0.0` when the API and the data format are stable). After CI passes, it builds the three binaries from the committed console, checks `-version`, and publishes the archives (binary, `LICENSE`, `THIRD_PARTY_NOTICES`, README, changelog, the recordings), `checksums.txt`, the CycloneDX SBOMs (`.github/scripts/sbom.sh`) and a build-provenance attestation of each archive. The release notes are the version's section of `CHANGELOG.md`, so add it before the tag. Never create or push a tag yourself. Every action in the workflows is pinned to a full commit SHA, resolved with `gh api` and never written from memory; Dependabot proposes updates weekly for Go modules, actions and the console's packages.
 
 ## External services
 
