@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sync"
 	"sync/atomic"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -36,7 +35,7 @@ func (d data) clone() data {
 // memory in the size of the whole state on every Do, which is fine for the
 // few hundred items a test holds and is why the fake is not a cache.
 type store struct {
-	mu        sync.Mutex // one Do at a time
+	writer    chan struct{} // holds a token while a Do runs: one Do at a time
 	committed atomic.Pointer[data]
 }
 
@@ -44,9 +43,10 @@ type store struct {
 // and keeps it only when the function succeeds, so a failed Do leaves nothing
 // behind; Read reads the committed state of when it starts and refuses
 // writes. Like a database transaction, both refuse to start on a context
-// that has already ended.
+// that has already ended, and a Do gives up when its context ends while it
+// waits for the Do in progress.
 func NewStore() port.UnitOfWork {
-	s := &store{}
+	s := &store{writer: make(chan struct{}, 1)}
 	s.committed.Store(&data{
 		entries:    map[ledger.EntryID]ledger.Entry{},
 		processes:  map[ledger.ExecID]ledger.Process{},
@@ -59,8 +59,12 @@ func (s *store) Do(ctx context.Context, fn func(port.Repos) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	select {
+	case s.writer <- struct{}{}:
+	case <-ctx.Done():
+		return fmt.Errorf("wait for the Do in progress (a Do inside a Do waits for itself): %w", ctx.Err())
+	}
+	defer func() { <-s.writer }()
 	work := s.committed.Load().clone()
 	if err := fn(repos{d: &work}); err != nil {
 		return err

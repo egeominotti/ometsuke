@@ -8,13 +8,21 @@ import (
 
 // UnitOfWork runs units of work against the repositories. The Repos a
 // unit of work hands to fn belongs to the goroutine fn runs on, and only
-// until fn returns. Units of work may nest in any order, a Read or a Do
-// inside a Read or a Do, and never wait on themselves; a nested Read sees
-// the committed state, not the changes of the Do around it.
+// until fn returns.
+//
+// A Read may run inside a Read or a Do, and a Do inside a Read; none of
+// these waits on itself, and a nested Read sees the committed state, not
+// the changes of the Do around it. A Do must not run inside a Do: changes
+// are made one Do at a time, so the inner Do waits for the outer one,
+// which waits for it. The inner Do ends only when its ctx does, with ctx's
+// error and without running its fn; with a ctx that never ends it waits
+// forever. fn receives no context of the store's, so a store cannot tell a
+// nested Do from one on another goroutine and refuse it at once.
 type UnitOfWork interface {
 	// Do runs fn as one atomic change: when fn returns an error nothing it
 	// did is kept, and Do returns that error. Changes are made one Do at a
-	// time.
+	// time: a Do waits for the one in progress, and gives up with ctx's
+	// error when ctx ends while it waits.
 	Do(ctx context.Context, fn func(Repos) error) error
 	// Read runs fn as a read-only unit of work and returns fn's error. All
 	// that fn reads comes from one state of the store: what the Do calls

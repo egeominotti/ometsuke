@@ -22,6 +22,7 @@ var readCases = []struct {
 	{"ReadSeesOneState", readSeesOneState},
 	{"ReadRefusesADoneContext", readRefusesADoneContext},
 	{"UnitsOfWorkNest", unitsOfWorkNest},
+	{"DoInsideDoGivesUpWithItsContext", doInsideDoGivesUpWithItsContext},
 }
 
 // unitsOfWorkNest runs a Read inside a Do, a Do inside a Read and a Read
@@ -48,6 +49,43 @@ func unitsOfWorkNest(t *testing.T, u port.UnitOfWork) {
 	})
 	if err != nil {
 		t.Fatalf("a Do inside a Read: %v", err)
+	}
+}
+
+// doInsideDoGivesUpWithItsContext runs the one nesting the port forbids, a
+// Do inside a Do, with a deadline on the inner one: it waits for the Do
+// around it, which waits for it, until its context ends. Then it returns
+// the context's error without running its function, and the outer Do
+// commits.
+func doInsideDoGivesUpWithItsContext(t *testing.T, u port.UnitOfWork) {
+	e := readEntry(t, "e1")
+	var inner error
+	ran := false
+	done := make(chan error, 1)
+	go func() {
+		done <- u.Do(context.Background(), func(r port.Repos) error {
+			if err := AddEntries(context.Background(), r.Entries(), e); err != nil {
+				return err
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			defer cancel()
+			inner = u.Do(ctx, func(port.Repos) error { ran = true; return nil })
+			return nil
+		})
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the outer Do: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a Do inside a Do did not give up when its context ended")
+	}
+	if !errors.Is(inner, context.DeadlineExceeded) || ran {
+		t.Errorf("the inner Do = %v (its function ran: %v), want context.DeadlineExceeded without running it", inner, ran)
+	}
+	if !stored(t, u, e.ID) {
+		t.Error("the outer Do did not commit after the inner one gave up")
 	}
 }
 

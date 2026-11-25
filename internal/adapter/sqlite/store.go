@@ -111,10 +111,16 @@ func (s *Store) Close() error {
 
 // Do runs fn in one transaction: it commits when fn returns nil and rolls
 // back otherwise, also when fn panics or ends its goroutine with
-// runtime.Goexit. fn's error is returned unchanged.
+// runtime.Goexit. fn's error is returned unchanged. It waits for the
+// writer, the one connection that writes, while another Do or a checkpoint
+// holds it, and gives up when ctx ends (port.UnitOfWork: a Do inside a Do
+// waits for itself until then).
 func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("begin: wait for the writer (a Do inside a Do waits for itself): %w", err)
+		}
 		return fmt.Errorf("begin: %w", err)
 	}
 	committed := false
