@@ -33,7 +33,10 @@ func TestFileLengthSkipsIgnoredFiles(t *testing.T) {
 	write("kept/big.md", long)
 	write("kept/small.md", "ok\n")
 
-	files := gitFiles(t, root)
+	files, err := gitFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if slices.Contains(files, "ignored-dir/big.md") {
 		t.Errorf("gitFiles returned an ignored path: %v", files)
 	}

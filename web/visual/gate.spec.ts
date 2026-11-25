@@ -2,8 +2,9 @@
    gate (0.1% of pixels at threshold 0.1; task 5 review, findings 1 and 2). Each must now fail on its
    pixels, and an exact re-render must pass. */
 import { expect, test, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { captureMockup, open, prepare, snapshot } from './capture.ts'
-import { judge } from './gate.ts'
+import { judge, type Capture } from './gate.ts'
 import { mockupPath } from './mockup/serve.ts'
 import { THEMES, type Theme } from './sources.ts'
 
@@ -47,13 +48,25 @@ const MAIN: [string, string][] = [
   ['a panel ground set to the page ground', `one('section[aria-label="The watch"]').style.background = getComputedStyle(document.documentElement).backgroundColor`],
 ]
 
-/** The kinds of problem the gate finds once the mutation is applied to the reference: `pixels`, `size`, … */
-async function mutated(page: Page, name: string, theme: Theme, body: string): Promise<string[]> {
+/** The reference, the mutated page's capture, and the kinds of problem the gate finds between them. */
+async function mutation(page: Page, name: string, theme: Theme, body: string): Promise<{ expected: Capture; actual: Capture; kinds: string[] }> {
   await prepare(page, name, theme)
   const expected = await captureMockup(page, name, theme)
   await open(page, mockupPath(name, theme))
   await page.evaluate(`(() => { ${PRELUDE}\n${body} })()`)
-  return judge(expected, await snapshot(page), []).problems.map((p) => p.slice(0, p.indexOf(':')))
+  const actual = await snapshot(page)
+  return { expected, actual, kinds: judge(expected, actual, []).problems.map((p) => p.slice(0, p.indexOf(':'))) }
+}
+
+/** The kinds of problem the gate finds once the mutation is applied to the reference: `pixels`, `size`, … */
+async function mutated(page: Page, name: string, theme: Theme, body: string): Promise<string[]> {
+  return (await mutation(page, name, theme, body)).kinds
+}
+
+/** Whether two captures hold the same pixels, decoded, whatever their PNG encoding. */
+function samePixels(a: Capture, b: Capture): boolean {
+  const [x, y] = [PNG.sync.read(a.png), PNG.sync.read(b.png)]
+  return x.width === y.width && x.height === y.height && x.data.equals(y.data)
 }
 
 for (const theme of THEMES) {
@@ -75,8 +88,10 @@ test('Events, light: the bottom rule of the top bar removed fails', async ({ pag
   expect(await mutated(page, 'Events', 'light', `one('header').style.borderBottomColor = 'transparent'`)).toContain('pixels')
 })
 
-// React writes `In the last {n} minutes` as three text nodes; the browser shapes each node on its own,
-// which moves glyphs. Hence the Global Constraint "one text node per mockup text node".
+// React writes `In the last {n} minutes` as three text nodes. Chromium on macOS shapes each node on
+// its own, which moves glyphs; Chromium on Linux renders the split text pixel for pixel like the
+// joined text (seen on Debian 13, 2026-11-25). Hence the Global Constraint "one text node per mockup
+// text node", which costs nothing on Linux and protects macOS.
 const SPLIT_AROUND_NUMBERS = `
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   const texts = []
@@ -95,8 +110,14 @@ const SPLIT_AROUND_NUMBERS = `
   }
   if (splits === 0) throw new Error('nothing was split')`
 
-test('Main, dark: text split into nodes around its numbers fails, and passes once normalised', async ({ page }) => {
-  expect(await mutated(page, 'Main', 'dark', SPLIT_AROUND_NUMBERS)).toContain('pixels')
+test('Main, dark: text split into nodes around its numbers fails where it renders differently, and passes once normalised', async ({ page }) => {
+  const split = await mutation(page, 'Main', 'dark', SPLIT_AROUND_NUMBERS)
+  if (samePixels(split.expected, split.actual)) {
+    // Nothing to catch: this platform draws split text exactly like joined text.
+    test.info().annotations.push({ type: 'note', description: 'the split render is pixel-identical to the joined one here' })
+  } else {
+    expect(split.kinds).toContain('pixels')
+  }
   expect(await mutated(page, 'Main', 'dark', `${SPLIT_AROUND_NUMBERS}\ndocument.body.normalize()`)).toEqual([])
 })
 

@@ -42,15 +42,14 @@ func isGenerated(data []byte) bool {
 
 // gitFiles returns the slash-separated paths git would track under root:
 // tracked files plus untracked files that .gitignore does not exclude.
-func gitFiles(t *testing.T, root string) []string {
-	t.Helper()
+func gitFiles(root string) ([]string, error) {
 	cmd := exec.Command("git", "ls-files", "-co", "--exclude-standard", "-z")
 	cmd.Dir = root
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git ls-files in %s: %v\n%s", root, err, stderr.String())
+		return nil, fmt.Errorf("git ls-files in %s: %w\n%s", root, err, stderr.String())
 	}
 	var files []string
 	for f := range strings.SplitSeq(string(out), "\x00") {
@@ -58,14 +57,23 @@ func gitFiles(t *testing.T, root string) []string {
 			files = append(files, f)
 		}
 	}
-	return files
+	return files, nil
 }
 
-// lengthViolations returns one message per git-visible file over the limit.
+// lengthViolations returns one message per file over the limit, among the
+// files git lists or, where git cannot list them (a tree from git archive,
+// say), the files walkFiles finds.
 func lengthViolations(t *testing.T, root string) []string {
 	t.Helper()
+	files, err := gitFiles(root)
+	if err != nil {
+		t.Logf("measuring by walking the tree: %v", err)
+		if files, err = walkFiles(root); err != nil {
+			t.Fatalf("walk %s: %v", root, err)
+		}
+	}
 	var bad []string
-	for _, rel := range gitFiles(t, root) {
+	for _, rel := range files {
 		segments := strings.Split(rel, "/")
 		if slices.ContainsFunc(segments, func(s string) bool {
 			return slices.Contains(skipDirs, s) || s == "generated"
