@@ -25,6 +25,14 @@ export class NotAvailableError extends Error {
   }
 }
 
+/** A request that changes something was not sent: the console holds no token from the link Ometsuke printed. */
+export class MissingTokenError extends Error {
+  constructor() {
+    super('The console holds no token from the link Ometsuke printed')
+    this.name = 'MissingTokenError'
+  }
+}
+
 /** The API answered with a problem document; the message is its title. */
 export class ProblemError extends Error {
   readonly problem: S['Problem']

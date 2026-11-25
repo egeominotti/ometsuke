@@ -3,8 +3,9 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createFixtureClient } from '../../fixtures/client'
-import { ProblemError } from '../client'
+import { MissingTokenError, ProblemError } from '../client'
 import { ClientProvider } from '../provider'
+import { OPEN_THE_LINK } from './loadable'
 import { NO_REASON, requireReason, useSeal } from './useSeal'
 
 const client = createFixtureClient()
@@ -131,5 +132,20 @@ describe('useSeal', () => {
     await settled()
     expect(call).toHaveBeenCalledOnce()
     expect(done).toHaveBeenCalledOnce()
+  })
+
+  it('says to open the link when the console holds no token, or one from an earlier run, and retries nothing', async () => {
+    const { result } = renderHook(() => useSeal<'reason'>(), { wrapper })
+    const done = vi.fn()
+    const stale = new ProblemError({ title: 'Console token refused', status: 403, code: 'forbidden_token' })
+    for (const failure of [new MissingTokenError(), stale]) {
+      const call = vi.fn(() => Promise.reject(failure))
+      act(() => result.current.run([], call, done))
+      await settled()
+      expect(result.current.problem).toEqual({ kind: 'failure', message: OPEN_THE_LINK })
+      expect(call).toHaveBeenCalledOnce()
+    }
+    expect(OPEN_THE_LINK).toBe('Open the link Ometsuke printed when it started.')
+    expect(done).not.toHaveBeenCalled()
   })
 })

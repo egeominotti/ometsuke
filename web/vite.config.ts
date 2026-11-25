@@ -7,31 +7,33 @@ import { defineConfig } from 'vitest/config'
 const fromHere = (path: string): string => fileURLToPath(new URL(path, import.meta.url))
 
 const BINARY = 'http://127.0.0.1:7070'
-const SLOT = '<meta name="ometsuke-token" content="" />'
-
 /**
- * `pnpm dev` only: the page Vite serves carries the token of the binary it proxies to, read from the
- * page the binary serves, so that a request that changes something passes the binary's guard. Without
- * a binary the slot stays empty and such a request is refused, as it is on any page without the token.
+ * `pnpm dev` only: the token is in no page the binary serves, only in the link it printed when it
+ * started. Run the dev server with `OMETSUKE_LINK` set to that link and it prints the same link for
+ * itself; opening it hands the console the token, as the binary's own link does. Nothing is added to
+ * a page or to the build.
  */
-function binaryToken(): Plugin {
+function devLink(): Plugin {
   return {
-    name: 'ometsuke-binary-token',
+    name: 'ometsuke-dev-link',
     apply: (_config, env) => env.command === 'serve' && env.mode !== 'fixtures',
-    async transformIndexHtml(html) {
-      try {
-        const page = await (await fetch(`${BINARY}/`)).text()
-        const token = /<meta name="ometsuke-token" content="([A-Za-z0-9_-]{16,128})" \/>/.exec(page)?.[1]
-        return token === undefined ? html : html.replace(SLOT, `<meta name="ometsuke-token" content="${token}" />`)
-      } catch {
-        return html
-      }
+    configureServer(server) {
+      const token = /#k=([A-Za-z0-9_-]{16,128})/.exec(process.env.OMETSUKE_LINK ?? '')?.[1]
+      server.httpServer?.once('listening', () => {
+        const address = server.httpServer?.address()
+        const port = typeof address === 'object' && address !== null ? address.port : 5173
+        server.config.logger.info(
+          token === undefined
+            ? '  To change things from here, start pnpm dev with OMETSUKE_LINK set to the link the binary printed.'
+            : `  Open the console: http://127.0.0.1:${String(port)}/#k=${token}`,
+        )
+      })
     },
   }
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), binaryToken()],
+  plugins: [react(), tailwindcss(), devLink()],
   resolve: {
     alias: {
       '@brand': fromHere('../brand'),

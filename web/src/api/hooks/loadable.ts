@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { type Area, NotAvailableError, ProblemError, type Why } from '../client'
+import { type Area, MissingTokenError, NotAvailableError, ProblemError, type Why } from '../client'
 
 /** What a screen draws: waiting, the data, an area that is not configured and why, or a failure it can retry. */
 export type Loadable<T> =
@@ -11,8 +11,13 @@ export type Loadable<T> =
 /** What every failure that is not a problem document reads as: browsers word it each their own way. */
 export const NO_ANSWER = 'Ometsuke did not answer. Try again.'
 
-/** The sentence for a failure: a problem document's own title, else the one product sentence. */
+/** What a change says when the console holds no token, or one an earlier run of Ometsuke drew. */
+export const OPEN_THE_LINK = 'Open the link Ometsuke printed when it started.'
+
+/** The sentence for a failure: the link to open for a missing or stale token, a problem document's own title, else the one product sentence. */
 export function messageOf(error: unknown): string {
+  if (error instanceof MissingTokenError) return OPEN_THE_LINK
+  if (error instanceof ProblemError && error.problem.code === 'forbidden_token') return OPEN_THE_LINK
   return error instanceof ProblemError && error.problem.title ? error.problem.title : NO_ANSWER
 }
 

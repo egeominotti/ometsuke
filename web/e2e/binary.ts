@@ -33,6 +33,8 @@ export interface Console {
   stop(): Promise<void>
   /** Starts it again on the same port and data directory, and waits until the API answers. */
   start(): Promise<void>
+  /** The one-time link the running process printed to standard error: `<base>/#k=<token>`. */
+  link(): string
 }
 
 const READY_WITHIN = 5_000
@@ -144,6 +146,15 @@ class Binary {
     throw new Error(`ometsuke did not answer within ${String(READY_WITHIN)} ms`)
   }
 
+  /** The link the current run printed; it is printed before the run says it listens. */
+  link(): string {
+    const links = [...(this.run?.stderr ?? '').matchAll(/^Open the console: (http:\/\/\S+)$/gm)].map((m) => m[1])
+    if (links.length !== 1 || links[0]?.startsWith(`${this.base}/#k=`) !== true) {
+      throw new Error(`want one console link for ${this.base} on standard error, got ${JSON.stringify(links)}`)
+    }
+    return links[0]
+  }
+
   async again(): Promise<void> {
     if (!(await this.launch(this.port))) throw new Error(`ometsuke did not answer again within ${String(READY_WITHIN)} ms`)
   }
@@ -177,7 +188,7 @@ export const test = base.extend<{ replay: Replay; console: Console; guard: Guard
     const binary = new Binary(bin, args)
     try {
       await binary.first()
-      await provide({ base: binary.base, stop: () => binary.stop(), start: () => binary.again() })
+      await provide({ base: binary.base, stop: () => binary.stop(), start: () => binary.again(), link: () => binary.link() })
     } finally {
       await binary.stop()
       if (info.status !== info.expectedStatus || binary.late) {

@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
-import { type ConsoleClient, NotAvailableError, ProblemError } from './client'
+import { type ConsoleClient, MissingTokenError, NotAvailableError, ProblemError } from './client'
 
 const ClientContext = createContext<ConsoleClient | undefined>(undefined)
 
 /** An answer that will not change on a second ask is not asked for again; a dropped request once. */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (error instanceof NotAvailableError || error instanceof ProblemError) return false
+  if (error instanceof NotAvailableError || error instanceof ProblemError || error instanceof MissingTokenError) return false
   return failureCount < 1
 }
 

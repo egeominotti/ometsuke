@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import type { RouteObject } from 'react-router'
 import type { ConsoleClient } from '@/api/client'
+import { watchToken } from '@/api/http/api'
 import { createHttpClient } from '@/api/http/client'
 import '@/theme/app.css'
 import { App } from './App'
@@ -11,6 +12,9 @@ async function start(): Promise<{ client: ConsoleClient; extra: RouteObject[] }>
     const [{ createFixtureClient }, { boardRoutes }] = await Promise.all([import('@/fixtures/client'), import('./boards')])
     return { client: createFixtureClient(), extra: boardRoutes }
   }
+  // Before the router reads the address: the link's fragment holds the token, and leaves the address
+  // here; a link opened later on this tab only changes the fragment.
+  watchToken()
   return { client: createHttpClient(), extra: [] }
 }
 
