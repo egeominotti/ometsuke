@@ -1,0 +1,202 @@
+package replay_test
+
+import (
+	"bufio"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/replay"
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+const fixture = "../../../testdata/recordings/checkout-attack.jsonl"
+
+const throttleLine = `{"process_throttle":{"type":"THROTTLE_START","cgroup":"/sys/fs/cgroup/x"},"node_name":"lab-vm-01","time":"2026-11-25T14:03:00Z"}`
+
+var (
+	_ port.EventSource        = (*replay.Replay)(nil)
+	_ port.ContainerDirectory = (*replay.Replay)(nil)
+)
+
+// fixtureLines returns the non-blank lines of the fixture recording.
+func fixtureLines(t *testing.T) []string {
+	t.Helper()
+	f, err := os.Open(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var lines []string
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for sc.Scan() {
+		if strings.TrimSpace(sc.Text()) != "" {
+			lines = append(lines, sc.Text())
+		}
+	}
+	if err := sc.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return lines
+}
+
+// writeRecording writes lines to a temporary recording and returns its path.
+func writeRecording(t *testing.T, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "rec.jsonl")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// collect drains the replay and fails on any yielded error.
+func collect(t *testing.T, r *replay.Replay) []ledger.Entry {
+	t.Helper()
+	var got []ledger.Entry
+	for e, err := range r.Events(context.Background()) {
+		if err != nil {
+			t.Fatalf("Events: %v", err)
+		}
+		got = append(got, e)
+	}
+	return got
+}
+
+func TestReplayYieldsRecording(t *testing.T) {
+	r, err := replay.Open(fixture, replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := collect(t, r)
+	if len(got) != 11 {
+		t.Fatalf("entries = %d, want 11", len(got))
+	}
+	if got[0].Process.PID != 51377 {
+		t.Fatalf("first PID = %d, want 51377", got[0].Process.PID)
+	}
+	if got[len(got)-1].Kind != ledger.KindExit {
+		t.Fatalf("last kind = %q, want exit", got[len(got)-1].Kind)
+	}
+	if r.Skipped() != 0 {
+		t.Fatalf("Skipped = %d, want 0", r.Skipped())
+	}
+}
+
+func TestReplaySkipsBadLines(t *testing.T) {
+	lines := fixtureLines(t)
+	path := writeRecording(t, lines[0], "{not json", throttleLine, "", lines[1])
+	r, err := replay.Open(path, replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := collect(t, r); len(got) != 2 {
+		t.Fatalf("entries = %d, want 2", len(got))
+	}
+	if r.Skipped() != 2 {
+		t.Fatalf("Skipped = %d, want 2", r.Skipped())
+	}
+}
+
+func TestReplayIgnoresUnknownFields(t *testing.T) {
+	line := strings.Replace(fixtureLines(t)[0], `"process":{`, `"process":{"future_field":1,`, 1)
+	r, err := replay.Open(writeRecording(t, line), replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := collect(t, r); len(got) != 1 {
+		t.Fatalf("entries = %d, want 1", len(got))
+	}
+	if r.Skipped() != 0 {
+		t.Fatalf("Skipped = %d, want 0", r.Skipped())
+	}
+}
+
+func TestReplayStopsOnCancel(t *testing.T) {
+	r, err := replay.Open(fixture, replay.Options{Speed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	start := time.Now()
+	n := 0
+	for _, err := range r.Events(ctx) {
+		if err != nil {
+			t.Fatalf("Events: %v", err)
+		}
+		n++
+		cancel()
+	}
+	if n != 1 {
+		t.Fatalf("yielded %d entries, want 1", n)
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("took %v after cancel, want under 1s", d)
+	}
+}
+
+func TestReplayContainers(t *testing.T) {
+	r, err := replay.Open(fixture, replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := ledger.Container{
+		ID:    "9c41d07be2a1f3c5d8e0b7a6c4f2e1d",
+		Name:  "checkout-api",
+		Image: "registry.example/checkout-api:2.4.1",
+	}
+	porttest.RunContainerDirectoryContract(t, r, known, "deadbeef")
+}
+
+func TestOpenMissingFileFails(t *testing.T) {
+	if _, err := replay.Open(filepath.Join(t.TempDir(), "nope.jsonl"), replay.Options{}); err == nil {
+		t.Fatal("Open of a missing file succeeded")
+	}
+}
+
+func TestOpenMalformedContainersFails(t *testing.T) {
+	path := writeRecording(t, fixtureLines(t)[0])
+	if err := os.WriteFile(path+".containers.json", []byte("{nope"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := replay.Open(path, replay.Options{}); err == nil {
+		t.Fatal("Open with malformed containers file succeeded")
+	}
+}
+
+func TestReplayWithoutContainersFileKnowsNone(t *testing.T) {
+	r, err := replay.Open(writeRecording(t, fixtureLines(t)[0]), replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Lookup(context.Background(), "9c41d07be2a1f3c5d8e0b7a6c4f2e1d"); err == nil {
+		t.Fatal("Lookup succeeded without a containers file")
+	}
+}
+
+func TestReplayStopsWhenConsumerBreaks(t *testing.T) {
+	r, err := replay.Open(fixture, replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, err := range r.Events(context.Background()) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		n++
+		if n == 3 {
+			break
+		}
+	}
+	if n != 3 {
+		t.Fatalf("n = %d, want 3", n)
+	}
+}
