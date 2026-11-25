@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, act } from '@testing-library/react'
 import { createFixtureClient } from '@/fixtures/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mockSystemTheme, renderAt } from '../testing'
+import { mockSystemTheme, renderAt } from '@/test/render'
 
 const theme = () => document.documentElement.dataset.theme
 
@@ -86,7 +86,7 @@ describe('the Operator menu', () => {
     localStorage.setItem('ometsuke.theme', 'dark')
     await renderAt('/policies', createFixtureClient())
     await openMenu()
-    expect(screen.getByText('Theme')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     const items = screen.getAllByRole('menuitemradio')
     expect(items.map((i) => i.textContent)).toEqual(['Follow the system', 'Dark', 'Light'])
     expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])

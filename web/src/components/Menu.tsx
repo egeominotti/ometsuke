@@ -1,5 +1,5 @@
 import { DropdownMenu } from 'radix-ui'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 
 /* No mockup draws a menu; this is its design: a raised surface with a strong hairline and the
    overlay shadow, square corners, items 32px high in the body style, a `live` square before the
@@ -40,9 +40,10 @@ export function MenuChoice({
   onValueChange: (value: string) => void
   children: ReactNode
 }) {
+  const labelId = useId()
   return (
-    <DropdownMenu.Group>
-      <DropdownMenu.Label className="block px-[12px] pt-[4px] pb-[4px] text-label text-ink-muted uppercase">{label}</DropdownMenu.Label>
+    <DropdownMenu.Group aria-labelledby={labelId}>
+      <DropdownMenu.Label id={labelId} className="block px-[12px] pt-[4px] pb-[4px] text-label text-ink-muted uppercase">{label}</DropdownMenu.Label>
       <DropdownMenu.RadioGroup value={value} onValueChange={onValueChange}>
         {children}
       </DropdownMenu.RadioGroup>

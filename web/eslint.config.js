@@ -7,7 +7,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 // One element per folder of src; two files are classified on their own.
-const elements = ['domain', 'theme', 'api', 'components', 'features', 'app', 'fixtures'].map((type) => ({
+const elements = ['domain', 'theme', 'api', 'components', 'features', 'app', 'fixtures', 'test'].map((type) => ({
   type,
   pattern: `src/${type}`,
 }))
@@ -26,6 +26,8 @@ const inward = {
   features: ['api', 'components', 'domain'],
   app: ['api', 'components', 'domain', 'features', 'theme'],
   fixtures: ['api', 'domain'],
+  // The helpers of the tests (src/test) may use any part; they are not shipped.
+  test: ['domain', 'theme', 'api', 'components', 'features', 'app', 'fixtures'],
 }
 
 const policies = [
@@ -40,7 +42,7 @@ const policies = [
   },
   // Only the entry point imports the fixtures, and tests, which are not shipped.
   { from: { file: { categories: 'main' } }, allow: { to: { element: { type: 'fixtures' } } } },
-  { from: { file: { categories: 'test' } }, allow: { to: { element: { type: 'fixtures' } } } },
+  { from: { file: { categories: 'test' } }, allow: { to: { element: { type: ['fixtures', 'test'] } } } },
 ]
 
 export default tseslint.config(

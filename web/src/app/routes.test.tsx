@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { createFixtureClient } from '@/fixtures/client'
-import { renderAt } from './testing'
+import { renderAt } from '@/test/render'
 
 const PENDING = [
   ['/decisions', 'No cases yet', 'Decisions'],

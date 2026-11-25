@@ -1,7 +1,8 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createFixtureClient } from '@/fixtures/client'
-import { renderAt, withInstruments } from '../testing'
+import { renderAt, withInstruments } from '@/test/render'
 
 /** The top bar's block for a label: the link, or the div of the host. */
 function block(label: string): HTMLElement {
@@ -102,11 +103,18 @@ describe('the sidebar', () => {
 })
 
 describe('the skip link', () => {
-  it('comes first and moves focus to the page', async () => {
+  it('is the first stop of Tab', async () => {
     await renderAt('/policies', createFixtureClient())
-    const first = document.querySelector<HTMLElement>('a[href], button, [tabindex]:not([tabindex="-1"])')
-    expect(first).toBe(screen.getByRole('link', { name: 'Skip to the page' }))
-    fireEvent.click(first!)
+    await userEvent.tab()
+    expect(screen.getByRole('link', { name: 'Skip to the page' })).toHaveFocus()
+    await userEvent.tab()
+    expect(within(screen.getByRole('banner')).getAllByRole('link')[0]).toHaveFocus()
+  })
+
+  it('moves focus to the page when used with Enter', async () => {
+    await renderAt('/policies', createFixtureClient())
+    await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
     expect(screen.getByRole('main')).toHaveFocus()
   })
 })

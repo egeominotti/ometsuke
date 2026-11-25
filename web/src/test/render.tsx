@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { expect, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { Instruments } from '@/api/pending/status'
-import { Providers } from './App'
-import { AppRoutes } from './routes'
+import { Providers } from '@/app/App'
+import { AppRoutes } from '@/app/routes'
 
 /** A client whose instruments are replaced. */
 export function withInstruments(client: ConsoleClient, instruments: Instruments): ConsoleClient {

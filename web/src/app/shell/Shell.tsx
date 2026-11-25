@@ -3,6 +3,7 @@ import { cx } from '@/components/cx'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
+// The page takes focus from the skip link; it shows the ring of every focus (base.css :focus-visible).
 const PAGE = 'dot-grid gap-[16px] p-[24px]'
 // ConfirmEnforce:23: the dialog stands alone on a sunken ground.
 const DIALOG = 'items-center bg-surface-sunken px-[24px] py-[48px]'
@@ -34,7 +35,7 @@ export function Shell({ variant = 'page', children }: { variant?: 'page' | 'dial
         <main
           id="page"
           tabIndex={-1}
-          className={cx('box-border flex min-w-0 flex-[999_1_560px] flex-col outline-none', variant === 'page' ? PAGE : DIALOG)}
+          className={cx('box-border flex min-w-0 flex-[999_1_560px] flex-col', variant === 'page' ? PAGE : DIALOG)}
         >
           {children}
         </main>
