@@ -3,6 +3,7 @@ package view_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -179,16 +180,64 @@ func TestTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	roots, err := view.New(uow).Tree(context.Background(), "c")
+	tree, err := view.New(uow).Tree(context.Background(), "c")
 	if err != nil {
 		t.Fatalf("Tree: %v", err)
 	}
-	if len(roots) != 1 || roots[0].Process.Binary != "/usr/bin/node" {
+	roots := tree.Roots
+	if tree.Truncated || len(roots) != 1 || roots[0].Process.Binary != "/usr/bin/node" {
 		t.Fatalf("roots = %+v, want the single root node", roots)
 	}
 	kids := roots[0].Children
 	if len(kids) != 2 || kids[0].Process.ExecID != "early" || kids[1].Process.ExecID != "sh1" {
 		t.Fatalf("children = %+v, want early then sh1", kids)
+	}
+}
+
+// countNodes counts the processes of a forest.
+func countNodes(ns []ledger.TreeNode) int {
+	n := len(ns)
+	for _, node := range ns {
+		n += countNodes(node.Children)
+	}
+	return n
+}
+
+func TestTreeKeepsTheMostRecentlyStarted(t *testing.T) {
+	for _, tc := range []struct {
+		processes, want, roots int
+		truncated              bool
+	}{
+		// p0000, the oldest, is the parent of all the others; left out, it
+		// makes each of them a root.
+		{ledger.TreeLimit + 1, ledger.TreeLimit, ledger.TreeLimit, true},
+		{3, 3, 1, false},
+	} {
+		uow := porttest.NewStore()
+		var ps []ledger.Process
+		for i := range tc.processes {
+			p := ledger.Process{
+				ExecID: ledger.ExecID(fmt.Sprintf("p%04d", i)), Container: "c",
+				Started: base.Add(time.Duration(i) * time.Second)}
+			if i > 0 {
+				p.Parent = "p0000"
+			}
+			ps = append(ps, p)
+		}
+		err := uow.Do(context.Background(), func(r port.Repos) error {
+			return r.Processes().Upsert(context.Background(), ps)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tree, err := view.New(uow).Tree(context.Background(), "c")
+		if err != nil {
+			t.Fatalf("Tree: %v", err)
+		}
+		if got := countNodes(tree.Roots); got != tc.want || len(tree.Roots) != tc.roots || tree.Truncated != tc.truncated {
+			t.Errorf("%d processes: tree holds %d in %d roots, truncated %v; want %d in %d, %v",
+				tc.processes, got, len(tree.Roots), tree.Truncated, tc.want, tc.roots, tc.truncated)
+		}
 	}
 }
 

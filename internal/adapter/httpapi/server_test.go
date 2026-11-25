@@ -207,9 +207,9 @@ func TestContainerTree(t *testing.T) {
 	proc := func(exec ledger.ExecID) ledger.Process {
 		return ledger.Process{ExecID: exec, Container: "c1", Started: base}
 	}
-	v := &apptest.Viewer{Nodes: []ledger.TreeNode{
+	v := &apptest.Viewer{Forest: ledger.Tree{Roots: []ledger.TreeNode{
 		{Process: proc("init"), Children: []ledger.TreeNode{{Process: proc("child")}}},
-	}}
+	}, Truncated: true}}
 	srv := serve(t, v, nil)
 
 	resp, body := get(t, srv, "/api/v1/containers/c1/tree")
@@ -221,6 +221,9 @@ func TestContainerTree(t *testing.T) {
 	}
 	if !bytes.Contains(body, []byte(`"children":[]`)) {
 		t.Fatalf("leaf children are not [] in %s", body)
+	}
+	if !tree.Truncated {
+		t.Fatalf("truncated is not true in %s", body)
 	}
 
 	invalid := &apptest.Viewer{Err: fmt.Errorf("container id is empty: %w", errs.ErrInvalid)}

@@ -45,6 +45,9 @@ func TestBinaryServesRecording(t *testing.T) {
 	if len(tree.Roots) != 1 || tree.Roots[0].Process.Binary != "/usr/bin/node" {
 		t.Errorf("roots = %+v, want the single root /usr/bin/node", tree.Roots)
 	}
+	if tree.Truncated == nil || *tree.Truncated {
+		t.Errorf("truncated = %v, want false for a tree of a few processes", tree.Truncated)
+	}
 }
 
 func TestBinaryStreamsLive(t *testing.T) {

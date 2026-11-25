@@ -37,8 +37,10 @@ type ProcessRepository interface {
 	Upsert(ctx context.Context, ps []ledger.Process) error
 	// Get returns the process with the given exec ID, or errs.ErrNotFound.
 	Get(ctx context.Context, id ledger.ExecID) (ledger.Process, error)
-	// ByContainer returns the processes that run in the container.
-	ByContainer(ctx context.Context, id ledger.ContainerID) ([]ledger.Process, error)
+	// ByContainer returns at most limit processes of the container, the most
+	// recently started, newest first by (Started, ExecID); an unknown start
+	// counts as the oldest. A limit below 1 is errs.ErrInvalid.
+	ByContainer(ctx context.Context, id ledger.ContainerID, limit int) ([]ledger.Process, error)
 }
 
 // ContainerRepository stores container descriptions.

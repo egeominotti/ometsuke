@@ -16,8 +16,9 @@ type Viewer interface {
 	// Entry returns one entry with its process, container and lineage, or
 	// errs.ErrNotFound.
 	Entry(ctx context.Context, id ledger.EntryID) (ledger.Detail, error)
-	// Tree returns the process forest of a container.
-	Tree(ctx context.Context, id ledger.ContainerID) ([]ledger.TreeNode, error)
+	// Tree returns the process forest of a container, at most
+	// ledger.TreeLimit processes.
+	Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree, error)
 }
 
 // Feed hands out live subscriptions to new entries.

@@ -179,7 +179,8 @@ type (
 		Children []wireNode  `json:"children"`
 	}
 	wireTree struct {
-		Roots []wireNode `json:"roots"`
+		Roots     []wireNode `json:"roots"`
+		Truncated *bool      `json:"truncated"`
 	}
 )
 

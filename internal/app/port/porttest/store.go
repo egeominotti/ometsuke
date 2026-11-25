@@ -138,7 +138,10 @@ func (r processRepo) Get(_ context.Context, id ledger.ExecID) (ledger.Process, e
 	return p, nil
 }
 
-func (r processRepo) ByContainer(_ context.Context, id ledger.ContainerID) ([]ledger.Process, error) {
+func (r processRepo) ByContainer(_ context.Context, id ledger.ContainerID, limit int) ([]ledger.Process, error) {
+	if limit <= 0 {
+		return nil, fmt.Errorf("processes limit %d: %w", limit, errs.ErrInvalid)
+	}
 	var out []ledger.Process
 	for _, p := range r.d.processes {
 		if p.Container == id {
@@ -146,12 +149,12 @@ func (r processRepo) ByContainer(_ context.Context, id ledger.ContainerID) ([]le
 		}
 	}
 	slices.SortFunc(out, func(a, b ledger.Process) int {
-		if c := a.Started.Compare(b.Started); c != 0 {
+		if c := b.Started.Compare(a.Started); c != 0 {
 			return c
 		}
-		return slices.Compare([]byte(a.ExecID), []byte(b.ExecID))
+		return slices.Compare([]byte(b.ExecID), []byte(a.ExecID))
 	})
-	return out, nil
+	return out[:min(limit, len(out))], nil
 }
 
 type containerRepo struct{ d *data }

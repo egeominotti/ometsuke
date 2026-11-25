@@ -1,6 +1,8 @@
 // Package ledger defines the entries recorded by Ometsuke and how they are classified.
 package ledger
 
+import "slices"
+
 // Kind names the type of event an entry records.
 type Kind string
 
@@ -16,15 +18,13 @@ const (
 	KindLoader     Kind = "loader"
 )
 
+var kinds = []Kind{KindExec, KindExit, KindKprobe, KindTracepoint, KindUprobe, KindLSM, KindUSDT, KindLoader}
+
+// AllKinds returns every known kind.
+func AllKinds() []Kind { return slices.Clone(kinds) }
+
 // Valid reports whether k is one of the known kinds.
-func (k Kind) Valid() bool {
-	switch k {
-	case KindExec, KindExit, KindKprobe, KindTracepoint,
-		KindUprobe, KindLSM, KindUSDT, KindLoader:
-		return true
-	}
-	return false
-}
+func (k Kind) Valid() bool { return slices.Contains(kinds, k) }
 
 // Gap marks information that was missing when an entry was recorded.
 type Gap string
@@ -37,6 +37,11 @@ const (
 	GapProcessUnknown Gap = "process-unknown"
 	GapReadError      Gap = "read-error"
 )
+
+// AllGaps returns every known gap.
+func AllGaps() []Gap {
+	return []Gap{GapTruncated, GapParentMissing, GapFromProcfs, GapProcessUnknown, GapReadError}
+}
 
 // Action is the kernel-side action a policy applied to an event.
 type Action string

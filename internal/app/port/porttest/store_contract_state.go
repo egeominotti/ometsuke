@@ -3,6 +3,7 @@ package porttest
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -49,30 +50,49 @@ func upsertExitFirst(t *testing.T, u port.UnitOfWork) {
 	checkMerged(t, u, exit.At, "SIGTERM")
 }
 
+// byContainer checks that ByContainer keeps to the container and, within
+// the limit, returns the most recently started processes, newest first, ties
+// by exec ID descending, and an unknown start counts as the oldest.
 func byContainer(t *testing.T, u port.UnitOfWork) {
 	es := []ledger.Entry{
 		MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "a", Container: "c1", At: epoch}),
 		MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "b", Container: "c2", At: epoch}),
 		MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "c", Container: "c1", At: epoch.Add(time.Second)}),
+		MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "d", Container: "c1", At: epoch.Add(time.Second)}),
 	}
+	unstarted := ledger.Process{ExecID: "e", Container: "c1"}
 	do(t, u, func(ctx context.Context, r port.Repos) error {
-		return r.Processes().Upsert(ctx, ledger.ProcessUpdates(es))
+		return r.Processes().Upsert(ctx, append(ledger.ProcessUpdates(es), unstarted))
 	})
-	do(t, u, func(ctx context.Context, r port.Repos) error {
-		got, err := r.Processes().ByContainer(ctx, "c1")
-		if err != nil {
-			t.Fatalf("ByContainer: %v", err)
-		}
-		if len(got) != 2 {
-			t.Fatalf("ByContainer(c1) = %d processes, want 2", len(got))
-		}
-		for _, p := range got {
-			if p.Container != "c1" {
-				t.Errorf("process %s is in %q, want c1", p.ExecID, p.Container)
+	for _, c := range []struct {
+		limit int
+		want  []ledger.ExecID
+	}{
+		{10, []ledger.ExecID{"d", "c", "a", "e"}},
+		{2, []ledger.ExecID{"d", "c"}},
+	} {
+		do(t, u, func(ctx context.Context, r port.Repos) error {
+			got, err := r.Processes().ByContainer(ctx, "c1", c.limit)
+			if err != nil {
+				t.Fatalf("ByContainer: %v", err)
 			}
-		}
-		return nil
+			var ids []ledger.ExecID
+			for _, p := range got {
+				ids = append(ids, p.ExecID)
+			}
+			if !slices.Equal(ids, c.want) {
+				t.Errorf("ByContainer(c1, %d) = %v, want %v", c.limit, ids, c.want)
+			}
+			return nil
+		})
+	}
+	err := u.Do(context.Background(), func(r port.Repos) error {
+		_, err := r.Processes().ByContainer(context.Background(), "c1", 0)
+		return err
 	})
+	if !errors.Is(err, errs.ErrInvalid) {
+		t.Errorf("ByContainer with limit 0 = %v, want ErrInvalid", err)
+	}
 }
 
 func containersPutGet(t *testing.T, u port.UnitOfWork) {

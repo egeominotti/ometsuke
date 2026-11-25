@@ -2,6 +2,7 @@ package ledger_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -34,9 +35,11 @@ func TestClassify(t *testing.T) {
 }
 
 func TestSeverityNames(t *testing.T) {
-	for _, s := range []ledger.Severity{
-		ledger.SeverityLow, ledger.SeverityMedium, ledger.SeverityHigh, ledger.SeverityCritical,
-	} {
+	all := ledger.AllSeverities()
+	if len(all) != 4 || !slices.IsSorted(all) {
+		t.Fatalf("AllSeverities = %v, want the four levels lowest first", all)
+	}
+	for _, s := range all {
 		got, err := ledger.ParseSeverity(s.String())
 		if err != nil || got != s {
 			t.Fatalf("ParseSeverity(%q) = %v, %v; want %v", s.String(), got, err, s)

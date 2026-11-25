@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -110,6 +111,9 @@ func TestFromProcessNullExit(t *testing.T) {
 	if got := fields(t, apitypes.FromProcess(p)); got["exited"] != "null" {
 		t.Fatalf("exited = %s, want null", got["exited"])
 	}
+	if got := apitypes.FromProcess(p); got.Started == nil || !got.Started.Equal(at) {
+		t.Fatalf("started = %v, want %v", got.Started, at)
+	}
 	p.Exited, p.ExitSignal = at.Add(time.Second), "SIGKILL"
 	got := apitypes.FromProcess(p)
 	if got.Exited == nil || !got.Exited.Equal(p.Exited) || got.ExitSignal != "SIGKILL" {
@@ -117,14 +121,29 @@ func TestFromProcessNullExit(t *testing.T) {
 	}
 }
 
+func TestFromProcessNullStart(t *testing.T) {
+	if got := fields(t, apitypes.FromProcess(ledger.Process{})); got["started"] != "null" {
+		t.Fatalf("started = %s, want null for an unknown start", got["started"])
+	}
+}
+
+func TestFromTreeSaysWhetherItWasTruncated(t *testing.T) {
+	for _, truncated := range []bool{false, true} {
+		got := fields(t, apitypes.FromTree(ledger.Tree{Truncated: truncated}))
+		if want := fmt.Sprint(truncated); got["truncated"] != want {
+			t.Errorf("truncated = %s, want %s", got["truncated"], want)
+		}
+	}
+}
+
 func TestFromDetailAndTreeUseEmptyArrays(t *testing.T) {
 	if got := fields(t, apitypes.FromDetail(ledger.Detail{})); got["lineage"] != "[]" {
 		t.Errorf("lineage = %s, want []", got["lineage"])
 	}
-	if got := fields(t, apitypes.FromTree(nil)); got["roots"] != "[]" {
+	if got := fields(t, apitypes.FromTree(ledger.Tree{})); got["roots"] != "[]" {
 		t.Errorf("roots = %s, want []", got["roots"])
 	}
-	tree := apitypes.FromTree([]ledger.TreeNode{{Process: ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "a"}}}})
+	tree := apitypes.FromTree(ledger.Tree{Roots: []ledger.TreeNode{{Process: ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "a"}}}}})
 	if got := fields(t, tree.Roots[0]); got["children"] != "[]" {
 		t.Errorf("children = %s, want []", got["children"])
 	}

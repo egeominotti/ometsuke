@@ -50,11 +50,15 @@ func (r processRepo) Get(ctx context.Context, id ledger.ExecID) (ledger.Process,
 	return p, nil
 }
 
-// ByContainer returns the container's processes ordered by start time, then
-// exec ID.
-func (r processRepo) ByContainer(ctx context.Context, id ledger.ContainerID) ([]ledger.Process, error) {
+// ByContainer returns the container's limit most recently started processes,
+// newest first. An unknown start is stored as 0, so it sorts as the oldest.
+func (r processRepo) ByContainer(ctx context.Context, id ledger.ContainerID, limit int) ([]ledger.Process, error) {
+	if limit <= 0 { // SQLite reads a negative LIMIT as no limit at all
+		return nil, fmt.Errorf("processes limit %d: %w", limit, errs.ErrInvalid)
+	}
 	rows, err := r.tx.QueryContext(ctx,
-		`SELECT `+processColumns+` FROM processes WHERE container_id = ? ORDER BY started, exec_id`, string(id))
+		`SELECT `+processColumns+` FROM processes WHERE container_id = ? ORDER BY started DESC, exec_id DESC LIMIT ?`,
+		string(id), limit)
 	if err != nil {
 		return nil, fmt.Errorf("processes of container %q: %w", id, err)
 	}

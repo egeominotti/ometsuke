@@ -14,12 +14,12 @@ import (
 // afterwards; the recorded query is guarded, so the fake is safe for
 // concurrent use. Use it through a pointer.
 //
-// The process forest is the Nodes field because a struct cannot have both a
-// field and a method named Tree.
+// The tree is the Forest field because a struct cannot have both a field and
+// a method named Tree.
 type Viewer struct {
 	Page   ledger.Page
 	Detail ledger.Detail
-	Nodes  []ledger.TreeNode
+	Forest ledger.Tree
 	Err    error
 
 	mu        sync.Mutex
@@ -39,9 +39,9 @@ func (v *Viewer) Entry(context.Context, ledger.EntryID) (ledger.Detail, error) {
 	return v.Detail, v.Err
 }
 
-// Tree returns Nodes and Err.
-func (v *Viewer) Tree(context.Context, ledger.ContainerID) ([]ledger.TreeNode, error) {
-	return v.Nodes, v.Err
+// Tree returns Forest and Err.
+func (v *Viewer) Tree(context.Context, ledger.ContainerID) (ledger.Tree, error) {
+	return v.Forest, v.Err
 }
 
 // LastQuery returns the query Entries was last called with.

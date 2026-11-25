@@ -22,10 +22,23 @@ func Lineage(start Process, get func(ExecID) (Process, bool), limit int) []Proce
 	return out
 }
 
+// TreeLimit is the most processes a container's tree holds: the most
+// recently started ones.
+const TreeLimit = 2000
+
 // TreeNode is a process with the processes it started.
 type TreeNode struct {
 	Process  Process
 	Children []TreeNode
+}
+
+// Tree is the process forest of a container, cut to the TreeLimit most
+// recently started processes. A process whose parent was cut is a root.
+type Tree struct {
+	Roots []TreeNode
+	// Truncated reports that the container had more processes than the tree
+	// holds, so the oldest were left out.
+	Truncated bool
 }
 
 // Forest arranges ps, one per exec ID, into trees. A process whose parent is

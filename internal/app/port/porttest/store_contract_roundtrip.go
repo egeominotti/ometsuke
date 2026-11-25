@@ -82,7 +82,7 @@ func roundTrip(t *testing.T, u port.UnitOfWork) {
 			t.Fatalf("Processes().Get: %v", err)
 		}
 		diffProcess(t, "Processes().Get", gp, p)
-		byc, err := r.Processes().ByContainer(ctx, p.Container)
+		byc, err := r.Processes().ByContainer(ctx, p.Container, 10)
 		if err != nil || len(byc) != 1 {
 			t.Fatalf("ByContainer = %v, %v, want one process", byc, err)
 		}

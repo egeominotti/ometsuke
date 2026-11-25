@@ -2,6 +2,7 @@ package apitypes
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -34,10 +35,10 @@ func FromEntry(e ledger.Entry) Entry {
 	}
 }
 
-// FromProcess converts a process to its wire form; a zero exit time becomes
-// null.
+// FromProcess converts a process to its wire form; a zero start or exit
+// time, which means unknown, becomes null.
 func FromProcess(p ledger.Process) Process {
-	out := Process{
+	return Process{
 		ExecID:       string(p.ExecID),
 		ParentExecID: string(p.Parent),
 		PID:          int64(p.PID),
@@ -46,14 +47,18 @@ func FromProcess(p ledger.Process) Process {
 		Args:         p.Args,
 		ContainerID:  string(p.Container),
 		InInitTree:   p.InInitTree,
-		Started:      p.Started,
+		Started:      timeOrNull(p.Started),
+		Exited:       timeOrNull(p.Exited),
 		ExitSignal:   p.ExitSignal,
 	}
-	if !p.Exited.IsZero() {
-		exited := p.Exited
-		out.Exited = &exited
+}
+
+// timeOrNull is nil for the zero time and a pointer to t otherwise.
+func timeOrNull(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
 	}
-	return out
+	return &t
 }
 
 // FromDetail converts an entry with its context to its wire form.
@@ -88,9 +93,9 @@ func FromPage(p ledger.Page) EntryPage {
 	return out
 }
 
-// FromTree converts a process forest to its wire form.
-func FromTree(roots []ledger.TreeNode) ProcessTree {
-	return ProcessTree{Roots: treeNodes(roots)}
+// FromTree converts a container's process tree to its wire form.
+func FromTree(t ledger.Tree) ProcessTree {
+	return ProcessTree{Roots: treeNodes(t.Roots), Truncated: t.Truncated}
 }
 
 func treeNodes(ns []ledger.TreeNode) []TreeNode {

@@ -192,15 +192,20 @@ type Process struct {
 	InInitTree bool       `json:"in_init_tree"`
 
 	// ParentExecID Empty when the parent is unknown.
-	ParentExecID string    `json:"parent_exec_id"`
-	PID          int64     `json:"pid"`
-	Started      time.Time `json:"started"`
-	UID          int64     `json:"uid"`
+	ParentExecID string `json:"parent_exec_id"`
+	PID          int64  `json:"pid"`
+
+	// Started Null when the start time is unknown.
+	Started *time.Time `json:"started"`
+	UID     int64      `json:"uid"`
 }
 
 // ProcessTree defines model for ProcessTree.
 type ProcessTree struct {
 	Roots []TreeNode `json:"roots"`
+
+	// Truncated True when the container has more processes than the tree holds; the oldest were left out.
+	Truncated bool `json:"truncated"`
 }
 
 // Severity How serious an entry is, lowest first.

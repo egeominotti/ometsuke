@@ -27,6 +27,11 @@ var severityNames = map[Severity]string{
 	SeverityCritical: "critical",
 }
 
+// AllSeverities returns every severity, lowest first.
+func AllSeverities() []Severity {
+	return []Severity{SeverityLow, SeverityMedium, SeverityHigh, SeverityCritical}
+}
+
 // String returns the lowercase name of s.
 func (s Severity) String() string {
 	if n, ok := severityNames[s]; ok {

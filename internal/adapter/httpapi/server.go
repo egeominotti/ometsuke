@@ -74,9 +74,9 @@ func (s *server) GetEntry(ctx context.Context, req apitypes.GetEntryRequestObjec
 
 // GetContainerTree answers getContainerTree.
 func (s *server) GetContainerTree(ctx context.Context, req apitypes.GetContainerTreeRequestObject) (apitypes.GetContainerTreeResponseObject, error) {
-	roots, err := s.viewer.Tree(ctx, ledger.ContainerID(req.ID))
+	tree, err := s.viewer.Tree(ctx, ledger.ContainerID(req.ID))
 	if err != nil {
 		return nil, err
 	}
-	return apitypes.GetContainerTree200JSONResponse(apitypes.FromTree(roots)), nil
+	return apitypes.GetContainerTree200JSONResponse(apitypes.FromTree(tree)), nil
 }

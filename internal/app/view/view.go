@@ -62,22 +62,27 @@ func (s *Service) Entry(ctx context.Context, id ledger.EntryID) (ledger.Detail, 
 	return d, err
 }
 
-// Tree returns the process forest of a container. An empty ID is
-// errs.ErrInvalid.
-func (s *Service) Tree(ctx context.Context, id ledger.ContainerID) ([]ledger.TreeNode, error) {
+// Tree returns the process forest of a container, cut to the
+// ledger.TreeLimit most recently started processes. It reads one more than
+// the limit to know whether it cut any. An empty ID is errs.ErrInvalid.
+func (s *Service) Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree, error) {
 	if id == "" {
-		return nil, fmt.Errorf("container id is empty: %w", errs.ErrInvalid)
+		return ledger.Tree{}, fmt.Errorf("container id is empty: %w", errs.ErrInvalid)
 	}
 	var ps []ledger.Process
 	err := s.uow.Do(ctx, func(r port.Repos) error {
 		var err error
-		ps, err = r.Processes().ByContainer(ctx, id)
+		ps, err = r.Processes().ByContainer(ctx, id, ledger.TreeLimit+1)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return ledger.Tree{}, err
 	}
-	return ledger.Forest(ps), nil
+	truncated := len(ps) > ledger.TreeLimit
+	if truncated {
+		ps = ps[:ledger.TreeLimit] // newest first, so the oldest goes
+	}
+	return ledger.Tree{Roots: ledger.Forest(ps), Truncated: truncated}, nil
 }
 
 func process(ctx context.Context, r port.Repos, e ledger.Entry) (ledger.Process, error) {

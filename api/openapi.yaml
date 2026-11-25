@@ -26,6 +26,10 @@ info:
     and reconnects. The stream also ends when the server shuts down. Any
     method but GET, HEAD included, gets a plain-text 405. The stream is kept
     out of `paths`, so the generator does not handle it.
+
+    To miss no entry, a client subscribes to the stream first, then lists
+    with `listEntries`, and de-duplicates by entry `id`: an entry stored
+    between the two can arrive both ways. It does the same after a `reset`.
 paths:
   /api/v1/entries:
     get:
@@ -100,6 +104,10 @@ paths:
     get:
       operationId: getContainerTree
       summary: Get the process tree of a container.
+      description: >-
+        The tree holds at most 2000 processes, the most recently started; a
+        process whose parent was left out is a root, and `truncated` says
+        whether any were left out.
       parameters:
         - name: id
           in: path
@@ -148,8 +156,7 @@ components:
       required: [exec_id, parent_exec_id, pid, uid, binary, args, container_id,
         in_init_tree, started, exited, exit_signal]
       properties:
-        exec_id:
-          type: string
+        exec_id: {type: string}
         parent_exec_id:
           type: string
           description: Empty when the parent is unknown.
@@ -161,26 +168,25 @@ components:
           type: integer
           format: int64
           minimum: 0
-        binary:
-          type: string
+        binary: {type: string}
         args:
           type: string
           description: The argument string exactly as the event carried it.
         container_id:
           type: string
           description: Empty for a process outside any container.
-        in_init_tree:
-          type: boolean
+        in_init_tree: {type: boolean}
         started:
           type: string
           format: date-time
+          nullable: true
+          description: Null when the start time is unknown.
         exited:
           type: string
           format: date-time
           nullable: true
           description: Null while the process is not known to have exited.
-        exit_signal:
-          type: string
+        exit_signal: {type: string}
     Entry:
       type: object
       description: >-
@@ -191,76 +197,59 @@ components:
       required: [id, at, node, kind, severity, process, hook, args, policy, tags,
         action, gaps, exit_signal]
       properties:
-        id:
-          type: string
+        id: {type: string}
         at:
           type: string
           format: date-time
-        node:
-          type: string
-        kind:
-          $ref: '#/components/schemas/Kind'
-        severity:
-          $ref: '#/components/schemas/Severity'
-        process:
-          $ref: '#/components/schemas/Process'
+        node: {type: string}
+        kind: {$ref: '#/components/schemas/Kind'}
+        severity: {$ref: '#/components/schemas/Severity'}
+        process: {$ref: '#/components/schemas/Process'}
         hook:
           type: string
           description: The probed function or hook; empty for exec and exit.
         args:
           type: array
           description: The hook's arguments as text, unchanged.
-          items:
-            type: string
+          items: {type: string}
         policy:
           type: string
           description: The tracing policy that recorded the entry, if any.
         tags:
           type: array
-          items:
-            type: string
+          items: {type: string}
         action:
           type: string
           description: The kernel action the policy applied; empty for none.
         gaps:
           type: array
-          items:
-            $ref: '#/components/schemas/Gap'
-        exit_signal:
-          type: string
+          items: {$ref: '#/components/schemas/Gap'}
+        exit_signal: {type: string}
     Container:
       type: object
       required: [id, name, image]
       properties:
-        id:
-          type: string
-        name:
-          type: string
-        image:
-          type: string
+        id: {type: string}
+        name: {type: string}
+        image: {type: string}
     EntryDetail:
       type: object
       required: [entry, process, container, lineage]
       properties:
-        entry:
-          $ref: '#/components/schemas/Entry'
-        process:
-          $ref: '#/components/schemas/Process'
-        container:
-          $ref: '#/components/schemas/Container'
+        entry: {$ref: '#/components/schemas/Entry'}
+        process: {$ref: '#/components/schemas/Process'}
+        container: {$ref: '#/components/schemas/Container'}
         lineage:
           type: array
           description: The process's ancestors, nearest first.
-          items:
-            $ref: '#/components/schemas/Process'
+          items: {$ref: '#/components/schemas/Process'}
     EntryPage:
       type: object
       required: [entries, next]
       properties:
         entries:
           type: array
-          items:
-            $ref: '#/components/schemas/Entry'
+          items: {$ref: '#/components/schemas/Entry'}
         next:
           type: string
           nullable: true
@@ -269,28 +258,28 @@ components:
       type: object
       required: [process, children]
       properties:
-        process:
-          $ref: '#/components/schemas/Process'
+        process: {$ref: '#/components/schemas/Process'}
         children:
           type: array
-          items:
-            $ref: '#/components/schemas/TreeNode'
+          items: {$ref: '#/components/schemas/TreeNode'}
     ProcessTree:
       type: object
-      required: [roots]
+      required: [roots, truncated]
       properties:
         roots:
           type: array
-          items:
-            $ref: '#/components/schemas/TreeNode'
+          items: {$ref: '#/components/schemas/TreeNode'}
+        truncated:
+          type: boolean
+          description: >-
+            True when the container has more processes than the tree holds;
+            the oldest were left out.
     Problem:
       type: object
       required: [title, status]
       properties:
-        title:
-          type: string
-        status:
-          type: integer
+        title: {type: string}
+        status: {type: integer}
         detail:
           type: string
           description: Absent when the server cannot say more.
