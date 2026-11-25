@@ -1,5 +1,5 @@
 import type { SettingsView } from '@/api/pending/settings'
-import { DefinitionList } from '@/components/DefinitionList'
+import { DefinitionList, textRows } from '@/components/DefinitionList'
 import { Checkbox } from '@/components/Field'
 import { useNotYet } from '@/components/NotYet'
 import { Panel } from '@/components/Panel'
@@ -18,7 +18,7 @@ export function Access({ access }: { access: SettingsView['access'] }) {
       <DefinitionList
         labelWidth={170}
         gap={10}
-        rows={access.rows.map((row) => ({ label: printable(row.label), value: printable(row.value), mono: row.mono }))}
+        rows={textRows(access.rows)}
       />
       <div className="flex items-start gap-[12px] border-t border-border pt-[14px]">
         <Checkbox id="st-redact" aria-readonly="true" checked={access.redact.checked} onChange={notYet} />

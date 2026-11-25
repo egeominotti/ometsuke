@@ -1,4 +1,5 @@
 import { printable } from '../domain/ids'
+import { clockMinutes } from '../domain/time'
 import { isAppHref } from '../domain/links'
 import type { Part, Sentence, Tone } from '../domain/sentence'
 import { AppLink } from './AppLink'
@@ -10,6 +11,15 @@ const TONE: Record<Tone, string> = {
   info: 'text-info',
   live: 'text-live',
   success: 'text-success',
+}
+
+/** One piece of text in a tone, semibold; a tone a newer server sends is drawn muted. */
+function Toned({ tone, children }: { tone: Tone; children: string }) {
+  return (
+    <span data-tone={tone} className={`${Object.hasOwn(TONE, tone) ? TONE[tone] : 'text-ink-muted'} font-semibold`}>
+      {children}
+    </span>
+  )
 }
 
 function Piece({ part, refTo }: { part: Part; refTo?: string }) {
@@ -27,13 +37,12 @@ function Piece({ part, refTo }: { part: Part; refTo?: string }) {
   }
   if ('strong' in part) return <strong className="font-semibold">{printable(part.strong)}</strong>
   if ('code' in part) return <code className="font-mono">{printable(part.code)}</code>
-  if ('tone' in part) {
-    return (
-      <span data-tone={part.tone} className={`${Object.hasOwn(TONE, part.tone) ? TONE[part.tone] : 'text-ink-muted'} font-semibold`}>
-        {printable(part.text)}
-      </span>
-    )
+  // A phrase with a time is told apart before a toned one: it may carry a tone too.
+  if ('at' in part) {
+    const text = printable(part.text).replaceAll('{at}', clockMinutes(part.at))
+    return part.tone === undefined ? text : <Toned tone={part.tone}>{text}</Toned>
   }
+  if ('tone' in part) return <Toned tone={part.tone}>{printable(part.text)}</Toned>
   return <RefMark n={part.ref} to={refTo} />
 }
 

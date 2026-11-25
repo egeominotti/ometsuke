@@ -97,6 +97,26 @@ describe('RichText', () => {
     expect(screen.getByRole('link', { name: 'a' })).toHaveAttribute('href', '/x')
   })
 
+  it('prints the time of a phrase in UTC, as one piece of text in its tone or none', () => {
+    const { container } = render(
+      <p>
+        <RichText
+          value={[
+            { at: '2026-11-25T13:41:07.250Z', text: '3 events were lost at {at}', tone: 'warning' },
+            ' then ',
+            { at: '2026-11-25T23:59:00+02:00', text: 'again at {at}‮' },
+            { at: 'soon‮', text: ', and at {at}' },
+          ]}
+        />
+      </p>,
+    )
+    const toned = screen.getByText('3 events were lost at 13:41')
+    expect(toned).toHaveAttribute('data-tone', 'warning')
+    expect(toned).toHaveClass('text-warning', 'font-semibold')
+    expect(toned.childNodes).toHaveLength(1)
+    expect(container.querySelector('p')?.textContent).toBe('3 events were lost at 13:41 then again at 21:59⟨U+202E⟩, and at soon⟨U+202E⟩')
+  })
+
   it('names the controls of every part instead of obeying them', () => {
     const { container } = render(<RichText value={['a\u202Eb', { strong: 'c\nd' }, { code: 'e\u200Bf' }]} />)
     expect(container).toHaveTextContent('a⟨U+202E⟩b')

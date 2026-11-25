@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react'
+import { NotAvailable, type Screen } from './NotAvailable'
+import type { SectionChar } from './SectionSeal'
+import { StatePanel } from './StatePanel'
+
+/** What a page of a pending area has read: the shape of `Loadable`, which components do not import. */
+export type PageState<T> =
+  | { status: 'loading' }
+  | { status: 'ready'; data: T }
+  | { status: 'unavailable' }
+  | { status: 'error'; message: string; retry(): void }
+
+export interface PageStatesProps<T> {
+  view: PageState<T>
+  /** The unavailable screen: the area, its section's character and the page's title. */
+  area: Screen
+  seal: SectionChar
+  title: string
+  /** The page's header while it reads or failed: no action that needs the data. */
+  header: ReactNode
+  /** What is being read, said while it is: `Reading the health`. */
+  reading: string
+  /** The page with its data: its own header, then its content. */
+  children: (data: T) => ReactNode
+}
+
+/**
+ * Every page of a pending area draws the same three states before its data: the area's
+ * unavailable screen, the header over "Reading …", and the header over the failure with a retry.
+ */
+export function PageStates<T>({ view, area, seal, title, header, reading, children }: PageStatesProps<T>) {
+  if (view.status === 'unavailable') return <NotAvailable area={area} seal={seal} title={title} />
+  if (view.status === 'ready') return children(view.data)
+  return (
+    <>
+      {header}
+      {view.status === 'loading' ? (
+        <StatePanel state="loading">{reading}</StatePanel>
+      ) : (
+        <StatePanel state="error" onRetry={() => view.retry()}>
+          {view.message}
+        </StatePanel>
+      )}
+    </>
+  )
+}

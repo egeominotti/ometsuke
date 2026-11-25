@@ -36,7 +36,10 @@ export const SETTINGS: SettingsView = {
     cut: '0.90',
     note: 'These are the defaults for new questions. They were tuned on jev 1.13.0; a graph keeps its own values per question.',
     budgetPercent: 12,
-    whenOut: ['Stop judging and bring uncertain events to a person', 'Stop judging and only record'],
+    whenOut: [
+      { label: 'Stop judging and bring uncertain events to a person', selected: true },
+      { label: 'Stop judging and only record', selected: false },
+    ],
     whenOutNote: 'A flood of events cannot spend more than this. The kernel policies keep working either way.',
   },
   access: {

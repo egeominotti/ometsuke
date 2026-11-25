@@ -111,9 +111,32 @@ describe('Panel', () => {
     expect(container.firstElementChild).not.toHaveAttribute('tabindex')
   })
 
-  it('scrolls a wide table inside it and takes the focus so the keyboard can scroll it', () => {
-    const { container } = render(<Panel scroll>x</Panel>)
-    expect(container.firstElementChild).toHaveClass('overflow-x-auto')
-    expect(container.firstElementChild).toHaveAttribute('tabindex', '0')
+  it('scrolls a wide table inside it as a named region the keyboard can focus and scroll', () => {
+    render(
+      <>
+        <Panel scroll label="Loss by stage">
+          x
+        </Panel>
+        <h2 id="named">Sealed cases</h2>
+        <Panel scroll labelledBy="named">
+          y
+        </Panel>
+      </>,
+    )
+    for (const name of ['Loss by stage', 'Sealed cases']) {
+      const region = screen.getByRole('region', { name })
+      expect(region).toHaveClass('overflow-x-auto')
+      expect(region).toHaveAttribute('tabindex', '0')
+    }
+  })
+
+  it('cannot scroll without a name, nor take a name without scrolling', () => {
+    // @ts-expect-error a panel the focus stops on needs a name
+    const unnamed = <Panel scroll>x</Panel>
+    // @ts-expect-error a label names a scrolling panel only
+    const stray = <Panel label="x">x</Panel>
+    // @ts-expect-error one name, not two
+    const both = <Panel scroll label="x" labelledBy="y" />
+    expect([unnamed, stray, both]).toHaveLength(3)
   })
 })

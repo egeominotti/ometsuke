@@ -68,6 +68,34 @@ describe('Settings', () => {
     expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
   })
 
+  it.each([
+    ['none', [false, false], 'No choice is in force'],
+    ['several', [true, true], 'More than one choice is marked as in force'],
+  ])('says so when %s of the choices for a spent budget is in force, and picks none', async (_, marks, words) => {
+    const client = createFixtureClient()
+    const whenOut = SETTINGS.judgment.whenOut.map((choice, i) => ({ ...choice, selected: marks[i] ?? false }))
+    vi.spyOn(client.settings, 'read').mockResolvedValue({ ...SETTINGS, judgment: { ...SETTINGS.judgment, whenOut } })
+    await open(client)
+    const select = screen.getByLabelText<HTMLSelectElement>('When the budget runs out')
+    expect(select.value).toBe('')
+    expect(select.selectedOptions[0]?.text).toBe(words)
+    expect(select.selectedOptions[0]).toBeDisabled()
+    expect(select.options).toHaveLength(3)
+  })
+
+  it.each([
+    [150, 'over budget', 'More than the daily budget used', 'text-warning', '100%'],
+    [Number.NaN, 'not available', 'The share of the daily budget used is not available', 'text-ink-muted', '0%'],
+    [-3, 'not available', 'The share of the daily budget used is not available', 'text-ink-muted', '0%'],
+  ])('says honestly what a budget of %s means', async (percent, used, label, tone, fill) => {
+    const client = createFixtureClient()
+    vi.spyOn(client.settings, 'read').mockResolvedValue({ ...SETTINGS, judgment: { ...SETTINGS.judgment, budgetPercent: percent } })
+    await open(client)
+    expect(screen.getByText(used)).toHaveClass('font-mono', tone)
+    expect(screen.getByRole('img', { name: label }).querySelector('[data-part="fill"]')).toHaveStyle({ width: fill })
+    expect(screen.queryByText(/NaN|150%/)).toBeNull()
+  })
+
   it('shows access and keeping, and keeps redaction on when it is changed', async () => {
     await open()
     const access = screen.getByRole('region', { name: 'Access and retention' })

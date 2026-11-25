@@ -12,9 +12,9 @@ export function ShareBar({ parts, label }: { parts: { value: number; tone: ToneO
   )
 }
 
-/** How much of a budget is used: a 8px box with its fill in `live` (Settings:62). */
+/** How much of a budget is used: a 8px box with its fill in `live` (Settings:62); a share that is no number fills nothing. */
 export function Meter({ percent, label }: { percent: number; label: string }) {
-  const used = Math.min(100, Math.max(0, percent))
+  const used = Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0
   return (
     <div role="img" aria-label={label} className="box-border h-[8px] border border-border bg-surface-sunken">
       <div data-part="fill" className="h-full bg-live" style={{ width: `${used}%` }} />

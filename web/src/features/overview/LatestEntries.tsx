@@ -87,7 +87,7 @@ export function LatestEntries() {
       )}
       {ledger.status === 'ready' && ledger.rows.length === 0 && <StatePanel state="empty">{NO_ENTRIES}</StatePanel>}
       {ledger.status === 'ready' && ledger.rows.length > 0 && (
-        <Panel scroll>
+        <Panel scroll label="Table of the latest entries">
           <div role="table" aria-label="Latest entries" className="min-w-[820px] tabular-nums">
             {ledger.rows.map((entry) => (
               <Row key={entry.id} entry={entry} containers={named} />

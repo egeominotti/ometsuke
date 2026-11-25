@@ -30,4 +30,10 @@ describe('time', () => {
       expect(f('')).toBe('')
     }
   })
+
+  it('names the controls of a string that is no date instead of obeying them', () => {
+    for (const f of [clock, clockSeconds, clockMinutes, dayMinute, daySecond]) {
+      expect(f('14:02‮Z\n')).toBe('14:02⟨U+202E⟩Z\\n')
+    }
+  })
 })

@@ -1,8 +1,7 @@
 import { usePending } from '@/api/hooks/usePending'
-import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { SectionSeal } from '@/components/SectionSeal'
-import { StatePanel } from '@/components/StatePanel'
 import { Access } from './Access'
 import { Judgment } from './Judgment'
 import { Links } from './Links'
@@ -19,34 +18,18 @@ function Header() {
  */
 export function SettingsPage() {
   const view = usePending(['settings', 'read'], (c) => c.settings.read())
-  if (view.status === 'unavailable') return <NotAvailable area="settings" seal="機" title={TITLE} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="loading">Reading the settings</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
-  const { links, linksNote, judgment, access } = view.data
   return (
-    <>
-      <Header />
-      <Links links={links} note={linksNote} />
-      <div className="flex flex-wrap items-start gap-[16px]">
-        <Judgment judgment={judgment} />
-        <Access access={access} />
-      </div>
-    </>
+    <PageStates view={view} area="settings" seal="機" title={TITLE} header={<Header />} reading="Reading the settings">
+      {({ links, linksNote, judgment, access }) => (
+        <>
+          <Header />
+          <Links links={links} note={linksNote} />
+          <div className="flex flex-wrap items-start gap-[16px]">
+            <Judgment judgment={judgment} />
+            <Access access={access} />
+          </div>
+        </>
+      )}
+    </PageStates>
   )
 }

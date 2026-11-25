@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { actionTone, actionWords, caseStatusLook, gapWords, headline, hookArgsLabel, lineageWords, policyStandingLook } from './words'
+import {
+  actionTone,
+  actionWords,
+  budgetWords,
+  caseStatusLook,
+  gapWords,
+  headline,
+  hookArgsLabel,
+  lineageWords,
+  lostWords,
+  policyStandingLook,
+} from './words'
 import { severityLook, severityRank } from './severity'
 
 describe('words', () => {
@@ -86,5 +97,24 @@ describe('words', () => {
     expect(policyStandingLook('unproven')).toEqual({ tone: 'warning', filled: false })
     expect(policyStandingLook('retired')).toEqual({ tone: 'info', filled: false })
     expect(policyStandingLook('constructor')).toEqual({ tone: 'info', filled: false })
+  })
+
+  it('says what a stage lost, with the minute of its last loss in UTC', () => {
+    expect(lostWords({ count: 0, at: null })).toBe('0')
+    expect(lostWords({ count: 3, at: '2026-11-25T13:41:59.900Z' })).toBe('3 at 13:41')
+    expect(lostWords({ count: 12480, at: '2026-11-25T23:30:00-01:00' })).toBe('12,480 at 00:30')
+    expect(lostWords({ count: Number.NaN, at: null })).toBe('not known')
+    expect(lostWords({ count: 1, at: 'later\u202e' })).toBe('1 at later⟨U+202E⟩')
+  })
+
+  it('says how much of the budget is used, honestly past the end and when it is no number', () => {
+    expect(budgetWords(12)).toEqual({ used: '12% used', label: '12 percent of the daily budget used' })
+    expect(budgetWords(0)).toEqual({ used: '0% used', label: '0 percent of the daily budget used' })
+    expect(budgetWords(100)).toEqual({ used: '100% used', label: '100 percent of the daily budget used' })
+    expect(budgetWords(12.6).used).toBe('13% used')
+    expect(budgetWords(150)).toEqual({ used: 'over budget', label: 'More than the daily budget used', tone: 'warning' })
+    for (const odd of [Number.NaN, Number.POSITIVE_INFINITY, -5]) {
+      expect(budgetWords(odd)).toEqual({ used: 'not available', label: 'The share of the daily budget used is not available', tone: 'muted' })
+    }
   })
 })

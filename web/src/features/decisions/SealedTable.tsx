@@ -41,7 +41,7 @@ function Row({ item }: { item: SealedCase }) {
 export function SealedTable({ sealed }: { sealed: SealedCase[] }) {
   if (sealed.length === 0) return <StatePanel state="empty">{NOTHING}</StatePanel>
   return (
-    <Panel scroll>
+    <Panel scroll label="Table of sealed cases">
       <div role="table" aria-label="Sealed cases" className="min-w-[860px]">
         {sealed.map((item) => (
           <Row key={item.id} item={item} />

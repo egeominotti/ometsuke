@@ -2,10 +2,9 @@ import type { ReactNode } from 'react'
 import { usePending } from '@/api/hooks/usePending'
 import type { PolicyView } from '@/api/pending/policies'
 import { ButtonLink } from '@/components/Button'
-import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { PolicyBlock } from '@/components/PolicyBlock'
-import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { policyStandingLook } from '@/domain/words'
@@ -63,24 +62,8 @@ function Policy({ view }: { view: PolicyView }) {
  */
 export function PolicyPage({ name }: { name: string }) {
   const view = usePending(['policies', 'policy', name], (c) => c.policies.policy(name))
-  if (view.status === 'unavailable') return <NotAvailable area="policies" seal="令" title={`Policy ${printable(name)}`} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header name={name} />
-        <StatePanel state="loading">Reading the policy</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header name={name} />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
-  return <Policy view={view.data} />
-}
+  return (
+    <PageStates view={view} area="policies" seal="令" title={`Policy ${printable(name)}`} header={<Header name={name} />} reading="Reading the policy">
+      {(data) => <Policy view={data} />}
+    </PageStates>
+  )}

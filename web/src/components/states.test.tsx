@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { NotAvailable, NotAvailableInline } from './NotAvailable'
 import { NotYetProvider, useNotYet } from './NotYet'
+import { PageStates, type PageState } from './PageStates'
 import { RECORDING, SealStatus } from './SealStatus'
 import { StatePanel } from './StatePanel'
 
@@ -75,6 +76,39 @@ describe('StatePanel', () => {
   it('offers no retry without a handler', () => {
     render(<StatePanel state="error">The ledger did not answer.</StatePanel>)
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('PageStates', () => {
+  const page = (view: PageState<string>) => (
+    <MemoryRouter>
+      <PageStates view={view} area="health" seal="機" title="Health" header={<h1>Health</h1>} reading="Reading the health">
+        {(data) => <p>{`Ready: ${data}`}</p>}
+      </PageStates>
+    </MemoryRouter>
+  )
+
+  it('draws the page with its data, and nothing of the other states', () => {
+    render(page({ status: 'ready', data: 'x' }))
+    expect(screen.getByText('Ready: x')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  })
+
+  it('draws the header over what it reads, and over a failure it can retry', () => {
+    const retry = vi.fn()
+    const { rerender } = render(page({ status: 'loading' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Health' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the health')
+    rerender(page({ status: 'error', message: 'Ometsuke did not answer. Try again.', retry }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retry).toHaveBeenCalledOnce()
+  })
+
+  it("draws the area's unavailable screen under the page's title", () => {
+    render(page({ status: 'unavailable' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'No health readings yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Health' })).toBeInTheDocument()
   })
 })
 

@@ -24,10 +24,10 @@ export interface JudgmentSettings {
   high: string
   cut: string
   note: string
-  /** How much of today's budget is used, 0 to 100. */
+  /** How much of today's budget is used, in percent; past 100 when it was overspent. */
   budgetPercent: number
-  /** What happens when the budget runs out: the choice in force first, then the others. */
-  whenOut: string[]
+  /** What may happen when the budget runs out; exactly one is `selected`, the one in force. */
+  whenOut: { label: string; selected: boolean }[]
   whenOutNote: string
 }
 

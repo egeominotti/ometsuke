@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Navigate, Outlet, type RouteObject, useParams, useRoutes } from 'react-router'
 import { useNewest } from '@/api/hooks/useNewest'
 import { AppLink } from '@/components/AppLink'
@@ -36,6 +37,11 @@ function DialogLayout() {
   )
 }
 
+/** A page under the document title `{title} · Ometsuke`. */
+function titled(title: string, page: ReactNode): ReactNode {
+  return <Titled title={title}>{page}</Titled>
+}
+
 /**
  * The overview, or the first run while the ledger is empty. Only `/` goes there: a page opened by
  * its address stays, also on an empty ledger. The newest entry is the top bar's query too.
@@ -50,39 +56,6 @@ function Overview() {
   )
 }
 
-function FirstRun() {
-  return (
-    <Titled title="First run">
-      <FirstRunPage />
-    </Titled>
-  )
-}
-
-function Events() {
-  return (
-    <Titled title="Events">
-      <EventsPage />
-    </Titled>
-  )
-}
-
-function Tree() {
-  return (
-    <Titled title="Process tree">
-      <TreePage />
-    </Titled>
-  )
-}
-
-// Without the decisions backend both pages draw the area's unavailable screen themselves.
-function Decisions() {
-  return (
-    <Titled title="Decisions">
-      <DecisionsPage />
-    </Titled>
-  )
-}
-
 function DecisionDetail() {
   const id = useParams().id ?? ''
   // The address is the reader's to type: its controls are named, as event text is. Once the case
@@ -92,24 +65,6 @@ function DecisionDetail() {
   return (
     <Titled title={title}>
       <CasePage id={id} title={fallback} />
-    </Titled>
-  )
-}
-
-// Without the graphs backend the page draws the area's unavailable screen itself.
-function Graphs() {
-  return (
-    <Titled title="Decision graphs">
-      <GraphsPage />
-    </Titled>
-  )
-}
-
-// Without the policies backend the three pages draw the area's unavailable screen themselves.
-function Policies() {
-  return (
-    <Titled title="Policies">
-      <PoliciesPage />
     </Titled>
   )
 }
@@ -133,31 +88,6 @@ function ConfirmEnforcement() {
   )
 }
 
-// Without their backends the three pages draw their areas' unavailable screens themselves.
-function Health() {
-  return (
-    <Titled title="Health">
-      <HealthPage />
-    </Titled>
-  )
-}
-
-function Audit() {
-  return (
-    <Titled title="Audit log">
-      <AuditPage />
-    </Titled>
-  )
-}
-
-function Settings() {
-  return (
-    <Titled title="Settings">
-      <SettingsPage />
-    </Titled>
-  )
-}
-
 function NotFound() {
   return (
     <Titled title="Not found">
@@ -172,27 +102,30 @@ function NotFound() {
   )
 }
 
-/** Every route of the interface; the screens of later tasks are added here. */
+/**
+ * Every route of the interface. The pages of a pending area draw its unavailable screen
+ * themselves when its backend does not answer.
+ */
 export const appRoutes: RouteObject[] = [
   {
     element: <PageLayout />,
     children: [
       { path: '/', element: <Overview /> },
-      { path: '/events', element: <Events /> },
-      { path: '/tree/:container?', element: <Tree /> },
-      { path: '/decisions', element: <Decisions /> },
+      { path: '/events', element: titled('Events', <EventsPage />) },
+      { path: '/tree/:container?', element: titled('Process tree', <TreePage />) },
+      { path: '/decisions', element: titled('Decisions', <DecisionsPage />) },
       { path: '/decisions/:id', element: <DecisionDetail /> },
-      { path: '/graphs', element: <Graphs /> },
-      { path: '/policies', element: <Policies /> },
+      { path: '/graphs', element: titled('Decision graphs', <GraphsPage />) },
+      { path: '/policies', element: titled('Policies', <PoliciesPage />) },
       { path: '/policies/:name', element: <PolicyDetail /> },
-      { path: '/health', element: <Health /> },
-      { path: '/audit', element: <Audit /> },
-      { path: '/settings', element: <Settings /> },
+      { path: '/health', element: titled('Health', <HealthPage />) },
+      { path: '/audit', element: titled('Audit log', <AuditPage />) },
+      { path: '/settings', element: titled('Settings', <SettingsPage />) },
       { path: '*', element: <NotFound /> },
     ],
   },
   // The first run has its own header and no sidebar (FirstRun:18-22).
-  { path: '/first-run', element: <FirstRun /> },
+  { path: '/first-run', element: titled('First run', <FirstRunPage />) },
   // The dialog stands in the dialog frame; its feature never imports the shell.
   {
     element: <DialogLayout />,

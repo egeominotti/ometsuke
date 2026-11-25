@@ -1,7 +1,9 @@
 // The only place an API word becomes copy. An unknown word is printed as it came, so a server
 // newer than the interface shows its raw word instead of failing.
 
+import { count } from './ids'
 import type { Tone } from './sentence'
+import { clockMinutes } from './time'
 
 const GAPS: Record<string, string> = {
   truncated: 'Arguments were truncated',
@@ -80,4 +82,24 @@ const STANDING: Record<string, { tone: Extract<Tone, 'success' | 'live' | 'warni
  */
 export function policyStandingLook(standing: string): { tone: Tone; filled: boolean } {
   return own(STANDING, standing) ?? { tone: 'info', filled: false }
+}
+
+/** What a stage lost: `0`, or `3 at 13:41` with the minute of the last loss in UTC; a count that is no number is not known. */
+export function lostWords(lost: { count: number; at: string | null }): string {
+  const n = Number.isFinite(lost.count) ? count(lost.count) : 'not known'
+  return lost.at === null ? n : `${n} at ${clockMinutes(lost.at)}`
+}
+
+/**
+ * The judgment budget used today (Settings:61-62): the words beside the meter, the meter's name,
+ * and a tone when the words need one. A share past 100 is said to be over budget, never shown as
+ * a full meter alone; a share that is no number, or below 0, is not available.
+ */
+export function budgetWords(percent: number): { used: string; label: string; tone?: Extract<Tone, 'warning'> | 'muted' } {
+  if (!Number.isFinite(percent) || percent < 0) {
+    return { used: 'not available', label: 'The share of the daily budget used is not available', tone: 'muted' }
+  }
+  if (percent > 100) return { used: 'over budget', label: 'More than the daily budget used', tone: 'warning' }
+  const n = String(Math.round(percent))
+  return { used: `${n}% used`, label: `${n} percent of the daily budget used` }
 }

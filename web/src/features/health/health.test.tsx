@@ -12,7 +12,8 @@ const SUMMARY =
   'Tetragon is connected and keeping up. 3 events were lost at 13:41, when the kernel buffer filled for a moment. What you see for that minute is incomplete.'
 
 const table = () => screen.getByRole('table', { name: 'Loss by stage' })
-const stages = () => within(table()).getAllByRole('row')
+/** The rows of the table below its header, which only readers of the table hear. */
+const stages = () => within(table()).getAllByRole('row').slice(1)
 
 async function open(client: ConsoleClient = createFixtureClient()) {
   await renderAt('/health', client)
@@ -39,6 +40,10 @@ describe('Health', () => {
       'Stream to Ometsuke',
       'Ometsuke ledger',
     ])
+    const header = within(table()).getAllByRole('row')[0] as HTMLElement
+    expect(header).toHaveClass('sr-only')
+    expect(within(header).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Stage', 'What happens there', 'Load', 'Lost'])
+    expect(screen.getByRole('region', { name: 'Table of loss by stage' })).toHaveAttribute('tabindex', '0')
     const first = stages()[0] as HTMLElement
     const cells = within(first).getAllByRole('cell', { hidden: true })
     expect(cells[0]).toHaveAttribute('aria-hidden', 'true')
@@ -76,6 +81,23 @@ describe('Health', () => {
     expect(within(agent).getByText('On for exec and policy events')).not.toHaveClass('font-mono')
     expect(within(agent).getByText('Anyone who can open this socket can change kernel policy')).toHaveClass('text-warning')
     expect(within(agent).getByText('Tetragon does not ask who is calling. Ometsuke listens on 127.0.0.1 only for the same reason.')).toBeInTheDocument()
+  })
+
+  it('formats the counts and times the API sends, in UTC', async () => {
+    const client = createFixtureClient()
+    const stage = HEALTH.stages[0]!
+    vi.spyOn(client.health, 'report').mockResolvedValue({
+      ...HEALTH,
+      summary: [{ at: '2026-11-25T23:05:30-02:00', text: 'Lost at {at}', tone: 'danger' }],
+      stages: [{ ...stage, lost: { count: 12480, at: '2026-11-26T01:07:59.999Z' } }, { ...stage, lost: { count: 0, at: null } }],
+      agent: { ...HEALTH.agent, connectedSince: '2026-11-24T23:59:59.5-01:00', socket: 'unix:///run/t\u202e.sock' },
+    })
+    await open(client)
+    expect(screen.getByText('Lost at 01:05')).toHaveAttribute('data-tone', 'danger')
+    expect(stages().map((r) => within(r).getAllByRole('cell')[3]?.textContent)).toEqual(['12,480 at 01:07', '0'])
+    const agent = screen.getByRole('region', { name: 'Agent' })
+    expect(within(agent).getByText('25 Nov 00:59:59Z')).toHaveClass('font-mono')
+    expect(within(agent).getByText('unix:///run/t⟨U+202E⟩.sock')).toBeInTheDocument()
   })
 
   it('prints hostile or unknown words as text', async () => {

@@ -84,6 +84,7 @@ describe('Audit log', () => {
     await open()
     expect(within(screen.getByRole('main')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Export as JSON lines'])
     expect(within(table()).queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Audit entries' })).toHaveAttribute('tabindex', '0')
     await userEvent.click(screen.getByRole('button', { name: 'Export as JSON lines' }))
     expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
   })

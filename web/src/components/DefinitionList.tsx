@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { printable } from '../domain/ids'
 import { cx } from './cx'
 
 export interface DefinitionRow {
@@ -6,6 +7,11 @@ export interface DefinitionRow {
   value: ReactNode
   /** A value the entry or the host sent: mono 13 (Events:101). */
   mono?: boolean
+}
+
+/** Rows whose labels and values are the server's words: each is made printable (Health:64-72, Settings:71-78). */
+export function textRows(rows: readonly { label: string; value: string; mono?: boolean }[]): DefinitionRow[] {
+  return rows.map((row) => ({ label: printable(row.label), value: printable(row.value), mono: row.mono }))
 }
 
 // Whole class names, so Tailwind finds them.

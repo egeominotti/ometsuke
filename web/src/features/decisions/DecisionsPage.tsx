@@ -1,12 +1,11 @@
 import { usePending } from '@/api/hooks/usePending'
 import type { DecisionsView } from '@/api/pending/desk'
 import { AppLink } from '@/components/AppLink'
-import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { Panel } from '@/components/Panel'
 import { RichText } from '@/components/RichText'
 import { SectionSeal } from '@/components/SectionSeal'
-import { StatePanel } from '@/components/StatePanel'
 import { SealedTable } from './SealedTable'
 import { WaitingCase } from './WaitingCase'
 
@@ -52,33 +51,17 @@ function Sealed({ view }: { view: DecisionsView }) {
 /** Decisions (Decisions:25-81): the cases waiting for a seal and the ones sealed in the last 7 days. */
 export function DecisionsPage() {
   const view = usePending(['desk', 'list'], (c) => c.desk.list())
-  if (view.status === 'unavailable') return <NotAvailable area="decisions" seal="判" title={TITLE} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="loading">Reading the cases</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
   return (
-    <>
-      <Header />
-      <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
-        <RichText value={view.data.summary} />
-      </p>
-      <Waiting view={view.data} />
-      <Sealed view={view.data} />
-    </>
-  )
-}
+    <PageStates view={view} area="decisions" seal="判" title={TITLE} header={<Header />} reading="Reading the cases">
+      {(data) => (
+        <>
+          <Header />
+          <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
+            <RichText value={data.summary} />
+          </p>
+          <Waiting view={data} />
+          <Sealed view={data} />
+        </>
+      )}
+    </PageStates>
+  )}

@@ -128,6 +128,8 @@ describe('the overview', () => {
     await shown()
     expect(screen.getByRole('region', { name: 'Latest from policies' })).toContainElement(latest())
     expect(screen.queryByRole('region', { name: 'Latest entries' })).toBeNull()
+    // The panel the table scrolls in takes the focus, under a name of its own.
+    expect(screen.getByRole('region', { name: 'Table of the latest entries' })).toHaveAttribute('tabindex', '0')
   })
 
   it('tells a screen reader what the strip draws', async () => {

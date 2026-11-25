@@ -1,18 +1,19 @@
 import { usePending } from '@/api/hooks/usePending'
-import type { HealthStage, HealthView, KernelProbe } from '@/api/pending/health'
+import type { AgentView, HealthStage, HealthView, KernelProbe } from '@/api/pending/health'
 import { cx } from '@/components/cx'
-import { DefinitionList } from '@/components/DefinitionList'
-import { NotAvailable } from '@/components/NotAvailable'
+import { DefinitionList, textRows } from '@/components/DefinitionList'
 import { Notice } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { Panel } from '@/components/Panel'
 import { Rail } from '@/components/Rail'
 import { RichText } from '@/components/RichText'
 import { SectionSeal } from '@/components/SectionSeal'
-import { StatePanel } from '@/components/StatePanel'
 import { StatusWord } from '@/components/StatusWord'
 import { fillTone, textTone } from '@/components/tone'
 import { printable } from '@/domain/ids'
+import { daySecond } from '@/domain/time'
+import { lostWords } from '@/domain/words'
 
 const TITLE = 'Health'
 
@@ -37,7 +38,7 @@ function Stage({ stage }: { stage: HealthStage }) {
         {printable(stage.load)}
       </div>
       <div role="cell" className={cx('font-mono text-code font-medium', textTone(stage.tone))}>
-        {printable(stage.lost)}
+        {lostWords(stage.lost)}
       </div>
     </div>
   )
@@ -48,8 +49,15 @@ function Stages({ stages }: { stages: HealthStage[] }) {
   return (
     <section aria-label="Where events can be lost" className="flex min-w-0 flex-col gap-[12px]">
       <h2 className="m-0 text-subtitle">Where an event can be lost on its way here</h2>
-      <Panel scroll>
+      <Panel scroll label="Table of loss by stage">
         <div role="table" aria-label="Loss by stage" className="min-w-[820px]">
+          {/* The mockup draws no header; readers of the table still hear what each column holds. */}
+          <div role="row" className="sr-only">
+            <span role="columnheader">Stage</span>
+            <span role="columnheader">What happens there</span>
+            <span role="columnheader">Load</span>
+            <span role="columnheader">Lost</span>
+          </div>
           {stages.map((stage, index) => (
             <Stage key={`${index}:${stage.stage}`} stage={stage} />
           ))}
@@ -88,14 +96,17 @@ function Kernel({ kernel }: { kernel: HealthView['kernel'] }) {
 }
 
 /** The agent (Health:62-77): what is known of it, and why its socket matters. */
-function Agent({ agent }: { agent: HealthView['agent'] }) {
+function Agent({ agent }: { agent: AgentView }) {
+  const rows = [
+    { label: 'Version', value: printable(agent.version), mono: true },
+    { label: 'Socket', value: printable(agent.socket), mono: true },
+    { label: 'Connected since', value: daySecond(agent.connectedSince), mono: true },
+    ...textRows(agent.rows),
+  ]
   return (
     <Panel as="section" aria-label="Agent" className="flex min-w-0 flex-[1_1_380px] flex-col gap-[12px] p-[20px]">
       <h2 className="m-0 text-subtitle">The agent</h2>
-      <DefinitionList
-        labelWidth={170}
-        rows={agent.rows.map((row) => ({ label: printable(row.label), value: printable(row.value), mono: row.mono }))}
-      />
+      <DefinitionList labelWidth={170} rows={rows} />
       <Notice title={printable(agent.notice.title)}>
         <div>{printable(agent.notice.text)}</div>
       </Notice>
@@ -124,29 +135,14 @@ function Report({ view }: { view: HealthView }) {
  */
 export function HealthPage() {
   const view = usePending(['health', 'report'], (c) => c.health.report())
-  if (view.status === 'unavailable') return <NotAvailable area="health" seal="機" title={TITLE} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="loading">Reading the health</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
   return (
-    <>
-      <Header />
-      <Report view={view.data} />
-    </>
+    <PageStates view={view} area="health" seal="機" title={TITLE} header={<Header />} reading="Reading the health">
+      {(data) => (
+        <>
+          <Header />
+          <Report view={data} />
+        </>
+      )}
+    </PageStates>
   )
 }

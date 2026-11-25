@@ -1,9 +1,9 @@
 import { usePending } from '@/api/hooks/usePending'
 import type { AuditRow, AuditVerdict } from '@/api/pending/audit'
 import { Button } from '@/components/Button'
-import { NotAvailable } from '@/components/NotAvailable'
 import { useNotYet } from '@/components/NotYet'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { Panel } from '@/components/Panel'
 import { Seal } from '@/components/Seal'
 import { SectionSeal } from '@/components/SectionSeal'
@@ -63,7 +63,7 @@ function Row({ row }: { row: AuditRow }) {
 /** The entries (AuditLog:33-55), in the order the API sent them. Nothing here changes one. */
 function AuditTable({ rows }: { rows: AuditRow[] }) {
   return (
-    <Panel as="section" scroll aria-label="Audit entries">
+    <Panel as="section" scroll label="Audit entries">
       <div role="table" aria-label="Audit log" className="min-w-[900px]">
         <div role="row" className={`${GRID} bg-surface-sunken px-[20px] py-[8px] text-label text-ink-muted uppercase`}>
           <div role="columnheader">When, UTC</div>
@@ -107,29 +107,14 @@ function Log({ rows }: { rows: AuditRow[] }) {
  */
 export function AuditPage() {
   const view = usePending(['audit', 'entries'], (c) => c.audit.entries())
-  if (view.status === 'unavailable') return <NotAvailable area="audit" seal="録" title={TITLE} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="loading">Reading the audit log</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
   return (
-    <>
-      <Header exportable={view.data.rows.length > 0} />
-      <Log rows={view.data.rows} />
-    </>
+    <PageStates view={view} area="audit" seal="録" title={TITLE} header={<Header />} reading="Reading the audit log">
+      {({ rows }) => (
+        <>
+          <Header exportable={rows.length > 0} />
+          <Log rows={rows} />
+        </>
+      )}
+    </PageStates>
   )
 }

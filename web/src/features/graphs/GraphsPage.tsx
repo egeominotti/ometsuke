@@ -1,9 +1,9 @@
 import { usePending } from '@/api/hooks/usePending'
 import type { GraphsView } from '@/api/pending/graphs'
 import { Button } from '@/components/Button'
-import { NotAvailable } from '@/components/NotAvailable'
 import { useNotYet } from '@/components/NotYet'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
 import { printable } from '@/domain/ids'
@@ -50,37 +50,20 @@ function Graph({ view }: { view: GraphsView }) {
  */
 export function GraphsPage() {
   const view = usePending(['graphs', 'view'], (c) => c.graphs.view())
-  if (view.status === 'unavailable') return <NotAvailable area="graphs" seal="判" title={TITLE} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="loading">Reading the graphs</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
-  if (view.data.graphs.length === 0) {
-    return (
-      <>
-        <Header />
-        <StatePanel state="empty">{NO_GRAPH}</StatePanel>
-      </>
-    )
-  }
   return (
-    <>
-      <Header replay />
-      <Graph view={view.data} />
-    </>
-  )
-}
+    <PageStates view={view} area="graphs" seal="判" title={TITLE} header={<Header />} reading="Reading the graphs">
+      {(data) =>
+        data.graphs.length === 0 ? (
+          <>
+            <Header />
+            <StatePanel state="empty">{NO_GRAPH}</StatePanel>
+          </>
+        ) : (
+          <>
+            <Header replay />
+            <Graph view={data} />
+          </>
+        )
+      }
+    </PageStates>
+  )}

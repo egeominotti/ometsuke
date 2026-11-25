@@ -1,7 +1,8 @@
 import type { Sentence, Tone } from '../../domain/sentence'
 
-// Loss by stage and kernel capabilities. Fed by the live Tetragon plan. Every word is the agent's
-// or the kernel's as the server phrased it: a screen prints it through printable().
+// Loss by stage and kernel capabilities. Fed by the live Tetragon plan. Counts are numbers and
+// times ISO strings, which the screen formats; every word is the agent's or the kernel's as the
+// server phrased it, and a screen prints it through printable().
 
 /** One stage an event passes on its way to the ledger (Health:37-43), in the order events pass them. */
 export interface HealthStage {
@@ -10,8 +11,8 @@ export interface HealthStage {
   what: string
   /** How full the stage is, or how much passed it: `64 KiB per CPU, 4 CPUs`. */
   load: string
-  /** What it lost: `0`, or `3 at 13:41`. */
-  lost: string
+  /** How many events it lost, and when it last lost one (an ISO time; null when it lost none). */
+  lost: { count: number; at: string | null }
   tone: Tone
 }
 
@@ -25,7 +26,7 @@ export interface KernelProbe {
   tone: Tone
 }
 
-/** One row of what is known about the agent (Health:64-72); `mono` for a value the agent sent as it is. */
+/** One more row of what is known about the agent (Health:68-72); `mono` for a value the agent sent as it is. */
 export interface AgentRow {
   label: string
   value: string
@@ -38,7 +39,19 @@ export interface HealthView {
   stages: HealthStage[]
   /** The kernel: its line (`Linux 6.8.0, arm64, BTF present`) and its probes. */
   kernel: { line: string; probes: KernelProbe[] }
-  agent: { rows: AgentRow[]; notice: { title: string; text: string } }
+  agent: AgentView
+}
+
+/** The agent (Health:62-77): its version, its socket, since when it is connected, and what else it reports. */
+export interface AgentView {
+  /** `Tetragon 1.8.0`. */
+  version: string
+  /** `unix:///var/run/tetragon/tetragon.sock`. */
+  socket: string
+  /** An ISO time. */
+  connectedSince: string
+  rows: AgentRow[]
+  notice: { title: string; text: string }
 }
 
 export interface HealthApi {

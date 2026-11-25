@@ -47,7 +47,7 @@ function printableSentence(sentence: Sentence): Sentence {
     if ('link' in part) return { ...part, link: printable(part.link) }
     if ('strong' in part) return { strong: printable(part.strong) }
     if ('code' in part) return { code: printable(part.code) }
-    if ('tone' in part) return { ...part, text: printable(part.text) }
+    if ('at' in part || 'tone' in part) return { ...part, text: printable(part.text) }
     return part
   })
 }

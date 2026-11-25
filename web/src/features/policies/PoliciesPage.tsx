@@ -2,10 +2,10 @@ import { usePending } from '@/api/hooks/usePending'
 import type { PoliciesView } from '@/api/pending/policies'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
-import { NotAvailable } from '@/components/NotAvailable'
 import { Notice } from '@/components/Notice'
 import { useNotYet } from '@/components/NotYet'
 import { PageHeader } from '@/components/PageHeader'
+import { PageStates } from '@/components/PageStates'
 import { PolicyBlock } from '@/components/PolicyBlock'
 import { RichText } from '@/components/RichText'
 import { SectionSeal } from '@/components/SectionSeal'
@@ -79,29 +79,13 @@ function Policies({ view }: { view: PoliciesView }) {
  */
 export function PoliciesPage() {
   const view = usePending(['policies', 'list'], (c) => c.policies.list())
-  if (view.status === 'unavailable') return <NotAvailable area="policies" seal="令" title={TITLE} />
-  if (view.status === 'loading') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="loading">Reading the policies</StatePanel>
-      </>
-    )
-  }
-  if (view.status === 'error') {
-    return (
-      <>
-        <Header />
-        <StatePanel state="error" onRetry={() => view.retry()}>
-          {view.message}
-        </StatePanel>
-      </>
-    )
-  }
   return (
-    <>
-      <Header load />
-      <Policies view={view.data} />
-    </>
-  )
-}
+    <PageStates view={view} area="policies" seal="令" title={TITLE} header={<Header />} reading="Reading the policies">
+      {(data) => (
+        <>
+          <Header load />
+          <Policies view={data} />
+        </>
+      )}
+    </PageStates>
+  )}

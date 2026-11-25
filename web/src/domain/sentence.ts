@@ -12,6 +12,12 @@ export type Part =
   | { strong: string }
   | { code: string }
   | { tone: Tone; text: string }
+  /**
+   * A phrase that names a time: `text` with `{at}` where the time goes, `at` an ISO time the
+   * interface prints as hours and minutes in UTC (`13:41`), in `tone` when it has one. One part,
+   * so the phrase stays one piece of text: `{ at, text: '3 events were lost at {at}', tone: 'warning' }`.
+   */
+  | { at: string; text: string; tone?: Tone }
   | { link: string; to: string; code?: boolean }
   | { ref: number }
 

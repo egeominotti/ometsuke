@@ -51,6 +51,7 @@ describe('the Decisions screen', () => {
     const rows = within(sealedTable()).getAllByRole('row')
     expect(rows).toHaveLength(6)
     expect(within(sealedTable()).getAllByRole('img', { name: 'Approved' })).toHaveLength(3)
+    expect(screen.getByRole('region', { name: 'Table of sealed cases' })).toHaveAttribute('tabindex', '0')
     expect(within(sealedTable()).getAllByRole('img', { name: 'Rejected' })).toHaveLength(3)
     for (const seal of within(sealedTable()).getAllByRole('img')) expect(seal).toHaveAttribute('data-size', '30')
     expect(within(rows[0] as HTMLElement).getByText('24 Nov 22:18Z')).toBeInTheDocument()

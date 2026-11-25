@@ -4,7 +4,8 @@ import { PageHeader } from './PageHeader'
 import { Panel } from './Panel'
 import { SectionSeal, type SectionChar } from './SectionSeal'
 
-type Screen = Exclude<Area, 'agent'>
+/** An area with a screen of its own. */
+export type Screen = Exclude<Area, 'agent'>
 
 // The words of reference section 5, the only copy of them.
 const WORDS: Record<Screen, { heading: string; paragraph: string }> = {
