@@ -16,7 +16,7 @@
 
 - Module path `github.com/egeominotti/ometsuke`; `go 1.27`.
 - No hand-written file longer than 300 lines, code, tests and documents alike. Generated Go files carry `// Code generated ... DO NOT EDIT.` and are exempt.
-- `internal/domain/...` imports only the standard library. `internal/app/...` imports only the standard library and `internal/domain/...`. A package under `internal/adapter/` imports no other adapter except packages under `internal/adapter/shared/`. These rules apply to test files too.
+- `internal/domain/...` imports only the standard library and other `internal/domain/...` packages. `internal/app/...` imports only the standard library, `internal/domain/...` and other `internal/app/...` packages. A package under `internal/adapter/` imports no other adapter except packages under `internal/adapter/shared/`. These rules apply to test files too.
 - No package outside `internal/adapter/` and `internal/bootstrap` imports a third-party module.
 - Processes are keyed by exec ID, never by PID.
 - The listen address must be loopback; the default is `127.0.0.1:7070`.
