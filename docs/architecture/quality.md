@@ -42,3 +42,36 @@ Generated files are never edited by hand; a check in CI fails if regenerating th
   - How the two judges' question types map onto one `decision.Question`; this waits on their documentation.
   - Where graph files live, and where the data directory lives and who may read it.
   - Which language model is wired up first.
+
+## 4. Performance
+
+Measured, not assumed: a change for speed is kept only when its benchmark improves. The benchmarks run on our own data: the real lab recording, a synthetic recording of 300,000 lines built from it at benchmark time (`replay/replaytest`: exec IDs, pids and times vary per round, all inside 12 hours), and on the lab VM the full real export (7,916 events, `OMETSUKE_BENCH_RECORDING`).
+
+```
+go test -run '^$' -bench . ./internal/adapter/replay/ ./internal/adapter/httpapi/ ./internal/bootstrap/perf/
+```
+
+| Benchmark | What it measures |
+|---|---|
+| `replay` `BenchmarkParse`, `BenchmarkDecode` | protojson and mapping per line; whole recordings in events/s |
+| `perf` `BenchmarkIngest` | recording to committed SQLite rows in a new database, events/s and allocations |
+| `perf` `BenchmarkAPI` | each read operation through handler, use case, SQLite and JSON on a 300,000-entry ledger, p50/p95/p99 |
+| `perf` `BenchmarkAPIUnderIngest` | `listEntries` and `getEntry` latency while 300,000 events are ingested into the same store |
+| `httpapi` `BenchmarkStream` | one live entry to one viewer: SSE framing, JSON and flush |
+
+Machines: **Mac**, Apple M5 Max (18 cores), macOS, Go 1.27.4 darwin/arm64; **VM**, the lab VM, AMD Ryzen 9 9950X (8 vCPU), Debian 13, kernel 6.12, Go 1.27.4 linux/amd64. One run each; ingest of 300,000 events is a single iteration, so its rate moves by about 10% between runs.
+
+Baseline (commit of the benchmarks), Mac / VM:
+
+| Benchmark | Mac | VM |
+|---|---|---|
+| Decode synthetic-300k | 153,284 events/s, 6,524 ns/event, 142 allocs/event | 106,535 events/s, 9,387 ns/event |
+| Ingest synthetic-50k | 17,686 events/s, 374 allocs/event | 16,277 events/s |
+| Ingest synthetic-300k | 13,727 events/s | 15,867 events/s |
+| Ingest real export (7,916) | — | 18,638 events/s |
+| listEntries (100) p95 | 548 µs | 815 µs |
+| getEntry with lineage p95 | 61 µs | 155 µs |
+| getContainerTree (2,000 of 57,000 processes) p95 | 65.7 ms | 69.1 ms |
+| getDensity 24 h (300,000 rows) p95 | 113 ms | 89.8 ms |
+| listEntries/getEntry under ingest p95 | 40.1 ms | 41.5 ms |
+| Stream, per entry | 1,556 ns, 754 bytes | 2,180 ns |
