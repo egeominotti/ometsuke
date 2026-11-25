@@ -151,4 +151,25 @@ describe('useLedger reading again from the top', () => {
     expect(requests).toHaveLength(2)
   })
 
+  it('keeps the live rows when the buffer overflows, until the reload has answered, and reads once', async () => {
+    let calls = 0
+    const page = Array.from({ length: 100 }, (_, i) => makeEntry(`live-${String(1100 - i)}`))
+    const { wrapper, source, requests } = setup(() => (++calls === 1 ? { entries: [makeEntry('a')], next: null } : { entries: page, next: 'more' }), 200)
+    const { result } = renderHook(() => useLedger({}), { wrapper })
+    await settle(400)
+    expect(ids(result.current.rows)).toEqual(['a'])
+    // The buffer holds 1,000; the next entries pass its limit while the reload is on its way.
+    act(() => {
+      for (let i = 0; i < 1100; i++) source().entry(makeEntry(`live-${String(i)}`))
+    })
+    await settle(10)
+    expect(requests).toHaveLength(2)
+    expect(result.current.rows).toHaveLength(1101)
+    expect(result.current.rows[0]?.id).toBe('live-1099')
+    await settle(400)
+    // The answer holds the entries that were live when it was asked for; one read, not one per entry.
+    expect(requests).toHaveLength(2)
+    expect(result.current.rows[0]?.id).toBe('live-1100')
+    expect(result.current.rows).toHaveLength(100)
+  })
 })

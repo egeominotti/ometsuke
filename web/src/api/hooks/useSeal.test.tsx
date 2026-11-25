@@ -111,4 +111,25 @@ describe('useSeal', () => {
     expect(result.current.problemOf('failure')?.message).toBe('Ometsuke did not answer. Try again.')
     expect(done).not.toHaveBeenCalled()
   })
+  it('takes a call that throws before it returns a promise as a failure, and can be pressed again', async () => {
+    const { result } = renderHook(() => useSeal<'reason'>(), { wrapper })
+    const done = vi.fn()
+    act(() =>
+      result.current.run(
+        [],
+        () => {
+          throw new ProblemError({ title: 'Seal refused', status: 409 })
+        },
+        done,
+      ),
+    )
+    await settled()
+    expect(result.current.problem).toEqual({ kind: 'failure', message: 'Seal refused' })
+    expect(result.current.busy).toBe(false)
+    const call = vi.fn(() => Promise.resolve())
+    act(() => result.current.run([], call, done))
+    await settled()
+    expect(call).toHaveBeenCalledOnce()
+    expect(done).toHaveBeenCalledOnce()
+  })
 })

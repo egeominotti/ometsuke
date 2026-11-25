@@ -68,7 +68,8 @@ export function useSeal<K extends string>({ invalidate }: { invalidate?: readonl
       locked.current = true
       setBusy(true)
       setProblem(undefined)
-      call().then(
+      // A call that throws before it returns a promise is a failure like a refused one.
+      new Promise<void>((settle) => settle(call())).then(
         () => {
           if (invalidate !== undefined) void queries.invalidateQueries({ queryKey: [...invalidate] })
           if (here.current) onDone()

@@ -90,17 +90,24 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   const buffer = useRef<Fresh>({ key, list: [] })
   // The live entries held when the read of the first page that is under way began.
   const readFrom = useRef<Set<string> | undefined>(undefined)
-  useEffect(() => {
-    latest.current.filtered = filtered
-    latest.current.queryKey = queryKey
-    latest.current.key = key
-    if (buffer.current.key !== key) buffer.current = { key, list: [] }
-  }, [filtered, queryKey, key])
-
+  // The buffer passed its limit and a read from the top is asked for; it ends with that read.
+  const overflowing = useRef(false)
   // The reads of this query in order. They need the query's own functions, which come further
   // down, so they are made in an effect and reached through the ref.
   const own = useRef<{ fetchMore(): Promise<unknown>; refetch(): Promise<unknown> } | undefined>(undefined)
   const reads = useRef<ReturnType<typeof createReads> | undefined>(undefined)
+  useEffect(() => {
+    latest.current.filtered = filtered
+    latest.current.queryKey = queryKey
+    latest.current.key = key
+    if (buffer.current.key !== key) {
+      buffer.current = { key, list: [] }
+      overflowing.current = false
+      // An older page or a read of the top queued under the old filters would be read under the new ones.
+      reads.current?.reset()
+    }
+  }, [filtered, queryKey, key])
+
   useEffect(() => {
     reads.current = createReads({
       queries,
@@ -122,6 +129,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
         return
       }
       if (event.action.type === 'error') readFrom.current = undefined
+      if (event.action.type === 'error' || event.action.type === 'success') overflowing.current = false
       if (event.action.type === 'success' && readFrom.current) {
         const before = readFrom.current
         readFrom.current = undefined
@@ -157,12 +165,12 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
         } else {
           if (buffer.current.key !== now.key) buffer.current = { key: now.key, list: [] }
           if (buffer.current.list.some((e) => e.id === entry.id)) return
-          if (buffer.current.list.length >= FRESH_LIMIT) {
-            // The buffer passed its limit: empty it and read the pages again from the top.
-            buffer.current = { key: now.key, list: [] }
+          buffer.current = { key: now.key, list: [entry, ...buffer.current.list] }
+          // Past its limit the pages are read again from the top, once; the buffer keeps its rows on
+          // screen until that read answers, and its success prunes them (readFrom).
+          if (buffer.current.list.length > FRESH_LIMIT && !overflowing.current) {
+            overflowing.current = true
             reload()
-          } else {
-            buffer.current = { key: now.key, list: [entry, ...buffer.current.list] }
           }
           setFresh(buffer.current)
         }

@@ -28,13 +28,20 @@ export interface DensityColumns {
   columns: { routine: number; medium: number; high: number }[]
 }
 
-/** 1, 2, 5, 10, 20, 50, ... */
+/** 1, 2, 5, 10, 20, 50, ... up to the largest finite number: under a thousand steps, never an endless scale. */
 function* steps(): Generator<number> {
-  for (let power = 1; ; power *= 10) for (const m of [1, 2, 5]) yield m * power
+  for (let power = 1; Number.isFinite(power); power *= 10) for (const m of [1, 2, 5]) if (Number.isFinite(m * power)) yield m * power
 }
 
+/** A count as the strip draws it: one that is not a finite number of 0 or more is no events. */
+const events = (n: number): number => (Number.isFinite(n) && n > 0 ? n : 0)
+
 function squaresOf(b: Density['buckets'][number], per: number) {
-  return { routine: Math.ceil(b.low / per), medium: Math.ceil(b.medium / per), high: Math.ceil((b.high + b.critical) / per) }
+  return {
+    routine: Math.ceil(events(b.low) / per),
+    medium: Math.ceil(events(b.medium) / per),
+    high: Math.ceil(events(events(b.high) + events(b.critical)) / per),
+  }
 }
 
 /**
@@ -87,12 +94,12 @@ function listed(items: string[]): string {
  */
 export function densitySummary(d: Density): string {
   const sum = (pick: (b: Density['buckets'][number]) => number) => d.buckets.reduce((n, b) => n + pick(b), 0)
-  const low = sum((b) => b.low)
-  const medium = sum((b) => b.medium)
-  const high = sum((b) => b.high + b.critical)
+  const low = sum((b) => events(b.low))
+  const medium = sum((b) => events(b.medium))
+  const high = sum((b) => events(b.high) + events(b.critical))
   if (low + medium + high === 0) return ''
   const counts = `By severity: ${count(low)} low, ${count(medium)} medium, ${count(high)} high or critical.`
-  const loud = d.buckets.filter((b) => b.high + b.critical > 0).map((b) => clockSeconds(b.start))
+  const loud = d.buckets.filter((b) => events(b.high) + events(b.critical) > 0).map((b) => clockSeconds(b.start))
   if (loud.length === 0) return counts
   const span = `the ${lengthWords(d.bucket_seconds)} from`
   const when = loud.length <= 3 ? `in ${span} ${listed(loud)}` : `in ${String(loud.length)} columns, the latest ${span} ${loud.at(-1) ?? ''}`

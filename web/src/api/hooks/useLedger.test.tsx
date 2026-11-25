@@ -131,7 +131,7 @@ describe('useLedger', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('the fresh buffer resets at 1,000', async () => {
+  it('the fresh buffer is read again from the top past 1,000, keeping its rows until the answer', async () => {
     let page: Answer = { entries: [makeEntry('a')], next: null }
     const { requests, wrapper, source } = setup(() => page)
     const { result } = renderHook(() => useLedger({}), { wrapper })
@@ -143,7 +143,7 @@ describe('useLedger', () => {
     expect(requests).toHaveLength(1)
     page = { entries: [makeEntry('top'), makeEntry('a')], next: null }
     act(() => source().entry(makeEntry('f1000')))
-    expect(result.current.rows.length).toBeLessThanOrEqual(2)
+    expect(result.current.rows).toHaveLength(1002)
     await settle()
     expect(requests).toHaveLength(2)
     expect(requests[1]!.searchParams.has('before')).toBe(false)

@@ -90,5 +90,12 @@ export function createReads(d: ReadsDeps) {
     void d.refetch()
   }
 
-  return { pump, reload, loadOlder, retry }
+  /** Forgets what waits: an older page or a read of the top asked for under other filters. */
+  function reset(): void {
+    if (wanted) d.setPending(false)
+    wanted = false
+    again = false
+  }
+
+  return { pump, reload, loadOlder, retry, reset }
 }

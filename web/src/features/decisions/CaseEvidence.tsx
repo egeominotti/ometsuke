@@ -8,7 +8,7 @@ import { Panel } from '@/components/Panel'
 import { Rail } from '@/components/Rail'
 import { RefMark } from '@/components/RefMark'
 import { RichText } from '@/components/RichText'
-import { TEXT_TONE } from '@/components/tone'
+import { textTone } from '@/components/tone'
 import { printable } from '@/domain/ids'
 import { severityLook } from '@/domain/severity'
 import { clock } from '@/domain/time'
@@ -62,6 +62,8 @@ function Ask({ view }: { view: CaseView }) {
   const [asked, setAsked] = useState<CaseAnswer[]>([])
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  // The state is read one render late; the ref stops a second press within the same moment.
+  const asking = useRef(false)
 
   const ask = () => {
     const text = question.trim()
@@ -69,19 +71,24 @@ function Ask({ view }: { view: CaseView }) {
       field.current?.focus()
       return
     }
-    if (busy) return
+    if (asking.current) return
+    asking.current = true
     setBusy(true)
     setFailure(undefined)
+    const done = () => {
+      asking.current = false
+      setBusy(false)
+    }
     client.desk.ask(view.id, text).then(
       (answer) => {
         // The question now stands above its answer; the field is ready for the next one.
         setAsked((list) => [...list, answer])
         setQuestion('')
-        setBusy(false)
+        done()
       },
       (error: unknown) => {
         setFailure(messageOf(error))
-        setBusy(false)
+        done()
       },
     )
   }
@@ -103,7 +110,8 @@ function Ask({ view }: { view: CaseView }) {
           }}
           className="flex-[1_1_280px]"
         />
-        <Button variant="outline" strong onClick={ask}>
+        {/* While the question is on its way the button keeps the focus but does nothing (aria-disabled). */}
+        <Button variant="outline" strong aria-disabled={busy ? true : undefined} onClick={ask}>
           Ask
         </Button>
       </div>
@@ -133,9 +141,9 @@ export function CaseEvidence({ view }: { view: CaseView }) {
     <section id="entries" aria-label="Evidence" className="flex min-w-0 flex-[3_1_480px] flex-col gap-[12px]">
       <div className="flex flex-wrap items-baseline gap-[12px]">
         <h2 className="m-0 grow text-subtitle">The entries it rests on</h2>
-        <span className={`${Object.hasOwn(TEXT_TONE, view.backing.tone) ? TEXT_TONE[view.backing.tone] : TEXT_TONE.muted} text-[13px] leading-5 font-semibold`}>{printable(view.backing.text)}</span>
+        <span className={`${textTone(view.backing.tone)} text-[13px] leading-5 font-semibold`}>{printable(view.backing.text)}</span>
       </div>
-      <Panel className="overflow-x-auto">
+      <Panel scroll label="Table of the evidence">
         <div role="table" aria-label="Evidence" className="min-w-[560px]">
           {view.evidence.map((entry) => (
             <Row key={entry.n} entry={entry} />

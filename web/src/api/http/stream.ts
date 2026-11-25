@@ -7,8 +7,9 @@ type Entry = components['schemas']['Entry']
 const URL = '/api/v1/stream'
 const FIRST_DELAY = 1000
 const LONGEST_DELAY = 15_000
-const WINDOW = 60_000
 const REPORT_EVERY = 1000
+/** The rate is counted in one-second buckets over the trailing minute. */
+const SECONDS = 60
 // EventSource.CLOSED; the constant is not defined where the tests run.
 const CLOSED = 2
 
@@ -37,7 +38,9 @@ export function openLedgerStream(
   let delay = FIRST_DELAY
   let reopen: ReturnType<typeof setTimeout> | undefined
   let state: LiveStatus['state'] = 'connecting'
-  let received: number[] = []
+  // A bucket per second of the minute, each with the second it counts; a bucket of an older second is reused.
+  const counts = new Array<number>(SECONDS).fill(0)
+  const seconds = new Array<number>(SECONDS).fill(Number.NEGATIVE_INFINITY)
   let reported: LiveStatus | undefined
   let reportedAt = Number.NEGATIVE_INFINITY
   let skipped = 0
@@ -52,18 +55,30 @@ export function openLedgerStream(
     console.warn(`Ometsuke skipped ${String(skipped)} malformed stream ${skipped === 1 ? 'entry' : 'entries'} so far`)
   }
 
-  const perMinute = (): number => {
-    const from = Date.now() - WINDOW
-    received = received.filter((at) => at > from)
-    return received.length
+  const count = (now: number): void => {
+    const second = Math.floor(now / 1000)
+    const i = second % SECONDS
+    if (seconds[i] !== second) {
+      seconds[i] = second
+      counts[i] = 0
+    }
+    counts[i] = (counts[i] ?? 0) + 1
   }
 
-  // The state is reported at once; the count at most once a second.
+  // The entries of the last 60 seconds, this one included: 60 additions, whatever the rate.
+  const perMinute = (now: number): number => {
+    const from = Math.floor(now / 1000) - SECONDS
+    let total = 0
+    for (let i = 0; i < SECONDS; i++) if ((seconds[i] ?? from) > from) total += counts[i] ?? 0
+    return total
+  }
+
+  // The state is reported at once; the count at most once a second, and only then counted.
   const report = (force: boolean): void => {
     const now = Date.now()
-    const next: LiveStatus = { state, perMinute: perMinute() }
-    const changed = next.state !== reported?.state || next.perMinute !== reported.perMinute
-    if (!changed || (!force && now - reportedAt < REPORT_EVERY)) return
+    if (!force && now - reportedAt < REPORT_EVERY) return
+    const next: LiveStatus = { state, perMinute: perMinute(now) }
+    if (next.state === reported?.state && next.perMinute === reported.perMinute) return
     reported = next
     reportedAt = now
     h.onStatus(next)
@@ -87,7 +102,7 @@ export function openLedgerStream(
         skip()
         return
       }
-      received.push(Date.now())
+      count(Date.now())
       report(false)
       h.onEntry(entry)
     })

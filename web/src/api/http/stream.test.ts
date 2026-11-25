@@ -147,6 +147,34 @@ describe('the live stream', () => {
     expect(statuses.at(-1)?.perMinute).toBe(20)
   })
 
+  it('counts a burst in time that grows with the burst, not with its square', () => {
+    const { source, statuses, onEntry } = start()
+    source().opens()
+    const line = JSON.stringify(makeEntry('burst'))
+    const started = performance.now()
+    for (let i = 0; i < 40_000; i++) source().emit('entry', line)
+    const took = performance.now() - started
+    expect(onEntry).toHaveBeenCalledTimes(40_000)
+    vi.advanceTimersByTime(1000)
+    expect(statuses.at(-1)?.perMinute).toBe(40_000)
+    // Counting every arrival against the whole minute took seconds here; one-second buckets take milliseconds.
+    expect(took).toBeLessThan(1500)
+  })
+
+  it('forgets each second of the minute as it passes', () => {
+    const { source, statuses } = start()
+    source().opens()
+    source().entry(makeEntry('a'))
+    vi.advanceTimersByTime(30_000)
+    source().entry(makeEntry('b'))
+    vi.advanceTimersByTime(1000)
+    expect(statuses.at(-1)?.perMinute).toBe(2)
+    vi.advanceTimersByTime(30_000)
+    expect(statuses.at(-1)?.perMinute).toBe(1)
+    vi.advanceTimersByTime(30_000)
+    expect(statuses.at(-1)?.perMinute).toBe(0)
+  })
+
   it('close stops everything', () => {
     const { stream, source, onEntry } = start()
     const first = source()

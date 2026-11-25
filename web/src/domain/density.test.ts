@@ -66,6 +66,23 @@ describe('densityColumns', () => {
     expect(densityColumns({ ...window15, buckets: [bucket(0, { low: 4501 })] }).perSquare).toBe(1000)
   })
 
+  it('ends on counts that are not finite numbers, drawing them as no squares', () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -5]) {
+      const { perSquare, columns } = densityColumns({ ...window15, buckets: [bucket(0, { low: bad, medium: 3 }), bucket(1, { critical: bad })] })
+      expect(perSquare).toBe(1)
+      expect(columns).toEqual([
+        { routine: 0, medium: 3, high: 0 },
+        { routine: 0, medium: 0, high: 0 },
+      ])
+    }
+  })
+
+  it('ends on the largest finite count', () => {
+    const { perSquare, columns } = densityColumns({ ...window15, buckets: [bucket(0, { low: Number.MAX_VALUE })] })
+    expect(Number.isFinite(perSquare)).toBe(true)
+    expect(columns[0]?.routine).toBeLessThanOrEqual(9)
+  })
+
   it('draws an empty window one event a square, without squares', () => {
     const { perSquare, columns } = densityColumns({ ...window15, total: 0, buckets: [bucket(0), bucket(1)] })
     expect(perSquare).toBe(1)
