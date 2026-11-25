@@ -147,6 +147,7 @@ export const CASE_0142: CaseView = {
     approveLabel: 'Approve and isolate',
     lineageTo: `/tree/${CHECKOUT}?process=${encodeURIComponent(KILLED_EXEC_ID)}`,
   },
+  canSeal: true,
 }
 
 /** What the language model answers about case 0142 in the fixtures, whatever the question. */

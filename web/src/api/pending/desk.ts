@@ -163,6 +163,21 @@ export interface CaseView {
   ask: { draft: string; answers: CaseAnswer[]; note: string }
   /** The seal panel's words, the draft reason, the approving action's name and the lineage to read first. */
   seal: { note: string; reasonDraft: string; approveLabel: string; lineageTo: string }
+  /**
+   * Whether a person may seal the case now. The API decides it (a case waiting for its seal); the
+   * interface only follows it, as it follows `canEnforce` on a policy, and offers no seal otherwise.
+   */
+  canSeal: boolean
+  /** The seal a person gave, once the case is sealed. */
+  sealed?: RecordedSeal
+}
+
+/** A seal as the audit log keeps it: the verdict, who gave it, when (ISO) and why. */
+export interface RecordedSeal {
+  verdict: 'approved' | 'rejected'
+  by: string
+  at: string
+  reason: string
 }
 
 // Cases waiting on the operator. Fed by the decisions plan; the explanations and the

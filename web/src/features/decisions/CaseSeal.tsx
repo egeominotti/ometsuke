@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { requireReason, useSeal } from '@/api/hooks/useSeal'
-import type { CaseView } from '@/api/pending/desk'
+import type { CaseView, RecordedSeal } from '@/api/pending/desk'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
@@ -10,17 +10,58 @@ import { Panel } from '@/components/Panel'
 import { Seal } from '@/components/Seal'
 import { SealAlert, SealStatus } from '@/components/SealStatus'
 import { printable } from '@/domain/ids'
+import { dayMinute } from '@/domain/time'
 
 const PROBLEM_ID = 'case-reason-problem'
 
 type Verdict = 'approved' | 'rejected'
+
+const VERDICT_WORDS: Record<Verdict, string> = { approved: 'Approved', rejected: 'Rejected' }
+
+/**
+ * The place of the seal on a case. The seal is offered only when the desk says the case may be
+ * sealed (`canSeal`); otherwise the panel shows the seal the case has, and nothing can seal it.
+ */
+export function CaseSeal({ view }: { view: CaseView }) {
+  return view.canSeal ? <OpenSeal view={view} /> : <Recorded status={view.status} sealed={view.sealed} />
+}
+
+/** What the panel says of a case it does not offer to seal: the seal it has, or why there is none. */
+function recordedWords(status: string, sealed: RecordedSeal | undefined): string {
+  if (sealed !== undefined) return `${VERDICT_WORDS[sealed.verdict]} by ${printable(sealed.by)}, ${dayMinute(sealed.at)}`
+  return status === 'sealed' ? 'Sealed' : 'This case cannot be sealed now.'
+}
+
+/**
+ * A sealed case, or one the desk does not offer to seal: the verdict, who gave it, when and the
+ * reason the audit log keeps, in the open seal's layout without its controls. No mockup draws it.
+ */
+function Recorded({ status, sealed }: { status: string; sealed: RecordedSeal | undefined }) {
+  return (
+    <Panel as="section" aria-label="The seal" className="flex min-w-0 flex-[2_1_360px] flex-col gap-[14px] p-[20px]">
+      <div className="flex items-start gap-[16px]">
+        <div className="flex grow flex-col gap-[6px]">
+          <h2 className="m-0 text-subtitle">The seal</h2>
+          <p className="m-0 text-ink-muted">{recordedWords(status, sealed)}</p>
+        </div>
+        {sealed !== undefined && <Seal verdict={sealed.verdict} size={64} className="shrink-0" />}
+      </div>
+      {sealed !== undefined && (
+        <div className="flex flex-col gap-[4px]">
+          <span className="text-label text-ink-muted uppercase">Reason, kept in the audit log</span>
+          <p className="m-0 wrap-anywhere">{printable(sealed.reason)}</p>
+        </div>
+      )}
+    </Panel>
+  )
+}
 
 /**
  * Your seal (DecisionDetail:141-158): the person's decision on the case, with the reason the audit
  * log keeps. Only a person seals: nothing here acts until one of the two buttons is pressed with a
  * reason, and then it records the seal and opens the audit log.
  */
-export function CaseSeal({ view }: { view: CaseView }) {
+function OpenSeal({ view }: { view: CaseView }) {
   const client = useClient()
   const navigate = useNavigate()
   const field = useRef<HTMLTextAreaElement>(null)
