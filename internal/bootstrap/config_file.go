@@ -26,13 +26,17 @@ var fileKeys = map[string]bool{
 // readConfigFile reads the settings of the config file at path: lines of
 // KEY=VALUE, where blank lines and lines starting with # are skipped and a
 // value in matching single or double quotes loses them; nothing is expanded.
-// The file must be a regular file with no group or other permission bit, and
-// every key must be one ParseConfig reads, once. An error names the file, the
-// line or the key, never a value.
+// The file must be a regular file, not a symbolic link, with no group or other
+// permission bit, and every key must be one ParseConfig reads, once. An error
+// names the file and the line, and a key only when showableKey allows it;
+// never a value.
 func readConfigFile(path string, read FileReader) (map[string]string, error) {
 	mode, data, err := read(path)
 	if err != nil {
 		return nil, fmt.Errorf("config file: %w", err)
+	}
+	if mode&fs.ModeSymlink != 0 {
+		return nil, fmt.Errorf("config file %s is a symbolic link: name the file itself", path)
 	}
 	if !mode.IsRegular() {
 		return nil, fmt.Errorf("config file %s is not a regular file", path)
@@ -53,8 +57,10 @@ func readConfigFile(path string, read FileReader) (map[string]string, error) {
 			return nil, fmt.Errorf("line %d of %s has no \"=\": write KEY=VALUE", i+1, path)
 		case !isSettingName(key):
 			return nil, fmt.Errorf("line %d of %s does not start with a setting name: write KEY=VALUE", i+1, path)
-		case !fileKeys[key]:
+		case !fileKeys[key] && showableKey(key):
 			return nil, fmt.Errorf("unknown key %q in %s", key, path)
+		case !fileKeys[key]:
+			return nil, fmt.Errorf("line %d of %s: unknown key (not shown)", i+1, path)
 		}
 		if _, twice := settings[key]; twice {
 			return nil, fmt.Errorf("key %q appears twice in %s", key, path)
@@ -87,18 +93,28 @@ func unquote(v string) string {
 	return v
 }
 
-// ReadLocalFile is the FileReader on the local file system. It follows
-// symbolic links, returns the mode of any file, and reads only a regular file
-// of at most 64 KiB, the one it stated, so a device or a pipe is never opened.
+// ReadLocalFile is the FileReader on the local file system. It returns the
+// mode of any file and reads only a regular file of at most 64 KiB that is
+// not a symbolic link (opened without following one, where the system can)
+// and belongs to the account that runs Ometsuke or to root; it is the file it
+// stated, so a device or a pipe is never opened. A symbolic link answers its
+// own mode, with no content, unless it leads to a directory: then it answers
+// the directory's, since the directory settings may be links.
 func ReadLocalFile(path string) (fs.FileMode, []byte, error) {
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return 0, nil, err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		if target, err := os.Stat(path); err == nil && target.IsDir() {
+			return target.Mode(), nil, nil
+		}
+		return info.Mode(), nil, nil
 	}
 	if !info.Mode().IsRegular() {
 		return info.Mode(), nil, nil
 	}
-	f, err := os.Open(path)
+	f, err := openNoFollow(path)
 	if err != nil {
 		return info.Mode(), nil, err
 	}
@@ -109,6 +125,9 @@ func ReadLocalFile(path string) (fs.FileMode, []byte, error) {
 	}
 	if !os.SameFile(info, opened) {
 		return info.Mode(), nil, fmt.Errorf("%s changed while it was opened", path)
+	}
+	if err := checkOwner(path, opened, os.Geteuid()); err != nil {
+		return opened.Mode(), nil, err
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxConfigFile+1))
 	if err != nil {

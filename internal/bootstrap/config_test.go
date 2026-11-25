@@ -140,7 +140,9 @@ func TestParseConfigErrors(t *testing.T) {
 		{"bad speed in env", []string{"-replay", "r"}, map[string]string{"OMETSUKE_REPLAY_SPEED": "fast"}, "OMETSUKE_REPLAY_SPEED"},
 		{"negative speed", []string{"-replay", "r", "-replay-speed", "-1"}, nil, "replay-speed"},
 		{"unknown flag", []string{"-nope"}, nil, "nope"},
-		{"positional argument", []string{"-replay", "r", "extra"}, nil, `"extra"`},
+		{"positional argument", []string{"-replay", "r", "extra"}, nil, "unexpected argument (not shown)"},
+		{"positional setting", []string{"ANTHROPIC_API_KEY=" + fakeKey}, nil, "unexpected argument ANTHROPIC_API_KEY=…"},
+		{"mistyped flag", []string{"-tetragn", "x"}, nil, "-tetragn"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -149,6 +151,42 @@ func TestParseConfigErrors(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestParseConfigErrorsShowNoValue(t *testing.T) {
+	for _, args := range [][]string{
+		{"extra" + fakeKey},
+		{"ANTHROPIC_API_KEY=" + fakeKey},
+		{fakeKey + "abcDEF=="},
+		{"-replay-speed=" + fakeKey},
+		{"-replay-speed", fakeKey},
+		{"-mcp=" + fakeKey},
+		{"-version=" + fakeKey},
+		{"-" + fakeKey + "ABC"},
+		{"--" + fakeKey + "ABC=x"},
+		{"---" + fakeKey},
+		{"-=" + fakeKey},
+	} {
+		_, err := parse(args, nil)
+		if err == nil {
+			t.Errorf("ParseConfig(%q) = nil, want an error", args)
+			continue
+		}
+		if strings.Contains(err.Error(), fakeKey) || strings.Contains(err.Error(), "0123456789") {
+			t.Errorf("ParseConfig(%q) shows the value: %v", args, err)
+		}
+	}
+	for _, args := range [][]string{{"-mcp=false"}, {"-mcp=1"}, {"-mcp"}} {
+		if _, err := parse(args, nil); err != nil {
+			t.Errorf("ParseConfig(%q) = %v", args, err)
+		}
+	}
+	if _, err := parse([]string{"-replay-speed=fast"}, nil); err == nil || !strings.Contains(err.Error(), "-replay-speed") {
+		t.Errorf("a bad speed flag: %v, want it named", err)
+	}
+	if _, err := parse([]string{"-mcp=maybe"}, nil); err == nil || !strings.Contains(err.Error(), "-mcp") {
+		t.Errorf("a bad -mcp: %v, want it named", err)
 	}
 }
 
@@ -161,6 +199,9 @@ func TestParseConfigHelpReturnsTheUsage(t *testing.T) {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("help text does not list %s:\n%s", name, err)
 		}
+	}
+	if n := strings.Count(err.Error(), "exclude each other, from any source"); n != 2 {
+		t.Errorf("help says %d times that -tetragon and -replay exclude each other, want 2:\n%s", n, err)
 	}
 	if strings.Contains(err.Error(), "help requested") {
 		t.Fatalf("help text %q carries the flag package's error", err)

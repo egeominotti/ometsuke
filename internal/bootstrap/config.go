@@ -10,6 +10,10 @@ import (
 	"io"
 	"io/fs"
 	"net"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Defaults of the configuration.
@@ -99,13 +103,19 @@ func ParseConfig(args []string, getenv func(string) string, read FileReader, acc
 		if errors.Is(err, flag.ErrHelp) {
 			return Config{}, helpError{usage: usage.String()}
 		}
-		return Config{}, err
+		return Config{}, flagError(err)
 	}
 	if fs.NArg() > 0 {
-		return Config{}, fmt.Errorf("unexpected argument %q: ometsuke takes only flags", fs.Arg(0))
+		return Config{}, unexpectedArgument(fs.Arg(0))
 	}
-	if fs.Lookup("version").Value.String() == "true" {
-		return Config{Version: true}, nil
+	if v, name, ok := (sources{flags: fs}).get("version", ""); ok {
+		version, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s must be true or false", name)
+		}
+		if version {
+			return Config{Version: true}, nil
+		}
 	}
 	src := sources{flags: fs, getenv: getenv}
 	if path, _, ok := src.get("config", "OMETSUKE_CONFIG"); ok && path != "" {
@@ -119,26 +129,35 @@ func ParseConfig(args []string, getenv func(string) string, read FileReader, acc
 }
 
 // newFlagSet defines every flag. The values are read back through sources,
-// so the defaults here are only what -h shows.
+// so the defaults here are only what -h shows. Every flag takes any text and
+// is checked afterwards, because the flag package quotes a value it refuses.
 func newFlagSet(usage io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet("ometsuke", flag.ContinueOnError)
 	fs.SetOutput(usage)
 	fs.String("listen", defaultListen, "loopback `address` to serve the API and the console on (OMETSUKE_LISTEN)")
 	fs.String("data", defaultDataDir, "`directory` for the database (OMETSUKE_DATA)")
-	fs.String("tetragon", "", "live Tetragon agent, unix:// and an absolute `path`; not with -replay (OMETSUKE_TETRAGON)")
-	fs.String("replay", "", "`recording` of Tetragon events to ingest; not with -tetragon (OMETSUKE_REPLAY)")
-	fs.Float64("replay-speed", 0, "replay speed `factor`, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")
+	fs.String("tetragon", "", "live Tetragon agent, unix:// and an absolute `path`; -tetragon and -replay exclude each other, from any source (OMETSUKE_TETRAGON)")
+	fs.String("replay", "", "`recording` of Tetragon events to ingest; -tetragon and -replay exclude each other, from any source (OMETSUKE_REPLAY)")
+	fs.String("replay-speed", "", "replay speed `factor`, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")
 	fs.String("tetragon-metrics", "", "Tetragon's metrics `URL`, http on a loopback host (OMETSUKE_TETRAGON_METRICS)")
 	fs.String("tetragon-filter", "", "event `filter` passed to Tetragon unchanged, at most 1,024 characters (OMETSUKE_TETRAGON_FILTER)")
 	fs.String("docker", defaultDocker, "Docker `socket`, unix:// and an absolute path, or off (OMETSUKE_DOCKER)")
 	fs.String("policies", "", "`directory` for the kept copies of policies (default <data>/policies) (OMETSUKE_POLICIES)")
 	fs.String("graphs", "", "`directory` of decision graphs besides the built-in one (OMETSUKE_GRAPHS)")
 	fs.String("operator", "", "`name` seals are recorded under (default the account that runs Ometsuke) (OMETSUKE_OPERATOR)")
-	fs.Bool("mcp", false, "serve the read-only agent interface on /mcp (OMETSUKE_MCP)")
+	fs.Var(&switchFlag{}, "mcp", "serve the read-only agent interface on /mcp (OMETSUKE_MCP)")
 	fs.String("config", "", "`file` of NAME=VALUE settings and credentials, mode 0600 (OMETSUKE_CONFIG)")
-	fs.Bool("version", false, "print the version and exit")
+	fs.Var(&switchFlag{}, "version", "print the version and exit")
 	return fs
 }
+
+// switchFlag is a boolean flag that takes any text, checked afterwards: -name
+// alone sets it to "true".
+type switchFlag struct{ v string }
+
+func (f *switchFlag) String() string     { return f.v }
+func (f *switchFlag) Set(v string) error { f.v = v; return nil }
+func (f *switchFlag) IsBoolFlag() bool   { return true }
 
 // sources is where a setting can come from, strongest first.
 type sources struct {
@@ -155,6 +174,9 @@ type sources struct {
 func (s sources) get(flagName, key string) (value, name string, ok bool) {
 	if flagName != "" && flagGiven(s.flags, flagName) {
 		return s.flags.Lookup(flagName).Value.String(), "-" + flagName, true
+	}
+	if key == "" {
+		return "", "-" + flagName, false
 	}
 	if v := s.getenv(key); v != "" {
 		return v, key, true
@@ -177,12 +199,21 @@ func (s sources) str(flagName, key, def string) (value, name string) {
 	return v, name
 }
 
-// secret reads a credential, which has no flag.
-func (s sources) secret(key string) Secret {
-	if v := s.getenv(key); v != "" {
-		return newSecret(v, "the environment ("+key+")")
+// secret reads a credential, which has no flag. A value with a space or a
+// control character is refused, naming the setting and never the value: it
+// is a paste gone wrong, and sent as it is it would fail far from here.
+func (s sources) secret(key string) (Secret, error) {
+	v, name, ok := s.get("", key)
+	if !ok {
+		return Secret{}, nil
 	}
-	return newSecret(s.file[key], "the config file "+s.path)
+	if !utf8.ValidString(v) || strings.ContainsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) {
+		return Secret{}, fmt.Errorf("%s must not contain spaces or control characters", name)
+	}
+	if name == key {
+		return newSecret(v, "the environment ("+key+")"), nil
+	}
+	return newSecret(v, "the config file "+s.path), nil
 }
 
 // helpError is what ParseConfig returns for -h: its text is the usage, and

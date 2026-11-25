@@ -50,6 +50,34 @@ func TestSecretNeverShowsItsValue(t *testing.T) {
 	}
 }
 
+// holder keeps a Secret in an unexported field, where fmt cannot call its
+// methods and prints the fields it can reach instead.
+type holder struct {
+	name string
+	key  Secret
+	keys []Secret
+}
+
+func TestASecretInAnUnexportedFieldStaysHidden(t *testing.T) {
+	s := newSecret(fakeKey, "the environment (LIQUID_API_KEY)")
+	h := holder{name: "liquid", key: s, keys: []Secret{s}}
+	hexValue := hex.EncodeToString([]byte(fakeKey))
+	for _, v := range []any{h, &h, []holder{h}, map[string]holder{"h": h}} {
+		for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%x", "%d"} {
+			out := fmt.Sprintf(verb, v)
+			if strings.Contains(out, fakeKey) || strings.Contains(strings.ToLower(out), hexValue) {
+				t.Errorf("%s of %T shows the value: %s", verb, v, out)
+			}
+		}
+	}
+	var buf bytes.Buffer
+	slog.New(slog.NewTextHandler(&buf, nil)).Info("x", "holder", h)
+	slog.New(slog.NewJSONHandler(&buf, nil)).Info("x", "holder", h)
+	if strings.Contains(buf.String(), fakeKey) {
+		t.Errorf("slog shows the value: %s", buf.String())
+	}
+}
+
 func TestSecretRevealsItsValueAndSource(t *testing.T) {
 	s := newSecret(fakeKey, "the config file /etc/ometsuke/ometsuke.env")
 	if !s.Set() || s.Reveal() != fakeKey {

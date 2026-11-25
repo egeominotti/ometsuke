@@ -53,6 +53,35 @@ func TestBinaryRefusesAConfigFileOthersCanRead(t *testing.T) {
 	}
 }
 
+func TestBinaryRefusesAConfigFileThatIsALink(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real.env")
+	if err := os.WriteFile(real, []byte("ANTHROPIC_API_KEY="+fakeKey+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "ometsuke.env")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	p := spawn(t, "-config", link, "-replay", fixture(t), "-data", filepath.Join(dir, "data"), "-listen", freeAddr(t))
+	if code := exited(t, p); code != 2 {
+		t.Errorf("exit status = %d, want 2", code)
+	}
+	if stderr := p.stderr.String(); !strings.Contains(stderr, link+" is a symbolic link") || strings.Contains(stderr, fakeKey) {
+		t.Errorf("stderr = %q, want the link refused and no key", stderr)
+	}
+}
+
+func TestBinaryShowsNoValueOfAPositionalSetting(t *testing.T) {
+	p := spawn(t, "ANTHROPIC_API_KEY="+fakeKey)
+	if code := exited(t, p); code != 2 {
+		t.Errorf("exit status = %d, want 2", code)
+	}
+	if stderr := p.stderr.String(); !strings.Contains(stderr, "ANTHROPIC_API_KEY=…") || strings.Contains(stderr, fakeKey) {
+		t.Errorf("stderr = %q, want the name and not the value", stderr)
+	}
+}
+
 func TestBinaryServesFromAConfigFile(t *testing.T) {
 	dir := t.TempDir()
 	conf := filepath.Join(dir, "ometsuke.env")

@@ -9,9 +9,12 @@ import (
 // Secret is a credential and where it came from. Its value is reachable only
 // through Reveal: printing it with any fmt verb, logging it with slog or
 // encoding it as JSON gives "[set]" or "[not set]", so a Config can be
-// printed, logged or encoded whole without showing a key.
+// printed, logged or encoded whole without showing a key. The value sits
+// behind a *string so that where fmt cannot call these methods (a Secret in
+// an unexported field), it prints an address, never the value: fmt
+// dereferences a pointer to a struct, a slice or a map, but not to a string.
 type Secret struct {
-	value  string
+	value  *string
 	source string
 }
 
@@ -21,15 +24,20 @@ func newSecret(value, source string) Secret {
 	if value == "" {
 		return Secret{}
 	}
-	return Secret{value: value, source: source}
+	return Secret{value: &value, source: source}
 }
 
 // Set reports whether the secret has a value.
-func (s Secret) Set() bool { return s.value != "" }
+func (s Secret) Set() bool { return s.value != nil }
 
 // Reveal returns the value. Only the adapter that sends the credential to its
 // own service calls it.
-func (s Secret) Reveal() string { return s.value }
+func (s Secret) Reveal() string {
+	if s.value == nil {
+		return ""
+	}
+	return *s.value
+}
 
 // Source names where the value came from, such as "the environment
 // (TYPESAFE_API_KEY)" or "the config file /etc/ometsuke/ometsuke.env"; it is

@@ -22,6 +22,7 @@ func TestSources(t *testing.T) {
 	}{
 		{"both flags", []string{"-tetragon", "unix:///x", "-replay", "y"}, nil},
 		{"flag and environment", []string{"-replay", "y"}, map[string]string{"OMETSUKE_TETRAGON": "unix:///x"}},
+		{"environment and flag", []string{"-tetragon", "unix:///x"}, map[string]string{"OMETSUKE_REPLAY": "y"}},
 	} {
 		if _, err := parse(tc.args, tc.env); err == nil || err.Error() != "give -tetragon or -replay, not both" {
 			t.Errorf("%s: err = %v, want the sentence", tc.name, err)
@@ -84,8 +85,16 @@ func TestServiceURLRules(t *testing.T) {
 	if cfg, err := parse(nil, nil); err != nil || cfg.AnthropicURL != "" {
 		t.Errorf("ANTHROPIC_BASE_URL default = %q, %v; want empty, the SDK's own", cfg.AnthropicURL, err)
 	}
-	if _, err := parse(nil, map[string]string{"ANTHROPIC_BASE_URL": "https://user:" + fakeKey + "@example.com"}); strings.Contains(err.Error(), fakeKey) {
-		t.Errorf("the error shows the value: %v", err)
+	if _, err := parse(nil, map[string]string{"ANTHROPIC_BASE_URL": "https://user:" + fakeKey + "@example.com"}); err == nil || strings.Contains(err.Error(), fakeKey) {
+		t.Errorf("err = %v, want a refusal that does not show the value", err)
+	}
+	for _, key := range []string{"TYPESAFE_BASE_URL", "LIQUID_BASE_URL", "ANTHROPIC_BASE_URL"} {
+		for _, bad := range []string{"https://:443", "http://:8080", "https://example.com/?", "https://example.com/?a=1", "https://example.com/#f"} {
+			refused(t, nil, map[string]string{key: bad}, key)
+		}
+	}
+	for _, bad := range []string{"http://:2112/metrics", "http://127.0.0.1:2112/metrics?x=1", "http://127.0.0.1:2112/metrics?", "http://127.0.0.1:2112/metrics#f"} {
+		refused(t, []string{"-tetragon-metrics", bad}, nil, "-tetragon-metrics")
 	}
 }
 
@@ -208,4 +217,29 @@ func TestMCPRules(t *testing.T) {
 		}
 	}
 	refused(t, nil, map[string]string{"OMETSUKE_MCP": "yes"}, "OMETSUKE_MCP")
+}
+
+func TestCredentialsRefuseSpacesAndControlCharacters(t *testing.T) {
+	for _, key := range []string{"TYPESAFE_API_KEY", "LIQUID_API_KEY", "ANTHROPIC_API_KEY"} {
+		for _, bad := range []string{fakeKey + " x", fakeKey + "\n", "\t" + fakeKey, fakeKey + "\x1b[0m", fakeKey + " ", fakeKey + "\xff"} {
+			_, err := parse(nil, map[string]string{key: bad})
+			if err == nil || !strings.Contains(err.Error(), key) || strings.Contains(err.Error(), fakeKey) {
+				t.Errorf("%s=%q: err = %v, want a refusal naming the key and not the value", key, bad, err)
+			}
+		}
+	}
+	_, err := parseWithFile(t, 0o600, "ANTHROPIC_API_KEY=\""+fakeKey+" x\"\n", nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY in "+confPath) || strings.Contains(err.Error(), fakeKey) {
+		t.Errorf("a key with a space in the file: %v", err)
+	}
+	if cfg, err := parse(nil, map[string]string{"ANTHROPIC_API_KEY": "sk-ant_FAKE.0123+/="}); err != nil || !cfg.AnthropicKey.Set() {
+		t.Errorf("a key of printable characters: %v", err)
+	}
+}
+
+func TestSourcesExcludeEachOtherFromTheFile(t *testing.T) {
+	_, err := parseWithFile(t, 0o600, "OMETSUKE_REPLAY=/r.jsonl\n", []string{"-tetragon", "unix:///x"}, nil)
+	if err == nil || err.Error() != "give -tetragon or -replay, not both" {
+		t.Errorf("err = %v, want the sentence", err)
+	}
 }

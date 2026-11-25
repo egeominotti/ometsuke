@@ -89,6 +89,10 @@ func TestConfigFileRefusals(t *testing.T) {
 		{"a key given twice", 0o600, "LIQUID_API_KEY=a\nLIQUID_API_KEY=" + fakeKey + "\n", `"LIQUID_API_KEY" appears twice in ` + confPath},
 		{"a directory", fs.ModeDir | 0o700, "", confPath + " is not a regular file"},
 		{"the config file naming itself", 0o600, "OMETSUKE_CONFIG=/other\n", `unknown key "OMETSUKE_CONFIG"`},
+		{"a pasted token", 0o600, "fakeKey0123456789abcDEF==\n", "line 1 of " + confPath + ": unknown key (not shown)"},
+		{"a token shaped like a name", 0o600, fakeKey[:4] + "_" + strings.ReplaceAll(fakeKey[5:], "-", "_") + "=x\n", "unknown key (not shown)"},
+		{"a long known-prefix key", 0o600, "OMETSUKE_" + strings.Repeat("X", 32) + "=x\n", "line 1 of " + confPath + ": unknown key (not shown)"},
+		{"a symbolic link", fs.ModeSymlink | 0o777, "", confPath + " is a symbolic link"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -96,7 +100,7 @@ func TestConfigFileRefusals(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want it to contain %q", err, tt.want)
 			}
-			if strings.Contains(err.Error(), fakeKey) {
+			if strings.Contains(err.Error(), fakeKey) || strings.Contains(err.Error(), "0123456789") {
 				t.Errorf("the error shows a value: %v", err)
 			}
 		})
@@ -148,5 +152,48 @@ func TestReadLocalFile(t *testing.T) {
 	}
 	if _, _, err := ReadLocalFile(big); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("big: err %v, want a size refusal", err)
+	}
+}
+
+func TestReadLocalFileRefusesSymbolicLinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real.env")
+	if err := os.WriteFile(target, []byte("LIQUID_API_KEY="+fakeKey+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link.env")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	mode, data, err := ReadLocalFile(link)
+	if err != nil || mode&fs.ModeSymlink == 0 || data != nil {
+		t.Errorf("link to a file: mode %v, data %q, err %v; want the link's mode and no content", mode, data, err)
+	}
+	_, err = ParseConfig([]string{"-config", link}, envOf(nil), ReadLocalFile, account)
+	if err == nil || !strings.Contains(err.Error(), link+" is a symbolic link") || strings.Contains(err.Error(), fakeKey) {
+		t.Errorf("ParseConfig on a link: %v, want a refusal naming the link", err)
+	}
+	dirLink := filepath.Join(dir, "graphs")
+	if err := os.Symlink(t.TempDir(), dirLink); err != nil {
+		t.Fatal(err)
+	}
+	if mode, _, err := ReadLocalFile(dirLink); err != nil || !mode.IsDir() {
+		t.Errorf("link to a directory: mode %v, err %v; want a directory", mode, err)
+	}
+}
+
+func TestReadLocalFileRefusesAFileOfAnotherAccount(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to give a file to another account; checkOwner is tested without it")
+	}
+	path := filepath.Join(t.TempDir(), "other.env")
+	if err := os.WriteFile(path, []byte("LIQUID_API_KEY=k\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(path, 4242, 4242); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, err := ReadLocalFile(path); err == nil || !strings.Contains(err.Error(), "owned by another account") || data != nil {
+		t.Errorf("err = %v, data %q; want a refusal and no content", err, data)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -63,7 +64,7 @@ func (s sources) resolveSources(cfg *Config) error {
 	cfg.Tetragon = tetragon
 	metrics, name := s.str("tetragon-metrics", "OMETSUKE_TETRAGON_METRICS", "")
 	if metrics != "" && !isLoopbackHTTP(metrics) {
-		return fmt.Errorf("%s must be an http URL on a loopback host, without a user, such as http://127.0.0.1:2112/metrics", name)
+		return fmt.Errorf("%s must be an http URL on a loopback host, without a user, a query or a fragment, such as http://127.0.0.1:2112/metrics", name)
 	}
 	cfg.TetragonMetrics = metrics
 	filter, name := s.str("tetragon-filter", "OMETSUKE_TETRAGON_FILTER", "")
@@ -103,13 +104,13 @@ func (s sources) resolveLocal(cfg *Config, read FileReader, account func() strin
 	}
 	cfg.Operator = operator
 	if v, name, ok := s.get("mcp", "OMETSUKE_MCP"); ok {
-		switch v {
-		case "1", "true":
-			cfg.MCP = true
-		case "0", "false":
-		default:
+		// The flag takes what strconv.ParseBool does; the environment and the
+		// file take only these four.
+		on, err := strconv.ParseBool(v)
+		if err != nil || name != "-mcp" && !slices.Contains([]string{"1", "true", "0", "false"}, v) {
 			return fmt.Errorf("%s must be 1, true, 0 or false", name)
 		}
+		cfg.MCP = on
 	}
 	return nil
 }
@@ -117,9 +118,20 @@ func (s sources) resolveLocal(cfg *Config, read FileReader, account func() strin
 // resolveServices reads the credentials, the judge, the services' addresses,
 // the language model and the budget.
 func (s sources) resolveServices(cfg *Config) error {
-	cfg.TypesafeKey = s.secret("TYPESAFE_API_KEY")
-	cfg.LiquidKey = s.secret("LIQUID_API_KEY")
-	cfg.AnthropicKey = s.secret("ANTHROPIC_API_KEY")
+	for _, k := range []struct {
+		dst *Secret
+		key string
+	}{
+		{&cfg.TypesafeKey, "TYPESAFE_API_KEY"},
+		{&cfg.LiquidKey, "LIQUID_API_KEY"},
+		{&cfg.AnthropicKey, "ANTHROPIC_API_KEY"},
+	} {
+		secret, err := s.secret(k.key)
+		if err != nil {
+			return err
+		}
+		*k.dst = secret
+	}
 	keys := map[string]Secret{"jev": cfg.TypesafeKey, "liquid": cfg.LiquidKey}
 	keyNames := map[string]string{"jev": "TYPESAFE_API_KEY", "liquid": "LIQUID_API_KEY"}
 	switch judge, name, _ := s.get("", "OMETSUKE_JUDGE"); judge {
@@ -179,20 +191,27 @@ func isUnixSocket(v string) bool {
 }
 
 // isLoopbackHTTP reports whether v is an http URL on a loopback host with no
-// user.
+// user, query or fragment.
 func isLoopbackHTTP(v string) bool {
-	u, err := url.Parse(v)
-	return err == nil && u.Scheme == "http" && u.User == nil && u.Host != "" && isLoopbackHost(u.Hostname())
+	u, ok := plainURL(v)
+	return ok && u.Scheme == "http" && isLoopbackHost(u.Hostname())
 }
 
 // isServiceURL reports whether v is a base URL a credential may be sent to:
 // https, or http on a loopback host, with no user, query or fragment.
 func isServiceURL(v string) bool {
+	u, ok := plainURL(v)
+	return ok && (u.Scheme == "https" || u.Scheme == "http" && isLoopbackHost(u.Hostname()))
+}
+
+// plainURL parses v as an absolute URL with a host name and no user, query
+// (not even a bare "?") or fragment.
+func plainURL(v string) (*url.URL, bool) {
 	u, err := url.Parse(v)
-	if err != nil || u.User != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		return false
+	if err != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return nil, false
 	}
-	return u.Scheme == "https" || u.Scheme == "http" && isLoopbackHost(u.Hostname())
+	return u, true
 }
 
 // isOperatorName reports whether v is 1 to 64 printable characters, not all

@@ -24,7 +24,8 @@ func TestRunWithoutServing(t *testing.T) {
 		{"help", []string{"-h"}, 0, "", "-version", "help requested"},
 		{"version", []string{"-version"}, 0, "ometsuke dev\n", "", ""},
 		{"version=true", []string{"-version=true"}, 0, "ometsuke dev\n", "", ""},
-		{"positional argument", []string{"-replay", "r.jsonl", "extra"}, 2, "", "extra", ""},
+		{"positional argument", []string{"-replay", "r.jsonl", "extra"}, 2, "", "unexpected argument (not shown)", "extra"},
+		{"positional setting", []string{"ANTHROPIC_API_KEY=fake-key-0123"}, 2, "", "unexpected argument ANTHROPIC_API_KEY=…", "fake-key"},
 		{"both sources", []string{"-tetragon", "unix:///x", "-replay", "y"}, 2, "", "ometsuke: give -tetragon or -replay, not both\n", ""},
 		{"missing config file", []string{"-config", "/nowhere.env"}, 2, "", "/nowhere.env", ""},
 	} {
