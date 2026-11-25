@@ -28,7 +28,7 @@ export function useStaleOn(keysFor: (entry: Entry) => readonly QueryKey[]): (ent
         timer.current = undefined
         const keys = [...pending.current.values()]
         pending.current.clear()
-        for (const queryKey of keys) void queries.invalidateQueries({ queryKey, exact: true })
+        for (const queryKey of keys) void queries.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
       }, EVERY)
     },
     [queries],

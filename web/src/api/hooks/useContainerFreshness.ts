@@ -32,7 +32,7 @@ export function useContainerFreshness(address: string | undefined, listed: reado
   useLiveEntries({
     onEntry: stale,
     onGap: () => {
-      for (const queryKey of ours()) void queries.invalidateQueries({ queryKey, exact: true })
+      for (const queryKey of ours()) void queries.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
     },
   })
 }

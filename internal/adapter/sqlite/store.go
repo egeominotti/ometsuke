@@ -119,7 +119,7 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		if ctx.Err() != nil {
-			return fmt.Errorf("begin: wait for the writer (a Do inside a Do waits for itself): %w", err)
+			return fmt.Errorf("begin: waiting for the writer ended with the context (is this Do nested inside another? the port forbids it): %w", err)
 		}
 		return fmt.Errorf("begin: %w", err)
 	}
