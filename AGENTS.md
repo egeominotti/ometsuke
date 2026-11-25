@@ -70,6 +70,7 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 - **Business rules live in the domain.** Use cases coordinate, handlers translate, the UI displays. None of them re-implements a rule.
 - **One source of truth per concept**, listed in `docs/architecture/quality.md`. Generate from it, never copy it. Never edit generated files by hand.
 - **Every external system is behind a port** in `internal/app/port`, with one shared fake in `porttest` and a contract suite that the fake and the real adapter both pass.
+- **Newest Go, newest idioms.** The project tracks the latest stable Go (1.27 today) and uses its features. `go fix -diff ./...` must report nothing; CI checks it.
 - **End-to-end tests are required.** Every plan that changes what the binary does adds tests in `e2e/` that build the real binary, run it as a separate process on recorded events, and check it only from outside, as a user or an agent would.
 
 ## Working conventions
@@ -81,7 +82,12 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 
 ## Commands
 
-None yet. When a build, test or lint command exists, record it here; do not invent one.
+- `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` included.
+- `go test -short ./...`: the same without the end-to-end tests.
+- `go generate ./...`: regenerate the API types from `api/openapi.yaml`; never edit the generated files by hand.
+- `go run ./cmd/ometsuke -replay testdata/recordings/checkout-attack.jsonl`: run the console on a recording at `127.0.0.1:7070`. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`. The listen address must be loopback.
+
+No lint command exists yet.
 
 ## External services
 
