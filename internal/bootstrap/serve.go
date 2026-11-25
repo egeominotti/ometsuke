@@ -26,7 +26,10 @@ const (
 	// would otherwise hold a graceful shutdown for that long.
 	shutdownGrace     = 2 * time.Second
 	readHeaderTimeout = 5 * time.Second
-	hubBuffer         = 256
+	// hubBuffer is how many entries each live viewer may fall behind before
+	// it is reset. Ingest publishes a stored batch in one tight loop, so a
+	// viewer that reads normally must hold several whole batches.
+	hubBuffer = 4 * ingest.DefaultBatchSize
 )
 
 // Run listens on cfg.Listen and serves until ctx ends or a component fails.

@@ -45,7 +45,7 @@ func seed(t *testing.T, uow port.UnitOfWork) ledger.Entry {
 		kprobe,
 	}
 	err := uow.Do(context.Background(), func(r port.Repos) error {
-		if err := r.Entries().Add(context.Background(), es); err != nil {
+		if err := porttest.AddEntries(context.Background(), r.Entries(), es...); err != nil {
 			return err
 		}
 		if err := r.Processes().Upsert(context.Background(), ledger.ProcessUpdates(es)); err != nil {
@@ -97,7 +97,7 @@ func TestEntryDetailWithoutStoredProcess(t *testing.T) {
 		Kind: ledger.KindKprobe, Exec: "lost", Binary: "/bin/x", Hook: "h", At: base,
 	})
 	err := uow.Do(context.Background(), func(r port.Repos) error {
-		return r.Entries().Add(context.Background(), []ledger.Entry{orphan})
+		return porttest.AddEntries(context.Background(), r.Entries(), orphan)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestEntryDetailWithUnstoredContainer(t *testing.T) {
 		Kind: ledger.KindExec, Exec: "x", Binary: "/bin/x", Container: "gone", At: base,
 	})
 	err := uow.Do(context.Background(), func(r port.Repos) error {
-		return r.Entries().Add(context.Background(), []ledger.Entry{e})
+		return porttest.AddEntries(context.Background(), r.Entries(), e)
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -77,9 +77,13 @@ var epoch = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 
 func addIgnoresDuplicates(t *testing.T, u port.UnitOfWork) {
 	e := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "e1", Binary: "/bin/ls", At: epoch})
-	for range 2 {
+	for i, want := range []bool{true, false} {
 		do(t, u, func(ctx context.Context, r port.Repos) error {
-			return r.Entries().Add(ctx, []ledger.Entry{e})
+			inserted, err := r.Entries().Add(ctx, e)
+			if err == nil && inserted != want {
+				t.Errorf("add %d: inserted = %v, want %v", i+1, inserted, want)
+			}
+			return err
 		})
 	}
 	if got := list(t, u, ledger.Query{}).Entries; len(got) != 1 || got[0].ID != e.ID {
@@ -93,7 +97,7 @@ func listPaginates(t *testing.T, u port.UnitOfWork) {
 		at := epoch.Add(time.Duration(i/2) * time.Second) // pairs share an At
 		all = append(all, MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: exec, At: at}))
 	}
-	do(t, u, func(ctx context.Context, r port.Repos) error { return r.Entries().Add(ctx, all) })
+	do(t, u, func(ctx context.Context, r port.Repos) error { return AddEntries(ctx, r.Entries(), all...) })
 
 	want := slices.Clone(all)
 	slices.SortFunc(want, func(a, b ledger.Entry) int {
@@ -133,7 +137,7 @@ func listFilters(t *testing.T, u port.UnitOfWork) {
 		Tags: []string{"severity:medium"}, At: epoch.Add(2 * time.Second)})
 	exit := MakeEntry(t, Spec{Kind: ledger.KindExit, Exec: "e2", Container: "c2", At: epoch.Add(3 * time.Second)})
 	do(t, u, func(ctx context.Context, r port.Repos) error {
-		return r.Entries().Add(ctx, []ledger.Entry{exec, hi, med, exit})
+		return AddEntries(ctx, r.Entries(), exec, hi, med, exit)
 	})
 
 	for _, c := range []struct {

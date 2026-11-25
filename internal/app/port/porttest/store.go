@@ -63,13 +63,12 @@ func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
 
 type entryRepo struct{ d *data }
 
-func (r entryRepo) Add(_ context.Context, es []ledger.Entry) error {
-	for _, e := range es {
-		if _, ok := r.d.entries[e.ID]; !ok {
-			r.d.entries[e.ID] = e
-		}
+func (r entryRepo) Add(_ context.Context, e ledger.Entry) (bool, error) {
+	if _, ok := r.d.entries[e.ID]; ok {
+		return false, nil
 	}
-	return nil
+	r.d.entries[e.ID] = e
+	return true, nil
 }
 
 func (r entryRepo) Get(_ context.Context, id ledger.EntryID) (ledger.Entry, error) {

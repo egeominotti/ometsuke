@@ -20,31 +20,35 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 type entryRepo struct{ tx querier }
 
-func (r entryRepo) Add(ctx context.Context, es []ledger.Entry) error {
-	for _, e := range es {
-		args, err := toJSON(e.Args)
-		if err != nil {
-			return err
-		}
-		tags, err := toJSON(e.Tags)
-		if err != nil {
-			return err
-		}
-		gaps, err := toJSON(e.Gaps)
-		if err != nil {
-			return err
-		}
-		p := e.Process
-		_, err = r.tx.ExecContext(ctx, insertEntry,
-			string(e.ID), int64(e.Severity), nanos(e.At), e.Node, string(e.Kind),
-			string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
-			string(p.Container), p.InInitTree, nanos(p.Started),
-			e.Hook, args, e.Policy, tags, string(e.Action), gaps, e.ExitSignal)
-		if err != nil {
-			return fmt.Errorf("add entry %q: %w", e.ID, err)
-		}
+// Add inserts e, ignoring it when its ID is already stored; the affected row
+// count tells which happened.
+func (r entryRepo) Add(ctx context.Context, e ledger.Entry) (bool, error) {
+	args, err := toJSON(e.Args)
+	if err != nil {
+		return false, err
 	}
-	return nil
+	tags, err := toJSON(e.Tags)
+	if err != nil {
+		return false, err
+	}
+	gaps, err := toJSON(e.Gaps)
+	if err != nil {
+		return false, err
+	}
+	p := e.Process
+	res, err := r.tx.ExecContext(ctx, insertEntry,
+		string(e.ID), int64(e.Severity), nanos(e.At), e.Node, string(e.Kind),
+		string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
+		string(p.Container), p.InInitTree, nanos(p.Started),
+		e.Hook, args, e.Policy, tags, string(e.Action), gaps, e.ExitSignal)
+	if err != nil {
+		return false, fmt.Errorf("add entry %q: %w", e.ID, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("add entry %q: %w", e.ID, err)
+	}
+	return n == 1, nil
 }
 
 func (r entryRepo) Get(ctx context.Context, id ledger.EntryID) (ledger.Entry, error) {

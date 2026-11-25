@@ -11,6 +11,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -104,6 +105,24 @@ func TestIngestStoresAndPublishesInOrder(t *testing.T) {
 	}
 }
 
+func TestIngestPublishesOnlyNewEntries(t *testing.T) {
+	r, es := newRig(2), trio(t)
+	if err := r.service(porttest.Source(es[0])).Run(context.Background()); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	r.rec = &porttest.Recorder{}
+	if err := r.service(porttest.Source(es...)).Run(context.Background()); err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+	pub := r.rec.Entries()
+	if len(pub) != 2 || pub[0].ID != es[1].ID || pub[1].ID != es[2].ID {
+		t.Fatalf("second run published %d entries, want only the 2 new ones", len(pub))
+	}
+	if got := r.list(t); len(got) != 3 {
+		t.Errorf("List = %d entries, want 3", len(got))
+	}
+}
+
 func TestIngestMergesProcesses(t *testing.T) {
 	r, es := newRig(2), trio(t)
 	if err := r.service(porttest.Source(es...)).Run(context.Background()); err != nil {
@@ -136,7 +155,7 @@ func TestIngestLooksUpEachContainerOnce(t *testing.T) {
 	}
 }
 
-func TestIngestStoresUnknownContainer(t *testing.T) {
+func TestIngestSettlesUnknownContainerWithoutStoringIt(t *testing.T) {
 	r := newRig(2)
 	if err := r.service(porttest.Source(fourIn(t, "c2")...)).Run(context.Background()); err != nil {
 		t.Fatalf("Run: %v", err)
@@ -144,9 +163,23 @@ func TestIngestStoresUnknownContainer(t *testing.T) {
 	if r.dir.Lookups != 1 {
 		t.Errorf("Lookups = %d, want 1", r.dir.Lookups)
 	}
-	c, err := r.container(t, "c2")
-	if err != nil || c != (ledger.Container{ID: "c2"}) {
-		t.Errorf("container = %+v, %v, want {ID: c2}", c, err)
+	if c, err := r.container(t, "c2"); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("container = %+v, %v, want ErrNotFound", c, err)
+	}
+}
+
+func TestIngestKeepsAStoredContainerTheDirectoryForgot(t *testing.T) {
+	r, es := newRig(2), fourIn(t, "c1")
+	if err := r.service(porttest.Source(es[:2]...)).Run(context.Background()); err != nil {
+		t.Fatalf("first Run: %v", err)
+	}
+	r.dir.Known = nil
+	if err := r.service(porttest.Source(es[2:]...)).Run(context.Background()); err != nil {
+		t.Fatalf("second Run: %v", err)
+	}
+	c, err := r.container(t, "c1")
+	if err != nil || c.Name != "web" {
+		t.Errorf("container = %+v, %v, want it to keep the name web", c, err)
 	}
 }
 

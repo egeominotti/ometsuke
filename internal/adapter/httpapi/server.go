@@ -36,9 +36,12 @@ func New(v app.Viewer, f app.Feed, log *slog.Logger) http.Handler {
 	})
 	apitypes.HandlerWithOptions(strict, apitypes.StdHTTPServerOptions{
 		BaseRouter:       mux,
+		Middlewares:      []apitypes.MiddlewareFunc{trackStart},
 		ErrorHandlerFunc: s.badRequest,
 	})
-	mux.HandleFunc("GET /api/v1/stream", s.stream)
+	// Without a method in the pattern, so that the handler, not the mux's
+	// GET-also-matches-HEAD rule, decides: only GET subscribes.
+	mux.HandleFunc("/api/v1/stream", s.stream)
 	return mux
 }
 

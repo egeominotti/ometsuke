@@ -24,7 +24,13 @@ const writeGrace = 3
 // entry as one `data:` line of JSON, and `event: reset` when the viewer fell
 // behind and the hub dropped it. It returns when the client disconnects or
 // stops reading, or the subscription ends, and always closes the subscription.
+// Any other method, HEAD included, is answered 405 without subscribing.
 func (s *server) stream(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		return
+	}
 	sub := s.feed.Subscribe()
 	defer sub.Close()
 

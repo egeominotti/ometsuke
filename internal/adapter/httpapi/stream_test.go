@@ -133,6 +133,27 @@ func TestStreamSendsResetWhenDropped(t *testing.T) {
 	}
 }
 
+func TestStreamAnswersOnlyGet(t *testing.T) {
+	srv, sub := streamServer(t)
+	for _, method := range []string{http.MethodHead, http.MethodPost} {
+		req, err := http.NewRequestWithContext(timeout(t), method, srv.URL+"/api/v1/stream", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatalf("%s stream: %v", method, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusMethodNotAllowed || resp.Header.Get("Allow") != http.MethodGet {
+			t.Errorf("%s stream = %d, Allow %q; want 405, Allow GET", method, resp.StatusCode, resp.Header.Get("Allow"))
+		}
+	}
+	if sub.Closed() {
+		t.Error("a request that is not GET subscribed to the feed")
+	}
+}
+
 func TestStreamClosesSubscriptionOnDisconnect(t *testing.T) {
 	srv, sub := streamServer(t)
 	ctx, cancel := context.WithCancel(context.Background())

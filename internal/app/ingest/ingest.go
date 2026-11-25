@@ -12,14 +12,17 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
+// DefaultBatchSize is the batch size of a zero Config: the most entries one
+// flush stores and then publishes in a row.
+const DefaultBatchSize = 500
+
 const (
-	defaultBatchSize  = 500
 	defaultFlushEvery = 100 * time.Millisecond
 	// cancelFlushTimeout bounds the last flush after the context ended.
 	cancelFlushTimeout = 2 * time.Second
 )
 
-// Config tunes batching. Zero values mean 500 entries and 100 ms.
+// Config tunes batching. Zero values mean DefaultBatchSize entries and 100 ms.
 type Config struct {
 	BatchSize  int
 	FlushEvery time.Duration
@@ -39,7 +42,7 @@ type Service struct {
 // New returns a Service. A nil log means slog.Default().
 func New(src port.EventSource, dir port.ContainerDirectory, uow port.UnitOfWork, pub port.Publisher, cfg Config, log *slog.Logger) *Service {
 	if cfg.BatchSize <= 0 {
-		cfg.BatchSize = defaultBatchSize
+		cfg.BatchSize = DefaultBatchSize
 	}
 	if cfg.FlushEvery <= 0 {
 		cfg.FlushEvery = defaultFlushEvery

@@ -10,16 +10,24 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
-// flush stores the batch in one unit of work, then publishes its entries in
-// order. An empty batch does nothing.
+// flush stores the batch in one unit of work, then publishes, in order, the
+// entries it stored for the first time; an entry the ledger already held is
+// not announced again. An empty batch does nothing.
 func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 	if len(batch) == 0 {
 		return nil
 	}
-	found := s.settle(ctx, batch)
+	found, unknown := s.settle(ctx, batch)
+	var fresh []ledger.Entry
 	err := s.uow.Do(ctx, func(r port.Repos) error {
-		if err := r.Entries().Add(ctx, batch); err != nil {
-			return err
+		for _, e := range batch {
+			inserted, err := r.Entries().Add(ctx, e)
+			if err != nil {
+				return err
+			}
+			if inserted {
+				fresh = append(fresh, e)
+			}
 		}
 		if err := r.Processes().Upsert(ctx, ledger.ProcessUpdates(batch)); err != nil {
 			return err
@@ -37,18 +45,22 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 	for _, c := range found {
 		s.settled[c.ID] = struct{}{}
 	}
-	for _, e := range batch {
+	for _, id := range unknown {
+		s.settled[id] = struct{}{}
+	}
+	for _, e := range fresh {
 		s.pub.Publish(e)
 	}
 	return nil
 }
 
-// settle looks up each container of the batch that is not settled yet and
-// returns the ones to store: the description when found, just the ID when the
-// directory does not know it. A failed lookup leaves the container unsettled
-// so a later batch tries again. It runs outside the unit of work.
-func (s *Service) settle(ctx context.Context, batch []ledger.Entry) []ledger.Container {
-	var found []ledger.Container
+// settle looks up each container of the batch that is not settled yet. It
+// returns the descriptions to store and the IDs the directory does not know.
+// An unknown ID is not stored, so it never overwrites a description an
+// earlier lookup found; readers show it by ID alone. A failed lookup leaves
+// the container unsettled so a later batch tries again. It runs outside the
+// unit of work.
+func (s *Service) settle(ctx context.Context, batch []ledger.Entry) (found []ledger.Container, unknown []ledger.ContainerID) {
 	seen := map[ledger.ContainerID]struct{}{}
 	for _, e := range batch {
 		id := e.Process.Container
@@ -64,10 +76,10 @@ func (s *Service) settle(ctx context.Context, batch []ledger.Entry) []ledger.Con
 		case err == nil:
 			found = append(found, c)
 		case errors.Is(err, errs.ErrNotFound):
-			found = append(found, ledger.Container{ID: id})
+			unknown = append(unknown, id)
 		default:
 			s.log.Warn("container lookup failed", "container", string(id), "err", err)
 		}
 	}
-	return found
+	return found, unknown
 }

@@ -39,7 +39,7 @@ func TestReopenKeepsData(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	err = s.Do(ctx, func(r port.Repos) error { return r.Entries().Add(ctx, []ledger.Entry{e}) })
+	err = s.Do(ctx, func(r port.Repos) error { return porttest.AddEntries(ctx, r.Entries(), e) })
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}

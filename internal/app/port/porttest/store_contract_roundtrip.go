@@ -57,7 +57,7 @@ func fullProcess() ledger.Process {
 func roundTrip(t *testing.T, u port.UnitOfWork) {
 	e, p, c := fullEntry(t), fullProcess(), ledger.Container{ID: "c1", Name: "web", Image: "nginx:1.27"}
 	do(t, u, func(ctx context.Context, r port.Repos) error {
-		if err := r.Entries().Add(ctx, []ledger.Entry{e}); err != nil {
+		if _, err := r.Entries().Add(ctx, e); err != nil {
 			return err
 		}
 		if err := r.Processes().Upsert(ctx, []ledger.Process{p}); err != nil {

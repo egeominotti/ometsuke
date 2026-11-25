@@ -27,15 +27,28 @@ type running struct {
 	done   chan error
 }
 
-func start(t *testing.T, dataDir string) *running {
+// listen returns a listener on a free loopback port.
+func listen(t *testing.T) net.Listener {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return ln
+}
+
+// start serves the fixture from dataDir on a free loopback port.
+func start(t *testing.T, dataDir string) *running {
+	t.Helper()
+	return startOn(t, listen(t), Config{DataDir: dataDir, Replay: fixture})
+}
+
+// startOn runs Serve with cfg on ln, its Listen set to ln's address.
+func startOn(t *testing.T, ln net.Listener, cfg Config) *running {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &running{base: "http://" + ln.Addr().String(), cancel: cancel, done: make(chan error, 1)}
-	cfg := Config{Listen: ln.Addr().String(), DataDir: dataDir, Replay: fixture}
+	cfg.Listen = ln.Addr().String()
 	go func() { r.done <- Serve(ctx, cfg, ln, slog.New(slog.NewTextHandler(io.Discard, nil))) }()
 	t.Cleanup(func() { cancel(); <-r.done })
 	return r

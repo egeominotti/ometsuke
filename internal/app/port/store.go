@@ -21,8 +21,9 @@ type Repos interface {
 
 // EntryRepository stores ledger entries.
 type EntryRepository interface {
-	// Add stores entries, skipping any whose ID is already stored.
-	Add(ctx context.Context, es []ledger.Entry) error
+	// Add stores e unless an entry with its ID is already stored, and
+	// reports whether it stored it.
+	Add(ctx context.Context, e ledger.Entry) (bool, error)
 	// Get returns the entry with the given ID, or errs.ErrNotFound.
 	Get(ctx context.Context, id ledger.EntryID) (ledger.Entry, error)
 	// List expects a normalized query and returns its page, newest first by

@@ -3,11 +3,24 @@
 package porttest
 
 import (
+	"context"
 	"testing"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
+
+// AddEntries adds each entry to r in order, whether or not it was stored
+// before, and returns the first error.
+func AddEntries(ctx context.Context, r port.EntryRepository, es ...ledger.Entry) error {
+	for _, e := range es {
+		if _, err := r.Add(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // Spec lists the fields tests usually vary when building an entry.
 type Spec struct {

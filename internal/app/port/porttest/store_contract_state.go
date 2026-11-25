@@ -102,7 +102,7 @@ func containersPutGet(t *testing.T, u port.UnitOfWork) {
 func rollbackOnError(t *testing.T, u port.UnitOfWork) {
 	kept := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "kept", Binary: "/bin/kept", Container: "ck", At: epoch})
 	do(t, u, func(ctx context.Context, r port.Repos) error {
-		if err := r.Entries().Add(ctx, []ledger.Entry{kept}); err != nil {
+		if _, err := r.Entries().Add(ctx, kept); err != nil {
 			return err
 		}
 		if err := r.Processes().Upsert(ctx, ledger.ProcessUpdates([]ledger.Entry{kept})); err != nil {
@@ -115,7 +115,7 @@ func rollbackOnError(t *testing.T, u port.UnitOfWork) {
 	lost := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "lost", Container: "cl", At: epoch.Add(time.Second)})
 	err := u.Do(context.Background(), func(r port.Repos) error {
 		ctx := context.Background()
-		if err := r.Entries().Add(ctx, []ledger.Entry{lost}); err != nil {
+		if _, err := r.Entries().Add(ctx, lost); err != nil {
 			t.Fatalf("Add: %v", err)
 		}
 		if err := r.Processes().Upsert(ctx, ledger.ProcessUpdates([]ledger.Entry{lost})); err != nil {
