@@ -40,6 +40,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The top bar's readings.
+         * @description A reading without a source is absent, and the console says "not available". `tetragon` is the connection's state; `lost` counts the events lost since Ometsuke connected, as the 15-second sampler of Tetragon's metrics and of the stream saw them, and is absent while replaying or before the first connection. `host` is absent: the console takes it from the newest entry. `enforcing`, `budget` and `waiting` arrive with the policies and the decisions.
+         */
+        get: operations["getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where events are lost on their way here, what the kernel can do, and the agent.
+         * @description Not configured without an agent and while replaying. While Ometsuke reconnects it answers what was seen, with the ledger stage only. The stages Tetragon's metrics measure are listed only when `-tetragon-metrics` is set and its scrape answered; the summary says which is missing.
+         */
+        get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health's clause of the overview's sentence.
+         * @description Empty without an agent, while replaying, and before the first connection.
+         */
+        get: operations["getHealthOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entries": {
         parameters: {
             query?: never;
@@ -177,6 +237,80 @@ export interface components {
         AgentConnect: {
             /** @description `unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`. */
             socket: string;
+        };
+        Status: {
+            host?: string;
+            tetragon?: components["schemas"]["Reading"];
+            lost?: components["schemas"]["Reading"];
+            /** @description "{k} of {n} policies". */
+            enforcing?: string;
+            /** @description "{p}% of today's cap". */
+            budget?: string;
+            /** @description The cases waiting for a seal. */
+            waiting?: number;
+        };
+        HealthOverview: {
+            clause: components["schemas"]["Sentence"];
+        };
+        Health: {
+            summary: components["schemas"]["Sentence"];
+            /** @description In the order events pass them; the ledger is always last. */
+            stages: components["schemas"]["HealthStage"][];
+            kernel: components["schemas"]["HealthKernel"];
+            agent: components["schemas"]["HealthAgent"];
+        };
+        HealthStage: {
+            stage: string;
+            /** @description What happens to an event at this stage. */
+            what: string;
+            /** @description How much passed it: "6,180 received". */
+            load: string;
+            lost: components["schemas"]["StageLost"];
+            tone: components["schemas"]["Tone"];
+        };
+        StageLost: {
+            /** @description The events this stage lost since Ometsuke connected. */
+            count: number;
+            /**
+             * Format: date-time
+             * @description The sample that first showed the newest loss; null when it lost none.
+             */
+            at: string | null;
+        };
+        HealthKernel: {
+            /** @description "Linux 6.12.118, amd64, BTF present", or that the kernel was not read. */
+            line: string;
+            probes: components["schemas"]["KernelProbe"][];
+        };
+        KernelProbe: {
+            name: string;
+            /** @description The helper or program type behind it */
+            note: string;
+            /** @description `available`, `missing` or `unknown`. */
+            state: string;
+            tone: components["schemas"]["Tone"];
+        };
+        HealthAgent: {
+            /** @description "Tetragon 1.8.0". */
+            version: string;
+            socket: string;
+            /**
+             * Format: date-time
+             * @description When the last connection opened.
+             */
+            connected_since: string;
+            rows: components["schemas"]["AgentRow"][];
+            notice: components["schemas"]["HealthNotice"];
+        };
+        AgentRow: {
+            label: string;
+            value: string;
+            /** @description A value the agent or the operator wrote */
+            mono: boolean;
+        };
+        HealthNotice: {
+            title: string;
+            text: string;
         };
         /**
          * @description The type of event an entry records.
@@ -325,6 +459,36 @@ export interface components {
             detail?: string;
             code?: components["schemas"]["ProblemCode"];
         };
+        /**
+         * @description The colour role of a reading, a row or a part of a sentence.
+         * @enum {string}
+         */
+        Tone: "danger" | "warning" | "info" | "live" | "success";
+        /** @description One part of a sentence the server wrote; `kind` says which fields are set. The console prints every word through its printable filter. */
+        SentencePart: {
+            /** @enum {string} */
+            kind: "text" | "strong" | "code" | "tone" | "at" | "link" | "ref";
+            /** @description The words; for `at` they hold `{at}` where the time goes; for `ref` the empty string. */
+            text: string;
+            tone?: components["schemas"]["Tone"];
+            /**
+             * Format: date-time
+             * @description The time an `at` part names.
+             */
+            at?: string;
+            /** @description The console path of a `link`, built by the server. */
+            to?: string;
+            /** @description A `link` drawn in the mono face. */
+            code?: boolean;
+            /** @description The number of the evidence row a `ref` names. */
+            ref?: number;
+        };
+        Sentence: components["schemas"]["SentencePart"][];
+        /** @description A reading of the top bar, as printed, and the tone of the colour that carries it. */
+        Reading: {
+            text: string;
+            tone: components["schemas"]["Tone"];
+        };
         /** @description An empty object. */
         SessionCheck: Record<string, never>;
     };
@@ -455,6 +619,68 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];
             502: components["responses"]["Unavailable"];
+        };
+    };
+    getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The readings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+        };
+    };
+    getHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    getHealthOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The clause. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOverview"];
+                };
+            };
         };
     };
     listEntries: {

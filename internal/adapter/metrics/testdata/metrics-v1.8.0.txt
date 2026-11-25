@@ -1,0 +1,30 @@
+# HELP tetragon_build_info Build information about tetragon
+# TYPE tetragon_build_info gauge
+tetragon_build_info{commit="",go_version="go1.27.3",modified="",time="",version="v1.8.0"} 1
+# HELP tetragon_events_missing_process_info_total Number of events missing process info.
+# TYPE tetragon_events_missing_process_info_total counter
+tetragon_events_missing_process_info_total 0
+# HELP tetragon_notify_overflowed_events_total The total number of events dropped because listener buffer was full
+# TYPE tetragon_notify_overflowed_events_total counter
+tetragon_notify_overflowed_events_total 0
+# HELP tetragon_observer_ringbuf_events_lost_total Number of perf events Tetragon ring buffer lost.
+# TYPE tetragon_observer_ringbuf_events_lost_total counter
+tetragon_observer_ringbuf_events_lost_total 0
+# HELP tetragon_observer_ringbuf_events_received_total Number of perf events Tetragon ring buffer received.
+# TYPE tetragon_observer_ringbuf_events_received_total counter
+tetragon_observer_ringbuf_events_received_total 202
+# HELP tetragon_observer_ringbuf_queue_events_lost_total Number of perf events Tetragon ring buffer events queue lost.
+# TYPE tetragon_observer_ringbuf_queue_events_lost_total counter
+tetragon_observer_ringbuf_queue_events_lost_total 0
+# HELP tetragon_observer_ringbuf_queue_events_received_total Number of perf events Tetragon ring buffer events queue received.
+# TYPE tetragon_observer_ringbuf_queue_events_received_total counter
+tetragon_observer_ringbuf_queue_events_received_total 202
+# HELP tetragon_process_cache_capacity The capacity of the process cache. Expected to be constant.
+# TYPE tetragon_process_cache_capacity gauge
+tetragon_process_cache_capacity 65536
+# HELP tetragon_process_cache_evictions_total Number of process cache LRU evictions. This includes all evictions: both explicit and capacity (implicit).
+# TYPE tetragon_process_cache_evictions_total counter
+tetragon_process_cache_evictions_total 0
+# HELP tetragon_process_cache_size The size of the process cache
+# TYPE tetragon_process_cache_size gauge
+tetragon_process_cache_size 288

@@ -62,7 +62,7 @@ Source: <https://raw.githubusercontent.com/cilium/tetragon/v1.8.0/docs/content/e
 | `tetragon_process_cache_size`, `…_capacity`, `…_evictions_total` | none | The agent's process cache row |
 | `tetragon_build_info` | `version`, … | Cross-check of the version |
 
-**Not verified:** the text the lab's Tetragon actually serves. Task 6 enables the server on the VM, captures one scrape as its test fixture and reads the names from it.
+**Verified by Task 6 on the lab VM:** every name above is served as written; `tetragon_bpf_missed_events_total` appears only once a miss is counted (a labelled custom counter), so its absence reads zero. The capture is `internal/adapter/metrics/testdata/metrics-v1.8.0.txt`; the details are in `docs/research/tetragon-operations.md` section 6.
 
 ## 3. jev (TypeSafe)
 

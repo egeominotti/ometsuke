@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -46,4 +47,15 @@ type AgentControl interface {
 	// errs.ErrConflict while replaying or when -tetragon set the socket, and
 	// the dialer's errs.ErrUnavailable when the socket cannot be opened.
 	Connect(ctx context.Context, socket string) error
+}
+
+// Health answers how the connection to Tetragon is doing.
+type Health interface {
+	// Report returns the Health screen: errs.NotConfigured without an agent
+	// and while replaying.
+	Report(ctx context.Context) (healths.Report, error)
+	// Status returns the top bar's readings; it never fails.
+	Status(ctx context.Context) healths.Instruments
+	// Overview returns Health's clause of the overview's sentence.
+	Overview(ctx context.Context) healths.Clause
 }

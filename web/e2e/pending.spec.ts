@@ -18,7 +18,6 @@ const PENDING: { path: string; title: string; area: string }[] = [
   { path: '/policies', title: 'Policies', area: 'policies' },
   { path: '/policies/no-such-policy', title: 'Policy no-such-policy', area: 'policies' },
   { path: '/policies/no-such-policy/enforce', title: 'Confirm enforcement', area: 'policies' },
-  { path: '/health', title: 'Health', area: 'health' },
   { path: '/audit', title: 'Audit log', area: 'audit' },
   { path: '/settings', title: 'Settings', area: 'settings' },
 ]
@@ -53,6 +52,24 @@ test('the fixtures’ own addresses show nothing of them but the address', async
     })
     for (const words of FIXTURE_WORDS) expect(text, `${path} shows "${words}"`).not.toContain(words)
   }
+})
+
+test('/health on a recording says, in the server words, that there is nothing to measure', async ({ page }) => {
+  await replayed(page, 11)
+  await open(page, '/health')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Health')
+  await expect(main.getByText('Not configured', { exact: true })).toBeVisible()
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText('This instance replays a recording')
+  await expect(
+    main.getByText(
+      'A recording has no kernel behind it, so there is nothing to list, load, switch or measure. Start Ometsuke with -tetragon instead of -replay.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await expect(main.locator('[data-area="health"]')).toBeVisible()
+  const text = await page.locator('body').innerText()
+  for (const words of FIXTURE_WORDS) expect(text, `/health shows "${words}"`).not.toContain(words)
 })
 
 test('an unavailable screen leads back to the ledger', async ({ page }) => {

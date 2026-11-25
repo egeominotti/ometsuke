@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sync/atomic"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -17,6 +19,7 @@ type data struct {
 	processes  map[ledger.ExecID]ledger.Process
 	containers map[ledger.ContainerID]ledger.Container
 	settings   map[string]string
+	loss       []health.LossEvent
 }
 
 func (d data) clone() data {
@@ -25,6 +28,7 @@ func (d data) clone() data {
 		processes:  maps.Clone(d.processes),
 		containers: maps.Clone(d.containers),
 		settings:   maps.Clone(d.settings),
+		loss:       slices.Clone(d.loss),
 	}
 }
 
@@ -92,3 +96,4 @@ func (r repos) Entries() port.EntryRepository        { return entryRepo(r) }
 func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
 func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
 func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }
+func (r repos) Loss() port.LossRepository            { return lossRepo(r) }

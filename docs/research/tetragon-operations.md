@@ -1,6 +1,6 @@
 # Tetragon deployment, configuration and operations
 
-Source: Tetragon `main` at `262aef5`, Helm chart 1.8.0. `pkg/defaults` and `cmd/tetragon` were not read, so default constants, the init-info file path, the socket permissions in code, policy-directory watching and the dual gRPC listener are unverified in code.
+Source: Tetragon `main` at `262aef5`, Helm chart 1.8.0. `pkg/defaults` and `cmd/tetragon` were not read, so default constants, the init-info file path, the socket permissions in code, policy-directory watching and the dual gRPC listener are unverified in code. The lab paragraph of section 6 was run on the lab VM and read in the source at tag `v1.8.0` on 2026-11-25.
 
 ## 1. Installation modes
 
@@ -129,6 +129,8 @@ Metrics (`docs/…/reference/metrics.md`):
 - **Caches and maps:** `tetragon_process_cache_size`, `tetragon_process_cache_capacity`, `tetragon_process_cache_evictions_total`, `tetragon_process_cache_misses_total`, `tetragon_event_cache_*`, `tetragon_map_entries`, `tetragon_map_capacity`.
 - **Overhead:** `tetragon_overhead_program_runs_total`, `tetragon_overhead_program_seconds_total`; these need `kernel.bpf_stats_enabled=1`.
 - **Other:** `tetragon_handling_latency`, `tetragon_cgroup_rate_total`, `tetragon_build_info`.
+
+**On the lab VM** (Tetragon v1.8.0 from the tarball, Debian 13, run on 2026-11-25): the server is off until the drop-in `/etc/tetragon/tetragon.conf.d/metrics-server` holds an address (`localhost:2112`, then `systemctl restart tetragon`); it then serves `http://localhost:2112/metrics` in the text format. The lab keeps it on. The names Ometsuke reads, all present in the scrape and unlabelled unless noted: `tetragon_observer_ringbuf_events_received_total`, `…_events_lost_total`, `…_queue_events_received_total`, `…_queue_events_lost_total`, `tetragon_events_missing_process_info_total`, `tetragon_notify_overflowed_events_total`, `tetragon_process_cache_size`, `…_capacity` (65,536), `…_evictions_total`, and `tetragon_build_info{version="v1.8.0",…}`. **`tetragon_bpf_missed_events_total` is absent from the scrape** while nothing was missed: it is a custom counter labelled `opcode`, `opstr` and `error` (`pkg/metrics/eventmetrics/eventmetrics.go` and `pkg/metrics/labels.go` at `v1.8.0`), so a series appears only once one rose, and a reader must take its absence as zero. `tetragon_events_total` carries the `binary` of each process in a label, so a scrape holds process names. The capture Ometsuke tests on, trimmed to these lines, is `internal/adapter/metrics/testdata/metrics-v1.8.0.txt`.
 
 Health is a gRPC health service on `:6789` (`liveness`, `startup`). No HTTP health endpoint was found.
 

@@ -2,7 +2,9 @@ package port
 
 import (
 	"context"
+	"time"
 
+	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -41,6 +43,17 @@ type Repos interface {
 	Processes() ProcessRepository
 	Containers() ContainerRepository
 	Settings() SettingsRepository
+	Loss() LossRepository
+}
+
+// LossRepository keeps each rise of a stage's lost counter that the health
+// sampler saw, so that what was lost, and when, outlives a restart.
+type LossRepository interface {
+	// Add stores e.
+	Add(ctx context.Context, e health.LossEvent) error
+	// Since returns the events with At at or after from, oldest first by At
+	// and then in the order they were added.
+	Since(ctx context.Context, from time.Time) ([]health.LossEvent, error)
 }
 
 // SettingsRepository keeps the few values Ometsuke itself sets, such as the

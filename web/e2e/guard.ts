@@ -26,7 +26,9 @@ export async function guardPage(page: Page, origin: string): Promise<Guard> {
   const errors: string[] = []
   const violations: string[] = []
   const foreign: string[] = []
-  const allowed: RegExp[] = []
+  // Chromium writes every answer of 400 or more to the console. In this API a 503 is only ever
+  // `not_configured` (contract section 1): a state the page draws, not an error, so it passes.
+  const allowed: RegExp[] = [/^Failed to load resource: the server responded with a status of 503 \(Service Unavailable\) \(http:\/\/127\.0\.0\.1:\d+\/api\/v1\//]
 
   await page.exposeFunction(REPORT, (text: string) => violations.push(text))
   await page.addInitScript(listen, REPORT)

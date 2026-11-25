@@ -156,7 +156,7 @@ describe('the areas without a backend', () => {
 
   it('every area of the HTTP client that is not built yet says so', async () => {
     const client = createHttpClient()
-    for (const area of ['desk', 'graphs', 'policies', 'health', 'audit', 'settings'] as const) {
+    for (const area of ['desk', 'graphs', 'policies', 'audit', 'settings'] as const) {
       const api = client[area] as unknown as { anything(): Promise<unknown> }
       const failure = await api.anything().catch((e: unknown) => e)
       expect(failure).toBeInstanceOf(NotAvailableError)

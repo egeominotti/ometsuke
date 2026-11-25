@@ -21,7 +21,7 @@ export interface KernelProbe {
   name: string
   /** The helper or program type behind it, or how to turn it on. */
   note: string
-  /** `available`, `missing`, `off`. */
+  /** `available`, `missing` or `unknown`; the fixture also draws the mockup's `off`. */
   state: string
   tone: Tone
 }

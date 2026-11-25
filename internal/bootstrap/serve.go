@@ -90,13 +90,22 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 
 	hub := live.NewHub(hubBuffer)
 	events := src.wire(store, hub, log)
+	viewer := view.New(store)
+	health, err := wireHealth(cfg, events.agent, store, viewer, log)
+	if err != nil {
+		return err
+	}
+	run := events.run
+	if src.rec == nil {
+		run = alongside(events.run, health.Run, log)
+	}
 	// The mutation token is new on every start and lives only in memory. It
 	// is never in a page or an answer and never logged: the one-time link
 	// printed below is its only way out, and the guard requires it.
 	token := rand.Text()
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Viewer: view.New(store), Feed: hub, Agent: events.agent,
+			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
 	})
@@ -105,7 +114,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		log.Info("console link printed", "to", "standard error")
 	}
 	log.Info("listening", "addr", ln.Addr().String())
-	return supervise(ctx, srv, ln, events.run, events.finished, log)
+	return supervise(ctx, srv, ln, run, events.finished, log)
 }
 
 // boundToLoopback refuses a listener address that is not a loopback IP. The

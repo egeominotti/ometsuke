@@ -29,12 +29,14 @@ test('the overview counts the recording', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'On your desk' })).toContainText('Not configuredNot built yet.')
   await expect(page.getByRole('region', { name: 'Policies', exact: true })).toContainText('Not configuredNot built yet.')
 
-  // The top bar: the host from the events, four instruments without a source.
+  // The top bar: the host from the events, Tetragon replaying, and three instruments without a
+  // source: nothing is lost from a recording, and policies and the budget arrive with later tasks.
   const bar = page.getByRole('banner')
   await expect(bar.getByText('Host', { exact: true })).toBeVisible()
   await expect(bar).toContainText('Hostlab-vm-01')
-  await expect(bar.getByRole('link').filter({ hasText: 'not available' })).toHaveCount(4)
-  for (const name of ['Tetragon', 'Events lost', 'Enforcing', 'Judgment budget']) {
+  await expect(bar.getByRole('link', { name: 'Tetragon replaying a recording', exact: true })).toBeVisible()
+  await expect(bar.getByRole('link').filter({ hasText: 'not available' })).toHaveCount(3)
+  for (const name of ['Events lost', 'Enforcing', 'Judgment budget']) {
     await expect(bar.getByRole('link', { name: `${name} not available`, exact: true })).toBeVisible()
   }
 })

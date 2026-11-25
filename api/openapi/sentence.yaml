@@ -1,0 +1,32 @@
+components:
+  schemas:
+    Tone:
+      type: string
+      description: The colour role of a reading, a row or a part of a sentence.
+      enum: [danger, warning, info, live, success]
+    SentencePart:
+      type: object
+      description: >-
+        One part of a sentence the server wrote; `kind` says which fields are
+        set. The console prints every word through its printable filter.
+      required: [kind, text]
+      properties:
+        kind:
+          type: string
+          enum: [text, strong, code, tone, at, link, ref]
+        text: {type: string, description: 'The words; for `at` they hold `{at}` where the time goes; for `ref` the empty string.'}
+        tone: {$ref: '#/components/schemas/Tone'}
+        at: {type: string, format: date-time, description: 'The time an `at` part names.'}
+        to: {type: string, description: 'The console path of a `link`, built by the server.'}
+        code: {type: boolean, description: 'A `link` drawn in the mono face.'}
+        ref: {type: integer, description: 'The number of the evidence row a `ref` names.'}
+    Sentence:
+      type: array
+      items: {$ref: '#/components/schemas/SentencePart'}
+    Reading:
+      type: object
+      description: A reading of the top bar, as printed, and the tone of the colour that carries it.
+      required: [text, tone]
+      properties:
+        text: {type: string}
+        tone: {$ref: '#/components/schemas/Tone'}

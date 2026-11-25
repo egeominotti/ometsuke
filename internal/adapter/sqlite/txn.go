@@ -78,3 +78,4 @@ func (r repos) Entries() port.EntryRepository        { return entryRepo(r) }
 func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
 func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
 func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }
+func (r repos) Loss() port.LossRepository            { return lossRepo(r) }

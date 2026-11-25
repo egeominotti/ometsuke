@@ -154,6 +154,39 @@ func (e ProblemCode) Valid() bool {
 	}
 }
 
+// Defines values for SentencePartKind.
+const (
+	SentencePartKindAt     SentencePartKind = "at"
+	SentencePartKindCode   SentencePartKind = "code"
+	SentencePartKindLink   SentencePartKind = "link"
+	SentencePartKindRef    SentencePartKind = "ref"
+	SentencePartKindStrong SentencePartKind = "strong"
+	SentencePartKindText   SentencePartKind = "text"
+	SentencePartKindTone   SentencePartKind = "tone"
+)
+
+// Valid indicates whether the value is a known member of the SentencePartKind enum.
+func (e SentencePartKind) Valid() bool {
+	switch e {
+	case SentencePartKindAt:
+		return true
+	case SentencePartKindCode:
+		return true
+	case SentencePartKindLink:
+		return true
+	case SentencePartKindRef:
+		return true
+	case SentencePartKindStrong:
+		return true
+	case SentencePartKindText:
+		return true
+	case SentencePartKindTone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Severity.
 const (
 	SeverityCritical Severity = "critical"
@@ -172,6 +205,33 @@ func (e Severity) Valid() bool {
 	case SeverityLow:
 		return true
 	case SeverityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Tone.
+const (
+	ToneDanger  Tone = "danger"
+	ToneInfo    Tone = "info"
+	ToneLive    Tone = "live"
+	ToneSuccess Tone = "success"
+	ToneWarning Tone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the Tone enum.
+func (e Tone) Valid() bool {
+	switch e {
+	case ToneDanger:
+		return true
+	case ToneInfo:
+		return true
+	case ToneLive:
+		return true
+	case ToneSuccess:
+		return true
+	case ToneWarning:
 		return true
 	default:
 		return false
@@ -198,6 +258,15 @@ type Agent struct {
 type AgentConnect struct {
 	// Socket `unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.
 	Socket string `json:"socket"`
+}
+
+// AgentRow defines model for AgentRow.
+type AgentRow struct {
+	Label string `json:"label"`
+
+	// Mono A value the agent or the operator wrote
+	Mono  bool   `json:"mono"`
+	Value string `json:"value"`
 }
 
 // AgentState defines model for AgentState.
@@ -297,6 +366,74 @@ type EntryPage struct {
 // Gap Information that was missing when an entry was recorded.
 type Gap string
 
+// Health defines model for Health.
+type Health struct {
+	Agent  HealthAgent  `json:"agent"`
+	Kernel HealthKernel `json:"kernel"`
+
+	// Stages In the order events pass them; the ledger is always last.
+	Stages  []HealthStage `json:"stages"`
+	Summary Sentence      `json:"summary"`
+}
+
+// HealthAgent defines model for HealthAgent.
+type HealthAgent struct {
+	// ConnectedSince When the last connection opened.
+	ConnectedSince time.Time    `json:"connected_since"`
+	Notice         HealthNotice `json:"notice"`
+	Rows           []AgentRow   `json:"rows"`
+	Socket         string       `json:"socket"`
+
+	// Version "Tetragon 1.8.0".
+	Version string `json:"version"`
+}
+
+// HealthKernel defines model for HealthKernel.
+type HealthKernel struct {
+	// Line "Linux 6.12.118, amd64, BTF present", or that the kernel was not read.
+	Line   string        `json:"line"`
+	Probes []KernelProbe `json:"probes"`
+}
+
+// HealthNotice defines model for HealthNotice.
+type HealthNotice struct {
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// HealthOverview defines model for HealthOverview.
+type HealthOverview struct {
+	Clause Sentence `json:"clause"`
+}
+
+// HealthStage defines model for HealthStage.
+type HealthStage struct {
+	// Load How much passed it: "6,180 received".
+	Load  string    `json:"load"`
+	Lost  StageLost `json:"lost"`
+	Stage string    `json:"stage"`
+
+	// Tone The colour role of a reading, a row or a part of a sentence.
+	Tone Tone `json:"tone"`
+
+	// What What happens to an event at this stage.
+	What string `json:"what"`
+}
+
+// KernelProbe defines model for KernelProbe.
+type KernelProbe struct {
+	Name string `json:"name"`
+
+	// Note The helper or program type behind it
+	Note string `json:"note"`
+
+	// State `available`, `missing` or `unknown`.
+	State string `json:"state"`
+
+	// Tone The colour role of a reading, a row or a part of a sentence.
+	Tone Tone `json:"tone"`
+}
+
 // Kind The type of event an entry records.
 type Kind string
 
@@ -358,11 +495,78 @@ type ProcessTree struct {
 	Truncated bool `json:"truncated"`
 }
 
+// Reading A reading of the top bar, as printed, and the tone of the colour that carries it.
+type Reading struct {
+	Text string `json:"text"`
+
+	// Tone The colour role of a reading, a row or a part of a sentence.
+	Tone Tone `json:"tone"`
+}
+
+// Sentence defines model for Sentence.
+type Sentence = []SentencePart
+
+// SentencePart One part of a sentence the server wrote; `kind` says which fields are set. The console prints every word through its printable filter.
+type SentencePart struct {
+	// At The time an `at` part names.
+	At *time.Time `json:"at,omitempty"`
+
+	// Code A `link` drawn in the mono face.
+	Code *bool            `json:"code,omitempty"`
+	Kind SentencePartKind `json:"kind"`
+
+	// Ref The number of the evidence row a `ref` names.
+	Ref *int `json:"ref,omitempty"`
+
+	// Text The words; for `at` they hold `{at}` where the time goes; for `ref` the empty string.
+	Text string `json:"text"`
+
+	// To The console path of a `link`, built by the server.
+	To *string `json:"to,omitempty"`
+
+	// Tone The colour role of a reading, a row or a part of a sentence.
+	Tone *Tone `json:"tone,omitempty"`
+}
+
+// SentencePartKind defines model for SentencePart.Kind.
+type SentencePartKind string
+
 // SessionCheck An empty object.
 type SessionCheck = map[string]any
 
 // Severity How serious an entry is, lowest first.
 type Severity string
+
+// StageLost defines model for StageLost.
+type StageLost struct {
+	// At The sample that first showed the newest loss; null when it lost none.
+	At *time.Time `json:"at"`
+
+	// Count The events this stage lost since Ometsuke connected.
+	Count int `json:"count"`
+}
+
+// Status defines model for Status.
+type Status struct {
+	// Budget "{p}% of today's cap".
+	Budget *string `json:"budget,omitempty"`
+
+	// Enforcing "{k} of {n} policies".
+	Enforcing *string `json:"enforcing,omitempty"`
+	Host      *string `json:"host,omitempty"`
+
+	// Lost A reading of the top bar, as printed, and the tone of the colour that carries it.
+	Lost *Reading `json:"lost,omitempty"`
+
+	// Tetragon A reading of the top bar, as printed, and the tone of the colour that carries it.
+	Tetragon *Reading `json:"tetragon,omitempty"`
+
+	// Waiting The cases waiting for a seal.
+	Waiting *int `json:"waiting,omitempty"`
+}
+
+// Tone The colour role of a reading, a row or a part of a sentence.
+type Tone string
 
 // TreeNode defines model for TreeNode.
 type TreeNode struct {
@@ -380,6 +584,9 @@ type Conflict = Problem
 
 // Forbidden defines model for Forbidden.
 type Forbidden = Problem
+
+// NotConfigured defines model for NotConfigured.
+type NotConfigured = Problem
 
 // NotFound defines model for NotFound.
 type NotFound = Problem
@@ -449,9 +656,18 @@ type ServerInterface interface {
 	// GetEntry Get one entry with its process, container and lineage.
 	// (GET /api/v1/entries/{id})
 	GetEntry(w http.ResponseWriter, r *http.Request, id string)
+	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
+	// (GET /api/v1/health)
+	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetHealthOverview Health's clause of the overview's sentence.
+	// (GET /api/v1/health/overview)
+	GetHealthOverview(w http.ResponseWriter, r *http.Request)
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(w http.ResponseWriter, r *http.Request)
+	// GetStatus The top bar's readings.
+	// (GET /api/v1/status)
+	GetStatus(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -701,11 +917,53 @@ func (siw *ServerInterfaceWrapper) GetEntry(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHealthOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetHealthOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHealthOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CheckSession operation middleware
 func (siw *ServerInterfaceWrapper) CheckSession(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -837,6 +1095,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/status", wrapper.GetStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/overview", wrapper.GetHealthOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries", wrapper.ListEntries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries/{id}", wrapper.GetEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers", wrapper.ListContainers)
@@ -852,6 +1113,8 @@ type BadRequestApplicationProblemPlusJSONResponse Problem
 type ConflictApplicationProblemPlusJSONResponse Problem
 
 type ForbiddenApplicationProblemPlusJSONResponse Problem
+
+type NotConfiguredApplicationProblemPlusJSONResponse Problem
 
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
@@ -1183,6 +1446,80 @@ func (response GetEntry404ApplicationProblemPlusJSONResponse) VisitGetEntryRespo
 	return err
 }
 
+type GetHealthRequestObject struct {
+}
+
+type GetHealthResponseObject interface {
+	VisitGetHealthResponse(w http.ResponseWriter) error
+}
+
+type GetHealth200JSONResponse Health
+
+func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHealth502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetHealth502ApplicationProblemPlusJSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHealth503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetHealth503ApplicationProblemPlusJSONResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHealthOverviewRequestObject struct {
+}
+
+type GetHealthOverviewResponseObject interface {
+	VisitGetHealthOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetHealthOverview200JSONResponse HealthOverview
+
+func (response GetHealthOverview200JSONResponse) VisitGetHealthOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CheckSessionRequestObject struct {
 	Body *CheckSessionJSONRequestBody
 }
@@ -1263,6 +1600,27 @@ func (response CheckSession415ApplicationProblemPlusJSONResponse) VisitCheckSess
 	return err
 }
 
+type GetStatusRequestObject struct {
+}
+
+type GetStatusResponseObject interface {
+	VisitGetStatusResponse(w http.ResponseWriter) error
+}
+
+type GetStatus200JSONResponse Status
+
+func (response GetStatus200JSONResponse) VisitGetStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetAgent Where the connection to the Tetragon agent stands.
@@ -1286,9 +1644,18 @@ type StrictServerInterface interface {
 	// GetEntry Get one entry with its process, container and lineage.
 	// (GET /api/v1/entries/{id})
 	GetEntry(ctx context.Context, request GetEntryRequestObject) (GetEntryResponseObject, error)
+	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
+	// (GET /api/v1/health)
+	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetHealthOverview Health's clause of the overview's sentence.
+	// (GET /api/v1/health/overview)
+	GetHealthOverview(ctx context.Context, request GetHealthOverviewRequestObject) (GetHealthOverviewResponseObject, error)
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(ctx context.Context, request CheckSessionRequestObject) (CheckSessionResponseObject, error)
+	// GetStatus The top bar's readings.
+	// (GET /api/v1/status)
+	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1516,6 +1883,54 @@ func (sh *strictHandler) GetEntry(w http.ResponseWriter, r *http.Request, id str
 	}
 }
 
+// GetHealth operation middleware
+func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
+	var request GetHealthRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHealth(ctx, request.(GetHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHealth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
+		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHealthOverview operation middleware
+func (sh *strictHandler) GetHealthOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetHealthOverviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHealthOverview(ctx, request.(GetHealthOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHealthOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHealthOverviewResponseObject); ok {
+		if err := validResponse.VisitGetHealthOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CheckSession operation middleware
 func (sh *strictHandler) CheckSession(w http.ResponseWriter, r *http.Request) {
 	var request CheckSessionRequestObject
@@ -1540,6 +1955,30 @@ func (sh *strictHandler) CheckSession(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CheckSessionResponseObject); ok {
 		if err := validResponse.VisitCheckSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStatus operation middleware
+func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStatus(ctx, request.(GetStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStatusResponseObject); ok {
+		if err := validResponse.VisitGetStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

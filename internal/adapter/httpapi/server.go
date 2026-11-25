@@ -24,6 +24,9 @@ type Deps struct {
 	Feed   app.Feed
 	// Agent is the connection to Tetragon: getAgent and connectAgent.
 	Agent app.AgentControl
+	// Health is how the connection to Tetragon is doing: getStatus,
+	// getHealth and getHealthOverview.
+	Health app.Health
 	// Shutdown, when closed, ends the open streams, which only the stream
 	// watches, so the server's other requests keep their grace; nil never
 	// fires.
@@ -42,6 +45,7 @@ type server struct {
 	viewer   app.Viewer
 	feed     app.Feed
 	agent    app.AgentControl
+	health   app.Health
 	shutdown <-chan struct{}
 	log      *slog.Logger
 	// token is this run's mutation token, which guarded requires.
@@ -64,7 +68,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: d.Viewer, feed: d.Feed, agent: d.Agent, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
+	s := &server{viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{

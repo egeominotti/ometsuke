@@ -1,0 +1,134 @@
+paths:
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      summary: The top bar's readings.
+      description: >-
+        A reading without a source is absent, and the console says "not
+        available". `tetragon` is the connection's state; `lost` counts the
+        events lost since Ometsuke connected, as the 15-second sampler of
+        Tetragon's metrics and of the stream saw them, and is absent while
+        replaying or before the first connection. `host` is absent: the
+        console takes it from the newest entry. `enforcing`, `budget` and
+        `waiting` arrive with the policies and the decisions.
+      responses:
+        '200':
+          description: The readings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Status'}
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      summary: Where events are lost on their way here, what the kernel can do, and the agent.
+      description: >-
+        Not configured without an agent and while replaying. While Ometsuke
+        reconnects it answers what was seen, with the ledger stage only. The
+        stages Tetragon's metrics measure are listed only when
+        `-tetragon-metrics` is set and its scrape answered; the summary says
+        which is missing.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/health/overview:
+    get:
+      operationId: getHealthOverview
+      summary: Health's clause of the overview's sentence.
+      description: Empty without an agent, while replaying, and before the first connection.
+      responses:
+        '200':
+          description: The clause.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HealthOverview'}
+components:
+  schemas:
+    Status:
+      type: object
+      properties:
+        host: {type: string}
+        tetragon: {$ref: '#/components/schemas/Reading'}
+        lost: {$ref: '#/components/schemas/Reading'}
+        enforcing: {type: string, description: '"{k} of {n} policies".'}
+        budget: {type: string, description: '"{p}% of today''s cap".'}
+        waiting: {type: integer, minimum: 0, description: The cases waiting for a seal.}
+    HealthOverview:
+      type: object
+      required: [clause]
+      properties:
+        clause: {$ref: '#/components/schemas/Sentence'}
+    Health:
+      type: object
+      required: [summary, stages, kernel, agent]
+      properties:
+        summary: {$ref: '#/components/schemas/Sentence'}
+        stages:
+          type: array
+          description: In the order events pass them; the ledger is always last.
+          items: {$ref: '#/components/schemas/HealthStage'}
+        kernel: {$ref: '#/components/schemas/HealthKernel'}
+        agent: {$ref: '#/components/schemas/HealthAgent'}
+    HealthStage:
+      type: object
+      required: [stage, what, load, lost, tone]
+      properties:
+        stage: {type: string}
+        what: {type: string, description: What happens to an event at this stage.}
+        load: {type: string, description: 'How much passed it: "6,180 received".'}
+        lost: {$ref: '#/components/schemas/StageLost'}
+        tone: {$ref: '#/components/schemas/Tone'}
+    StageLost:
+      type: object
+      required: [count, at]
+      properties:
+        count: {type: integer, minimum: 0, description: The events this stage lost since Ometsuke connected.}
+        at:
+          type: string
+          format: date-time
+          nullable: true
+          description: The sample that first showed the newest loss; null when it lost none.
+    HealthKernel:
+      type: object
+      required: [line, probes]
+      properties:
+        line: {type: string, description: '"Linux 6.12.118, amd64, BTF present", or that the kernel was not read.'}
+        probes:
+          type: array
+          items: {$ref: '#/components/schemas/KernelProbe'}
+    KernelProbe:
+      type: object
+      required: [name, note, state, tone]
+      properties:
+        name: {type: string}
+        note: {type: string, description: The helper or program type behind it, or how to turn it on; empty for a probe without words.}
+        state: {type: string, description: '`available`, `missing` or `unknown`.'}
+        tone: {$ref: '#/components/schemas/Tone'}
+    HealthAgent:
+      type: object
+      required: [version, socket, connected_since, rows, notice]
+      properties:
+        version: {type: string, description: '"Tetragon 1.8.0".'}
+        socket: {type: string}
+        connected_since: {type: string, format: date-time, description: When the last connection opened.}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/AgentRow'}
+        notice: {$ref: '#/components/schemas/HealthNotice'}
+    AgentRow:
+      type: object
+      required: [label, value, mono]
+      properties:
+        label: {type: string}
+        value: {type: string}
+        mono: {type: boolean, description: A value the agent or the operator wrote, drawn in the mono face.}
+    HealthNotice:
+      type: object
+      required: [title, text]
+      properties:
+        title: {type: string}
+        text: {type: string}
