@@ -12,11 +12,11 @@
     "theme": "both",
     "kind": "region",
     "region": {
-      "x": 1087,
-      "y": 378,
-      "width": 10,
-      "height": 12
+      "x": 1086,
+      "y": 377,
+      "width": 12,
+      "height": 14
     },
-    "reason": "The pixels of the digit above: the glyph \"3\" where the mockup draws \"4\" (the \"Depth\" row of the selected process). It covers that one digit, nothing else."
+    "reason": "The pixels of the digit above: the glyph \"3\" where the mockup draws \"4\" (the \"Depth\" row of the selected process). It covers that one digit, nothing else. One pixel of margin on every side: on Ubuntu (the CI runner) the glyph starts one column further left than on macOS and Debian."
   }
 ]
