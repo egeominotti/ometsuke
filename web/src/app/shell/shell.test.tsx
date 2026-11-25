@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createFixtureClient } from '@/fixtures/client'
@@ -48,6 +48,20 @@ describe('the top bar', () => {
     await renderAt('/policies', client)
     expect(block('Host')).toHaveTextContent('lab-vm-01')
     expect(entries.mock.calls.filter(([q]) => q.limit === 1)).toHaveLength(1)
+  })
+
+  it('names the controls of a hostile host, from the newest entry and from the status alike', async () => {
+    const hostile = 'lab\u202Evm\n<b>01'
+    const fromEntry = withInstruments(createFixtureClient(), {})
+    const newest = await fromEntry.ledger.entries({ limit: 1 })
+    fromEntry.ledger.entries = () => Promise.resolve({ ...newest, entries: newest.entries.map((e) => ({ ...e, node: hostile })) })
+    await renderAt('/policies', fromEntry)
+    expect(block('Host')).toHaveTextContent('lab⟨U+202E⟩vm\\n<b>01')
+    expect(block('Host').querySelector('b')).toBeNull()
+    cleanup()
+    await renderAt('/policies', withInstruments(createFixtureClient(), { host: hostile, enforcing: 'one\u200Bof five' }))
+    expect(block('Host')).toHaveTextContent('lab⟨U+202E⟩vm\\n<b>01')
+    expect(block('Enforcing')).toHaveTextContent('one⟨U+200B⟩of five')
   })
 
   it('says "not available" for the host too when there is none', async () => {

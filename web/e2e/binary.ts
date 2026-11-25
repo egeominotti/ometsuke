@@ -21,6 +21,8 @@ export interface Replay {
   lines?: string[]
   /** The `.containers.json` sidecar to copy beside the written recording. */
   sidecar?: string
+  /** The sidecar's content, written beside the recording in place of `sidecar`: the containers by ID. */
+  containers?: Record<string, { name: string; image: string }>
 }
 
 /** The running console. */
@@ -157,7 +159,8 @@ export const test = base.extend<{ replay: Replay; console: Console; guard: Guard
     if (replay.lines !== undefined) {
       recording = join(dir, 'recording.jsonl')
       await writeFile(recording, replay.lines.map((line) => `${line}\n`).join(''))
-      if (replay.sidecar !== undefined) await copyFile(replay.sidecar, `${recording}.containers.json`)
+      if (replay.containers !== undefined) await writeFile(`${recording}.containers.json`, JSON.stringify(replay.containers))
+      else if (replay.sidecar !== undefined) await copyFile(replay.sidecar, `${recording}.containers.json`)
     }
     const args = ['-data', join(dir, 'data'), '-replay', recording]
     if (replay.speed !== undefined) args.push('-replay-speed', String(replay.speed))
