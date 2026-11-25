@@ -2,8 +2,9 @@ package archtest
 
 import (
 	"bytes"
-	"io/fs"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -39,41 +40,62 @@ func isGenerated(data []byte) bool {
 	return strings.Contains(head, "Code generated") && strings.Contains(head, "DO NOT EDIT")
 }
 
-func TestFileLength(t *testing.T) {
-	root := repoRoot(t)
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+// gitFiles returns the slash-separated paths git would track under root:
+// tracked files plus untracked files that .gitignore does not exclude.
+func gitFiles(t *testing.T, root string) []string {
+	t.Helper()
+	cmd := exec.Command("git", "ls-files", "-co", "--exclude-standard", "-z")
+	cmd.Dir = root
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git ls-files in %s: %v\n%s", root, err, stderr.String())
+	}
+	var files []string
+	for _, f := range strings.Split(string(out), "\x00") {
+		if f != "" {
+			files = append(files, f)
+		}
+	}
+	return files
+}
+
+// lengthViolations returns one message per git-visible file over the limit.
+func lengthViolations(t *testing.T, root string) []string {
+	t.Helper()
+	var bad []string
+	for _, rel := range gitFiles(t, root) {
+		segments := strings.Split(rel, "/")
+		if slices.ContainsFunc(segments, func(s string) bool {
+			return slices.Contains(skipDirs, s) || s == "generated"
+		}) {
+			continue
+		}
+		if slices.Contains(skipExts, filepath.Ext(rel)) || slices.Contains(skipNames, segments[len(segments)-1]) {
+			continue
+		}
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		info, err := os.Lstat(path)
 		if err != nil {
-			return err
+			continue // tracked but deleted in the working tree
 		}
-		if d.IsDir() {
-			if slices.Contains(skipDirs, d.Name()) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return nil // symlinks and other non-regular files are not counted
-		}
-		if slices.Contains(skipExts, filepath.Ext(path)) || slices.Contains(skipNames, d.Name()) {
-			return nil
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		if slices.Contains(strings.Split(filepath.ToSlash(rel), "/"), "generated") {
-			return nil
+		if !info.Mode().IsRegular() {
+			continue // symlinks and other non-regular files are not counted
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return err
+			t.Fatalf("read %s: %v", rel, err)
 		}
 		if n := countLines(data); n > maxLines && !isGenerated(data) {
-			t.Errorf("%s has %d lines, limit is %d", filepath.ToSlash(rel), n, maxLines)
+			bad = append(bad, fmt.Sprintf("%s has %d lines, limit is %d", rel, n, maxLines))
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
+	}
+	return bad
+}
+
+func TestFileLength(t *testing.T) {
+	for _, msg := range lengthViolations(t, repoRoot(t)) {
+		t.Error(msg)
 	}
 }
