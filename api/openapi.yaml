@@ -380,11 +380,11 @@ components:
         tone: {$ref: '#/components/schemas/Tone'}
     HealthAgent:
       type: object
-      required: [version, socket, connected_since, rows, notice]
+      required: [version, socket, rows, notice]
       properties:
         version: {type: string, description: '"Tetragon 1.8.0".'}
         socket: {type: string}
-        connected_since: {type: string, format: date-time, description: When the last connection opened.}
+        connected_since: {type: string, format: date-time, description: When the last connection opened; absent before the first.}
         rows:
           type: array
           items: {$ref: '#/components/schemas/AgentRow'}
