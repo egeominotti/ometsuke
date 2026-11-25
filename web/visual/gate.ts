@@ -1,6 +1,6 @@
 /* The identity gate: what makes a screen equal to its mockup. The page has the mockup's size within
    a pixel, its pixels pass the strict comparison of compare.ts, its visible text is equal, and its
-   seals and filled tags have the mockup's colours, except where an approval covers a difference.
+   seals and filled tags have the mockup's colours and its bordered elements its corner radii, except where an approval covers a difference.
    An approval whose difference did not occur is stale and fails too. */
 import { settleText, type Approval } from './approvals.ts'
 import { MAX_CLUSTER, MAX_TOTAL, comparePng, cropTo, pixelsPass, pngSize, regionDiffers, type Region } from './compare.ts'
@@ -14,6 +14,12 @@ export interface Mark {
   border: string
 }
 
+/** A bordered element with rounded corners, named by its text. */
+export interface Corner {
+  text: string
+  radius: string
+}
+
 export interface Capture {
   /** The whole document, not only the viewport. */
   png: Buffer
@@ -21,6 +27,7 @@ export interface Capture {
   size: { width: number; height: number }
   lines: string[]
   marks: Mark[]
+  corners: Corner[]
 }
 
 export interface Verdict {
@@ -36,10 +43,10 @@ const SIZE_TOLERANCE = 1
 const hasRegion = (a: Approval): a is Approval & { region: Region } => a.region !== undefined
 const describe = (a: Approval): string => `${a.screen} ${a.theme} ${a.kind}: ${a.expected ?? a.actual ?? JSON.stringify(a.region)}`
 
-function firstDifference(expected: Capture['marks'], actual: Capture['marks']): string {
+function firstDifference(expected: unknown[], actual: unknown[]): string {
   const i = expected.findIndex((m, k) => JSON.stringify(m) !== JSON.stringify(actual[k]))
   const at = i < 0 ? expected.length : i
-  return `mark ${String(at)}: expected ${JSON.stringify(expected[at])}, got ${JSON.stringify(actual[at])}`
+  return `entry ${String(at)}: expected ${JSON.stringify(expected[at])}, got ${JSON.stringify(actual[at])}`
 }
 
 /** Judges the interface's capture against the mockup's, with the approvals of that screen and theme. */
@@ -73,6 +80,9 @@ export function judge(expected: Capture, actual: Capture, approvals: Approval[])
   }
   if (JSON.stringify(actual.marks) !== JSON.stringify(expected.marks)) {
     problems.push(`marks: ${firstDifference(expected.marks, actual.marks)}`)
+  }
+  if (JSON.stringify(actual.corners) !== JSON.stringify(expected.corners)) {
+    problems.push(`corners: ${firstDifference(expected.corners, actual.corners)}`)
   }
 
   const stale = [...text.stale, ...regions.filter((r) => !regionDiffers(left, right, r.region))]

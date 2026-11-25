@@ -2,7 +2,7 @@
    seals and filled tags, and the size of the document. */
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import type { Capture, Mark } from './gate.ts'
+import type { Capture, Corner, Mark } from './gate.ts'
 import { mockupPath, serveMockups } from './mockup/serve.ts'
 import { boardFile, canvasSize, type Theme } from './sources.ts'
 import { visibleText } from './text.ts'
@@ -51,6 +51,26 @@ export async function marks(page: Page): Promise<Mark[]> {
   )
 }
 
+/**
+ * The rounded corners of the bordered elements, in order, each named by its text (or a control's
+ * value). Anti-aliasing hides a 2px radius from the pixel pass, so a radius of 0 or 4px would pass it.
+ */
+export async function corners(page: Page): Promise<Corner[]> {
+  return page.evaluate(() =>
+    [...document.body.querySelectorAll('*')].flatMap((el) => {
+      if (!(el instanceof HTMLElement) || !el.checkVisibility()) return []
+      const s = getComputedStyle(el)
+      const bordered = ['Top', 'Right', 'Bottom', 'Left'].some(
+        (side) => s.getPropertyValue(`border-${side.toLowerCase()}-style`) !== 'none' && parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0,
+      )
+      const radius = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].join(' ')
+      if (!bordered || radius === '0px 0px 0px 0px') return []
+      const value = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement ? el.value : el.innerText
+      return [{ text: value.replace(/\s+/g, ' ').trim(), radius }]
+    }),
+  )
+}
+
 /** What the page shows now, the whole document and not only the viewport. */
 export async function snapshot(page: Page): Promise<Capture> {
   await settle(page)
@@ -59,7 +79,7 @@ export async function snapshot(page: Page): Promise<Capture> {
     height: document.documentElement.scrollHeight,
   }))
   const png = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
-  return { png, size, lines: await visibleText(page), marks: await marks(page) }
+  return { png, size, lines: await visibleText(page), marks: await marks(page), corners: await corners(page) }
 }
 
 export async function capture(page: Page, path: string, app = false): Promise<Capture> {

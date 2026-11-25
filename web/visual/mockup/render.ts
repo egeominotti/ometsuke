@@ -95,12 +95,28 @@ function checkHead(doc: Document, file: string): void {
   }
 }
 
+/**
+ * The rest of the page is `<x-dc>` and the component script: anything else in the body, a style on
+ * the body, or an attribute on `<html>` other than `lang` would be lost or overwritten.
+ */
+function checkFrame(doc: Document, root: Element, script: Element, file: string): void {
+  for (const { name } of doc.documentElement.attributes) {
+    if (name !== 'lang') throw new Error(`${file}: <html> has the attribute ${name}, which the renderer would overwrite`)
+  }
+  if (doc.body.attributes.length > 0) throw new Error(`${file}: <body> has attributes, which the renderer would drop`)
+  for (const node of doc.body.childNodes) {
+    const kept = node === root || node === script || (node.nodeType === node.TEXT_NODE && (node.textContent ?? '').trim() === '')
+    if (!kept) throw new Error(`${file}: <body> holds ${node.nodeName.toLowerCase()} beside <x-dc>, which the renderer would drop`)
+  }
+}
+
 /** Reads a component from the text of its file: its markup, its head styles and the values of its script. */
 export function parseComponent(text: string, file: string, overrides: Record<string, unknown> = {}, window?: DOMWindow): Component {
   const doc = new (window ?? new JSDOM('').window).DOMParser().parseFromString(text, 'text/html')
   checkHead(doc, file)
   const root = one(doc, 'x-dc', file)
   const script = one(doc, 'script[type="text/x-dc"]', file)
+  checkFrame(doc, root, script, file)
   for (const s of doc.querySelectorAll('script')) {
     if (s !== script && s.getAttribute('src') !== './support.js') throw new Error(`${file} has another script`)
   }

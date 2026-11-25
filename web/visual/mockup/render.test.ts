@@ -86,6 +86,22 @@ describe('renderMockup', () => {
     expect(() => parseComponent(file('<meta name="viewport" content="width=1">'), 'T.dc.html')).toThrow(/<head> holds <meta>/)
   })
 
+  it('refuses anything beside <x-dc> and the script in the body, and attributes that would be lost', () => {
+    const script = '<script type="text/x-dc" data-props="{}">class Component extends DCLogic { renderVals() { return {} } }</script>'
+    const page = (html: string, body: string, before = '', after = ''): string =>
+      `<!doctype html><html${html}><head><meta charset="utf-8"><title>T</title></head><body${body}>${before}\n<x-dc><p>x</p></x-dc>\n${after}${script}\n</body></html>`
+    expect(parseComponent(page(' lang="en"', ''), 'T.dc.html').title).toBe('T')
+    const refused: [string, RegExp][] = [
+      [page('', '', '<style>p{color:red}</style>'), /<body> holds style/],
+      [page('', '', '', '<link rel="stylesheet" href="x.css">'), /<body> holds link/],
+      [page('', '', '', '<div style="height:40px">extra</div>'), /<body> holds div/],
+      [page('', '', 'stray text'), /<body> holds #text/],
+      [page('', ' style="margin:8px"'), /<body> has attributes/],
+      [page(' style="font-size:20px"', ''), /<html> has the attribute style/],
+    ]
+    for (const [text, error] of refused) expect(() => parseComponent(text, 'T.dc.html')).toThrow(error)
+  })
+
   it('passes props to the root component and rejects unknown ones', () => {
     const quiet = parse(renderMockup('Topbar', { theme: 'dark' }))
     expect(quiet.body.textContent).not.toContain('in the last minute')

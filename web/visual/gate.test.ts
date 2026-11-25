@@ -14,7 +14,7 @@ function page(width: number, height: number, lines: string[] = ['Overview'], ink
       png.data.set([...(inside ? INK : GROUND), 255], (y * width + x) * 4)
     }
   }
-  return { png: PNG.sync.write(png), size: { width, height }, lines, marks: [] }
+  return { png: PNG.sync.write(png), size: { width, height }, lines, marks: [], corners: [] }
 }
 
 const kinds = (problems: string[]): string[] => problems.map((p) => p.slice(0, p.indexOf(':')))
@@ -36,6 +36,11 @@ describe('judge', () => {
   it('fails on pixels, text and marks, and lists every problem', () => {
     const wrong = { ...page(100, 80, ['Overvue'], { x: 10, y: 10, w: 3, h: 3 }), marks: [{ text: '可', color: 'a', background: 'b', border: 'c' }] }
     expect(kinds(judge(reference, wrong, []).problems)).toEqual(['pixels', 'text', 'marks'])
+  })
+
+  it('fails on a corner radius', () => {
+    const square = { ...reference, corners: [{ text: 'Operator', radius: '0px 0px 0px 0px' }] }
+    expect(kinds(judge({ ...reference, corners: [{ text: 'Operator', radius: '2px 2px 2px 2px' }] }, square, []).problems)).toEqual(['corners'])
   })
 
   it('lets an approved region differ, and reports a region that does not as stale', () => {

@@ -75,6 +75,38 @@ test('Events, light: the bottom rule of the top bar removed fails', async ({ pag
   expect(await mutated(page, 'Events', 'light', `one('header').style.borderBottomColor = 'transparent'`)).toContain('pixels')
 })
 
+// React writes `In the last {n} minutes` as three text nodes; the browser shapes each node on its own,
+// which moves glyphs. Hence the Global Constraint "one text node per mockup text node".
+const SPLIT_AROUND_NUMBERS = `
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const texts = []
+  while (walker.nextNode()) texts.push(walker.currentNode)
+  let splits = 0
+  for (let node of texts) {
+    for (;;) {
+      const m = /\\d+/.exec(node.data)
+      if (m === null || node.data.trim().length <= m[0].length) break
+      const number = m.index > 0 ? node.splitText(m.index) : node
+      if (m.index > 0) splits++
+      if (number.data.length <= m[0].length) break
+      node = number.splitText(m[0].length)
+      splits++
+    }
+  }
+  if (splits === 0) throw new Error('nothing was split')`
+
+test('Main, dark: text split into nodes around its numbers fails, and passes once normalised', async ({ page }) => {
+  expect(await mutated(page, 'Main', 'dark', SPLIT_AROUND_NUMBERS)).toContain('pixels')
+  expect(await mutated(page, 'Main', 'dark', `${SPLIT_AROUND_NUMBERS}\ndocument.body.normalize()`)).toEqual([])
+})
+
+for (const radius of ['0px', '4px']) {
+  test(`Main, light: buttons and links with a ${radius} radius instead of 2px fail on their corners`, async ({ page }) => {
+    const body = `all('button, a[style*="border-radius"]').forEach((e) => { e.style.borderRadius = '${radius}' })`
+    expect(await mutated(page, 'Main', 'light', body)).toContain('corners')
+  })
+}
+
 test('Main, dark: a page 20px taller fails on its size', async ({ page }) => {
   expect(await mutated(page, 'Main', 'dark', `one('main').style.paddingBottom = '44px'`)).toContain('size')
 })
