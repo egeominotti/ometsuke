@@ -24,6 +24,8 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"ListNewestFirstAndPaginates", listPaginates},
 		{"ListFilters", listFilters},
 		{"GetMissingIsNotFound", getMissingIsNotFound},
+		{"ListRejectsNonPositiveLimit", listRejectsNonPositiveLimit},
+		{"DoRefusesADoneContext", doRefusesADoneContext},
 		{"RoundTrip", roundTrip},
 		{"UpsertMergesExit", upsertMergesExit},
 		{"UpsertExitFirst", upsertExitFirst},
@@ -170,4 +172,30 @@ func getMissingIsNotFound(t *testing.T, u port.UnitOfWork) {
 		}
 		return nil
 	})
+}
+
+// listRejectsNonPositiveLimit checks that List, which expects a normalized
+// query, refuses a limit below 1 instead of choosing one.
+func listRejectsNonPositiveLimit(t *testing.T, u port.UnitOfWork) {
+	for _, limit := range []int{0, -1} {
+		err := u.Do(context.Background(), func(r port.Repos) error {
+			_, err := r.Entries().List(context.Background(), ledger.Query{Limit: limit})
+			return err
+		})
+		if !errors.Is(err, errs.ErrInvalid) {
+			t.Errorf("List with limit %d = %v, want ErrInvalid", limit, err)
+		}
+	}
+}
+
+// doRefusesADoneContext checks that Do, like a database transaction, does not
+// start on a context that has already ended.
+func doRefusesADoneContext(t *testing.T, u port.UnitOfWork) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	ran := false
+	err := u.Do(ctx, func(port.Repos) error { ran = true; return nil })
+	if !errors.Is(err, context.Canceled) || ran {
+		t.Errorf("Do on a done context = %v, ran %v; want context.Canceled without running", err, ran)
+	}
 }

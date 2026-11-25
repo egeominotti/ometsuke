@@ -51,7 +51,7 @@ type rig struct {
 
 func newRig(batch int) *rig {
 	return &rig{
-		uow:  porttest.ContextAware(porttest.NewStore()),
+		uow:  porttest.NewStore(),
 		rec:  &porttest.Recorder{},
 		dir:  &porttest.Containers{Known: map[ledger.ContainerID]ledger.Container{"c1": {ID: "c1", Name: "web", Image: "nginx"}}},
 		conf: ingest.Config{BatchSize: batch, FlushEvery: time.Hour},

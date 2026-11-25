@@ -40,17 +40,3 @@ func TestStoreFakeLeavesNothingOnFailureAcrossRepos(t *testing.T) {
 		return nil
 	})
 }
-
-func TestContextAwareRefusesDoneContext(t *testing.T) {
-	u := porttest.ContextAware(porttest.NewStore())
-	ran := false
-	if err := u.Do(context.Background(), func(port.Repos) error { ran = true; return nil }); err != nil || !ran {
-		t.Fatalf("Do on a live context = %v, ran %v, want nil, true", err, ran)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	ran = false
-	if err := u.Do(ctx, func(port.Repos) error { ran = true; return nil }); err != context.Canceled || ran {
-		t.Fatalf("Do on a done context = %v, ran %v, want context.Canceled, false", err, ran)
-	}
-}

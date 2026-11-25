@@ -7,11 +7,16 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/cilium/tetragon/api/v1/tetragon"
+	"google.golang.org/protobuf/encoding/protojson"
+
 	"github.com/egeominotti/ometsuke/internal/adapter/replay"
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/tetragonmap"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -134,6 +139,26 @@ func TestReplayWarnsAboutTheFirstSkippedLinesThenSums(t *testing.T) {
 	}
 }
 
+func TestReplaySkipsAnOverlongLineAndGoesOn(t *testing.T) {
+	lines := fixtureLines(t)
+	huge := `{"process_exec":{"process":{"binary":"` + strings.Repeat("a", 2<<20) + `"}}}`
+	withHuge := append(append(slices.Clone(lines[:5]), huge), lines[5:]...)
+	var logs bytes.Buffer
+	r, err := replay.Open(writeRecording(t, withHuge...), replay.Options{Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := collect(t, r); len(got) != len(lines) {
+		t.Fatalf("entries = %d, want all %d other lines", len(got), len(lines))
+	}
+	if r.Skipped() != 1 {
+		t.Errorf("Skipped = %d, want 1", r.Skipped())
+	}
+	if !strings.Contains(logs.String(), "line=6 ") {
+		t.Errorf("the overlong line is not logged with its number: %s", logs.String())
+	}
+}
+
 func TestReplayIgnoresUnknownFields(t *testing.T) {
 	line := strings.Replace(fixtureLines(t)[0], `"process":{`, `"process":{"future_field":1,`, 1)
 	r, err := replay.Open(writeRecording(t, line), replay.Options{})
@@ -170,6 +195,27 @@ func TestReplayStopsOnCancel(t *testing.T) {
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("took %v after cancel, want under 1s", d)
 	}
+}
+
+func TestReplayMeetsEventSourceContract(t *testing.T) {
+	r, err := replay.Open(fixture, replay.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The expected entries are decoded here, line by line, without the replay.
+	var want []ledger.Entry
+	for _, line := range fixtureLines(t) {
+		ev := &tetragon.GetEventsResponse{}
+		if err := protojson.Unmarshal([]byte(line), ev); err != nil {
+			t.Fatal(err)
+		}
+		e, err := tetragonmap.Entry(ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, e)
+	}
+	porttest.RunEventSourceContract(t, r, want)
 }
 
 func TestReplayContainers(t *testing.T) {

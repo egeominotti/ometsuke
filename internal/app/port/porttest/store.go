@@ -35,7 +35,8 @@ type store struct {
 
 // NewStore returns an empty in-memory store. Do works on a copy of the state
 // and keeps it only when the function succeeds, so a failed Do leaves nothing
-// behind.
+// behind, and like a database transaction it refuses to start on a context
+// that has already ended.
 func NewStore() port.UnitOfWork {
 	return &store{data: data{
 		entries:    map[ledger.EntryID]ledger.Entry{},
@@ -44,7 +45,10 @@ func NewStore() port.UnitOfWork {
 	}}
 }
 
-func (s *store) Do(_ context.Context, fn func(port.Repos) error) error {
+func (s *store) Do(ctx context.Context, fn func(port.Repos) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	work := s.data.clone()
@@ -79,12 +83,12 @@ func (r entryRepo) Get(_ context.Context, id ledger.EntryID) (ledger.Entry, erro
 	return e, nil
 }
 
-// List applies the domain rules: Query.Matches filters, newest first by
+// List expects a normalized query, as the port says, and refuses a limit
+// below 1. It applies the domain rules: Query.Matches filters, newest first by
 // (At, ID), and Next is set only when more entries follow the page.
 func (r entryRepo) List(_ context.Context, q ledger.Query) (ledger.Page, error) {
-	q, err := q.Normalized()
-	if err != nil {
-		return ledger.Page{}, err
+	if q.Limit <= 0 {
+		return ledger.Page{}, fmt.Errorf("list limit %d: %w", q.Limit, errs.ErrInvalid)
 	}
 	var matched []ledger.Entry
 	for _, e := range r.d.entries {

@@ -3,7 +3,6 @@
 package replay
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,9 +21,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
-
-// maxLine is the longest recorded line, in bytes.
-const maxLine = 1 << 20
 
 // Options configures a Replay. Speed 0 replays as fast as possible; a positive
 // Speed scales the recorded gaps between events by 1/Speed. A nil Logger means
@@ -98,8 +94,8 @@ func (r *Replay) Lookup(_ context.Context, id ledger.ContainerID) (ledger.Contai
 	return c, nil
 }
 
-// Skipped counts the lines, across all Events calls, that did not parse or
-// were not process events. It is safe for concurrent use.
+// Skipped counts the lines, across all Events calls, that were too long, did
+// not parse or were not process events. It is safe for concurrent use.
 func (r *Replay) Skipped() int { return int(r.skipped.Load()) }
 
 // Events replays the recording from its first line. The sequence ends without
@@ -117,19 +113,30 @@ func (r *Replay) Events(ctx context.Context) iter.Seq2[ledger.Entry, error] {
 	}
 }
 
-// stream yields the entries read from src.
+// stream yields the entries read from src. A line that is too long, does
+// not parse or is not a process event is skipped, counted and logged with
+// its line number.
 func (r *Replay) stream(ctx context.Context, src io.Reader, yield func(ledger.Entry, error) bool) {
-	sc := bufio.NewScanner(src)
-	sc.Buffer(make([]byte, 0, 64*1024), maxLine)
+	lines := newLineReader(src)
 	skips := skipLog{log: r.log}
 	defer skips.summarize()
 	var prev time.Time
-	for n := 1; sc.Scan(); n++ {
+	for n := 1; ; n++ {
 		if ctx.Err() != nil {
 			return
 		}
-		line := sc.Bytes()
-		if len(line) == 0 {
+		line, err := lines.next()
+		switch {
+		case errors.Is(err, io.EOF):
+			return
+		case errors.Is(err, errLineTooLong):
+			r.skipped.Add(1)
+			skips.add(n, err)
+			continue
+		case err != nil:
+			yield(ledger.Entry{}, fmt.Errorf("read recording: %w", err))
+			return
+		case len(line) == 0:
 			continue
 		}
 		e, err := parse(line)
@@ -146,9 +153,6 @@ func (r *Replay) stream(ctx context.Context, src io.Reader, yield func(ledger.En
 			return
 		}
 	}
-	if err := sc.Err(); err != nil {
-		yield(ledger.Entry{}, fmt.Errorf("read recording: %w", err))
-	}
 }
 
 // parse decodes one line into an entry; it fails for a line that is not a
@@ -159,31 +163,6 @@ func parse(line []byte) (ledger.Entry, error) {
 		return ledger.Entry{}, err
 	}
 	return tetragonmap.Entry(ev)
-}
-
-// maxLineWarnings is how many skipped lines one pass warns about one by one;
-// the rest are summed up in a single warning when the pass ends.
-const maxLineWarnings = 10
-
-// skipLog warns about the lines one pass skips without flooding the log.
-type skipLog struct {
-	log *slog.Logger
-	n   int
-}
-
-// add records that line number line was skipped for err.
-func (s *skipLog) add(line int, err error) {
-	s.n++
-	if s.n <= maxLineWarnings {
-		s.log.Warn("replay: skipping line", "line", line, "error", err)
-	}
-}
-
-// summarize warns once about the skipped lines add did not name.
-func (s *skipLog) summarize() {
-	if extra := s.n - maxLineWarnings; extra > 0 {
-		s.log.Warn("replay: skipped more lines without naming them", "lines", extra)
-	}
 }
 
 // gap is the time to wait between two recorded entries at the configured speed.
