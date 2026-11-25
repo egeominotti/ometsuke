@@ -15,3 +15,5 @@ The first prototype in [../../product-requirements.md](../../product-requirement
 For plan 3, plan a SQLite read pool beside the single writer, indexes on severity and kind, and an index on `(container_id, started)` for the bounded process tree. Today every read shares the one connection with ingest, so a slow read stalls ingest.
 
 Plan 7 can start in parallel with plans 2 to 6 once plan 1 has fixed the contract. Liquid AI d1-ultra (J-3), replay comparison (J-8), graph editing (J-9), executing sealed actions (E-7), policy drafts from cases (E-8), sign-in (S-7) and Kubernetes (S-8) come after these seven.
+
+For plan 6, a sealed decision's audit record stores where its reason came from: drafted by Ometsuke and accepted unchanged, edited by the operator, or written by the operator. A reason the model drafted is never recorded as the operator's own words.
