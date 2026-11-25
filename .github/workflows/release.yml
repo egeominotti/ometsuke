@@ -1,12 +1,29 @@
 name: Release
 
-# Only a version tag that the maintainer pushes starts a release; nothing is
+# Only a version tag that the maintainer pushes publishes a release; nothing is
 # released from a branch. Versions are semantic, starting at v0.0.1: 0.0.x for
 # fixes and each later plan, v0.1.0 when the seven plans are done, v1.0.0 when
 # the API and the data format are stable.
+#
+# CI is not run again here: the tag job requires that ci.yml concluded
+# "success" on a push of the tagged commit to main (.github/scripts/ci-passed.sh)
+# and fails closed otherwise. The three binaries build at the same time as the
+# inventory; the archives job, without write permissions, packs and checks
+# them; the release job, which checks nothing out and runs no package, attests
+# and publishes.
+#
+# A run by hand is a dry run of the version web/package.json states: it builds
+# and checks everything (CI must have passed on a push of the commit to its
+# branch), keeps the files as artifacts, and never attests or publishes.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check without attesting or publishing (a run by hand is always one)
+        type: boolean
+        default: true
 
 # Read-only by default; only the job that publishes the release may write.
 permissions:
@@ -18,28 +35,46 @@ concurrency:
 
 jobs:
   # Fails before anything is built when the tag is not a plain version, such
-  # as v1 or v1.2.3-rc1, which the "v*" filter lets through, or when the files
-  # that state the version do not state this one.
+  # as v1 or v1.2.3-rc1, which the "v*" filter lets through, when the files
+  # that state the version do not state this one, when CHANGELOG.md has no
+  # section for it, or when CI did not pass for the tagged commit.
   tag:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25 # the gate waits up to 20 minutes for a CI run to end
+    permissions:
+      contents: read
+      actions: read # the CI runs of the tagged commit
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
-      - name: The tag is a version
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag $TAG is not a version vMAJOR.MINOR.PATCH; nothing is released"
-            exit 1
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: The tag is a version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            tag="$REF_NAME"
+          elif [ "$DRY_RUN" = true ]; then
+            tag="v$(jq -r .version web/package.json)"
+          else
+            echo "a run by hand is always a dry run; a release is published only from a tag push"
+            exit 1
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag $tag is not a version vMAJOR.MINOR.PATCH; nothing is released"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: The sources state the tag's version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           want="${TAG#v}"
           web="$(jq -r .version web/package.json)"
@@ -50,18 +85,100 @@ jobs:
           [ "$ok" = 1 ] || exit 1
           echo "web/package.json and api/openapi.yaml state $want"
 
-  # Its jobs set their own timeouts; a job that calls a workflow takes none.
-  check:
+      # The notes are the version's section of CHANGELOG.md; a release whose
+      # version has no section there is not made.
+      - name: Release notes
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VISIBILITY: ${{ github.event.repository.visibility }}
+        run: |
+          mkdir "$RUNNER_TEMP/notes"
+          .github/scripts/release-notes.sh "$TAG" "$VISIBILITY" > "$RUNNER_TEMP/notes/notes.md"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: CI passed on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_type == 'tag' && 'main' || github.ref_name }}
+        run: .github/scripts/ci-passed.sh "$(git rev-parse HEAD)" "$BRANCH"
+
+  # One job per target, at the same time. Release jobs use no cache, so nothing
+  # a branch wrote can reach a release. They write under $RUNNER_TEMP, never in
+  # the checkout: a file added there would stamp the binary vcs.modified=true.
+  build:
     needs: tag
-    uses: ./.github/workflows/ci.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        target: [linux/amd64, linux/arm64, darwin/arm64]
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: The checkout is the tagged commit, unchanged
+        run: |
+          changed="$(git status --porcelain --ignored)"
+          if [ -n "$changed" ]; then
+            echo "the checkout has files the tagged commit does not; the binaries would be stamped vcs.modified=true:"
+            echo "$changed"
+            exit 1
+          fi
+
+      # The console is the build committed at internal/adapter/web/dist, which
+      # CI has proved equal to what its sources produce: no Node here.
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          GOOS="${TARGET%/*}" GOARCH="${TARGET#*/}" go build -trimpath \
+            -ldflags "-s -w -X main.version=${TAG}" \
+            -o "$RUNNER_TEMP/bin/ometsuke" ./cmd/ometsuke
+          echo "ARTIFACT=bin-${TARGET%/*}_${TARGET#*/}" >> "$GITHUB_ENV"
+
+      # Stamped with the tagged commit and a clean checkout; linux/amd64 reports the tag.
+      - name: Check the binary
+        run: |
+          commit="$(git rev-parse HEAD)"
+          bin="$RUNNER_TEMP/bin/ometsuke"
+          info="$(go version -m "$bin")"
+          if ! grep -q 'vcs.modified=false' <<<"$info" || ! grep -q "vcs.revision=${commit}" <<<"$info"; then
+            echo "$TARGET: the binary is not stamped with $commit and a clean checkout:"
+            echo "$info"
+            exit 1
+          fi
+          if [ "$TARGET" = linux/amd64 ]; then
+            got="$("$bin" -version)"
+            test "$got" = "ometsuke ${TAG}" || { echo "version prints: $got"; exit 1; }
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: ${{ runner.temp }}/bin/ometsuke
+          retention-days: 7
+          if-no-files-found: error
 
   # What the binary is made of: the SBOMs and the third-party notices. It needs
   # the console's packages installed, so it runs apart from the job that holds
-  # the write and signing permissions, and no package code runs there. Release
-  # jobs use no cache, so nothing a branch wrote can reach a release. What the
-  # jobs write goes under $RUNNER_TEMP, never into the checkout.
+  # the write and signing permissions, and no package code runs there.
   inventory:
-    needs: check
+    needs: tag
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -88,7 +205,7 @@ jobs:
 
       - name: SBOMs
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag }}
         run: .github/scripts/sbom.sh "$TAG" "$RUNNER_TEMP/inventory"
 
       - name: Third-party notices
@@ -101,137 +218,66 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  release:
-    needs: [check, inventory]
+  # Packs and checks the archives (.github/scripts/archives.sh) and writes
+  # checksums.txt. No write permissions; no package code runs here.
+  archives:
+    needs: [tag, build, inventory]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: write # the release and its files
-      id-token: write # the signing certificate of the attestations
-      attestations: write # the attestations themselves
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      # The inventory, the notes and the archives go under $RUNNER_TEMP: go
-      # build stamps the binary with the checkout's state, and any file added
-      # to the checkout would make it vcs.modified=true.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: inventory
           path: ${{ runner.temp }}/inventory
 
-      # The notes are the version's section of CHANGELOG.md; a release whose
-      # version has no section there is not made, so this runs before the build.
-      - name: Release notes
-        env:
-          TAG: ${{ github.ref_name }}
-          VISIBILITY: ${{ github.event.repository.visibility }}
-        run: |
-          awk -v v="${TAG#v}" '
-            $0 ~ "^## \\[" v "\\]" { on = 1; next }
-            on && /^## \[|^\[[^]]+\]: / { exit }
-            on { print }
-          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            echo "CHANGELOG.md has no section for ${TAG#v}"
-            exit 1
-          fi
-          {
-            echo
-            echo "## Verifying a download"
-            echo
-            echo "\`sha256sum --ignore-missing -c checksums.txt\` checks the files you downloaded against \`checksums.txt\`."
-            echo
-            if [ "$VISIBILITY" = public ]; then
-              echo "Each archive, each SBOM and \`checksums.txt\` carries a build-provenance attestation. This proves that the file was built on a GitHub-hosted runner by \`.github/workflows/release.yml\` of ${GITHUB_REPOSITORY}, from the tag ${TAG}:"
-              echo
-              echo '```sh'
-              echo "gh attestation verify <file> --repo ${GITHUB_REPOSITORY} --signer-workflow ${GITHUB_REPOSITORY}/.github/workflows/release.yml --source-ref refs/tags/${TAG} --deny-self-hosted-runners"
-              echo '```'
-            else
-              echo "Provenance is not attested while the repository is private; verify with \`checksums.txt\`."
-            fi
-          } >> "$RUNNER_TEMP/notes.md"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bin-*
+          path: ${{ runner.temp }}/bin
 
-      - name: The checkout is the tagged commit, unchanged
-        run: |
-          changed="$(git status --porcelain --ignored)"
-          if [ -n "$changed" ]; then
-            echo "the checkout has files the tagged commit does not; the binaries would be stamped vcs.modified=true:"
-            echo "$changed"
-            exit 1
-          fi
-
-      # The console is the build committed at internal/adapter/web/dist, which
-      # CI has just proved equal to what its sources produce: no Node here.
-      #
-      # Each archive holds one directory, named like the archive without
-      # .tar.gz, with the binary, the licences, the docs a user needs and the
-      # two recordings the quick start replays. Archives are reproducible:
-      # fixed order, owner and times, no gzip name.
-      - name: Build
+      - name: Archives
         env:
-          CGO_ENABLED: "0"
-          TAG: ${{ github.ref_name }}
-        run: |
-          out="$RUNNER_TEMP/dist"
-          mkdir "$out"
-          epoch="$(git log -1 --format=%ct)"
-          for target in linux/amd64 linux/arm64 darwin/arm64; do
-            os="${target%/*}"
-            arch="${target#*/}"
-            name="ometsuke_${TAG}_${os}_${arch}"
-            stage="$(mktemp -d)"
-            dir="$stage/$name"
-            mkdir -p "$dir/recordings"
-            GOOS="$os" GOARCH="$arch" go build -trimpath \
-              -ldflags "-s -w -X main.version=${TAG}" \
-              -o "$dir/ometsuke" ./cmd/ometsuke
-            cp LICENSE README.md CHANGELOG.md "$RUNNER_TEMP/inventory/THIRD_PARTY_NOTICES" "$dir/"
-            cp testdata/recordings/README.md testdata/recordings/*.jsonl testdata/recordings/*.containers.json "$dir/recordings/"
-            tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX \
-              --mtime="@${epoch}" -cf - "$name" |
-              gzip -9 -n > "$out/$name.tar.gz"
-          done
-          cp "$RUNNER_TEMP"/inventory/*.cdx.json "$out/"
-
-      # Each binary was stamped with the tagged commit and a clean checkout,
-      # each archive holds its one directory, and the linux/amd64 binary
-      # reports the tag.
-      - name: Check the archives and the binaries
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          commit="$(git rev-parse HEAD)"
-          for target in linux/amd64 linux/arm64 darwin/arm64; do
-            name="ometsuke_${TAG}_${target%/*}_${target#*/}"
-            archive="$RUNNER_TEMP/dist/$name.tar.gz"
-            top="$(tar -tzf "$archive" | cut -d/ -f1 | sort -u)"
-            test "$top" = "$name" || { echo "$name.tar.gz holds $top, not the one directory $name"; exit 1; }
-            dir="$(mktemp -d)"
-            tar -C "$dir" -xzf "$archive"
-            info="$(go version -m "$dir/$name/ometsuke")"
-            if ! grep -q 'vcs.modified=false' <<<"$info" || ! grep -q "vcs.revision=${commit}" <<<"$info"; then
-              echo "$name: the binary is not stamped with $commit and a clean checkout:"
-              echo "$info"
-              exit 1
-            fi
-            test -s "$dir/$name/THIRD_PARTY_NOTICES" || { echo "$name.tar.gz has no THIRD_PARTY_NOTICES"; exit 1; }
-          done
-          dir="$(mktemp -d)"
-          tar -C "$dir" -xzf "$RUNNER_TEMP/dist/ometsuke_${TAG}_linux_amd64.tar.gz"
-          got="$("$dir/ometsuke_${TAG}_linux_amd64/ometsuke" -version)"
-          test "$got" = "ometsuke ${TAG}" || { echo "version prints: $got"; exit 1; }
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: .github/scripts/archives.sh "$TAG" "$RUNNER_TEMP/bin" "$RUNNER_TEMP/inventory" "$RUNNER_TEMP/dist"
 
       - name: Checksums
-        run: cd "$RUNNER_TEMP/dist" && sha256sum ometsuke_*.tar.gz ometsuke_*.cdx.json > checksums.txt
+        run: cd "$RUNNER_TEMP/dist" && sha256sum ometsuke_*.tar.gz ometsuke_*.cdx.json > checksums.txt && cat checksums.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Attests and publishes what the archives job made; only a tag push gets
+  # here. It checks nothing out and runs no code of the repository.
+  release:
+    needs: [tag, archives]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the release and its files
+      id-token: write # the signing certificate of the attestations
+      attestations: write # the attestations themselves
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+
+      - name: Checksums
+        run: cd "$RUNNER_TEMP/dist" && sha256sum --strict -c checksums.txt
 
       # Attestations need a public repository (or GitHub Enterprise Cloud), so
       # they are made only while the repository is public; the release notes
@@ -247,8 +293,8 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag }}
         run: |
           cd "$RUNNER_TEMP"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes/notes.md \
             dist/*.tar.gz dist/*.cdx.json dist/checksums.txt

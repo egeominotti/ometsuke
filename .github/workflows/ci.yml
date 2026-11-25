@@ -1,33 +1,51 @@
 name: CI
 
 # Every push to a branch and every pull request must pass this check. Tags are
-# not listed: a tag push runs it through release.yml, which calls this workflow.
+# not listed: release.yml publishes a tag only when this workflow passed on a
+# push of the tagged commit to main.
+#
+# The checks run as parallel jobs, so the run takes as long as its slowest job
+# (about three minutes), not the sum of all of them:
+#   go-checks  gofmt, go fix, generated code, vet, govulncheck, cross-builds
+#   go-test    go test -race ./..., all but the long WAL test
+#   go-wal     the long WAL test alone, without -race, with its time budgets
+#   web-checks install, lint, typecheck, unit tests, generated sources, the
+#              embedded build, pnpm audit
+#   identity   pnpm visual, in shards
+#   e2e        pnpm e2e, in shards
+#
+# Caches hold only what is rebuilt identically from the sources: the Go module
+# and build caches, keyed by go.mod and go.sum, the pnpm store, keyed by the
+# lockfile, and the Playwright browser with the .deb files of its system
+# packages, keyed by its version and the runner image. Tests always run
+# (-count=1): a cached test result is never reported as a pass.
 on:
   push:
     branches: ["**"]
   pull_request:
-  workflow_call:
 
 permissions:
   contents: read
 
+# A newer push to a branch cancels the older run, except on main: release.yml
+# needs a finished, successful run for the commit it releases.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
+  go-checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: true
+          kind: checks
+          save: "true"
 
       - name: Formatting
         run: |
@@ -59,12 +77,6 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # Includes the architecture tests, the end-to-end tests of the built binary
-      # and the long tests, such as the bound of the SQLite write-ahead log
-      # (TestWALStaysBoundedUnderReaders): never -short here.
-      - name: Test
-        run: go test -race ./...
-
       # Pinned; the Go checksum database verifies the module it downloads.
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
@@ -78,12 +90,59 @@ jobs:
             GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/ometsuke
           done
 
-  # The web console: its sources, its generated files, the build committed at
-  # internal/adapter/web/dist, the identity with the mockups, and the end-to-end
-  # tests of the built binary in a browser.
-  web:
+  # The architecture tests, the end-to-end tests of the built binary and every
+  # other test, under the race detector; never -short. The long WAL test runs
+  # in go-wal, at the same time: together the two jobs run every test.
+  go-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/go
+        with:
+          kind: race
+          save: "true"
+
+      - name: Test
+        run: go test -race -count=1 -skip '^TestWALStaysBoundedUnderReaders$' ./...
+
+  # The bound of the SQLite write-ahead log under eight readers, the longest
+  # test, without -race: the race build is ten times slower, ingests a fifth of
+  # the entries, checks no time budget, and its checkpoints give up on their
+  # bounded waits. Here it ingests 300,000 entries and checks the -wal bound
+  # and the p99 of the batches and of the reads. Its database is on tmpfs: on
+  # the runner's virtual disk one checkpoint took 190-263 ms, and the batch p99
+  # 176-384 ms, over its 200 ms in 4 runs of 6; on tmpfs 20-24 ms and 64-88 ms.
+  # The step fails unless the test passed: a renamed test would match nothing.
+  go-wal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/go
+        with:
+          kind: wal
+          save: "true"
+
+      - name: The long WAL test
+        shell: bash
+        run: |
+          export TMPDIR=/dev/shm/ometsuke-wal
+          mkdir -p "$TMPDIR"
+          go test -count=1 -v -run '^TestWALStaysBoundedUnderReaders$' ./internal/adapter/sqlite/ | tee "$RUNNER_TEMP/wal.log"
+          grep -q '^--- PASS: TestWALStaysBoundedUnderReaders ' "$RUNNER_TEMP/wal.log"
+
+  # The web console: its sources, its generated files and the build committed
+  # at internal/adapter/web/dist.
+  web-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -91,12 +150,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # The end-to-end tests build the binary.
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
 
       # Installs the pnpm that "packageManager" in web/package.json names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -145,27 +198,101 @@ jobs:
             exit 1
           fi
 
-      - name: Browser
-        run: pnpm exec playwright install --with-deps chromium
-
-      # Every screen against its mockup, in both themes.
-      - name: Identity
-        run: pnpm visual
-
-      # The built binary on both recordings, with the accessibility check.
-      - name: End to end
-        run: pnpm e2e
-
       # Reported on every run that got past the install, whatever failed after it.
       - name: Known vulnerabilities
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm audit --prod --audit-level high
 
+  # Every screen against its mockup, in both themes (pnpm visual), and the
+  # built binary on both recordings with the accessibility check (pnpm e2e),
+  # each split in shards that run at the same time. Playwright gives each shard
+  # its share of the tests; together the shards run them all.
+  browser:
+    name: ${{ matrix.suite }} ${{ matrix.shard }}/${{ matrix.shards }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: visual, shard: 1, shards: 2 }
+          - { suite: visual, shard: 2, shards: 2 }
+          - { suite: e2e, shard: 1, shards: 3 }
+          - { suite: e2e, shard: 2, shards: 3 }
+          - { suite: e2e, shard: 3, shards: 3 }
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The end-to-end tests build the binary; the first shard saves the cache.
+      - if: matrix.suite == 'e2e'
+        uses: ./.github/actions/go
+        with:
+          kind: e2e
+          save: ${{ matrix.shard == 1 }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The browser build belongs to the Playwright the lockfile installs, its
+      # system packages to the runner image.
+      - name: Playwright version
+        id: playwright
+        run: |
+          {
+            echo "version=$(pnpm exec playwright --version | awk '{ print $2 }')"
+            echo "image=${ImageOS}"
+            echo "build=${ImageVersion}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-debs
+          # Runners of two image builds can serve one run: the newest cache of
+          # the same image serves the other build too.
+          key: playwright-${{ steps.playwright.outputs.version }}-${{ runner.arch }}-${{ steps.playwright.outputs.image }}-${{ steps.playwright.outputs.build }}
+          restore-keys: playwright-${{ steps.playwright.outputs.version }}-${{ runner.arch }}-${{ steps.playwright.outputs.image }}-
+
+      # Downloads Chromium unless the cache holds it, and installs its system
+      # packages. apt-get takes a cached .deb only when its checksum matches
+      # the signed package index, and downloads it otherwise; the Ubuntu
+      # mirror is at times slow enough to take minutes.
+      - name: Browser
+        run: |
+          debs="$HOME/.cache/playwright-debs"
+          mkdir -p "$debs"
+          if compgen -G "$debs/*.deb" > /dev/null; then sudo cp "$debs"/*.deb /var/cache/apt/archives/; fi
+          pnpm exec playwright install --with-deps chromium
+          if compgen -G "/var/cache/apt/archives/*.deb" > /dev/null; then cp /var/cache/apt/archives/*.deb "$debs/"; fi
+          ls "$debs"
+
+      - name: ${{ matrix.suite == 'visual' && 'Identity' || 'End to end' }}
+        env:
+          SUITE: ${{ matrix.suite }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
+        run: pnpm "$SUITE" --shard="$SHARD"
+
       - name: Keep the test reports
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.suite }}-${{ matrix.shard }}
           path: |
             web/test-results
             web/playwright-report

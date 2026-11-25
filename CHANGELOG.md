@@ -13,6 +13,10 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 - A request body may name only the properties of its schema, in their exact spelling (400 otherwise).
 
+### Fixed
+
+- Process tree: an arrow key moves the selection in the same frame on a slower machine too. The step waited for the address to change, which the router renders in slices, so a tree of 2,000 processes showed it a frame or two late.
+
 ## [0.0.2] - 2026-11-25
 
 The web console, embedded in the binary.

@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { components } from '@/api/generated/schema'
 import { useContainerEntries } from '@/api/hooks/useContainerEntries'
@@ -78,7 +78,14 @@ function ContainerSelect({ containers, current }: { containers: S['Container'][]
 /** The tree of one container with the marks of its entries, and the selected process beside it. */
 function TreeBody({ container, name }: { container: string; name: string }) {
   const [params, setParams] = useSearchParams()
-  const selected = params.get('process') ?? undefined
+  const inAddress = params.get('process') ?? undefined
+  // A step of the selection shows at once. The router renders every change of the address as a
+  // transition, which React renders in 5 ms slices; on a slow machine a tree of 2,000 rows takes
+  // more than one, and the step would show a frame or two late. So the step is held here, drawn
+  // at once, until the address has it.
+  const [step, setStep] = useState<string | undefined>(undefined)
+  if (step !== undefined && step === inAddress) setStep(undefined)
+  const selected = step ?? inAddress
   const tree = useTree(container)
   const entries = useContainerEntries(container)
   const found = useMemo(() => marks(entries.entries), [entries.entries])
@@ -143,7 +150,8 @@ function TreeBody({ container, name }: { container: string; name: string }) {
               marks={found}
               since={since}
               selected={selected}
-              onSelect={(id) =>
+              onSelect={(id) => {
+                setStep(id)
                 setParams(
                   (current) => {
                     const next = new URLSearchParams(current)
@@ -152,7 +160,7 @@ function TreeBody({ container, name }: { container: string; name: string }) {
                   },
                   { replace: true },
                 )
-              }
+              }}
               footer={(unobserved || footer.length > 0) && <TreeFooter unobserved={unobserved}>{footer}</TreeFooter>}
             />
           </Panel>
