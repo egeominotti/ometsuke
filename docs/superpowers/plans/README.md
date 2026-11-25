@@ -12,6 +12,6 @@ The first prototype in [../../product-requirements.md](../../product-requirement
 | 6 | Explanations and seals | The language model: explain, answer, investigate; sealing cases; MCP `cases_list`, `case_read` and the proposal tools | macOS with replay | J-5 to J-7, A-4, A-5 |
 | 7 | Web interface | The React console on the generated contract, dark theme first, following the mockups; the counts behind the overview's density strip | macOS | W-5, the screens, S-6 |
 
-For plan 3, plan a SQLite read pool beside the single writer, and indexes on severity and kind. Today every read shares the one connection with ingest, so a slow read stalls ingest.
+For plan 3, plan a SQLite read pool beside the single writer, indexes on severity and kind, and an index on `(container_id, started)` for the bounded process tree. Today every read shares the one connection with ingest, so a slow read stalls ingest.
 
 Plan 7 can start in parallel with plans 2 to 6 once plan 1 has fixed the contract. Liquid AI d1-ultra (J-3), replay comparison (J-8), graph editing (J-9), executing sealed actions (E-7), policy drafts from cases (E-8), sign-in (S-7) and Kubernetes (S-8) come after these seven.

@@ -48,8 +48,15 @@ func Open(path string, o Options) (*Replay, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open recording: %w", err)
 	}
-	if err := f.Close(); err != nil {
-		return nil, fmt.Errorf("close recording: %w", err)
+	info, err := f.Stat()
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("open recording: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("open recording %s: not a regular file", path)
 	}
 	containers, err := loadContainers(path + ".containers.json")
 	if err != nil {

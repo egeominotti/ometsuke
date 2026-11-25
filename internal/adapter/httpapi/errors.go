@@ -34,21 +34,22 @@ func withDetail(status int, title string, err error) (int, apitypes.Problem) {
 
 // writeError answers with the problem for err, logging err when it is
 // unexpected. It is the error handler of the generated strict server. A
-// request the client cancelled, and a response that has already started,
-// get nothing more written; both are logged at debug.
+// response that has already started gets nothing more written. A request
+// the client cancelled is logged at debug, not as a failure, but still gets
+// its problem: a client that only half-closed the connection is still
+// reading, and must never see an empty success.
 func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
-		s.log.DebugContext(r.Context(), "request cancelled by the client",
-			"method", r.Method, "path", r.URL.Path, "err", err)
-		return
-	case responseStarted(w):
+	if responseStarted(w) {
 		s.log.DebugContext(r.Context(), "response cut short",
 			"method", r.Method, "path", r.URL.Path, "err", err)
 		return
 	}
 	status, p := problemFor(err)
-	if status == http.StatusInternalServerError {
+	switch {
+	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
+		s.log.DebugContext(r.Context(), "request cancelled by the client",
+			"method", r.Method, "path", r.URL.Path, "err", err)
+	case status == http.StatusInternalServerError:
 		s.log.ErrorContext(r.Context(), "request failed",
 			"method", r.Method, "path", r.URL.Path, "err", err)
 	}

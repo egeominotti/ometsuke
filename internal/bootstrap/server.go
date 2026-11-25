@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 )
 
 // newServer returns the HTTP server for the handler build makes. The channel
@@ -16,7 +17,7 @@ import (
 func newServer(build func(shutdown <-chan struct{}) http.Handler) *http.Server {
 	shutdown := make(chan struct{})
 	srv := &http.Server{Handler: build(shutdown), ReadHeaderTimeout: readHeaderTimeout}
-	srv.RegisterOnShutdown(func() { close(shutdown) })
+	srv.RegisterOnShutdown(sync.OnceFunc(func() { close(shutdown) }))
 	return srv
 }
 

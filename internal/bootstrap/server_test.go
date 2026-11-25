@@ -59,6 +59,21 @@ func superviseUntilCancel(t *testing.T, ingest func(context.Context) error) erro
 	return within(t, done, 5*time.Second, "supervise returning")
 }
 
+func TestSuperviseReturnsAnIngestFailure(t *testing.T) {
+	boom := errors.New("read recording: device gone")
+	srv := newServer(func(<-chan struct{}) http.Handler { return http.NotFoundHandler() })
+	done := make(chan error, 1)
+	go func() {
+		done <- supervise(context.Background(), srv, listen(t), func(context.Context) error {
+			return fmt.Errorf("ingest: read events: %w", boom)
+		}, func() {}, discard)
+	}()
+	err := within(t, done, 5*time.Second, "supervise returning")
+	if !errors.Is(err, boom) || strings.Count(err.Error(), "ingest:") != 1 {
+		t.Fatalf("supervise = %v, want the ingest error once", err)
+	}
+}
+
 func TestSuperviseKeepsAnIngestErrorFromShutdown(t *testing.T) {
 	boom := errors.New("final flush failed")
 	err := superviseUntilCancel(t, func(ctx context.Context) error {

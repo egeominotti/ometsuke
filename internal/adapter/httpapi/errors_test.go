@@ -33,8 +33,10 @@ func TestCanceledRequestIsNotAnError(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
-	if rec.Body.Len() != 0 || rec.Header().Get("Content-Type") != "" {
-		t.Errorf("wrote %q with headers %v to a client that left", rec.Body.String(), rec.Header())
+	// A client that half-closed its connection is still reading: it must get
+	// an error, never an empty success.
+	if rec.Code != http.StatusInternalServerError || rec.Header().Get("Content-Type") != "application/problem+json" {
+		t.Errorf("status %d, content type %q, want 500 problem", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	if strings.Contains(logs.String(), "level=ERROR") {
 		t.Errorf("a client cancellation was logged as an error: %s", logs)

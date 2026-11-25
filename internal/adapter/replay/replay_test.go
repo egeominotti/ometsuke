@@ -237,6 +237,12 @@ func TestOpenMissingFileFails(t *testing.T) {
 	}
 }
 
+func TestOpenDirectoryFails(t *testing.T) {
+	if _, err := replay.Open(t.TempDir(), replay.Options{}); err == nil {
+		t.Fatal("Open(directory) succeeded, want an error before anything is created")
+	}
+}
+
 func TestOpenMalformedContainersFails(t *testing.T) {
 	path := writeRecording(t, fixtureLines(t)[0])
 	if err := os.WriteFile(path+".containers.json", []byte("{nope"), 0o600); err != nil {

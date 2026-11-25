@@ -72,16 +72,15 @@ func TestRunWithAMissingReplayCreatesNothing(t *testing.T) {
 	}
 }
 
-func TestServeReturnsTheIngestError(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cfg := Config{DataDir: filepath.Join(t.TempDir(), "data"), Replay: t.TempDir()}
-	err := Serve(ctx, cfg, listen(t), discard)
-	if err == nil || !strings.Contains(err.Error(), "is a directory") {
-		t.Fatalf("Serve = %v, want the read error of the replay", err)
+func TestRunRefusesARecordingThatIsNotAFile(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	cfg := Config{Listen: "127.0.0.1:0", DataDir: data, Replay: t.TempDir()}
+	err := Run(context.Background(), cfg, discard)
+	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Fatalf("Run = %v, want a not-a-regular-file error", err)
 	}
-	if strings.Contains(err.Error(), "ingest: ingest:") {
-		t.Errorf("error %q repeats its prefix", err)
+	if _, err := os.Stat(data); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the data directory was created: %v", err)
 	}
 }
 

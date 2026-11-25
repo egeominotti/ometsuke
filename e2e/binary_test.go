@@ -3,7 +3,9 @@ package e2e
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -122,23 +124,22 @@ func TestBinaryRefusesNonLoopback(t *testing.T) {
 	}
 }
 
-func TestBinaryExitsOneWhenIngestFails(t *testing.T) {
-	dir := t.TempDir() // a directory opens, but reading it as a recording fails
-	p := spawn(t, "-replay", dir, "-data", filepath.Join(t.TempDir(), "data"), "-listen", freeAddr(t))
+func TestBinaryRefusesARecordingThatIsNotAFile(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	p := spawn(t, "-replay", t.TempDir(), "-data", data, "-listen", freeAddr(t))
 	select {
 	case <-p.exited:
 	case <-time.After(5 * time.Second):
-		t.Fatal("ometsuke kept running after its recording failed")
+		t.Fatal("ometsuke kept running on a recording that is a directory")
 	}
 	if code := exitCode(p.err); code != 1 {
 		t.Errorf("exit status = %d, want 1", code)
 	}
-	stderr := p.stderr.String()
-	if !strings.Contains(stderr, "ingest: read events") || !strings.Contains(stderr, "is a directory") {
-		t.Errorf("stderr %q does not carry the ingest error", stderr)
+	if stderr := p.stderr.String(); !strings.Contains(stderr, "not a regular file") {
+		t.Errorf("stderr %q does not say the recording is not a file", stderr)
 	}
-	if strings.Contains(stderr, "ingest: ingest:") {
-		t.Errorf("stderr %q repeats the error's prefix", stderr)
+	if _, err := os.Stat(data); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the data directory was created: %v", err)
 	}
 }
 
