@@ -1,0 +1,6 @@
+{
+  "9c41d07be2a1f3c5d8e0b7a6c4f2e1d": {
+    "name": "checkout-api",
+    "image": "registry.example/checkout-api:2.4.1"
+  }
+}
