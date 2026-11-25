@@ -140,7 +140,7 @@ flowchart LR
   view -.-> ledger
 ```
 
-- **One source per concept.** `api/openapi.yaml` is the wire contract; Go server types and TypeScript client types are generated from it. The theme, the icons, the wordmark and the seal font are generated from `docs/design/tokens.json`, `brand/` and the locked font packages. CI fails when a generated file, or the committed console build, differs from what its source produces.
+- **One source per concept.** `api/openapi/` is the wire contract, bundled into `api/openapi.yaml`; Go server types and TypeScript client types are generated from it. The theme, the icons, the wordmark and the seal font are generated from `docs/design/tokens.json`, `brand/` and the locked font packages. CI fails when a generated file, or the committed console build, differs from what its source produces.
 - **SQLite** runs in WAL mode with a single writer and four `query_only` readers, so reads do not wait for ingest. The write-ahead log is bounded: a checkpoint behind a short read gate once it reaches 16 MB.
 - **The console** is a client of the same HTTP API as any other: it holds no domain rule, and shows the severity, kind and gaps the API sends in the order it sends them.
 

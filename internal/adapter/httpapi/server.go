@@ -21,6 +21,8 @@ type server struct {
 	feed     app.Feed
 	shutdown <-chan struct{}
 	log      *slog.Logger
+	// token is this run's mutation token, which guarded requires.
+	token string
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)
@@ -31,12 +33,14 @@ var _ apitypes.StrictServerInterface = (*server)(nil)
 // names a loopback host, and every response carries the security headers.
 // Open streams end when shutdown is closed, which only the stream watches,
 // so the server's other requests keep their grace; a nil shutdown never
-// fires. A nil log means slog.Default().
-func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger, console http.Handler) http.Handler {
+// fires. A nil log means slog.Default(). A request that changes something
+// passes guarded, which requires token, the per-run token the console's
+// page carries; with an empty token no such request is accepted.
+func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger, console http.Handler, token string) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: v, feed: f, shutdown: shutdown, log: log}
+	s := &server{viewer: v, feed: f, shutdown: shutdown, log: log, token: token}
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, nil, apitypes.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  s.badRequest,
@@ -50,7 +54,7 @@ func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger, c
 	// Without a method in the pattern, so that the handler, not the mux's
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
-	return secured(s.loopbackOnly(routed(mux, console)))
+	return secured(s.loopbackOnly(s.guarded(routed(mux, console))))
 }
 
 // ListEntries answers listEntries. Errors go to the strict server's error

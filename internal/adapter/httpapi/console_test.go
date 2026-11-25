@@ -22,7 +22,7 @@ func (c *console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func withConsole(c http.Handler) http.Handler {
-	return httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, nil, c)
+	return httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, nil, c, testToken)
 }
 
 // do sends one request to h, with Host 127.0.0.1:7070 unless host is set.
@@ -60,7 +60,8 @@ func TestAPIPathsNeverReachTheConsole(t *testing.T) {
 		{http.MethodGet, "/api/v1/nope.js", http.StatusNotFound, "text/plain; charset=utf-8"},
 		{http.MethodGet, "/api/", http.StatusNotFound, "text/plain; charset=utf-8"},
 		{http.MethodGet, "/api", http.StatusNotFound, "text/plain; charset=utf-8"},
-		{http.MethodPost, "/api/v1/entries", http.StatusMethodNotAllowed, "text/plain; charset=utf-8"},
+		// Refused by the guard before the router: it names no origin.
+		{http.MethodPost, "/api/v1/entries", http.StatusForbidden, "application/problem+json"},
 	} {
 		resp, body := do(t, withConsole(c), tc.method, tc.target, "")
 		if resp.StatusCode != tc.status {

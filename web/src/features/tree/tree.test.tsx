@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { components } from '@/api/generated/schema'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import type { DeskApi } from '@/api/pending/desk'
 import { createFixtureClient } from '@/fixtures/client'
@@ -62,7 +63,7 @@ describe('the process tree', () => {
   })
 
   it('leaves out what the desk does not say', async () => {
-    await renderAt(SELECTED, without(createUnavailable<DeskApi>('decisions')))
+    await renderAt(SELECTED, without(createUnavailable<DeskApi>('decisions', NOT_CONNECTED)))
     await shown()
     const box = within(aside())
     expect(box.queryByText('Binary on disk')).toBeNull()

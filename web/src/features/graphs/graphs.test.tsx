@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { GraphsApi, GraphsView } from '@/api/pending/graphs'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { GRAPHS_VIEW } from '@/fixtures/graphs'
@@ -163,8 +164,8 @@ describe('the Decision graphs screen', () => {
   })
 
   it('is not available without the graphs backend', async () => {
-    await renderAt('/graphs', { ...createFixtureClient(), graphs: createUnavailable<GraphsApi>('graphs') })
-    expect(await screen.findByRole('heading', { name: 'No decision graphs yet' })).toBeInTheDocument()
+    await renderAt('/graphs', { ...createFixtureClient(), graphs: createUnavailable<GraphsApi>('graphs', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Decision graphs' })).toBeInTheDocument()
     expect(screen.queryByText('exec-in-container')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Replay 200 recorded events' })).toBeNull()

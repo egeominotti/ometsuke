@@ -1,0 +1,112 @@
+package httpapi
+
+import (
+	"bytes"
+	"crypto/subtle"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+)
+
+const (
+	// TokenHeader carries the mutation token on a request that changes
+	// something.
+	TokenHeader = "Ometsuke-Token"
+	// maxBody is the largest body a request that changes something may send.
+	maxBody = 1 << 20
+)
+
+// crossOrigin refuses a browser's request that Sec-Fetch-Site or Origin
+// marks as coming from another origin. It trusts no origin and has no
+// bypass.
+var crossOrigin = http.NewCrossOriginProtection()
+
+// guarded refuses a request that changes something (any method but GET,
+// HEAD and OPTIONS) unless it comes from this run's console: it must name
+// its own loopback origin in Origin, carry the run's token in TokenHeader,
+// and send JSON of at most 1 MiB. A request without Origin is refused too,
+// so that a script or an agent with a shell, which sends none, cannot act
+// as the operator; the token, which only the console's page carries, keeps
+// out a local program that forges Origin. The body is read here, so that a
+// handler behind never sees more than the limit. Reads pass untouched.
+func (s *server) guarded(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if crossOrigin.Check(r) != nil || !ownOrigin(r) {
+			s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenOrigin, "Cross-origin request refused",
+				"A request that changes something must come from the console's own page.")
+			return
+		}
+		if !s.tokenMatches(r.Header.Values(TokenHeader)) {
+			s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenToken, "Console token refused",
+				"Changes are accepted only from the console page of this run of Ometsuke. Reload the page and try again.")
+			return
+		}
+		if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+			s.refuse(w, r, http.StatusUnsupportedMediaType, apitypes.ProblemCodeNotJSON, "JSON only",
+				"The body must be sent as application/json.")
+			return
+		}
+		body, err := readBody(w, r)
+		if err != nil {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+				s.refuse(w, r, http.StatusRequestEntityTooLarge, apitypes.ProblemCodeTooLarge, "Request too large",
+					"The body must be at most 1 MiB.")
+				return
+			}
+			s.log.DebugContext(r.Context(), "read the body", "method", r.Method, "path", r.URL.Path, "err", err)
+			s.refuse(w, r, http.StatusBadRequest, apitypes.ProblemCodeInvalid, "Invalid request", "The body could not be read.")
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ownOrigin reports whether r carries exactly one Origin, and it is the
+// origin of r itself: http and the loopback Host it was sent to, with
+// nothing else.
+func ownOrigin(r *http.Request) bool {
+	values := r.Header.Values("Origin")
+	if len(values) != 1 || !loopbackHost(r.Host) {
+		return false
+	}
+	u, err := url.Parse(values[0])
+	return err == nil && u.Scheme == "http" && u.User == nil && u.Opaque == "" &&
+		u.Path == "" && u.RawQuery == "" && u.Fragment == "" && !u.ForceQuery &&
+		strings.EqualFold(u.Host, r.Host)
+}
+
+// tokenMatches reports whether values is exactly this run's token, compared
+// in constant time. A server without a token accepts none.
+func (s *server) tokenMatches(values []string) bool {
+	if s.token == "" || len(values) != 1 {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(values[0]), []byte(s.token)) == 1
+}
+
+// readBody reads r's body, failing with *http.MaxBytesError past maxBody.
+func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	if r.ContentLength > maxBody {
+		return nil, &http.MaxBytesError{Limit: maxBody}
+	}
+	return io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+}
+
+// refuse answers the problem of a request the guard turned away, and logs
+// it: a refused origin or token can be a page or a program trying to act as
+// the operator. The token is never logged.
+func (s *server) refuse(w http.ResponseWriter, r *http.Request, status int, code apitypes.ProblemCode, title, detail string) {
+	s.log.WarnContext(r.Context(), "request refused", "method", r.Method, "path", r.URL.Path, "status", status, "code", string(code))
+	s.writeProblem(w, r, apitypes.Problem{Status: status, Code: &code, Title: title, Detail: &detail})
+}

@@ -6,7 +6,7 @@ import type { ConsoleClient } from '../client'
 import { NotAvailableError, ProblemError } from '../client'
 import type { components } from '../generated/schema'
 import { ClientProvider } from '../provider'
-import { makeEntry } from '../testkit'
+import { makeEntry, NOT_CONNECTED } from '../testkit'
 import { useContainers } from './useContainers'
 import { useDensity } from './useDensity'
 import { useEntry } from './useEntry'
@@ -24,12 +24,12 @@ function withLedger(over: Partial<ConsoleClient['ledger']>): ConsoleClient {
 
 describe('usePending', () => {
   it('gives unavailable for NotAvailableError and asks once', async () => {
-    const load = vi.fn(() => Promise.reject(new NotAvailableError('policies')))
+    const load = vi.fn(() => Promise.reject(new NotAvailableError('policies', NOT_CONNECTED)))
     const { result, rerender } = renderHook(() => usePending(['policies'], load), {
       wrapper: wrap(createFixtureClient()),
     })
     expect(result.current).toEqual({ status: 'loading' })
-    await waitFor(() => expect(result.current).toEqual({ status: 'unavailable', area: 'policies' }))
+    await waitFor(() => expect(result.current).toEqual({ status: 'unavailable', area: 'policies', why: NOT_CONNECTED }))
     rerender()
     await new Promise((r) => setTimeout(r, 50))
     expect(load).toHaveBeenCalledTimes(1)

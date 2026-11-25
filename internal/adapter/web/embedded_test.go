@@ -110,7 +110,7 @@ func TestEmbeddedBuildInlinesNoData(t *testing.T) {
 }
 
 func TestHandlerServesTheEmbeddedBuild(t *testing.T) {
-	res := serve(t, Handler(), http.MethodGet, "/events")
+	res := serve(t, Handler(""), http.MethodGet, "/events")
 	if res.StatusCode != http.StatusOK || !strings.Contains(body(t, res), `<div id="root">`) {
 		t.Fatalf("GET /events on the embedded build = %d", res.StatusCode)
 	}

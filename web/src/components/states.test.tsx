@@ -7,42 +7,49 @@ import { PageStates, type PageState } from './PageStates'
 import { RECORDING, SealStatus } from './SealStatus'
 import { StatePanel } from './StatePanel'
 
-const HEADINGS = {
-  decisions: 'No cases yet',
-  graphs: 'No decision graphs yet',
-  policies: 'No policies to show yet',
-  health: 'No health readings yet',
-  audit: 'Nothing has been sealed yet',
-  settings: 'Nothing to set yet',
-} as const
+const WHY = {
+  heading: 'Not connected to Tetragon',
+  text: 'Start Ometsuke with -tetragon unix:///var/run/tetragon/tetragon.sock, or connect from the first run screen.',
+}
+
+// The words of the table NotAvailable held before the server wrote them; none may come back.
+const OLD_WORDS = ['Not available yet', 'No policies to show yet', 'No cases yet', 'No health readings yet', 'cannot list, load or switch']
 
 describe('NotAvailable', () => {
-  it('shows the label, the heading, the paragraph and the way back', () => {
-    render(
+  it('shows the label, the heading and the text it was given, and the way back', () => {
+    const { container } = render(
       <MemoryRouter>
-        <NotAvailable area="policies" seal="令" title="Policies" />
+        <NotAvailable area="policies" why={WHY} seal="令" title="Policies" />
       </MemoryRouter>,
     )
-    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Policies' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'No policies to show yet' })).toBeInTheDocument()
-    expect(screen.getByText(/cannot list, load or switch policies/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: WHY.heading })).toBeInTheDocument()
+    expect(screen.getByText(WHY.text)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the ledger' })).toHaveAttribute('href', '/events')
+    for (const words of OLD_WORDS) expect(container).not.toHaveTextContent(words)
   })
 
-  it.each(Object.entries(HEADINGS))('has the heading of %s', (area, heading) => {
-    render(
+  it('prints hostile words as text', () => {
+    const why = { heading: '<img src=x onerror=alert(1)>', text: 'Set \u202Egnp.exe now' }
+    const { container } = render(
       <MemoryRouter>
-        <NotAvailable area={area as keyof typeof HEADINGS} seal="判" title={area} />
+        <NotAvailable area="health" why={why} seal="機" title="Health" />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('<img src=x onerror=alert(1)>')
+    expect(container).not.toHaveTextContent('\u202E')
+    expect(container).toHaveTextContent('Set ⟨U+202E⟩gnp.exe now')
   })
 
-  it('draws the inline form with its label and one sentence', () => {
-    render(<NotAvailableInline sentence="Cases appear here when decision graphs run." />)
-    expect(screen.getByText('Not available yet')).toBeInTheDocument()
-    expect(screen.getByText('Cases appear here when decision graphs run.')).toBeInTheDocument()
+  it('draws the inline form with its label and the heading as its one sentence', () => {
+    const { container } = render(<NotAvailableInline why={WHY} />)
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
+    expect(screen.getByText('Not connected to Tetragon.')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent(WHY.text)
+    render(<NotAvailableInline why={{ heading: '\u202Eevil', text: '' }} />)
+    expect(screen.getByText('⟨U+202E⟩evil.')).toBeInTheDocument()
   })
 })
 
@@ -105,9 +112,10 @@ describe('PageStates', () => {
     expect(retry).toHaveBeenCalledOnce()
   })
 
-  it("draws the area's unavailable screen under the page's title", () => {
-    render(page({ status: 'unavailable' }))
-    expect(screen.getByRole('heading', { level: 2, name: 'No health readings yet' })).toBeInTheDocument()
+  it("draws the area's not-configured screen, in the words it was given, under the page's title", () => {
+    render(page({ status: 'unavailable', why: WHY }))
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: WHY.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Health' })).toBeInTheDocument()
   })
 })

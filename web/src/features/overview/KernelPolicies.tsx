@@ -9,7 +9,6 @@ import { StatePanel } from '@/components/StatePanel'
 import { printable } from '@/domain/ids'
 import { SectionHead } from './SectionHead'
 
-const UNAVAILABLE = 'Policies appear here when Ometsuke is connected to Tetragon.'
 const NOTHING = 'No policy is loaded.'
 
 // The colour of each standing's word, as its block's (Main:169-174); a word this interface does not
@@ -28,7 +27,7 @@ export function usePoliciesOverview(): Loadable<PoliciesOverview> {
 
 function Rows({ policies }: { policies: Loadable<PoliciesOverview> }) {
   if (policies.status === 'loading') return <StatePanel state="loading">Reading the policies</StatePanel>
-  if (policies.status === 'unavailable') return <NotAvailableInline sentence={UNAVAILABLE} />
+  if (policies.status === 'unavailable') return <NotAvailableInline why={policies.why} />
   if (policies.status === 'error') {
     return (
       <StatePanel state="error" onRetry={() => policies.retry()}>

@@ -1,0 +1,205 @@
+paths:
+  /api/v1/entries:
+    get:
+      operationId: listEntries
+      summary: List entries, newest first.
+      parameters:
+        - {name: kind, in: query, description: Keep only entries of these kinds., style: form, explode: true, schema: {type: array, items: {$ref: '#/components/schemas/Kind'}}}
+        - {name: min_severity, in: query, description: Keep only entries at or above this severity., schema: {$ref: '#/components/schemas/Severity'}}
+        - {name: container, in: query, description: 'Keep only entries of processes in this container, named as described above; one that matches no stored container gives an empty page.', schema: {$ref: '#/components/schemas/ContainerRef'}}
+        - {name: policy, in: query, description: Keep only entries recorded by this tracing policy., schema: {type: string}}
+        - {name: before, in: query, description: 'Opaque cursor; the `next` of a previous page.', schema: {type: string}}
+        - {name: limit, in: query, description: 'Page size; the server picks one when absent.', schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: One page of entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntryPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/entries/{id}:
+    get:
+      operationId: getEntry
+      summary: Get one entry with its process, container and lineage.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The entry and its context.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntryDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/containers:
+    get:
+      operationId: listContainers
+      summary: List the containers the ledger has seen.
+      description: Named containers first by name, then the unnamed by ID.
+      responses:
+        '200':
+          description: The containers.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContainerList'}
+  /api/v1/containers/{id}/tree:
+    get:
+      operationId: getContainerTree
+      summary: Get the process tree of a container.
+      description: >-
+        The tree holds at most 2000 processes, the most recently started; a
+        process whose parent was left out is a root, and `truncated` says
+        whether any were left out.
+      parameters:
+        - {name: id, in: path, required: true, description: 'The container, named as described above.', schema: {$ref: '#/components/schemas/ContainerRef'}}
+      responses:
+        '200':
+          description: The container's process forest.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProcessTree'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/density:
+    get:
+      operationId: getDensity
+      summary: Count entries per time bucket and severity.
+      description: >-
+        The window ends at the end of the bucket that holds the newest entry,
+        so a replayed recording shows its own last minutes; with an empty
+        ledger it ends now. `window_seconds` must be a whole multiple of
+        `buckets`.
+      parameters:
+        - {name: window_seconds, in: query, schema: {type: integer, minimum: 60, maximum: 86400}}
+        - {name: buckets, in: query, schema: {type: integer, minimum: 1, maximum: 120}}
+      responses:
+        '200':
+          description: The counts, oldest bucket first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Density'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+components:
+  schemas:
+    Kind:
+      type: string
+      description: The type of event an entry records.
+      enum: [exec, exit, kprobe, tracepoint, uprobe, lsm, usdt, loader]
+    Severity:
+      type: string
+      description: How serious an entry is, lowest first.
+      enum: [low, medium, high, critical]
+    Gap:
+      type: string
+      description: Information that was missing when an entry was recorded.
+      enum: [truncated, parent-missing, from-procfs, process-unknown, read-error]
+    Process:
+      type: object
+      description: >-
+        A process, keyed by its exec ID and never by PID. An exec can replace
+        the image of a process without starting a new one; the new image then
+        has the old one as its parent, and the old one ends there, with
+        `exited` set, `replaced_by` naming the new image and no exit status.
+      required: [exec_id, parent_exec_id, pid, uid, auid, binary, args, cwd, container_id,
+        in_init_tree, started, exited, exit_signal, exit_status, replaced_by]
+      properties:
+        exec_id: {type: string}
+        parent_exec_id: {type: string, description: Empty when the parent is unknown.}
+        pid: {type: integer, format: int64, minimum: 0}
+        uid: {type: integer, format: int64, minimum: 0}
+        auid: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The audit (login) user ID; 4294967295 means no login session. Null when the event did not carry it.'}
+        binary: {type: string}
+        args: {type: string, description: The argument string exactly as the event carried it.}
+        cwd: {type: string, description: 'The working directory, unchanged; empty when unknown.'}
+        container_id: {type: string, description: 'Empty for a process outside any container. Tetragon reports the first 31 characters of the container ID.'}
+        in_init_tree: {type: boolean}
+        started: {type: string, format: date-time, nullable: true, description: 'Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.'}
+        exited: {type: string, format: date-time, nullable: true, description: 'When the process exited or its image was replaced; null while neither is known.'}
+        exit_signal: {type: string}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code; null unless the process is known to have exited, and also null when the exit was recorded before the ledger kept exit codes. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.'}
+        replaced_by: {type: string, nullable: true, description: 'The exec ID of the image that replaced this one; null unless one did, and null for a replacement recorded before the ledger tracked them (such an image still reads as running).'}
+    Entry:
+      type: object
+      description: >-
+        One record in the ledger. Its `process` is the process as the event
+        saw it, so `process.exited`, `process.exit_status` and
+        `process.replaced_by` are always null and `process.exit_signal` empty
+        here; an exit entry carries its signal in `exit_signal` and its code
+        in `exit_status`, and the process's end is read from the `process` of
+        `getEntry`.
+      required: [id, at, node, kind, severity, process, hook, args, policy, tags,
+        action, gaps, exit_signal, exit_status]
+      properties:
+        id: {type: string}
+        at: {type: string, format: date-time}
+        node: {type: string}
+        kind: {$ref: '#/components/schemas/Kind'}
+        severity: {$ref: '#/components/schemas/Severity'}
+        process: {$ref: '#/components/schemas/Process'}
+        hook: {type: string, description: The probed function or hook; empty for exec and exit.}
+        args: {type: array, description: 'The hook''s arguments as text, unchanged.', items: {type: string}}
+        policy: {type: string, description: 'The tracing policy that recorded the entry, if any.'}
+        tags: {type: array, items: {type: string}}
+        action: {type: string, description: 'The kernel action the policy applied; empty for none.'}
+        gaps: {type: array, items: {$ref: '#/components/schemas/Gap'}}
+        exit_signal: {type: string}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code of an exit entry; null for every other kind, and also null when the exit was recorded before the ledger kept exit codes. 0 when a signal ended the process, so read `exit_signal` first.'}
+    ContainerRef:
+      type: string
+      description: A container ID or its prefix, 12 to 64 hex characters.
+      pattern: '^[0-9a-fA-F]{12,64}$'
+    Container:
+      type: object
+      required: [id, name, image]
+      properties:
+        id: {type: string, description: 'As Tetragon reports it: the first 31 characters of the container ID.'}
+        name: {type: string}
+        image: {type: string}
+    ContainerList:
+      type: object
+      required: [containers]
+      properties:
+        containers: {type: array, items: {$ref: '#/components/schemas/Container'}}
+    EntryDetail:
+      type: object
+      required: [entry, process, container, lineage]
+      properties:
+        entry: {$ref: '#/components/schemas/Entry'}
+        process: {$ref: '#/components/schemas/Process'}
+        container: {$ref: '#/components/schemas/Container'}
+        lineage: {type: array, description: 'The process''s ancestors, nearest first.', items: {$ref: '#/components/schemas/Process'}}
+    EntryPage:
+      type: object
+      required: [entries, next]
+      properties:
+        entries: {type: array, items: {$ref: '#/components/schemas/Entry'}}
+        next: {type: string, nullable: true, description: 'Cursor for the following page as `before`; null on the last page.'}
+    TreeNode:
+      type: object
+      required: [process, children]
+      properties:
+        process: {$ref: '#/components/schemas/Process'}
+        children: {type: array, items: {$ref: '#/components/schemas/TreeNode'}}
+    ProcessTree:
+      type: object
+      required: [roots, truncated]
+      properties:
+        roots: {type: array, items: {$ref: '#/components/schemas/TreeNode'}}
+        truncated: {type: boolean, description: 'True when the container has more processes than the tree holds; the oldest were left out.'}
+    DensityBucket:
+      type: object
+      required: [start, low, medium, high, critical]
+      properties:
+        start: {type: string, format: date-time}
+        low: {type: integer, minimum: 0}
+        medium: {type: integer, minimum: 0}
+        high: {type: integer, minimum: 0}
+        critical: {type: integer, minimum: 0}
+    Density:
+      type: object
+      required: [from, until, bucket_seconds, total, buckets]
+      properties:
+        from: {type: string, format: date-time}
+        until: {type: string, format: date-time, description: Exclusive end of the window.}
+        bucket_seconds: {type: integer, minimum: 1}
+        total: {type: integer, format: int64, minimum: 0}
+        buckets: {type: array, items: {$ref: '#/components/schemas/DensityBucket'}}

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { PoliciesApi } from '@/api/pending/policies'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { POLICIES, SHADOW_POLICY } from '@/fixtures/policies'
@@ -254,9 +255,9 @@ describe('without the policies backend', () => {
     ['/policies/shadow-write-guard', 'Policy shadow-write-guard'],
     ['/policies/shadow-write-guard/enforce', 'Confirm enforcement'],
   ])('%s says it is not available yet', async (path, title) => {
-    const client: ConsoleClient = { ...createFixtureClient(), policies: createUnavailable<PoliciesApi>('policies') }
+    const client: ConsoleClient = { ...createFixtureClient(), policies: createUnavailable<PoliciesApi>('policies', NOT_CONNECTED) }
     await renderAt(path, client)
-    expect(await screen.findByRole('heading', { name: 'No policies to show yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     await waitFor(() => expect(document.title).toBe(`${title} · Ometsuke`))
     expect(screen.queryByRole('button', { name: /Load a policy|Seal and enforce|Edit a copy/ })).toBeNull()

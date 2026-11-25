@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { DeskApi } from '@/api/pending/desk'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { CASE_0142 } from '@/fixtures/desk-cases'
@@ -273,9 +274,9 @@ describe('one case', () => {
   })
 
   it('is not available without the decisions backend', async () => {
-    const client: ConsoleClient = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions') }
+    const client: ConsoleClient = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions', NOT_CONNECTED) }
     await renderAt('/decisions/0142', client)
-    expect(await screen.findByRole('heading', { name: 'No cases yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Case 0142' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Approve and isolate' })).toBeNull()
   })

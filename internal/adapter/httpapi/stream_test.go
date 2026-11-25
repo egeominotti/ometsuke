@@ -24,10 +24,14 @@ import (
 func streamServer(t *testing.T) (*httptest.Server, *apptest.Subscription) {
 	t.Helper()
 	sub := apptest.NewSubscription()
-	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, slog.New(slog.DiscardHandler), nil))
+	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, slog.New(slog.DiscardHandler), nil, streamToken))
 	t.Cleanup(srv.Close)
 	return srv, sub
 }
+
+// streamToken is the mutation token of streamServer: a POST that passes the
+// guard reaches the stream's handler.
+const streamToken = "STREAMTOKEN"
 
 // openStream starts GET /api/v1/stream and checks the response headers. It
 // returns once the handler has flushed them, so the handler is subscribed.
@@ -136,10 +140,13 @@ func TestStreamSendsResetWhenDropped(t *testing.T) {
 func TestStreamAnswersOnlyGet(t *testing.T) {
 	srv, sub := streamServer(t)
 	for _, method := range []string{http.MethodHead, http.MethodPost} {
-		req, err := http.NewRequestWithContext(timeout(t), method, srv.URL+"/api/v1/stream", nil)
+		req, err := http.NewRequestWithContext(timeout(t), method, srv.URL+"/api/v1/stream", strings.NewReader("{}"))
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("Origin", srv.URL)
+		req.Header.Set(TokenHeader, streamToken)
+		req.Header.Set("Content-Type", "application/json")
 		resp, err := srv.Client().Do(req)
 		if err != nil {
 			t.Fatalf("%s stream: %v", method, err)
@@ -157,7 +164,7 @@ func TestStreamAnswersOnlyGet(t *testing.T) {
 func TestStreamEndsWhenTheServerShutsDown(t *testing.T) {
 	sub := apptest.NewSubscription()
 	shutdown := make(chan struct{})
-	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, shutdown, slog.New(slog.DiscardHandler), nil))
+	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, shutdown, slog.New(slog.DiscardHandler), nil, ""))
 	t.Cleanup(srv.Close)
 	resp := openStream(t, timeout(t), srv)
 	close(shutdown)
@@ -217,7 +224,7 @@ func TestStreamSendsPings(t *testing.T) {
 func TestStreamOutlivesServerWriteTimeout(t *testing.T) {
 	shortPings(t, 30*time.Millisecond)
 	sub := apptest.NewSubscription()
-	srv := httptest.NewUnstartedServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, slog.New(slog.DiscardHandler), nil))
+	srv := httptest.NewUnstartedServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, slog.New(slog.DiscardHandler), nil, ""))
 	srv.Config.WriteTimeout = 10 * time.Millisecond // shorter than one ping interval
 	srv.Start()
 	t.Cleanup(srv.Close)

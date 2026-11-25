@@ -1,6 +1,7 @@
 import { inspect } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import { NotAvailableError, ProblemError } from '../client'
+import { NOT_CONNECTED } from '../testkit'
 import { createUnavailable } from '../unavailable'
 import { createHttpClient } from './client'
 
@@ -135,15 +136,16 @@ describe('the ledger over HTTP', () => {
 })
 
 describe('the areas without a backend', () => {
-  it('createUnavailable rejects any call with NotAvailableError naming the area', async () => {
-    const api = createUnavailable<{ list(): Promise<string[]> }>('policies')
+  it('createUnavailable rejects any call with NotAvailableError naming the area and why', async () => {
+    const api = createUnavailable<{ list(): Promise<string[]> }>('policies', NOT_CONNECTED)
     const failure = await api.list().catch((e: unknown) => e)
     expect(failure).toBeInstanceOf(NotAvailableError)
     expect((failure as NotAvailableError).area).toBe('policies')
+    expect((failure as NotAvailableError).why).toEqual(NOT_CONNECTED)
   })
 
   it('printing, serialising or awaiting an area neither throws nor rejects', async () => {
-    const api = createUnavailable<{ list(): Promise<string[]> }>('policies')
+    const api = createUnavailable<{ list(): Promise<string[]> }>('policies', NOT_CONNECTED)
     expect(JSON.stringify(api)).toBe('{}')
     // eslint-disable-next-line @typescript-eslint/no-base-to-string -- printing the area is the point
     expect(String(api)).toBe('[object Object]')
@@ -152,11 +154,16 @@ describe('the areas without a backend', () => {
     await expect(Promise.resolve(api)).resolves.toBe(api)
   })
 
-  it('every pending area of the HTTP client is unavailable', async () => {
+  it('every area of the HTTP client that is not built yet says so', async () => {
     const client = createHttpClient()
     for (const area of ['desk', 'graphs', 'policies', 'health', 'audit', 'settings', 'agent'] as const) {
       const api = client[area] as unknown as { anything(): Promise<unknown> }
-      await expect(api.anything()).rejects.toBeInstanceOf(NotAvailableError)
+      const failure = await api.anything().catch((e: unknown) => e)
+      expect(failure).toBeInstanceOf(NotAvailableError)
+      expect((failure as NotAvailableError).why).toEqual({
+        heading: 'Not built yet',
+        text: 'This section arrives with a later task of the plan.',
+      })
     }
     // The status area has its one method since the shell (Task 9); the rest of it is not a backend yet.
     expect(Object.keys(client.status)).toEqual(['instruments'])

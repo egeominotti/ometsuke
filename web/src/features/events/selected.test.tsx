@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import type { DeskApi } from '@/api/pending/desk'
-import { makeEntry } from '@/api/testkit'
+import { makeEntry, NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { FIRST_ENTRY } from '@/fixtures/ledger-events'
@@ -75,7 +75,7 @@ describe('the selected entry', () => {
   })
 
   it('uses the headline and leaves out what the desk would say while it is unavailable', async () => {
-    const client = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions') }
+    const client = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions', NOT_CONNECTED) }
     await renderAt(`/events?entry=${FIRST_ENTRY}`, client)
     const box = within(await shown())
     expect(box.getByRole('heading', { level: 2, name: 'A kprobe event on tcp_connect' })).toBeInTheDocument()

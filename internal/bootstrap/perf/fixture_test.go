@@ -128,7 +128,7 @@ func openStore(tb testing.TB, dbPath string) *sqlite.Store {
 
 // api returns the HTTP API on store, as the binary wires it.
 func api(store *sqlite.Store) http.Handler {
-	return httpapi.New(view.New(store), live.NewHub(1), nil, discard, nil)
+	return httpapi.New(view.New(store), live.NewHub(1), nil, discard, nil, "")
 }
 
 // get serves one GET request and fails unless it answers 200.

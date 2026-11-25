@@ -79,6 +79,51 @@ func (e Kind) Valid() bool {
 	}
 }
 
+// Defines values for ProblemCode.
+const (
+	ProblemCodeBudgetExhausted ProblemCode = "budget_exhausted"
+	ProblemCodeConflict        ProblemCode = "conflict"
+	ProblemCodeForbiddenOrigin ProblemCode = "forbidden_origin"
+	ProblemCodeForbiddenToken  ProblemCode = "forbidden_token"
+	ProblemCodeInvalid         ProblemCode = "invalid"
+	ProblemCodeNotConfigured   ProblemCode = "not_configured"
+	ProblemCodeNotFound        ProblemCode = "not_found"
+	ProblemCodeNotJSON         ProblemCode = "not_json"
+	ProblemCodeSealRequired    ProblemCode = "seal_required"
+	ProblemCodeTooLarge        ProblemCode = "too_large"
+	ProblemCodeUnavailable     ProblemCode = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ProblemCode enum.
+func (e ProblemCode) Valid() bool {
+	switch e {
+	case ProblemCodeBudgetExhausted:
+		return true
+	case ProblemCodeConflict:
+		return true
+	case ProblemCodeForbiddenOrigin:
+		return true
+	case ProblemCodeForbiddenToken:
+		return true
+	case ProblemCodeInvalid:
+		return true
+	case ProblemCodeNotConfigured:
+		return true
+	case ProblemCodeNotFound:
+		return true
+	case ProblemCodeNotJSON:
+		return true
+	case ProblemCodeSealRequired:
+		return true
+	case ProblemCodeTooLarge:
+		return true
+	case ProblemCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Severity.
 const (
 	SeverityCritical Severity = "critical"
@@ -202,11 +247,17 @@ type Kind string
 
 // Problem defines model for Problem.
 type Problem struct {
+	// Code What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
+	Code *ProblemCode `json:"code,omitempty"`
+
 	// Detail Absent when the server cannot say more.
 	Detail *string `json:"detail,omitempty"`
 	Status int     `json:"status"`
 	Title  string  `json:"title"`
 }
+
+// ProblemCode What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
+type ProblemCode string
 
 // Process A process, keyed by its exec ID and never by PID. An exec can replace the image of a process without starting a new one; the new image then has the old one as its parent, and the old one ends there, with `exited` set, `replaced_by` naming the new image and no exit status.
 type Process struct {

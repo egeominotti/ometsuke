@@ -1,5 +1,11 @@
-/** The areas whose backend does not exist yet. */
+/** The areas that can answer that their source is not configured. */
 export type Area = 'decisions' | 'graphs' | 'policies' | 'health' | 'audit' | 'settings' | 'agent'
+
+/** Why an area has nothing to show, in the server's words: the heading and what to set. Event-free, but printed through `printable()`. */
+export interface Why {
+  heading: string
+  text: string
+}
 
 /** Every colour role a tag, a mark or a sentence may take; one vocabulary for all of them. */
 export type Tone = 'danger' | 'warning' | 'info' | 'live' | 'success'

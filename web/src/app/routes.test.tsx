@@ -7,19 +7,20 @@ import type { GraphsApi } from '@/api/pending/graphs'
 import type { HealthApi } from '@/api/pending/health'
 import type { PoliciesApi } from '@/api/pending/policies'
 import type { SettingsApi } from '@/api/pending/settings'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
 
-// The fixtures answer for these areas; production does not, and the screens say so.
+// The fixtures answer for these areas; an area that is not configured says so in the server's words.
 const PENDING: [string, string, string, () => ConsoleClient][] = [
-  ['/health', 'No health readings yet', 'Health', () => ({ ...createFixtureClient(), health: createUnavailable<HealthApi>('health') })],
-  ['/audit', 'Nothing has been sealed yet', 'Audit log', () => ({ ...createFixtureClient(), audit: createUnavailable<AuditApi>('audit') })],
+  ['/health', NOT_CONNECTED.heading, 'Health', () => ({ ...createFixtureClient(), health: createUnavailable<HealthApi>('health', NOT_CONNECTED) })],
+  ['/audit', NOT_CONNECTED.heading, 'Audit log', () => ({ ...createFixtureClient(), audit: createUnavailable<AuditApi>('audit', NOT_CONNECTED) })],
   [
     '/settings',
-    'Nothing to set yet',
+    NOT_CONNECTED.heading,
     'Settings',
-    () => ({ ...createFixtureClient(), settings: createUnavailable<SettingsApi>('settings') }),
+    () => ({ ...createFixtureClient(), settings: createUnavailable<SettingsApi>('settings', NOT_CONNECTED) }),
   ],
 ]
 
@@ -30,10 +31,10 @@ describe('the routes', () => {
     ['/policies/shadow-write-guard', 'Policy shadow-write-guard'],
     ['/policies/shadow-write-guard/enforce', 'Confirm enforcement'],
   ])('%s shows its area without the policies backend and sets the title', async (path, title) => {
-    await renderAt(path, { ...createFixtureClient(), policies: createUnavailable<PoliciesApi>('policies') })
-    expect(await screen.findByRole('heading', { name: 'No policies to show yet' })).toBeInTheDocument()
+    await renderAt(path, { ...createFixtureClient(), policies: createUnavailable<PoliciesApi>('policies', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
     expect(document.title).toBe(`${title} · Ometsuke`)
   })
 
@@ -41,7 +42,7 @@ describe('the routes', () => {
     await renderAt(path, client())
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
     expect(document.title).toBe(`${title} · Ometsuke`)
   })
 
@@ -50,18 +51,18 @@ describe('the routes', () => {
     ['/decisions', 'Decisions'],
     ['/decisions/0142', 'Case 0142'],
   ])('%s shows its area without the decisions backend and sets the title', async (path, title) => {
-    await renderAt(path, { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions') })
-    expect(await screen.findByRole('heading', { name: 'No cases yet' })).toBeInTheDocument()
+    await renderAt(path, { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
     expect(document.title).toBe(`${title} · Ometsuke`)
   })
 
   it('/graphs shows its area without the graphs backend and sets the title', async () => {
-    await renderAt('/graphs', { ...createFixtureClient(), graphs: createUnavailable<GraphsApi>('graphs') })
-    expect(await screen.findByRole('heading', { name: 'No decision graphs yet' })).toBeInTheDocument()
+    await renderAt('/graphs', { ...createFixtureClient(), graphs: createUnavailable<GraphsApi>('graphs', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Decision graphs' })).toBeInTheDocument()
-    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByText('Not configured')).toBeInTheDocument()
     expect(document.title).toBe('Decision graphs · Ometsuke')
   })
 

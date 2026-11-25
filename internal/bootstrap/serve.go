@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -89,8 +90,12 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (
 
 	hub := live.NewHub(hubBuffer)
 	ingestor := ingest.New(rec, rec, store, hub, ingest.Config{}, log)
+	// The mutation token is new on every start and lives only in memory: the
+	// console's page carries it, the guard requires it, and nothing logs it
+	// or hands it to the MCP server.
+	token := rand.Text()
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
-		return httpapi.New(view.New(store), hub, shutdown, log, web.Handler())
+		return httpapi.New(view.New(store), hub, shutdown, log, web.Handler(token), token)
 	})
 	finished := func() {
 		log.Info("replay finished", "stored", ingestor.Stored(), "skipped", rec.Skipped())

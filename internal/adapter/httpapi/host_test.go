@@ -11,7 +11,7 @@ import (
 
 func TestOnlyLoopbackHostsAreServed(t *testing.T) {
 	sub := apptest.NewSubscription()
-	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, nil, nil)
+	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, nil, nil, testToken)
 	for _, tc := range []struct {
 		host string
 		ok   bool
@@ -61,7 +61,7 @@ func TestOnlyLoopbackHostsAreServed(t *testing.T) {
 // that the console's paths are left to the console.
 func TestAPIResponsesAreNotStored(t *testing.T) {
 	console := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Header().Set("Cache-Control", "no-cache") })
-	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, nil, console)
+	h := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, nil, console, testToken)
 	for _, tc := range []struct {
 		path, host string
 		status     int

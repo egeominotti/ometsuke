@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { Why } from '../domain/sentence'
 import { NotAvailable, type Screen } from './NotAvailable'
 import type { SectionChar } from './SectionSeal'
 import { StatePanel } from './StatePanel'
@@ -7,12 +8,12 @@ import { StatePanel } from './StatePanel'
 export type PageState<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
-  | { status: 'unavailable' }
+  | { status: 'unavailable'; why: Why }
   | { status: 'error'; message: string; retry(): void }
 
 export interface PageStatesProps<T> {
   view: PageState<T>
-  /** The unavailable screen: the area, its section's character and the page's title. */
+  /** The not-configured screen: the area, its section's character and the page's title. */
   area: Screen
   seal: SectionChar
   title: string
@@ -26,10 +27,10 @@ export interface PageStatesProps<T> {
 
 /**
  * Every page of a pending area draws the same three states before its data: the area's
- * unavailable screen, the header over "Reading …", and the header over the failure with a retry.
+ * not-configured screen in the server's words, the header over "Reading …", and the header over the failure with a retry.
  */
 export function PageStates<T>({ view, area, seal, title, header, reading, children }: PageStatesProps<T>) {
-  if (view.status === 'unavailable') return <NotAvailable area={area} seal={seal} title={title} />
+  if (view.status === 'unavailable') return <NotAvailable area={area} why={view.why} seal={seal} title={title} />
   if (view.status === 'ready') return children(view.data)
   return (
     <>

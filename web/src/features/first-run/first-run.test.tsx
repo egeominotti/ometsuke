@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { type ConsoleClient, NotAvailableError, type StreamHandlers } from '@/api/client'
 import type { AgentApi } from '@/api/pending/agent'
-import { makeEntry } from '@/api/testkit'
+import { makeEntry, NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt, withInstruments } from '@/test/render'
@@ -38,7 +38,7 @@ describe('the first run', () => {
   })
 
   it('says connecting is not available, keeping what was typed', async () => {
-    const client = { ...emptyLedger().client, agent: createUnavailable<AgentApi>('agent') }
+    const client = { ...emptyLedger().client, agent: createUnavailable<AgentApi>('agent', NOT_CONNECTED) }
     await renderAt('/first-run', client)
     const field = screen.getByRole('textbox', { name: 'Tetragon socket' })
     await userEvent.clear(field)
@@ -103,7 +103,7 @@ describe('the first run', () => {
     expect(connect).toHaveAttribute('aria-busy', 'true')
     await userEvent.click(connect)
     expect(asked).toHaveBeenCalledOnce()
-    act(() => refuse(new NotAvailableError('agent')))
+    act(() => refuse(new NotAvailableError('agent', NOT_CONNECTED)))
     await screen.findByRole('alert')
     expect(connect).not.toHaveAttribute('aria-disabled')
     expect(connect).not.toHaveAttribute('aria-busy')

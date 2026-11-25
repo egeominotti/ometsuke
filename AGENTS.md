@@ -49,7 +49,7 @@ The written design is in `docs/product-requirements.md`, `docs/architecture/` an
 | `internal/` | The Go code in clean-architecture layers: `domain/`, `app/` (use cases, ports and their fakes), `adapter/` (replay, SQLite, HTTP API, web), `bootstrap/` (wiring) and `archtest/` (the architecture tests) |
 | `internal/adapter/web/` | Serves the console from `dist/`, the committed build of `web/`, embedded with `go:embed` |
 | `web/` | The web console: `src/` (`api`, `domain`, `theme`, `components`, `features`, `app`, `fixtures`), `scripts/` (the generators), `visual/` (the identity check against the mockups), `e2e/` (Playwright on the built binary) |
-| `api/` | `openapi.yaml`, the single source of the wire format, and the generator's configuration |
+| `api/` | `openapi/`, the single source of the wire format (`index.yaml` and one file per area), `openapi.yaml`, the bundle generated from it that the generators read, and the generator's configuration |
 | `e2e/` | End-to-end tests that build the binary and drive it from outside |
 | `testdata/` | Recorded Tetragon events the replay and the tests use |
 | `.github/` | GitHub Actions workflows (checks and releases), the release's SBOM and notice scripts in `scripts/`, and Dependabot |
@@ -107,14 +107,14 @@ Go, from the repository root:
 
 - `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` and the long tests (such as the WAL bound) included.
 - `go test -short ./...`: the same without the end-to-end and the long tests.
-- `go generate ./...`: regenerate the API types from `api/openapi.yaml`; never edit the generated files by hand.
+- `go generate ./...`: bundle `api/openapi/` into `api/openapi.yaml`, then regenerate the API types from it; never edit the generated files by hand.
 - `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`. The listen address must be loopback.
 
 The console, in `web/` (Node 26 and the pnpm that `packageManager` names; `pnpm --dir web <script>` from the root):
 
 - `pnpm install --frozen-lockfile`: install exactly what `pnpm-lock.yaml` pins.
 - `pnpm dev`: Vite on `127.0.0.1:5173`, proxying `/api` to a binary on `127.0.0.1:7070`. `pnpm dev:fixtures`: every screen on the fixtures, no binary needed.
-- `pnpm generate`: regenerate the theme from `docs/design/tokens.json`, the icons and the wordmark from `brand/`, the API types from `api/openapi.yaml` and the subset fonts. Never edit what it writes.
+- `pnpm generate`: regenerate the theme from `docs/design/tokens.json`, the icons and the wordmark from `brand/`, the API types from `api/openapi.yaml` (run `go generate ./...` first after changing `api/openapi/`) and the subset fonts. Never edit what it writes.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`: ESLint (with the import boundaries and `max-lines`), the TypeScript compiler, and the Vitest unit tests.
 - `pnpm build`: build the console into `internal/adapter/web/dist`.
 - `pnpm visual`: the identity check, every screen against its mockup in both themes (builds and serves the fixtures itself).
@@ -129,7 +129,7 @@ CI (`.github/workflows/ci.yml`) runs on every branch push and pull request and m
 
 Run the same commands before you commit; `actionlint` must pass on any change to a workflow.
 
-A release is built by `.github/workflows/release.yml` only when the maintainer pushes a `v*` tag (`v0.0.1`, then `0.0.x` for fixes and each later plan, `v0.1.0` when the seven plans are done, `v1.0.0` when the API and the data format are stable). Before the tag, bump the version in `web/package.json` (`version`) and `api/openapi.yaml` (`info.version`), regenerate and rebuild (`go generate ./...`, `pnpm --dir web generate`, `pnpm --dir web build`), and add the version's section to `CHANGELOG.md`: the release fails when the two files do not state the tag's version or the changelog has no section for it, and its notes are that section. After CI passes, it builds the three binaries from the committed console, checks `-version`, checks that each binary is stamped with the tagged commit and a clean checkout (`vcs.modified=false`: the job writes nothing into the checkout), and publishes the archives (each one directory `ometsuke_<tag>_<os>_<arch>/` with the binary, `LICENSE`, `THIRD_PARTY_NOTICES`, README, changelog, the recordings), `checksums.txt` and the CycloneDX SBOMs (`.github/scripts/sbom.sh`); while the repository is public it also attests the provenance of each of those files. A development dependency whose output the build embeds (a font, the stylesheet generator, the bundler) belongs in `.github/scripts/embedded-build-packages.txt`, so the notices and the SBOM cover it. Never create or push a tag yourself. Every action in the workflows is pinned to a full commit SHA, resolved with `gh api` and never written from memory; Dependabot proposes updates weekly for Go modules, actions and the console's packages.
+A release is built by `.github/workflows/release.yml` only when the maintainer pushes a `v*` tag (`v0.0.1`, then `0.0.x` for fixes and each later plan, `v0.1.0` when the seven plans are done, `v1.0.0` when the API and the data format are stable). Before the tag, bump the version in `web/package.json` (`version`) and `api/openapi/index.yaml` (`info.version`, which `go generate` carries into `api/openapi.yaml`), regenerate and rebuild (`go generate ./...`, `pnpm --dir web generate`, `pnpm --dir web build`), and add the version's section to `CHANGELOG.md`: the release fails when the two files do not state the tag's version or the changelog has no section for it, and its notes are that section. After CI passes, it builds the three binaries from the committed console, checks `-version`, checks that each binary is stamped with the tagged commit and a clean checkout (`vcs.modified=false`: the job writes nothing into the checkout), and publishes the archives (each one directory `ometsuke_<tag>_<os>_<arch>/` with the binary, `LICENSE`, `THIRD_PARTY_NOTICES`, README, changelog, the recordings), `checksums.txt` and the CycloneDX SBOMs (`.github/scripts/sbom.sh`); while the repository is public it also attests the provenance of each of those files. A development dependency whose output the build embeds (a font, the stylesheet generator, the bundler) belongs in `.github/scripts/embedded-build-packages.txt`, so the notices and the SBOM cover it. Never create or push a tag yourself. Every action in the workflows is pinned to a full commit SHA, resolved with `gh api` and never written from memory; Dependabot proposes updates weekly for Go modules, actions and the console's packages.
 
 ## External services
 

@@ -1,3 +1,4 @@
+import type { Why } from './client'
 import type { components } from './generated/schema'
 
 type S = components['schemas']
@@ -88,4 +89,10 @@ export class FakeEventSource {
   entry(e: S['Entry']): void {
     this.emit('entry', JSON.stringify(e))
   }
+}
+
+/** The words of an area that is not configured, as the server sends them (contract section 2), for tests. */
+export const NOT_CONNECTED: Why = {
+  heading: 'Not connected to Tetragon',
+  text: 'Start Ometsuke with -tetragon unix:///var/run/tetragon/tetragon.sock, or connect from the first run screen. Nothing is enforced from here until then.',
 }

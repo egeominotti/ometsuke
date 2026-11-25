@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { SettingsApi } from '@/api/pending/settings'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { SETTINGS } from '@/fixtures/settings'
@@ -141,8 +142,8 @@ describe('Settings', () => {
   })
 
   it('says it is not available yet without the settings backend', async () => {
-    await renderAt('/settings', { ...createFixtureClient(), settings: createUnavailable<SettingsApi>('settings') })
-    expect(await screen.findByRole('heading', { name: 'Nothing to set yet' })).toBeInTheDocument()
+    await renderAt('/settings', { ...createFixtureClient(), settings: createUnavailable<SettingsApi>('settings', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
   })
 })

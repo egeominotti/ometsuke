@@ -6,6 +6,8 @@ import type { components } from '@/api/generated/schema'
 import type { DeskApi } from '@/api/pending/desk'
 import type { HealthApi } from '@/api/pending/health'
 import type { PoliciesApi } from '@/api/pending/policies'
+import { NOT_BUILT } from '@/api/http/client'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
@@ -46,9 +48,9 @@ function recording(): Density {
 const pending = (client: ConsoleClient): ConsoleClient => ({
   ...client,
   now: () => new Date('2026-11-25T16:00:00Z'),
-  desk: createUnavailable<DeskApi>('decisions'),
-  policies: createUnavailable<PoliciesApi>('policies'),
-  health: createUnavailable<HealthApi>('health'),
+  desk: createUnavailable<DeskApi>('decisions', NOT_BUILT),
+  policies: createUnavailable<PoliciesApi>('policies', NOT_CONNECTED),
+  health: createUnavailable<HealthApi>('health', NOT_CONNECTED),
 })
 
 describe('the overview', () => {
@@ -185,8 +187,9 @@ describe('the overview', () => {
     await shown()
     expect(sentence()).toHaveTextContent(/^In the 15 minutes before 14:02 UTC the kernel reported 11 events\.$/)
     expect(within(watch()).getByText('Each column is 30 seconds, each square one event.')).toBeInTheDocument()
-    expect(screen.getByText('Cases appear here when decision graphs run.')).toBeInTheDocument()
-    expect(screen.getByText('Policies appear here when Ometsuke is connected to Tetragon.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'On your desk' })).getByText('Not built yet.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: /^Policies$/ })).getByText('Not connected to Tetragon.')).toBeInTheDocument()
+    expect(screen.getAllByText('Not configured')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'All decisions' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
   })

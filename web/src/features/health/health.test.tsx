@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { HealthApi } from '@/api/pending/health'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { HEALTH } from '@/fixtures/health'
@@ -130,8 +131,8 @@ describe('Health', () => {
   })
 
   it('says it is not available yet without the health backend', async () => {
-    await renderAt('/health', { ...createFixtureClient(), health: createUnavailable<HealthApi>('health') })
-    expect(await screen.findByRole('heading', { name: 'No health readings yet' })).toBeInTheDocument()
+    await renderAt('/health', { ...createFixtureClient(), health: createUnavailable<HealthApi>('health', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Health' })).toBeInTheDocument()
     expect(screen.queryByText('Kernel ring buffer')).toBeNull()
   })

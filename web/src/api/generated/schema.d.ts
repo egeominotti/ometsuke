@@ -233,11 +233,17 @@ export interface components {
             total: number;
             buckets: components["schemas"]["DensityBucket"][];
         };
+        /**
+         * @description What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
+         * @enum {string}
+         */
+        ProblemCode: "invalid" | "seal_required" | "forbidden_origin" | "forbidden_token" | "not_json" | "too_large" | "not_found" | "conflict" | "budget_exhausted" | "unavailable" | "not_configured";
         Problem: {
             title: string;
             status: number;
             /** @description Absent when the server cannot say more. */
             detail?: string;
+            code?: components["schemas"]["ProblemCode"];
         };
     };
     responses: {
@@ -252,6 +258,60 @@ export interface components {
         };
         /** @description The item does not exist. */
         NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A request that changes something came from another origin, named no origin, or did not carry this run's console token (`forbidden_origin`, `forbidden_token`). */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The body is larger than 1 MiB (`too_large`). */
+        TooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The body is not `application/json` (`not_json`). */
+        NotJSON: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The current state refuses the request (`conflict`), or today's budget is spent (`budget_exhausted`). */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description A dependency failed; the title names it and the detail says what is wrong (`unavailable`). */
+        Unavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The area's source is not configured (`not_configured`): a state, not a failure. The title is the heading the console shows and the detail says what to set. */
+        NotConfigured: {
             headers: {
                 [name: string]: unknown;
             };

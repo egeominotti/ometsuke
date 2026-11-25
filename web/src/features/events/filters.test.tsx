@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LiveStatus, StreamHandlers } from '@/api/client'
 import type { AgentApi } from '@/api/pending/agent'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { param, renderAt } from '@/test/render'
@@ -78,7 +79,7 @@ describe('the filters', () => {
   })
 
   it('disables the expression while the agent is unavailable', async () => {
-    const client = { ...createFixtureClient(), agent: createUnavailable<AgentApi>('agent') }
+    const client = { ...createFixtureClient(), agent: createUnavailable<AgentApi>('agent', NOT_CONNECTED) }
     await renderAt('/events', client)
     const field = screen.getByLabelText(FILTER)
     await waitFor(() => expect(field).toBeDisabled())

@@ -53,7 +53,7 @@ export function EnforcePage({ name }: { name: string }) {
   return (
     <Frame>
       {view.status === 'unavailable' ? (
-        <NotAvailable area="policies" seal="令" title={TITLE} />
+        <NotAvailable area="policies" why={view.why} seal="令" title={TITLE} />
       ) : (
         <>
           <PageHeader title={TITLE} crumb={{ label: printable(name), to: back }} />

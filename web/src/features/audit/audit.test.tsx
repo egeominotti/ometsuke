@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { AuditApi } from '@/api/pending/audit'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { AUDIT } from '@/fixtures/audit'
 import { createFixtureClient } from '@/fixtures/client'
@@ -125,8 +126,8 @@ describe('Audit log', () => {
   })
 
   it('says it is not available yet without the audit backend', async () => {
-    await renderAt('/audit', { ...createFixtureClient(), audit: createUnavailable<AuditApi>('audit') })
-    expect(await screen.findByRole('heading', { name: 'Nothing has been sealed yet' })).toBeInTheDocument()
+    await renderAt('/audit', { ...createFixtureClient(), audit: createUnavailable<AuditApi>('audit', NOT_CONNECTED) })
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Audit log' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Export as JSON lines' })).toBeNull()
   })

@@ -1,4 +1,4 @@
-import type { ConsoleClient } from '../client'
+import type { ConsoleClient, Why } from '../client'
 import type { AgentApi } from '../pending/agent'
 import type { AuditApi } from '../pending/audit'
 import type { DeskApi } from '../pending/desk'
@@ -16,19 +16,22 @@ export interface HttpDeps {
   now?: () => Date
 }
 
-/** The production client: the ledger over HTTP, every other area unavailable. */
+/** What an area says until the task of the plan that builds it replaces it (Task 20 removes the last). */
+export const NOT_BUILT: Why = { heading: 'Not built yet', text: 'This section arrives with a later task of the plan.' }
+
+/** The production client: the ledger over HTTP, every other area not built yet. */
 export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
   const ledger = createHttpLedger(deps)
   return {
     now: deps.now ?? (() => new Date()),
     ledger,
     status: createHttpStatus(),
-    desk: createUnavailable<DeskApi>('decisions'),
-    graphs: createUnavailable<GraphsApi>('graphs'),
-    policies: createUnavailable<PoliciesApi>('policies'),
-    health: createUnavailable<HealthApi>('health'),
-    audit: createUnavailable<AuditApi>('audit'),
-    settings: createUnavailable<SettingsApi>('settings'),
-    agent: createUnavailable<AgentApi>('agent'),
+    desk: createUnavailable<DeskApi>('decisions', NOT_BUILT),
+    graphs: createUnavailable<GraphsApi>('graphs', NOT_BUILT),
+    policies: createUnavailable<PoliciesApi>('policies', NOT_BUILT),
+    health: createUnavailable<HealthApi>('health', NOT_BUILT),
+    audit: createUnavailable<AuditApi>('audit', NOT_BUILT),
+    settings: createUnavailable<SettingsApi>('settings', NOT_BUILT),
+    agent: createUnavailable<AgentApi>('agent', NOT_BUILT),
   }
 }

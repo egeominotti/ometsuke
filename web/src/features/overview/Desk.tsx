@@ -13,7 +13,6 @@ import { printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
 import { SectionHead } from './SectionHead'
 
-const UNAVAILABLE = 'Cases appear here when decision graphs run.'
 const NOTHING = 'Nothing is waiting for your seal.'
 
 /** What the desk says on the overview; the watch's sentence reads its clause from the same query. */
@@ -51,7 +50,7 @@ function Case({ item, framed }: { item: DeskCase; framed: boolean }) {
 
 function Cases({ desk }: { desk: Loadable<DeskOverview> }) {
   if (desk.status === 'loading') return <StatePanel state="loading">Reading the cases</StatePanel>
-  if (desk.status === 'unavailable') return <NotAvailableInline sentence={UNAVAILABLE} />
+  if (desk.status === 'unavailable') return <NotAvailableInline why={desk.why} />
   if (desk.status === 'error') {
     return (
       <StatePanel state="error" onRetry={() => desk.retry()}>

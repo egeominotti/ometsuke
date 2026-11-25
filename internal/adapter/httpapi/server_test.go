@@ -28,7 +28,7 @@ var base = time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 
 func serve(t *testing.T, v *apptest.Viewer, log *slog.Logger) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log, nil))
+	srv := httptest.NewServer(httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log, nil, testToken))
 	t.Cleanup(srv.Close)
 	return srv
 }

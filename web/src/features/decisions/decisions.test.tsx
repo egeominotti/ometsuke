@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { DecisionsView, DeskApi, WaitingCase } from '@/api/pending/desk'
+import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { WAITING } from '@/fixtures/desk-cases'
@@ -97,9 +98,9 @@ describe('the Decisions screen', () => {
   })
 
   it('is not available without the decisions backend', async () => {
-    const client: ConsoleClient = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions') }
+    const client: ConsoleClient = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions', NOT_CONNECTED) }
     await renderAt('/decisions', client)
-    expect(await screen.findByRole('heading', { name: 'No cases yet' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Decisions' })).toBeInTheDocument()
     expect(screen.queryByText('Case 0142')).toBeNull()
   })

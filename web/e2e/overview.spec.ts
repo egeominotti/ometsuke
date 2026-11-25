@@ -25,11 +25,9 @@ test('the overview counts the recording', async ({ page }) => {
   await expect(latest.first().getByRole('cell').first()).toHaveText('14:02:11.483Z')
   await expect(latest.nth(1).getByRole('cell', { name: 'tmp-binary-connect' })).toBeVisible()
 
-  // The areas without a backend say so in a sentence (reference section 5).
-  await expect(page.getByRole('region', { name: 'On your desk' })).toContainText('Not available yetCases appear here when decision graphs run.')
-  await expect(page.getByRole('region', { name: 'Policies', exact: true })).toContainText(
-    'Not available yetPolicies appear here when Ometsuke is connected to Tetragon.',
-  )
+  // The areas not built yet say so in the client's words (contract section 2).
+  await expect(page.getByRole('region', { name: 'On your desk' })).toContainText('Not configuredNot built yet.')
+  await expect(page.getByRole('region', { name: 'Policies', exact: true })).toContainText('Not configuredNot built yet.')
 
   // The top bar: the host from the events, four instruments without a source.
   const bar = page.getByRole('banner')

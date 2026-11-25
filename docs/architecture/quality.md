@@ -8,7 +8,7 @@ What keeps the code DRY and correct. Back to the [overview](README.md).
 |---|---|---|
 | Event model | Tetragon's protobuf, `api` v1.8.0 | One mapper into domain types, used by live and replay |
 | Domain rules | `internal/domain` | Used by use cases, replay and tests; never re-implemented in handlers or the UI |
-| Wire contract | `api/openapi.yaml` | Generated into `shared/apitypes` for Go, used by both `httpapi` and `mcp`; TypeScript client types are generated from it too |
+| Wire contract | `api/openapi/` (bundled into the generated `api/openapi.yaml`) | Generated into `shared/apitypes` for Go, used by both `httpapi` and `mcp`; TypeScript client types are generated from it too |
 | Design values | `docs/design/tokens.json` | CSS variables and the Tailwind theme are generated from it; the seven figure colours it lacks live in `web/src/theme/figure.css` only |
 | Icons | `brand/icons/*.svg` | React icon components are generated from them, and the wordmark from `brand/` |
 | Fonts | `@fontsource` packages at the locked versions | Bundled by the build from `web/src/theme/fonts.css`; the seven seal characters subset from Noto Sans JP by `pnpm generate`; the licences in `web/public/licenses/` |

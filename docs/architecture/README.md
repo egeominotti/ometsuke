@@ -89,7 +89,7 @@ internal/
     web/                      The console's committed build (dist/), embedded and served
   bootstrap/                  Config type, loading, validation, wiring
   archtest/                   Dependency-rule and file-length tests
-api/openapi.yaml              The HTTP contract
+api/openapi/                  The HTTP contract, one file per area; bundled into api/openapi.yaml
 graphs/                       Decision graph files
 testdata/recordings/          Recorded Tetragon events in its JSON export format
 web/                          The web console, built into internal/adapter/web/dist (adapters.md, section 3)

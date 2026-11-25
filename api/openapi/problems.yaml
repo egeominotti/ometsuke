@@ -1,0 +1,66 @@
+components:
+  responses:
+    BadRequest:
+      description: The request is invalid.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: The item does not exist.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Forbidden:
+      description: >-
+        A request that changes something came from another origin, named no
+        origin, or did not carry this run's console token (`forbidden_origin`,
+        `forbidden_token`).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooLarge:
+      description: The body is larger than 1 MiB (`too_large`).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotJSON:
+      description: The body is not `application/json` (`not_json`).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: >-
+        The current state refuses the request (`conflict`), or today's budget
+        is spent (`budget_exhausted`).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: A dependency failed; the title names it and the detail says what is wrong (`unavailable`).
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotConfigured:
+      description: >-
+        The area's source is not configured (`not_configured`): a state, not a
+        failure. The title is the heading the console shows and the detail
+        says what to set.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    ProblemCode:
+      type: string
+      description: >-
+        What kind of problem it is, for a client to act on; the title and the
+        detail are the words a person reads.
+      enum: [invalid, seal_required, forbidden_origin, forbidden_token, not_json, too_large, not_found,
+        conflict, budget_exhausted, unavailable, not_configured]
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string, description: Absent when the server cannot say more.}
+        code: {$ref: '#/components/schemas/ProblemCode'}

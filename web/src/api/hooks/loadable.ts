@@ -1,11 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { type Area, NotAvailableError, ProblemError } from '../client'
+import { type Area, NotAvailableError, ProblemError, type Why } from '../client'
 
-/** What a screen draws: waiting, the data, a pending area, or a failure it can retry. */
+/** What a screen draws: waiting, the data, an area that is not configured and why, or a failure it can retry. */
 export type Loadable<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T; failure?: { message: string; retry(): void } }
-  | { status: 'unavailable'; area: Area }
+  | { status: 'unavailable'; area: Area; why: Why }
   | { status: 'error'; message: string; retry(): void }
 
 /** What every failure that is not a problem document reads as: browsers word it each their own way. */
@@ -28,7 +28,7 @@ export function toLoadable<T>(
       : { status: 'ready', data: query.data }
   }
   if (query.isError) {
-    if (query.error instanceof NotAvailableError) return { status: 'unavailable', area: query.error.area }
+    if (query.error instanceof NotAvailableError) return { status: 'unavailable', area: query.error.area, why: query.error.why }
     return { status: 'error', message: describe(query.error), retry }
   }
   return { status: 'loading' }

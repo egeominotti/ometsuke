@@ -1,4 +1,4 @@
-import type { Area, Sentence } from '../domain/sentence'
+import type { Area, Sentence, Why } from '../domain/sentence'
 import type { components } from './generated/schema'
 import type { AgentApi } from './pending/agent'
 import type { AuditApi } from './pending/audit'
@@ -11,15 +11,17 @@ import type { StatusApi } from './pending/status'
 
 type S = components['schemas']
 
-export type { Area, Sentence }
+export type { Area, Sentence, Why }
 
-/** An area whose backend does not exist yet was asked for data. */
+/** An area whose source is not configured was asked for data; `why` holds the server's words. */
 export class NotAvailableError extends Error {
   readonly area: Area
-  constructor(area: Area) {
-    super(`The ${area} area is not available yet`)
+  readonly why: Why
+  constructor(area: Area, why: Why) {
+    super(why.heading)
     this.name = 'NotAvailableError'
     this.area = area
+    this.why = why
   }
 }
 
