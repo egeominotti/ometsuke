@@ -11,8 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptrace"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -22,6 +24,10 @@ import (
 
 // Deadline bounds one Ask, every attempt and wait included.
 const Deadline = 20 * time.Second
+
+// minAttempt is the least time an attempt is given: a retry that would
+// leave less of Deadline is not made.
+const minAttempt = 2 * time.Second
 
 // maxBody is the most bytes of an answer read.
 const maxBody = 1 << 20
@@ -39,6 +45,10 @@ type Client struct {
 	Key     func() string
 	KeyName string
 	HTTP    *http.Client
+
+	// now and sleep are the clock; nil is the real one. Tests set them.
+	now   func() time.Time
+	sleep func(context.Context, time.Duration) error
 }
 
 // Answer is the probability that the answer is yes, the model that
@@ -67,7 +77,7 @@ var noRedirect = &http.Client{CheckRedirect: func(*http.Request, []*http.Request
 // three times within Deadline, as retry.go says. An error after the judge
 // answered 200 still carries the Answer's Usage, since the question was
 // billed. A cancelled ctx returns its error at once; the rest are worded
-// errs errors, and none holds the key.
+// errs errors that quote nothing the judge sent, so none can hold the key.
 func (c Client) Ask(ctx context.Context, model, state, instructions string) (Answer, error) {
 	key := ""
 	if c.Key != nil {
@@ -84,36 +94,55 @@ func (c Client) Ask(ctx context.Context, model, state, instructions string) (Ans
 	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, Deadline)
 	defer cancel()
+	now, sleep := c.clock()
+	deadline := now().Add(Deadline)
 	estimate := budget.Estimate(len(state) + len(instructions))
 	for attempt := 1; ; attempt++ {
 		rep, sent, err := c.send(ctx, key, body)
 		var wait time.Duration
 		switch {
 		case err != nil && (sent || attempt == maxAttempts):
-			return Answer{}, c.failed(parent, ctx, key, err)
+			return Answer{}, failed(parent, ctx, err)
 		case err != nil:
 			wait = backoff(attempt, 0)
 		case rep.status == http.StatusOK:
-			return decode(rep, estimate, key)
+			return decode(rep, estimate)
 		case !retryable(rep.status) || attempt == maxAttempts:
-			return Answer{}, c.refusal(rep, attempt, key)
+			return Answer{}, c.refusal(rep, attempt)
 		default:
 			wait = backoff(attempt, rep.retryAfter)
 		}
-		if d, ok := ctx.Deadline(); ok && time.Until(d) < wait {
+		if deadline.Sub(now())-wait < minAttempt {
 			if err != nil {
-				return Answer{}, c.failed(parent, ctx, key, err)
+				return Answer{}, failed(parent, ctx, err)
 			}
-			return Answer{}, c.refusal(rep, attempt, key)
+			return Answer{}, c.refusal(rep, attempt)
 		}
-		t := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return Answer{}, c.failed(parent, ctx, key, ctx.Err())
-		case <-t.C:
+		if err := sleep(ctx, wait); err != nil {
+			return Answer{}, failed(parent, ctx, err)
 		}
 	}
+}
+
+// clock returns the client's clock, the real one unless a test set it.
+func (c Client) clock() (func() time.Time, func(context.Context, time.Duration) error) {
+	now, sleep := c.now, c.sleep
+	if now == nil {
+		now = time.Now
+	}
+	if sleep == nil {
+		sleep = func(ctx context.Context, d time.Duration) error {
+			t := time.NewTimer(d)
+			defer t.Stop()
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-t.C:
+				return nil
+			}
+		}
+	}
+	return now, sleep
 }
 
 // reply is what one attempt read.
@@ -154,22 +183,28 @@ func (c Client) send(ctx context.Context, key string, body []byte) (reply, bool,
 }
 
 // failed words an attempt that got no answer: the caller's own
-// cancellation is returned as it is, the rest is unavailable.
-func (c Client) failed(parent, ctx context.Context, key string, err error) error {
+// cancellation is returned as it is, the rest is unavailable. No text of
+// err is quoted, since a transport error can hold bytes the judge sent.
+func failed(parent, ctx context.Context, err error) error {
 	switch {
 	case parent.Err() != nil:
 		return fmt.Errorf("systemone: the question was cancelled: %w", context.Cause(parent))
 	case ctx.Err() != nil:
 		return errs.Unavailable("The judge did not answer", fmt.Sprintf("no answer within %v", Deadline))
-	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
-		return errs.Unavailable("The judge did not answer", "the question was stopped")
 	}
-	return errs.Unavailable("The judge did not answer", excerpt(err.Error(), key))
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
+		return errs.Unavailable("The judge did not answer", "its address did not resolve")
+	}
+	if op, ok := errors.AsType[*net.OpError](err); ok && op.Op == "dial" {
+		return errs.Unavailable("The judge did not answer", "the connection could not be made")
+	}
+	return errs.Unavailable("The judge did not answer", "the connection failed before an answer")
 }
 
-// refusal words a status other than 200, after attempts attempts.
-func (c Client) refusal(rep reply, attempts int, key string) error {
-	line := fmt.Sprintf("%d %s", rep.status, http.StatusText(rep.status))
+// refusal words a status other than 200, after attempts attempts, by the
+// status line alone: nothing the judge wrote is quoted.
+func (c Client) refusal(rep reply, attempts int) error {
+	line := strings.TrimSpace(fmt.Sprintf("%d %s", rep.status, http.StatusText(rep.status)))
 	if attempts > 1 {
 		line += fmt.Sprintf(" after %d attempts", attempts)
 	}
@@ -180,9 +215,6 @@ func (c Client) refusal(rep reply, attempts int, key string) error {
 		return errs.Unavailable("The judge refused the key", "Check "+c.KeyName)
 	case rep.status == http.StatusTooManyRequests:
 		return errs.Unavailable("The judge is rate limiting", line)
-	}
-	if text := excerpt(detail(rep.body), key); text != "" {
-		line += ": " + text
 	}
 	return errs.Unavailable("The judge did not answer", line)
 }

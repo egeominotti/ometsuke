@@ -48,12 +48,18 @@ func TestRetryable(t *testing.T) {
 	}
 }
 
-func TestExcerpt(t *testing.T) {
-	if got := excerpt("a\x00b‮ c\n\td sk-1 sk-1", "sk-1"); got != "a b c d [key] [key]" {
-		t.Errorf("excerpt = %q", got)
-	}
-	long := excerpt(strings.Repeat("x", 500), "")
-	if r := []rune(long); len(r) != excerptRunes+1 || r[excerptRunes] != '…' {
-		t.Errorf("excerpt of 500 characters has %d", len(r))
+func TestQuotable(t *testing.T) {
+	const key = "sk-Test/0123+4567=89abcdef"
+	for m, want := range map[string]bool{
+		"jev-1.13.0": true, "d1.2-ultra": true, "d1-ultra-20261015": true,
+		"": false, "Jev-1.13.0": false, "jev 1.13.0": false, "jev\n": false, "jev-1.13.0\u202e": false,
+		strings.Repeat("a", 49): false,
+		"sk-test":               false, // shares "sk-tes" with the key, in any case
+		"x4567=89ab":            false,
+		"abcdef-1":              false,
+	} {
+		if got := quotable(m, key); got != want {
+			t.Errorf("quotable(%q) = %v; want %v", m, got, want)
+		}
 	}
 }

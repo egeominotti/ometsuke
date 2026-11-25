@@ -1,66 +1,88 @@
 package systemone
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
 	"math"
+	"regexp"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
-// excerptRunes is the most characters of a judge's own text an error
-// quotes.
-const excerptRunes = 160
+// notJSON is the words for an answer that does not parse as the wire's.
+const notJSON = "the judge's answer was not the expected JSON"
 
-type response struct {
-	Model   string `json:"model"`
-	Answers map[string]struct {
-		Type string   `json:"type"`
-		Noul *float64 `json:"noul"`
-	} `json:"answers"`
-	Usage *struct {
-		InputTokens  *int64 `json:"input_tokens"`
-		OutputTokens *int64 `json:"output_tokens"`
-	} `json:"usage"`
+// envelope is a 200 answer, each part read on its own so that a malformed
+// answer still gives its usage and model.
+type envelope struct {
+	Model   json.RawMessage `json:"model"`
+	Answers json.RawMessage `json:"answers"`
+	Usage   json.RawMessage `json:"usage"`
 }
 
 // decode reads a 200 answer. Only a noul answer to the question with a
 // probability from 0 to 1 is an answer. Usage is the judge's when it gave
-// a count of input tokens, else estimate, and is set on an error too.
-func decode(rep reply, estimate budget.Usage, key string) (Answer, error) {
+// a count of input tokens, else estimate, and the model is read, also when
+// the answer is refused. The errors are fixed words: nothing the judge
+// sent is quoted.
+func decode(rep reply, estimate budget.Usage) (Answer, error) {
 	ans := Answer{Usage: estimate}
 	if rep.tooLarge {
 		return ans, notUnderstood("it is over 1 MiB")
 	}
-	var r response
-	if err := json.Unmarshal(rep.body, &r); err != nil {
-		return ans, notUnderstood("it is not a System One answer: " + excerpt(err.Error(), key))
+	var e envelope
+	if json.Unmarshal(rep.body, &e) != nil {
+		return ans, notUnderstood(notJSON)
 	}
-	if r.Usage != nil && r.Usage.InputTokens != nil && *r.Usage.InputTokens >= 0 {
-		ans.Usage = budget.Usage{InputTokens: *r.Usage.InputTokens}
-		if r.Usage.OutputTokens != nil {
-			ans.Usage.OutputTokens = max(*r.Usage.OutputTokens, 0)
-		}
+	ans.Usage = usage(e.Usage, estimate)
+	if len(e.Model) > 0 && json.Unmarshal(e.Model, &ans.Model) != nil {
+		return ans, notUnderstood("its model is not a name")
 	}
-	ans.Model = r.Model
-	a, ok := r.Answers[question]
-	switch {
-	case !ok:
+	var answers map[string]json.RawMessage
+	if json.Unmarshal(e.Answers, &answers) != nil {
+		return ans, notUnderstood(notJSON)
+	}
+	raw, ok := answers[question]
+	if !ok {
 		return ans, notUnderstood("it holds no answer to the question")
-	case a.Type != "noul":
-		return ans, notUnderstood(fmt.Sprintf("its answer is of type %q, not noul", excerpt(a.Type, key)))
-	case a.Noul == nil:
-		return ans, notUnderstood("its answer holds no probability")
-	case math.IsNaN(*a.Noul) || *a.Noul < 0 || *a.Noul > 1:
-		return ans, notUnderstood(fmt.Sprintf("its probability %v is not from 0 to 1", *a.Noul))
 	}
-	ans.Probability = *a.Noul
+	var a struct {
+		Type string          `json:"type"`
+		Noul json.RawMessage `json:"noul"`
+	}
+	if json.Unmarshal(raw, &a) != nil {
+		return ans, notUnderstood(notJSON)
+	}
+	if a.Type != "noul" {
+		return ans, notUnderstood("its answer is not of type noul")
+	}
+	var p float64
+	if len(a.Noul) == 0 || string(a.Noul) == "null" {
+		return ans, notUnderstood("its answer holds no probability")
+	}
+	if json.Unmarshal(a.Noul, &p) != nil || math.IsNaN(p) || p < 0 || p > 1 {
+		return ans, notUnderstood("its answer is not a probability from 0 to 1")
+	}
+	ans.Probability = p
 	return ans, nil
+}
+
+// usage is the usage an answer reports, or estimate when it gives no
+// readable count of input tokens.
+func usage(raw json.RawMessage, estimate budget.Usage) budget.Usage {
+	var u struct {
+		InputTokens  *int64 `json:"input_tokens"`
+		OutputTokens *int64 `json:"output_tokens"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &u) != nil || u.InputTokens == nil || *u.InputTokens < 0 {
+		return estimate
+	}
+	out := budget.Usage{InputTokens: *u.InputTokens}
+	if u.OutputTokens != nil {
+		out.OutputTokens = max(*u.OutputTokens, 0)
+	}
+	return out
 }
 
 func notUnderstood(why string) error {
@@ -68,7 +90,8 @@ func notUnderstood(why string) error {
 }
 
 // tooManyTokens reports whether a 400's detail is an object whose
-// error_type is max_tokens_exceeded.
+// error_type is max_tokens_exceeded. It reads the body; nothing of it is
+// quoted.
 func tooManyTokens(body []byte) bool {
 	var d struct {
 		Detail json.RawMessage `json:"detail"`
@@ -82,39 +105,29 @@ func tooManyTokens(body []byte) bool {
 	return json.Unmarshal(d.Detail, &t) == nil && t.ErrorType == "max_tokens_exceeded"
 }
 
-// detail is the text an error answer carries: its detail when it is JSON
-// with one, else the body.
-func detail(body []byte) string {
-	var d struct {
-		Detail json.RawMessage `json:"detail"`
-	}
-	if json.Unmarshal(body, &d) != nil || len(d.Detail) == 0 {
-		return string(body)
-	}
-	var s string
-	if json.Unmarshal(d.Detail, &s) == nil {
-		return s
-	}
-	var b bytes.Buffer
-	if json.Compact(&b, d.Detail) != nil {
-		return string(d.Detail)
-	}
-	return b.String()
-}
+// modelName is the shape of a model's name as the judges write them, such
+// as jev-1.14.0, d1.2-ultra or d1-ultra-20261015.
+var modelName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,47}$`)
 
-// excerpt makes text, taken from a response or an error, fit to quote: the
-// key cut out first, then control and invisible characters turned to
-// spaces, runs of spaces folded, and the whole cut to excerptRunes.
-func excerpt(text, key string) string {
-	if key != "" {
-		text = strings.ReplaceAll(text, key, "[key]")
+// keyRun is the length of a run of the key's characters that a quoted name
+// may not hold.
+const keyRun = 6
+
+// quotable reports whether a model's name from an answer may be quoted:
+// it has the shape of a name and shares no run of keyRun characters with
+// the key, in any case. Anything else is described, never quoted.
+func quotable(m, key string) bool {
+	if !modelName.MatchString(m) {
+		return false
 	}
-	text = strings.ToValidUTF8(text, " ")
-	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
-		return unicode.IsSpace(r) || !unicode.IsGraphic(r) || unicode.Is(unicode.Cf, r)
-	}), " ")
-	if utf8.RuneCountInString(text) <= excerptRunes {
-		return text
+	m, key = strings.ToLower(m), strings.ToLower(key)
+	if len(key) < keyRun {
+		return key == "" || !strings.Contains(m, key)
 	}
-	return string([]rune(text)[:excerptRunes]) + "…"
+	for i := 0; i+keyRun <= len(key); i++ {
+		if strings.Contains(m, key[i:i+keyRun]) {
+			return false
+		}
+	}
+	return true
 }

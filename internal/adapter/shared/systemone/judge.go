@@ -13,9 +13,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
-// modelRunes is the most characters of a model's name an error quotes.
-const modelRunes = 64
-
 // Judge is a port.Judge on a System One endpoint.
 type Judge struct {
 	name   string
@@ -64,8 +61,9 @@ func loopback(host string) bool {
 func (j Judge) Name() string { return j.name }
 
 // Judge asks proposition about document with model. An answer whose model
-// is set and is not model is an error and no judgment; its usage is
-// returned all the same, since the question was billed.
+// is set and is not model is an error and no judgment, naming the model
+// only when it is quotable; its usage is returned all the same, since the
+// question was billed.
 func (j Judge) Judge(ctx context.Context, model, proposition, document string) (decision.Judgment, budget.Usage, error) {
 	if strings.TrimSpace(model) == "" || strings.TrimSpace(proposition) == "" {
 		return decision.Judgment{}, budget.Usage{}, errs.Invalid("The judge needs a model and a proposition", "Pin an exact model and ask a proposition")
@@ -75,19 +73,14 @@ func (j Judge) Judge(ctx context.Context, model, proposition, document string) (
 		return decision.Judgment{}, ans.Usage, err
 	}
 	if ans.Model != "" && ans.Model != model {
+		as := "another model"
+		if quotable(ans.Model, j.client.Key()) {
+			as = ans.Model
+		}
 		return decision.Judgment{}, ans.Usage, errs.Unavailable("The judge answered as another model",
-			fmt.Sprintf("asked %s, answered as %s", excerpt(model, ""), quoteModel(ans.Model, j.client.Key())))
+			fmt.Sprintf("asked %s, answered as %s", model, as))
 	}
 	return decision.Judgment{Judged: true, Probability: ans.Probability, Pin: decision.JudgePin{Name: j.name, Version: model}}, ans.Usage, nil
-}
-
-// quoteModel is a model's name from an answer, fit to quote, without key.
-func quoteModel(m, key string) string {
-	m = excerpt(m, key)
-	if r := []rune(m); len(r) > modelRunes {
-		return string(r[:modelRunes]) + "…"
-	}
-	return m
 }
 
 // Offers answers true: neither judge documents the shape of its list of

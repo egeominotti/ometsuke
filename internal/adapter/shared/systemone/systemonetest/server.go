@@ -1,6 +1,8 @@
-// Package systemonetest is a System One service for tests: it speaks the
-// wire both judges share, so that each judge's adapter runs the judges'
-// contract on it. Only tests import it.
+// Package systemonetest is a test helper, not part of Ometsuke: a System
+// One service on httptest that speaks the wire both judges share, so that
+// each judge's adapter runs the judges' contract on it. It is imported only
+// from _test.go files (and may import porttest, another test helper);
+// internal/archtest's TestHelpersOnlyInTests keeps it out of the binary.
 package systemonetest
 
 import (

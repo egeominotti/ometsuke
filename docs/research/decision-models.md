@@ -33,8 +33,8 @@ Sources: <https://www.liquid.ai/blog/d1-ultra> (15 October 2026) and <https://do
 
 ## How Ometsuke calls them
 
-- **Retries:** at most three attempts within 20 seconds, only after 408, 409, 429 or 5xx, waiting 0.5 s then 1 s plus up to a quarter at random, or longer when the judge sends `Retry-After`; when that wait would pass the 20 seconds, it stops at once. A connection error is tried again only when no connection was made, so a question is never sent twice. Redirects are not followed, so the key goes nowhere but the endpoint.
-- **What a person reads:** `max_tokens_exceeded` → "The evidence is too long for the judge"; 401 or 403 → "The judge refused the key: Check TYPESAFE_API_KEY" (or `LIQUID_API_KEY`); 429 after the attempts → "The judge is rate limiting"; anything else → "The judge did not answer" with the status. Text taken from an answer is quoted only after the key is cut out of it.
+- **Retries:** at most three attempts within 20 seconds, only after 408, 409, 429 or 5xx, waiting 0.5 s then 1 s plus up to a quarter at random, or longer when the judge sends `Retry-After`; when that wait would leave less than 2 seconds of the 20, it stops at once. A connection error is tried again only when no connection was made, so a question is never sent twice. Redirects are not followed, so the key goes nowhere but the endpoint.
+- **What a person reads:** `max_tokens_exceeded` → "The evidence is too long for the judge"; 401 or 403 → "The judge refused the key: Check TYPESAFE_API_KEY" (or `LIQUID_API_KEY`); 429 after the attempts → "The judge is rate limiting"; anything else → "The judge did not answer" with the status line. No error quotes anything the judge sent, so no echo of the key, in any encoding, can reach a person or a log; an answer as another model is named only when it has the shape of a model's name and shares no run of six characters with the key.
 - **Addresses:** a base URL must be `https`, or `http` on a loopback host, with no user, query or fragment; the constructors refuse any other.
 
 ## Earlier findings, from web searches
