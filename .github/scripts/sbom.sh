@@ -31,6 +31,11 @@ for target in "${targets[@]}"; do
   GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 "$bin/cyclonedx-gomod" app \
     -json -licenses -std -main cmd/ometsuke \
     -output "$out/ometsuke_${tag}_${os}_${arch}.go.cdx.json" .
+  # cyclonedx-gomod reads the version from git; on a release it must be the tag.
+  if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+    got="$(jq -r '.metadata.component.version' "$out/ometsuke_${tag}_${os}_${arch}.go.cdx.json")"
+    [ "$got" = "$tag" ] || { echo "sbom: the Go SBOM names version $got, not $tag" >&2; exit 1; }
+  fi
 done
 
 prod="$bin/web-prod.cdx.json"

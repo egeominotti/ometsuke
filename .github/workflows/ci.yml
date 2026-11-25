@@ -120,7 +120,7 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
-      # Design tokens, icons, API types and the subset fonts.
+      # The theme from the design tokens, the icons, the API types and the seal font.
       - name: Generated sources are current
         run: |
           pnpm generate
