@@ -4,25 +4,32 @@ import { type Area, NotAvailableError, ProblemError } from '../client'
 /** What a screen draws: waiting, the data, a pending area, or a failure it can retry. */
 export type Loadable<T> =
   | { status: 'loading' }
-  | { status: 'ready'; data: T }
+  | { status: 'ready'; data: T; failure?: { message: string; retry(): void } }
   | { status: 'unavailable'; area: Area }
   | { status: 'error'; message: string; retry(): void }
 
-/** The sentence for a failure: a problem's title, else the error's own message. */
+/** What every failure that is not a problem document reads as: browsers word it each their own way. */
+export const NO_ANSWER = 'Ometsuke did not answer. Try again.'
+
+/** The sentence for a failure: a problem document's own title, else the one product sentence. */
 export function messageOf(error: unknown): string {
-  if (error instanceof ProblemError) return error.problem.title
-  if (error instanceof Error && error.message) return error.message
-  return 'The request failed'
+  return error instanceof ProblemError && error.problem.title ? error.problem.title : NO_ANSWER
 }
 
 export function toLoadable<T>(
   query: UseQueryResult<T>,
   describe: (error: unknown) => string = messageOf,
 ): Loadable<T> {
+  const retry = () => void query.refetch()
+  // Data on screen stays there when a later read fails; the failure travels beside it.
+  if (query.data !== undefined) {
+    return query.isError
+      ? { status: 'ready', data: query.data, failure: { message: describe(query.error), retry } }
+      : { status: 'ready', data: query.data }
+  }
   if (query.isError) {
     if (query.error instanceof NotAvailableError) return { status: 'unavailable', area: query.error.area }
-    return { status: 'error', message: describe(query.error), retry: () => void query.refetch() }
+    return { status: 'error', message: describe(query.error), retry }
   }
-  if (query.isSuccess) return { status: 'ready', data: query.data }
   return { status: 'loading' }
 }

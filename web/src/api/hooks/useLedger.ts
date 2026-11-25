@@ -12,7 +12,9 @@ export type LedgerFilters = Omit<EntryQuery, 'before' | 'limit'>
 
 export interface Ledger {
   rows: Entry[]
+  /** `error` only while there is nothing to show; after that a failed read keeps the rows. */
   status: 'loading' | 'ready' | 'error'
+  /** Set when the last read failed, whatever the status; the screen shows it beside the rows. */
   message?: string
   retry(): void
   hasOlder: boolean
@@ -53,8 +55,8 @@ interface Fresh {
 /**
  * The ledger: the stream first, then the list, each entry once.
  * Without filters a live entry is prepended; with filters the list is read again at most once a
- * second, because only the API knows what matches. `options.limit` is the size of the first page
- * and the most rows shown (the Overview asks for 6).
+ * second, because only the API knows what matches. `options.limit` is the size of the first page;
+ * below a page it is also the most rows shown (the Overview asks for 6).
  */
 export function useLedger(filters: LedgerFilters, options: { limit?: number } = {}): Ledger {
   const client = useClient()
@@ -68,48 +70,71 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
   const [held, setHeld] = useState(false)
   const [waiting, setWaiting] = useState(0)
   const [live, setLive] = useState<LiveStatus>({ state: 'connecting', perMinute: 0 })
+  // Another set of filters starts from an empty buffer, also when it is a set seen before.
+  if (fresh.key !== key) setFresh({ key, list: [] })
 
   // What the stream's handlers read when an entry arrives; they outlive any one render.
   const latest = useRef({ filtered, held: false, queryKey, key })
+  const buffer = useRef<Fresh>({ key, list: [] })
+  const generation = useRef(0)
   useEffect(() => {
     latest.current.filtered = filtered
     latest.current.queryKey = queryKey
     latest.current.key = key
+    if (buffer.current.key !== key) buffer.current = { key, list: [] }
   }, [filtered, queryKey, key])
+
+  // Reads the pages again from the top. The live entries held when it began are dropped once the
+  // answer lands, because it holds them in order; those that arrived meanwhile stay on top.
+  // While held nothing is read: `resume` does it.
+  const reload = useCallback(() => {
+    if (latest.current.held) return
+    const mine = ++generation.current
+    const target = latest.current.queryKey
+    const before = new Set(buffer.current.list.map((e) => e.id))
+    void (async () => {
+      // A read still in flight for a query with no data would absorb a refetch; end it first.
+      await queries.cancelQueries({ queryKey: target, exact: true })
+      await queries.refetchQueries({ queryKey: target, exact: true })
+      if (mine !== generation.current || queries.getQueryState(target)?.status !== 'success') return
+      const kept = buffer.current.list.filter((e) => !before.has(e.id))
+      buffer.current = { key: buffer.current.key, list: kept }
+      setFresh(buffer.current)
+    })()
+  }, [queries])
 
   // Subscribe first: this effect comes before the query's own, which asks for the list.
   useEffect(() => {
-    let opened = 0
     let soon: ReturnType<typeof setTimeout> | undefined
-    let buffer: Fresh = { key: latest.current.key, list: [] }
-    const reload = () => void queries.refetchQueries({ queryKey: latest.current.queryKey, exact: true })
+    let coalesced = 0
     const stream = client.ledger.stream({
       onStatus: setLive,
-      onOpen() {
-        opened += 1
-        if (opened > 1) reload()
-      },
+      onOpen: reload,
       onReset: reload,
       onEntry(entry) {
         const now = latest.current
         if (now.held) {
           setWaiting((n) => n + 1)
         } else if (now.filtered) {
+          coalesced += 1
           soon ??= setTimeout(() => {
             soon = undefined
-            if (!latest.current.held) reload()
+            const counted = coalesced
+            coalesced = 0
+            if (latest.current.held) setWaiting((n) => n + counted)
+            else reload()
           }, REFETCH_EVERY)
         } else {
-          if (buffer.key !== now.key) buffer = { key: now.key, list: [] }
-          if (buffer.list.some((e) => e.id === entry.id)) return
-          if (buffer.list.length >= FRESH_LIMIT) {
+          if (buffer.current.key !== now.key) buffer.current = { key: now.key, list: [] }
+          if (buffer.current.list.some((e) => e.id === entry.id)) return
+          if (buffer.current.list.length >= FRESH_LIMIT) {
             // The buffer passed its limit: empty it and read the pages again from the top.
-            buffer = { key: now.key, list: [] }
+            buffer.current = { key: now.key, list: [] }
             reload()
           } else {
-            buffer = { key: now.key, list: [entry, ...buffer.list] }
+            buffer.current = { key: now.key, list: [entry, ...buffer.current.list] }
           }
-          setFresh(buffer)
+          setFresh(buffer.current)
         }
       },
     })
@@ -117,7 +142,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
       stream.close()
       clearTimeout(soon)
     }
-  }, [client, queries])
+  }, [client, reload])
 
   const query = useInfiniteQuery<Page, Error, InfiniteData<Page, string | undefined>, readonly unknown[], string | undefined>({
     queryKey,
@@ -130,7 +155,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     const pages = query.data?.pages.flatMap((p) => p.entries) ?? []
     const newer = !filtered && fresh.key === key ? fresh.list : []
     const all = once([newer, pages])
-    return options.limit ? all.slice(0, options.limit) : all
+    return options.limit !== undefined && options.limit < PAGE ? all.slice(0, options.limit) : all
   }, [query.data, filtered, fresh, key, options.limit])
 
   const { refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = query
@@ -147,14 +172,14 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     latest.current.held = false
     setWaiting(0)
     setHeld(false)
-    void queries.refetchQueries({ queryKey: latest.current.queryKey, exact: true })
-  }, [queries])
+    reload()
+  }, [reload])
 
   const status = query.data ? 'ready' : query.isError ? 'error' : 'loading'
   return {
     rows,
     status,
-    message: status === 'error' ? messageOf(query.error) : undefined,
+    message: query.isError ? messageOf(query.error) : undefined,
     retry,
     hasOlder: hasNextPage,
     loadOlder,

@@ -1,39 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
-import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { components } from '../generated/schema'
-import { createHttpClient } from '../http/client'
-import { ClientProvider } from '../provider'
 import { FakeEventSource, makeEntry } from '../testkit'
+import { type Answer, ids, settle, setup } from './ledgerHarness'
 import { useLedger } from './useLedger'
-
-type Entry = components['schemas']['Entry']
-type Answer = { entries: Entry[]; next: string | null }
-
-const ids = (rows: Entry[]) => rows.map((r) => r.id)
-
-/** A ledger whose list answers come from `answer`; every list request is recorded. */
-function setup(answer: (url: URL) => Answer | Response = () => ({ entries: [makeEntry('a')], next: null })) {
-  const requests: URL[] = []
-  const fetch = vi.fn((input: Request) => {
-    const url = new URL(input.url)
-    requests.push(url)
-    const out = answer(url)
-    return Promise.resolve(out instanceof Response ? out : new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } }))
-  })
-  const client = createHttpClient({
-    fetch: fetch as unknown as typeof globalThis.fetch,
-    openStream: FakeEventSource.open,
-  })
-  const wrapper = ({ children }: { children: ReactNode }) => <ClientProvider client={client}>{children}</ClientProvider>
-  return { requests, wrapper, source: () => FakeEventSource.instances[0]! }
-}
-
-async function settle(ms = 20) {
-  await act(async () => {
-    for (let spent = 0; spent < ms; spent += 5) await vi.advanceTimersByTimeAsync(5)
-  })
-}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -45,7 +14,7 @@ afterEach(() => {
 
 describe('useLedger', () => {
   it('subscribes first, then lists the first 100 and shows them', async () => {
-    const { requests, wrapper } = setup()
+    const { requests, order, wrapper } = setup()
     const { result } = renderHook(() => useLedger({}), { wrapper })
     expect(FakeEventSource.instances).toHaveLength(1)
     expect(result.current.status).toBe('loading')
@@ -53,6 +22,7 @@ describe('useLedger', () => {
     expect(result.current.status).toBe('ready')
     expect(ids(result.current.rows)).toEqual(['a'])
     expect(requests).toHaveLength(1)
+    expect(order).toEqual(['stream', 'list'])
     expect(requests[0]!.pathname + requests[0]!.search).toBe('/api/v1/entries?limit=100')
   })
 
@@ -178,69 +148,6 @@ describe('useLedger', () => {
     expect(requests).toHaveLength(2)
     expect(requests[1]!.searchParams.has('before')).toBe(false)
     expect(ids(result.current.rows)).toEqual(['top', 'a'])
-  })
-
-  it('reopening reads again from the top', async () => {
-    const { requests, wrapper, source } = setup()
-    const { result } = renderHook(() => useLedger({}), { wrapper })
-    await settle()
-    act(() => source().opens())
-    await settle()
-    expect(requests).toHaveLength(1)
-    expect(result.current.live.state).toBe('live')
-    act(() => source().fails(true))
-    expect(result.current.live.state).toBe('reconnecting')
-    await settle(1000)
-    expect(FakeEventSource.instances).toHaveLength(2)
-    act(() => FakeEventSource.instances[1]!.opens())
-    await settle()
-    expect(requests).toHaveLength(2)
-    expect(result.current.live.state).toBe('live')
-  })
-
-  it('a reset reads again from the top', async () => {
-    const { requests, wrapper, source } = setup()
-    renderHook(() => useLedger({}), { wrapper })
-    await settle()
-    act(() => source().emit('reset', '{}'))
-    await settle()
-    expect(requests).toHaveLength(2)
-  })
-
-  it('a failed list is an error with retry', async () => {
-    let failing = true
-    const { requests, wrapper } = setup(() =>
-      failing
-        ? new Response(JSON.stringify({ title: 'Invalid limit', status: 400 }), {
-            status: 400,
-            headers: { 'content-type': 'application/problem+json' },
-          })
-        : { entries: [makeEntry('a')], next: null },
-    )
-    const { result } = renderHook(() => useLedger({}), { wrapper })
-    await settle(400)
-    expect(result.current.status).toBe('error')
-    expect(result.current.message).toBe('Invalid limit')
-    expect(result.current.rows).toEqual([])
-    expect(requests).toHaveLength(1)
-    failing = false
-    act(() => result.current.retry())
-    await settle()
-    expect(result.current.status).toBe('ready')
-    expect(ids(result.current.rows)).toEqual(['a'])
-  })
-
-  it('a failed network request is retried once, then an error', async () => {
-    const client = createHttpClient({
-      fetch: (() => Promise.reject(new TypeError('network down'))) as unknown as typeof globalThis.fetch,
-      openStream: FakeEventSource.open,
-    })
-    const { result } = renderHook(() => useLedger({}), {
-      wrapper: ({ children }) => <ClientProvider client={client}>{children}</ClientProvider>,
-    })
-    await settle(1000)
-    expect(result.current.status).toBe('error')
-    expect(result.current.message).toBe('network down')
   })
 
   it('closes the stream when the screen goes away', async () => {

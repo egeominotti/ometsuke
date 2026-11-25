@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import { NotAvailableError, ProblemError } from '../client'
 import { createUnavailable } from '../unavailable'
@@ -99,10 +100,20 @@ describe('the ledger over HTTP', () => {
   })
 
   it('passes the abort signal on', async () => {
-    const { client, fetch } = clientWith(() => json({ entries: [], next: null }))
+    const seen: Request[] = []
+    const fetch = vi.fn((input: Request) => {
+      seen.push(input)
+      return new Promise<Response>((_resolve, reject) => {
+        input.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    })
+    const client = createHttpClient({ fetch: fetch as unknown as typeof globalThis.fetch })
     const controller = new AbortController()
-    await client.ledger.entries({}, controller.signal)
-    expect((fetch.mock.calls[0]?.[0] as Request).signal).toBeDefined()
+    const pending = client.ledger.entries({}, controller.signal).catch((e: unknown) => e)
+    expect(seen[0]?.signal.aborted).toBe(false)
+    controller.abort()
+    expect(seen[0]?.signal.aborted).toBe(true)
+    expect(await pending).toMatchObject({ name: 'AbortError' })
   })
 
   it('opens the stream on the URL it is given', () => {
@@ -129,6 +140,16 @@ describe('the areas without a backend', () => {
     const failure = await api.list().catch((e: unknown) => e)
     expect(failure).toBeInstanceOf(NotAvailableError)
     expect((failure as NotAvailableError).area).toBe('policies')
+  })
+
+  it('printing, serialising or awaiting an area neither throws nor rejects', async () => {
+    const api = createUnavailable<{ list(): Promise<string[]> }>('policies')
+    expect(JSON.stringify(api)).toBe('{}')
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- printing the area is the point
+    expect(String(api)).toBe('[object Object]')
+    expect(() => inspect(api)).not.toThrow()
+    expect(() => expect(api).toBe(api)).not.toThrow()
+    await expect(Promise.resolve(api)).resolves.toBe(api)
   })
 
   it('every pending area of the HTTP client is unavailable', async () => {

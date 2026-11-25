@@ -48,7 +48,7 @@ describe('usePending', () => {
     const { result } = renderHook(() => usePending(['flaky'], load), { wrapper: wrap(createFixtureClient()) })
     await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 2000 })
     if (result.current.status !== 'error') throw new Error('unreachable')
-    expect(result.current.message).toBe('boom')
+    expect(result.current.message).toBe('Ometsuke did not answer. Try again.')
     act(() => (result.current as { retry(): void }).retry())
     await waitFor(() => expect(result.current).toEqual({ status: 'ready', data: 'fine' }), { timeout: 2000 })
   })
@@ -117,6 +117,32 @@ describe('useTree, useContainers and useDensity', () => {
       wrapper: wrap(withLedger({ containers: () => Promise.resolve(containers) })),
     })
     await waitFor(() => expect(result.current).toEqual({ status: 'ready', data: containers }))
+  })
+
+  it('a failed later read keeps the data on screen and carries the failure', async () => {
+    vi.useFakeTimers()
+    try {
+      const density = { from: '', until: '', bucket_seconds: 30, total: 0, buckets: [] }
+      let calls = 0
+      const spy = vi.fn(() => (++calls === 1 ? Promise.resolve(density) : Promise.reject(new TypeError('Load failed'))))
+      const { result } = renderHook(() => useDensity(), { wrapper: wrap(withLedger({ density: spy })) })
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      await act(() => vi.advanceTimersByTimeAsync(31_000))
+      expect(result.current).toMatchObject({
+        status: 'ready',
+        data: density,
+        failure: { message: 'Ometsuke did not answer. Try again.' },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('any other failure than a problem document reads as one sentence', async () => {
+    const entry = vi.fn(() => Promise.reject(new Error('The API answered 502')))
+    const { result } = renderHook(() => useEntry('a'), { wrapper: wrap(withLedger({ entry })) })
+    await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 2000 })
+    expect(result.current).toMatchObject({ message: 'Ometsuke did not answer. Try again.' })
   })
 
   it('useDensity is read again every 30 seconds', async () => {
