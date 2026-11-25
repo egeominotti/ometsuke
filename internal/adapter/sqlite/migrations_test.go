@@ -59,7 +59,7 @@ func TestMigration3KeepsOlderRows(t *testing.T) {
 	}
 	db.Close()
 
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestMigration3KeepsOlderRows(t *testing.T) {
 // checks that reading them fails instead of wrapping.
 func TestOutOfRangeNumbersAreErrors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ometsuke.db")
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

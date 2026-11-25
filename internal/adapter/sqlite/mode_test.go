@@ -35,7 +35,7 @@ func TestFilesAreOwnerOnly(t *testing.T) {
 			if precreate {
 				leaveWAL(t, path)
 			}
-			s, err := sqlite.Open(path)
+			s, err := sqlite.Open(path, nil)
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}

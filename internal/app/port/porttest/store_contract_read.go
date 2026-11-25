@@ -21,6 +21,34 @@ var readCases = []struct {
 	{"ReadDoesNotWaitForDo", readDoesNotWaitForDo},
 	{"ReadSeesOneState", readSeesOneState},
 	{"ReadRefusesADoneContext", readRefusesADoneContext},
+	{"UnitsOfWorkNest", unitsOfWorkNest},
+}
+
+// unitsOfWorkNest runs a Read inside a Do, a Do inside a Read and a Read
+// inside a Read. Each finishes, and a Read inside a Do sees the committed
+// state only.
+func unitsOfWorkNest(t *testing.T, u port.UnitOfWork) {
+	ctx := context.Background()
+	committed, pending := readEntry(t, "e1"), readEntry(t, "e2")
+	do(t, u, func(ctx context.Context, r port.Repos) error { return AddEntries(ctx, r.Entries(), committed) })
+	do(t, u, func(ctx context.Context, r port.Repos) error {
+		if err := AddEntries(ctx, r.Entries(), pending); err != nil {
+			return err
+		}
+		if !stored(t, u, committed.ID) || stored(t, u, pending.ID) {
+			t.Error("a Read inside a Do does not see exactly the committed state")
+		}
+		return nil
+	})
+	err := u.Read(ctx, func(port.Repos) error {
+		if !stored(t, u, pending.ID) {
+			t.Error("a Read inside a Read does not see the committed state")
+		}
+		return u.Do(ctx, func(r port.Repos) error { return r.Containers().Put(ctx, ledger.Container{ID: "c1"}) })
+	})
+	if err != nil {
+		t.Fatalf("a Do inside a Read: %v", err)
+	}
 }
 
 // readEntry makes the entry the read cases store.
@@ -85,6 +113,8 @@ func readRefusesWrites(t *testing.T, u port.UnitOfWork) {
 
 // readDoesNotWaitForDo holds a Do open after it wrote, and reads meanwhile:
 // the Read must finish without seeing the write, and see it once committed.
+// Nothing asks the store to hold reads back here, as it may for a moment
+// (UnitOfWork.Read); the sqlite adapter's own tests bound that wait.
 func readDoesNotWaitForDo(t *testing.T, u port.UnitOfWork) {
 	e := readEntry(t, "e1")
 	wrote, release := make(chan struct{}), make(chan struct{})

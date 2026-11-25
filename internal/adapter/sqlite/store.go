@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
@@ -31,7 +32,13 @@ var _ port.UnitOfWork = (*Store)(nil)
 // migrations. It refuses a database whose schema is newer than this build
 // knows. The database and its -wal and -shm files are made readable and
 // writable by the owner only, whatever the umask.
-func Open(path string) (*Store, error) {
+//
+// log receives the store's own warnings, such as a checkpoint of the
+// write-ahead log that fails; nil means slog.Default().
+func Open(path string, log *slog.Logger) (*Store, error) {
+	if log == nil {
+		log = slog.Default()
+	}
 	ms, err := loadMigrations(migrationFiles)
 	if err != nil {
 		return nil, err
@@ -70,7 +77,7 @@ func Open(path string) (*Store, error) {
 		}
 		return nil, fmt.Errorf("open %s for reading: %w", path, err)
 	}
-	return &Store{db: db, reads: reads, wal: newWALKeeper(db, path)}, nil
+	return &Store{db: db, reads: reads, wal: newWALKeeper(db, path, log)}, nil
 }
 
 // The pragmas of each connection. WAL is a property of the file, set by
@@ -134,7 +141,7 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 // transaction, which it does anyway; what refuses writes is the reader
 // itself, opened read-only and query_only.
 func (s *Store) Read(ctx context.Context, fn func(port.Repos) error) error {
-	return s.wal.read(func() error {
+	return s.wal.read(ctx, func() error {
 		tx, err := s.reads.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 		if err != nil {
 			return fmt.Errorf("begin read: %w", err)

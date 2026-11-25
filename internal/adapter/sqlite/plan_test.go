@@ -10,7 +10,7 @@ import (
 // plan returns the query plan SQLite chooses for query on a new ledger.
 func plan(t *testing.T, query string, args ...any) string {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "ometsuke.db"))
+	s, err := Open(filepath.Join(t.TempDir(), "ometsuke.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

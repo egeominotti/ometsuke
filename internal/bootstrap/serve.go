@@ -71,7 +71,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (
 		return err
 	}
 	defer unlock()
-	store, err := sqlite.Open(filepath.Join(cfg.DataDir, "ometsuke.db"))
+	store, err := sqlite.Open(filepath.Join(cfg.DataDir, "ometsuke.db"), log)
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
 	}

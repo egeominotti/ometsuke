@@ -21,6 +21,7 @@ import (
 const (
 	walBound       = 64 << 20
 	writerStallP99 = 200 * time.Millisecond
+	readP99Budget  = 200 * time.Millisecond // a read held at the gate waits for one checkpoint
 	walBatch       = 500
 	walReaders     = 8
 )
@@ -29,14 +30,15 @@ const (
 // the race detector, which slows it about tenfold) in batches of 500,
 // as ingest does, while 8 viewers read without a pause, and checks that the
 // -wal file never passes 64 MB and that 99% of the batches take at most
-// 200 ms, checkpoints included (not under the race detector). Without the checkpoints the file grows
+// 200 ms, checkpoints included, and so do 99% of the reads (the time
+// budgets are not checked under the race detector). Without the checkpoints the file grows
 // with all that is written (hundreds of MB).
 func TestWALStaysBoundedUnderReaders(t *testing.T) {
 	if testing.Short() {
 		t.Skip("long: ingests up to 300,000 entries")
 	}
 	path := filepath.Join(t.TempDir(), "ometsuke.db")
-	s, err := Open(path)
+	s, err := Open(path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,10 +57,14 @@ func TestWALStaysBoundedUnderReaders(t *testing.T) {
 		}
 	})
 	v := view.New(s)
-	var reads atomic.Int64
+	var mu sync.Mutex
+	var reads []time.Duration
 	for range walReaders {
 		wg.Go(func() {
+			var mine []time.Duration
+			defer func() { mu.Lock(); reads = append(reads, mine...); mu.Unlock() }()
 			for !stop.Load() {
+				t0 := time.Now()
 				page, err := v.Entries(ctx, ledger.Query{})
 				if err == nil && len(page.Entries) > 0 {
 					_, err = v.Entry(ctx, page.Entries[0].ID)
@@ -67,7 +73,7 @@ func TestWALStaysBoundedUnderReaders(t *testing.T) {
 					t.Errorf("read: %v", err)
 					return
 				}
-				reads.Add(1)
+				mine = append(mine, time.Since(t0))
 			}
 		})
 	}
@@ -93,10 +99,15 @@ func TestWALStaysBoundedUnderReaders(t *testing.T) {
 	wg.Wait()
 
 	slices.Sort(stalls)
-	p99 := stalls[len(stalls)*99/100]
-	t.Logf("%.0f entries/s, %d reads; -wal at most %.1f MB; batch p50 %v, p99 %v, max %v; %d checkpoints, the longest %v",
-		walEntries/elapsed.Seconds(), reads.Load(), float64(maxWAL.Load())/(1<<20),
-		stalls[len(stalls)/2], p99, stalls[len(stalls)-1], s.wal.checkpoints.Load(), time.Duration(s.wal.longest.Load()))
+	slices.Sort(reads)
+	p99, readP99 := stalls[len(stalls)*99/100], reads[len(reads)*99/100]
+	t.Logf("%.0f entries/s; -wal at most %.1f MB; batch p50 %v, p99 %v, max %v; %d reads, p99 %v, max %v; %d checkpoints, the longest %v",
+		walEntries/elapsed.Seconds(), float64(maxWAL.Load())/(1<<20),
+		stalls[len(stalls)/2], p99, stalls[len(stalls)-1], len(reads), readP99, reads[len(reads)-1],
+		s.wal.checkpoints.Load(), time.Duration(s.wal.longest.Load()))
+	if readP99 > readP99Budget && !raceEnabled {
+		t.Errorf("read p99 %v, over %v", readP99, readP99Budget)
+	}
 	if maxWAL.Load() > walBound {
 		t.Errorf("-wal reached %d bytes, over %d", maxWAL.Load(), walBound)
 	}

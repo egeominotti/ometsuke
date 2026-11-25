@@ -20,7 +20,7 @@ import (
 
 func TestStoreContract(t *testing.T) {
 	porttest.RunStoreContract(t, func(t *testing.T) port.UnitOfWork {
-		s, err := sqlite.Open(filepath.Join(t.TempDir(), "ometsuke.db"))
+		s, err := sqlite.Open(filepath.Join(t.TempDir(), "ometsuke.db"), nil)
 		if err != nil {
 			t.Fatalf("Open: %v", err)
 		}
@@ -38,7 +38,7 @@ func TestReopenKeepsData(t *testing.T) {
 	e := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExec, Exec: "e1", Binary: "/bin/ls", At: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)})
 	ctx := context.Background()
 
-	s, err := sqlite.Open(path)
+	s, err := sqlite.Open(path, nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestReopenKeepsData(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 
-	s, err = sqlite.Open(path)
+	s, err = sqlite.Open(path, nil)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestReopenKeepsData(t *testing.T) {
 
 func openTemp(t *testing.T) *sqlite.Store {
 	t.Helper()
-	s, err := sqlite.Open(filepath.Join(t.TempDir(), "ometsuke.db"))
+	s, err := sqlite.Open(filepath.Join(t.TempDir(), "ometsuke.db"), nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestDoRollsBackWhenFnEndsItsGoroutine(t *testing.T) {
 
 func TestOpenRefusesADatabaseFromANewerOmetsuke(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ometsuke.db")
-	s, err := sqlite.Open(path)
+	s, err := sqlite.Open(path, nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestOpenRefusesADatabaseFromANewerOmetsuke(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	s, err = sqlite.Open(path)
+	s, err = sqlite.Open(path, nil)
 	if err == nil {
 		s.Close()
 		t.Fatal("Open accepted a database with schema version 9999")
@@ -188,7 +188,7 @@ func TestOpenTakesThePathLiterally(t *testing.T) {
 	ctx := context.Background()
 	e := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExec, Exec: "e1", Binary: "/bin/ls", At: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)})
 	for range 2 { // write, then read back after a reopen
-		s, err := sqlite.Open(path)
+		s, err := sqlite.Open(path, nil)
 		if err != nil {
 			t.Fatalf("Open: %v", err)
 		}
@@ -223,7 +223,7 @@ func TestOpenTakesARelativePathAndItsPragmas(t *testing.T) {
 	if err := os.Mkdir("ometsuke-data", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s, err := sqlite.Open("./ometsuke-data/ometsuke.db")
+	s, err := sqlite.Open("./ometsuke-data/ometsuke.db", nil)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

@@ -92,7 +92,7 @@ func largeLedger(tb testing.TB) string {
 // possible, the way the binary does, and returns how many entries it stored.
 func ingestFile(tb testing.TB, ctx context.Context, recording, dbPath string) int {
 	tb.Helper()
-	store, err := sqlite.Open(dbPath)
+	store, err := sqlite.Open(dbPath, nil)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func ingestInto(tb testing.TB, ctx context.Context, recording string, store *sql
 // openStore opens the store at dbPath until the benchmark ends.
 func openStore(tb testing.TB, dbPath string) *sqlite.Store {
 	tb.Helper()
-	store, err := sqlite.Open(dbPath)
+	store, err := sqlite.Open(dbPath, nil)
 	if err != nil {
 		tb.Fatal(err)
 	}

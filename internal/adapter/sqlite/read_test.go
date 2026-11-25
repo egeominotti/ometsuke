@@ -13,7 +13,7 @@ import (
 
 func openInternal(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(filepath.Join(t.TempDir(), "ometsuke.db"))
+	s, err := Open(filepath.Join(t.TempDir(), "ometsuke.db"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
