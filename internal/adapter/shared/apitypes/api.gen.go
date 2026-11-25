@@ -149,7 +149,7 @@ type Entry struct {
 	At         time.Time `json:"at"`
 	ExitSignal string    `json:"exit_signal"`
 
-	// ExitStatus The exit code of an exit entry; null for every other kind. 0 when a signal ended the process, so read `exit_signal` first.
+	// ExitStatus The exit code of an exit entry; null for every other kind, and also null when the exit was recorded before the ledger kept exit codes. 0 when a signal ended the process, so read `exit_signal` first.
 	ExitStatus *int64 `json:"exit_status"`
 	Gaps       []Gap  `json:"gaps"`
 
@@ -225,7 +225,7 @@ type Process struct {
 	ExecID     string `json:"exec_id"`
 	ExitSignal string `json:"exit_signal"`
 
-	// ExitStatus The exit code; null unless the process is known to have exited. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.
+	// ExitStatus The exit code; null unless the process is known to have exited, and also null when the exit was recorded before the ledger kept exit codes. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.
 	ExitStatus *int64 `json:"exit_status"`
 
 	// Exited When the process exited or its image was replaced; null while neither is known.
@@ -236,7 +236,7 @@ type Process struct {
 	ParentExecID string `json:"parent_exec_id"`
 	PID          int64  `json:"pid"`
 
-	// ReplacedBy The exec ID of the image that replaced this one; null unless one did.
+	// ReplacedBy The exec ID of the image that replaced this one; null unless one did, and null for a replacement recorded before the ledger tracked them (such an image still reads as running).
 	ReplacedBy *string `json:"replaced_by"`
 
 	// Started Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.

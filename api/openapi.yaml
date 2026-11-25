@@ -37,6 +37,8 @@ info:
     such as Docker's short or full ID, and finds the stored ID by prefix in
     either direction. An ID that is malformed, or that matches more than one
     stored container, is answered 400 with a `Problem` that names them.
+    Docker, containerd and CRI-O IDs are hex; a stored ID with other
+    characters is listed by `listContainers` but cannot be named here.
 paths:
   /api/v1/entries:
     get:
@@ -165,8 +167,8 @@ components:
         started: {type: string, format: date-time, nullable: true, description: 'Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.'}
         exited: {type: string, format: date-time, nullable: true, description: 'When the process exited or its image was replaced; null while neither is known.'}
         exit_signal: {type: string}
-        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code; null unless the process is known to have exited. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.'}
-        replaced_by: {type: string, nullable: true, description: The exec ID of the image that replaced this one; null unless one did.}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code; null unless the process is known to have exited, and also null when the exit was recorded before the ledger kept exit codes. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.'}
+        replaced_by: {type: string, nullable: true, description: 'The exec ID of the image that replaced this one; null unless one did, and null for a replacement recorded before the ledger tracked them (such an image still reads as running).'}
     Entry:
       type: object
       description: >-
@@ -192,7 +194,7 @@ components:
         action: {type: string, description: 'The kernel action the policy applied; empty for none.'}
         gaps: {type: array, items: {$ref: '#/components/schemas/Gap'}}
         exit_signal: {type: string}
-        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code of an exit entry; null for every other kind. 0 when a signal ended the process, so read `exit_signal` first.'}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code of an exit entry; null for every other kind, and also null when the exit was recorded before the ledger kept exit codes. 0 when a signal ended the process, so read `exit_signal` first.'}
     ContainerRef:
       type: string
       description: A container ID or its prefix, 12 to 64 hex characters.
