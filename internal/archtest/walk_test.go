@@ -56,15 +56,69 @@ func TestFileLengthWithoutGit(t *testing.T) {
 	}
 }
 
+// TestWalkSkipsGitEntries puts a .git file at the root, as a git worktree
+// or a submodule has, and a .git directory below: neither is listed.
+func TestWalkSkipsGitEntries(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		".git":           "gitdir: /elsewhere/.git/worktrees/wt\n",
+		"sub/.git":       "gitdir: ../.git/modules/sub\n",
+		"deep/.git/HEAD": "ref: refs/heads/main\n",
+		"kept.md":        "ok\n",
+	})
+	got, err := walkFiles(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"kept.md"}; !slices.Equal(got, want) {
+		t.Errorf("walkFiles = %q, want %q", got, want)
+	}
+}
+
 // TestWalkAgreesWithGit checks the walk against git on this repository: the
 // files it lists are the ones git lists from the repository's own ignore
-// files, outside the skipped directories. The user's global excludes file
-// (core.excludesFile, often listing .DS_Store) is left out on both sides.
+// files, outside the skipped directories.
 func TestWalkAgreesWithGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
-	root := repoRoot(t)
+	walkAgreesWithGit(t, repoRoot(t))
+}
+
+// TestWalkAgreesWithGitInAWorktree checks the walk against git in a linked
+// worktree, whose .git is a file that points to the main repository.
+func TestWalkAgreesWithGitInAWorktree(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	main, wt := t.TempDir(), filepath.Join(t.TempDir(), "wt")
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(main))
+	writeTree(t, main, map[string]string{".gitignore": "*.log\n", "a.md": "a\n", "sub/b.go": "package sub\n"})
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=archtest", "-c", "user.email=archtest@example.invalid",
+			"-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"}, args...)...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	git(main, "init", "-q")
+	git(main, "add", ".")
+	git(main, "commit", "-q", "-m", "files")
+	git(main, "worktree", "add", "-q", "--detach", wt)
+	writeTree(t, wt, map[string]string{"untracked.md": "u\n", "debug.log": "ignored\n"})
+	if fi, err := os.Lstat(filepath.Join(wt, ".git")); err != nil || fi.IsDir() {
+		t.Fatalf("the worktree's .git is not a file: %v, %v", fi, err)
+	}
+	walkAgreesWithGit(t, wt)
+}
+
+// walkAgreesWithGit fails the test unless walkFiles lists under root what
+// git does. The user's global excludes file (core.excludesFile, often
+// listing .DS_Store) is left out on both sides.
+func walkAgreesWithGit(t *testing.T, root string) {
+	t.Helper()
 	cmd := exec.Command("git", "-c", "core.excludesFile=", "ls-files", "-co", "--exclude-standard", "-z")
 	cmd.Dir = root
 	out, err := cmd.Output()

@@ -70,8 +70,10 @@ func readIgnore(root, dir string) ([]ignoreRule, error) {
 }
 
 // walkFiles lists the files under root that git would track, without git:
-// it skips the directories of skipDirs and what the .gitignore files on the
-// way exclude. Symbolic links are listed, not followed, as git does.
+// it skips the directories of skipDirs, any entry named .git (the directory
+// of a repository, or the file that points a worktree or a submodule to
+// one), and what the .gitignore files on the way exclude. Symbolic links are
+// listed, not followed, as git does.
 func walkFiles(root string) ([]string, error) {
 	var files []string
 	rules := map[string][]ignoreRule{}
@@ -84,6 +86,12 @@ func walkFiles(root string) ([]string, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if d.Name() == ".git" && rel != "." {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		if rel == "." {
 			rules[""], err = readIgnore(root, "")
 			return err
