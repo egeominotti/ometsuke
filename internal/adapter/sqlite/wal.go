@@ -24,9 +24,10 @@ import (
 // short log about as long, so the gate is closed briefly.
 //
 // Both waits of the checkpoint are bounded, so none of the nestings of
-// units of work that port.UnitOfWork allows can deadlock with it: a Do inside a Read keeps the reads from draining
-// (the Do waits for the writer the checkpoint will want), and a Read inside
-// a Do keeps the writer busy while the Read waits at the closed gate. In
+// units of work that port.UnitOfWork allows can deadlock with it: a Do
+// inside a Read keeps the reads from draining (the Do waits for the writer
+// the checkpoint will want), and a Read inside a Do keeps the writer busy
+// while the Read waits at the closed gate. In
 // either case the checkpoint gives up after its bound, opens the gate and
 // tries again later, and the nested call goes on.
 const (
