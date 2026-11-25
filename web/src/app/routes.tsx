@@ -6,6 +6,7 @@ import { Panel } from '@/components/Panel'
 import type { SectionChar } from '@/components/SectionSeal'
 import type { Area } from '@/domain/sentence'
 import { EventsPage } from '@/features/events/EventsPage'
+import { TreePage } from '@/features/tree/TreePage'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
 
@@ -47,6 +48,14 @@ function Events() {
   )
 }
 
+function Tree() {
+  return (
+    <Titled title="Process tree">
+      <TreePage />
+    </Titled>
+  )
+}
+
 const Decisions = pending('decisions', '判', () => 'Decisions')
 const DecisionDetail = pending('decisions', '判', (p) => `Case ${p.id ?? ''}`)
 const Graphs = pending('graphs', '判', () => 'Decision graphs')
@@ -77,6 +86,7 @@ export const appRoutes: RouteObject[] = [
     element: <PageLayout />,
     children: [
       { path: '/events', element: <Events /> },
+      { path: '/tree/:container?', element: <Tree /> },
       { path: '/decisions', element: <Decisions /> },
       { path: '/decisions/:id', element: <DecisionDetail /> },
       { path: '/graphs', element: <Graphs /> },

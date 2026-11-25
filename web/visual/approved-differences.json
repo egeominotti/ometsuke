@@ -6,5 +6,17 @@
     "expected": "4 steps below the container's first process",
     "actual": "3 steps below the container's first process",
     "reason": "The mockup's own tree puts the process three levels below the first one (ProcessTree:107-115). The interface counts."
+  },
+  {
+    "screen": "ProcessTree.dc.html",
+    "theme": "both",
+    "kind": "region",
+    "region": {
+      "x": 1087,
+      "y": 378,
+      "width": 10,
+      "height": 12
+    },
+    "reason": "The pixels of the digit above: the glyph \"3\" where the mockup draws \"4\" (the \"Depth\" row of the selected process). It covers that one digit, nothing else."
   }
 ]

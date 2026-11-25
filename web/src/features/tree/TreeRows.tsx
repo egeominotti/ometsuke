@@ -1,0 +1,183 @@
+import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { cx } from '@/components/cx'
+import { IncompleteMark } from '@/components/IncompleteMark'
+import { Mark as Square, type MarkTone } from '@/components/Mark'
+import { SeverityTag, Tag } from '@/components/Tag'
+import { severityLook } from '@/domain/severity'
+import { clock, clockMinutes } from '@/domain/time'
+import { commandLine } from '@/domain/ids'
+import type { Mark, TreeRow } from '@/domain/tree'
+
+const FROM_PROCFS = 'from-procfs'
+const SMALL_MONO = 'shrink-0 text-right font-mono text-code-sm text-ink-muted'
+
+/** What a row says of its process: the dot, the tag, whether it is quiet, from what its mark says (ProcessTree:107-115). */
+function look(mark: Mark | undefined): { dot: MarkTone; tag: ReactNode; quiet: boolean; unobserved: boolean } {
+  const unobserved = mark?.gaps.includes(FROM_PROCFS) === true
+  // Anything above low is loud, a word this interface does not know too; a gap counts as a mark.
+  const loud = mark !== undefined && mark.severity !== 'low'
+  let tag: ReactNode = null
+  if (loud) tag = <SeverityTag severity={mark.severity} className="shrink-0" />
+  else if (unobserved) {
+    tag = (
+      <Tag tone="warning" className="shrink-0">
+        not observed
+      </Tag>
+    )
+  }
+  return {
+    dot: loud ? severityLook(mark.severity).tone : unobserved ? 'warning' : 'neutral',
+    tag,
+    quiet: !loud && (mark === undefined || mark.gaps.length === 0),
+    unobserved,
+  }
+}
+
+/** The time column: when it started, "before {since}" when procfs gave the start, "unknown" without one. */
+function when(row: TreeRow, unobserved: boolean, since: string | undefined): string {
+  if (row.kind === 'runs') return `${clockMinutes(row.first)} on`
+  if (unobserved && since !== undefined) return `before ${clockMinutes(since)}`
+  return row.process.started === null ? 'unknown' : clock(row.process.started)
+}
+
+function ElbowAndDot({ depth, onPath, dot }: { depth: number; onPath: boolean; dot: MarkTone }) {
+  const elbow = depth === 0 ? undefined : onPath ? 'border-b-2 border-l-2 border-live' : 'border-b border-l border-border'
+  return (
+    <>
+      <span aria-hidden="true" className={cx('-mt-[18px] box-border size-[18px] shrink-0', elbow)} />
+      <Square tone={dot} shape="square" size={9} className="shrink-0" />
+    </>
+  )
+}
+
+interface RowProps {
+  row: TreeRow
+  mark: Mark | undefined
+  since: string | undefined
+  selected: boolean
+  tabbable: boolean
+  onSelect: (execId: string) => void
+  onKey: (event: KeyboardEvent<HTMLDivElement>, execId: string) => void
+  register: (execId: string, element: HTMLDivElement | null) => void
+}
+
+/** One line of the lineage (ProcessTree:38-52): 36px high, indented by depth, the lit path in `live`. */
+function TreeLine({ row, mark, since, selected, tabbable, onSelect, onKey, register }: RowProps) {
+  const { dot, tag, quiet, unobserved } = look(row.kind === 'process' ? mark : undefined)
+  const process = row.kind === 'process' ? row.process : undefined
+  const onPath = row.kind === 'process' && row.onPath
+  return (
+    <div
+      ref={process === undefined ? undefined : (element) => register(process.exec_id, element)}
+      role="row"
+      aria-level={row.depth + 1}
+      aria-selected={process === undefined ? undefined : selected}
+      data-on-path={onPath ? 'true' : undefined}
+      tabIndex={process === undefined ? undefined : tabbable ? 0 : -1}
+      onClick={process === undefined ? undefined : () => onSelect(process.exec_id)}
+      onKeyDown={process === undefined ? undefined : (event) => onKey(event, process.exec_id)}
+      style={{ paddingLeft: 16 + row.depth * 28 }}
+      className={cx(
+        'flex min-h-[36px] items-center gap-[10px] pr-[16px]',
+        process !== undefined && 'cursor-pointer',
+        selected ? 'bg-(--figure-selected) shadow-[inset_2px_0_0_var(--live)]' : process !== undefined && 'hover:bg-accent-soft',
+      )}
+    >
+      <ElbowAndDot depth={row.depth} onPath={onPath} dot={dot} />
+      <span role="gridcell" className={cx('min-w-0 grow truncate font-mono text-code', quiet ? 'text-ink-muted' : 'text-ink')}>
+        {row.kind === 'runs' ? `${row.command} ${String(row.count)} runs, one every ${String(row.everySeconds)} s` : commandLine(row.process)}
+      </span>
+      {tag !== null && <span role="gridcell" className="contents">{tag}</span>}
+      <span role="gridcell" className={cx(SMALL_MONO, 'w-[76px]')}>
+        {process === undefined ? '' : `pid ${String(process.pid)}`}
+      </span>
+      <span role="gridcell" className={cx(SMALL_MONO, 'w-[100px]')}>
+        {when(row, unobserved, since)}
+      </span>
+    </div>
+  )
+}
+
+const KEYS: Record<string, (index: number, last: number) => number> = {
+  ArrowDown: (i, last) => Math.min(i + 1, last),
+  ArrowUp: (i) => Math.max(i - 1, 0),
+  Home: () => 0,
+  End: (_, last) => last,
+}
+
+export interface TreeRowsProps {
+  rows: TreeRow[]
+  marks: Map<string, Mark>
+  /** The earliest observed start, for "before {since}". */
+  since: string | undefined
+  selected: string | undefined
+  onSelect: (execId: string) => void
+  /** The line under the rows (ProcessTree:53-55). */
+  footer: ReactNode
+}
+
+/**
+ * The lineage (ProcessTree:37-55): a `treegrid` of rows in the order the API sent them. Up and
+ * Down step over the processes (a `runs` row is not one), Enter or a click selects.
+ */
+export function TreeRows({ rows, marks, since, selected, onSelect, footer }: TreeRowsProps) {
+  const elements = useRef(new Map<string, HTMLDivElement>())
+  const ids = rows.flatMap((r) => (r.kind === 'process' ? [r.process.exec_id] : []))
+  // The one row Tab reaches: the selected process, else the first.
+  const tabbable = selected !== undefined && ids.includes(selected) ? selected : ids[0]
+
+  const register = (id: string, element: HTMLDivElement | null) => {
+    if (element === null) elements.current.delete(id)
+    else elements.current.set(id, element)
+  }
+  const onKey = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      onSelect(id)
+      return
+    }
+    const step = KEYS[event.key]
+    if (step === undefined) return
+    event.preventDefault()
+    const target = ids[step(ids.indexOf(id), ids.length - 1)]
+    if (target === undefined) return
+    elements.current.get(target)?.focus()
+    onSelect(target)
+  }
+
+  return (
+    <>
+      <div role="treegrid" aria-label="Process lineage" className="min-w-[640px] py-[12px]">
+        {rows.map((row, index) => (
+          <TreeLine
+            key={row.kind === 'process' ? row.process.exec_id : `runs-${String(index)}`}
+            row={row}
+            mark={row.kind === 'process' ? marks.get(row.process.exec_id) : undefined}
+            since={since}
+            selected={row.kind === 'process' && row.process.exec_id === selected}
+            tabbable={row.kind === 'process' && row.process.exec_id === tabbable}
+            onSelect={onSelect}
+            onKey={onKey}
+            register={register}
+          />
+        ))}
+      </div>
+      {footer}
+    </>
+  )
+}
+
+/** The words under the rows; each is a sentence of its own (ProcessTree:53-55). */
+export function TreeFooter({ unobserved, children }: { unobserved: boolean; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[6px] border-t border-border px-[16px] py-[8px] text-caption text-ink-muted">
+      {unobserved && (
+        <span className="inline-flex items-center gap-[6px]">
+          <IncompleteMark label="read from procfs" size={14} decorative />
+          The first process was already running when Tetragon started, so its start was read from procfs, not observed.
+        </span>
+      )}
+      {children}
+    </div>
+  )
+}

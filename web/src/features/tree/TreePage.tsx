@@ -1,0 +1,182 @@
+import { type ReactNode, useMemo } from 'react'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import type { components } from '@/api/generated/schema'
+import { useContainerEntries } from '@/api/hooks/useContainerEntries'
+import { useContainers } from '@/api/hooks/useContainers'
+import { type Loadable, NO_ANSWER } from '@/api/hooks/loadable'
+import { usePending } from '@/api/hooks/usePending'
+import { useTree } from '@/api/hooks/useTree'
+import { InputWell, Select } from '@/components/Field'
+import { ContainerIcon } from '@/components/icons/generated'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
+import { SectionSeal } from '@/components/SectionSeal'
+import { StatePanel } from '@/components/StatePanel'
+import { shortContainerId } from '@/domain/ids'
+import { clockMinutes } from '@/domain/time'
+import { earliestObserved, flatten, marks } from '@/domain/tree'
+import { SelectedProcess } from './SelectedProcess'
+import { TreeFooter, TreeRows } from './TreeRows'
+
+type S = components['schemas']
+
+const NO_CONTAINER = 'No container has run anything yet.'
+const NO_PROCESS = 'No process has been recorded in this container yet.'
+const TRUNCATED_TREE = 'This container has more processes than the tree holds; the oldest were left out.'
+const TRUNCATED_ENTRIES = 'Only the latest 2,000 entries of this container were read; older marks may be missing.'
+const NO_MARKS = 'The marks of this container could not be read.'
+
+const optionText = (c: S['Container']): string => (c.name === '' ? shortContainerId(c.id) : `${c.name}, ${shortContainerId(c.id)}`)
+
+/** What a read that is not ready draws: its wait or its failure; an area that does not answer reads as a failure. */
+function Blocked({ read }: { read: Loadable<unknown> }) {
+  if (read.status === 'loading') return <StatePanel state="loading" />
+  if (read.status === 'ready') return null
+  return (
+    <StatePanel state="error" onRetry={read.status === 'error' ? () => read.retry() : undefined}>
+      {read.status === 'error' ? read.message : NO_ANSWER}
+    </StatePanel>
+  )
+}
+
+/** The place of the lineage while it has nothing to show. */
+function Region({ children }: { children: ReactNode }) {
+  return <section aria-label="Lineage">{children}</section>
+}
+
+/** The container choice (ProcessTree:28-32); the one the address names is among the options, known or not. */
+function ContainerSelect({ containers, current }: { containers: S['Container'][]; current: string | undefined }) {
+  const navigate = useNavigate()
+  const options = containers.some((c) => c.id === current) || current === undefined ? containers : [...containers, { id: current, name: '', image: '' }]
+  return (
+    <InputWell icon={<ContainerIcon size={16} />}>
+      <label htmlFor="pt-container" className="sr-only">
+        Container
+      </label>
+      <Select id="pt-container" bare value={current ?? ''} onChange={(event) => void navigate(`/tree/${encodeURIComponent(event.target.value)}`)}>
+        {current === undefined && <option value="" hidden />}
+        {options.map((c) => (
+          <option key={c.id} value={c.id}>
+            {optionText(c)}
+          </option>
+        ))}
+      </Select>
+    </InputWell>
+  )
+}
+
+/** The tree of one container with the marks of its entries, and the selected process beside it. */
+function TreeBody({ container, name }: { container: string; name: string }) {
+  const [params, setParams] = useSearchParams()
+  const selected = params.get('process') ?? undefined
+  const tree = useTree(container)
+  const entries = useContainerEntries(container)
+  const found = useMemo(() => marks(entries.entries), [entries.entries])
+  const treeData = tree.status === 'ready' ? tree.data : undefined
+  const rows = useMemo(() => (treeData === undefined ? [] : flatten(treeData, selected)), [treeData, selected])
+  const chosen = rows.findIndex((r) => r.kind === 'process' && r.process.exec_id === selected)
+  const row = rows[chosen]
+  const process = row?.kind === 'process' ? row.process : undefined
+  // The process that started it is the nearest row above it one level up.
+  const parent = row === undefined ? undefined : rows.slice(0, chosen).findLast((r) => r.depth === row.depth - 1)
+  const insight = usePending(['desk', 'process', selected ?? ''], (c) => c.desk.forProcess(selected as string), process !== undefined)
+
+  // The marks are part of the picture: the tree waits for its entries, but shows itself without them when they fail.
+  if (tree.status !== 'ready') {
+    return (
+      <Region>
+        <Blocked read={tree} />
+      </Region>
+    )
+  }
+  if (entries.status === 'loading') {
+    return (
+      <Region>
+        <StatePanel state="loading" />
+      </Region>
+    )
+  }
+
+  const since = earliestObserved(tree.data, found)
+  const unobserved = rows.some((r) => r.kind === 'process' && found.get(r.process.exec_id)?.gaps.includes('from-procfs') === true)
+  const lit = process === undefined ? '' : ` The lit path leads to ${insight.status === 'ready' && insight.data.caseLabel !== undefined ? `the process in ${insight.data.caseLabel}` : 'the selected process'}.`
+  const footer: ReactNode[] = []
+  if (tree.data.truncated) footer.push(<span key="tree">{TRUNCATED_TREE}</span>)
+  if (entries.truncated) footer.push(<span key="entries">{TRUNCATED_ENTRIES}</span>)
+  if (entries.status === 'error') {
+    footer.push(
+      <span key="marks" role="alert" className="text-danger">
+        {NO_MARKS}
+      </span>,
+      <button key="retry" type="button" onClick={() => entries.retry()} className="cursor-pointer border-0 bg-transparent p-0 text-link underline [font:inherit]">
+        Try again
+      </button>,
+    )
+  }
+
+  return (
+    <>
+      <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
+        Everything that ran in <span className="font-mono text-[14px]">{name}</span>
+        {`${since === undefined ? '' : ` since ${clockMinutes(since)}`}, by who started what.${lit}`}
+      </p>
+      <div className="flex flex-wrap items-start gap-[16px]">
+        {rows.length === 0 ? (
+          <section aria-label="Lineage" className="min-w-0 flex-[3_1_560px]">
+            <StatePanel state="empty">{NO_PROCESS}</StatePanel>
+          </section>
+        ) : (
+          <Panel as="section" aria-label="Lineage" className="min-w-0 flex-[3_1_560px] overflow-x-auto">
+            <TreeRows
+              rows={rows}
+              marks={found}
+              since={since}
+              selected={selected}
+              onSelect={(id) =>
+                setParams(
+                  (current) => {
+                    const next = new URLSearchParams(current)
+                    next.set('process', id)
+                    return next
+                  },
+                  { replace: true },
+                )
+              }
+              footer={(unobserved || footer.length > 0) && <TreeFooter unobserved={unobserved}>{footer}</TreeFooter>}
+            />
+          </Panel>
+        )}
+        <SelectedProcess
+          process={process}
+          depth={row?.depth ?? 0}
+          parent={parent?.kind === 'process' ? parent.process : undefined}
+          mark={process === undefined ? undefined : found.get(process.exec_id)}
+          insight={insight}
+        />
+      </div>
+    </>
+  )
+}
+
+/** Process tree (ProcessTree:25-85): a container's lineage, with the selected process beside it. */
+export function TreePage() {
+  const { container } = useParams()
+  const containers = useContainers()
+  const list = containers.status === 'ready' ? containers.data : undefined
+  const first = list?.[0]
+  // `/tree` opens the first container.
+  if (container === undefined && first !== undefined) return <Navigate to={`/tree/${encodeURIComponent(first.id)}`} replace />
+  const known = list?.find((c) => c.id === container)
+  const name = known === undefined || known.name === '' ? shortContainerId(container ?? '') : known.name
+
+  return (
+    <>
+      <PageHeader seal={<SectionSeal char="見" size={32} />} title="Process tree">
+        {list !== undefined && <ContainerSelect containers={list} current={container} />}
+      </PageHeader>
+      {container !== undefined && <TreeBody key={container} container={container} name={name} />}
+      {container === undefined && containers.status === 'ready' && <StatePanel state="empty">{NO_CONTAINER}</StatePanel>}
+      {container === undefined && containers.status !== 'ready' && <Blocked read={containers} />}
+    </>
+  )
+}

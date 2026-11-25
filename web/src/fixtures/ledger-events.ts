@@ -11,7 +11,7 @@ export const CONTAINERS: S['Container'][] = [
 ]
 
 /** A Tetragon exec ID: the node, the kernel time and the PID, in base64. */
-const execId = (ktime: string, pid: number): string => btoa(`lab-vm-01:${ktime}:${String(pid)}`)
+export const execId = (ktime: string, pid: number): string => btoa(`lab-vm-01:${ktime}:${String(pid)}`)
 
 // One mockup row each (Events:142-157): the time, severity, kind, command line, PID, the kernel
 // time of the process's exec ID and what the entry lacks or adds. Newest first.

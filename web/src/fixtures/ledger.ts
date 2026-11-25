@@ -2,7 +2,8 @@ import { type EntryQuery, type LedgerApi, ProblemError } from '../api/client'
 import type { components } from '../api/generated/schema'
 import { severityRank } from '../domain/severity'
 import { fixtureDensity } from './density'
-import { CONTAINERS, FIRST_DETAIL, FIRST_ENTRY, LEDGER_EVENTS } from './ledger-events'
+import { CHECKOUT, CONTAINERS, FIRST_DETAIL, FIRST_ENTRY, LEDGER_EVENTS } from './ledger-events'
+import { TREE, TREE_ENTRIES } from './ledger-tree'
 
 type S = components['schemas']
 
@@ -10,9 +11,17 @@ const PAGE = 100
 
 const notFound = () => Promise.reject(new ProblemError({ title: 'Not found', status: 404 }))
 
+/** The tree of the checkout container; another known container has run nothing. */
+function tree(id: string): Promise<S['ProcessTree']> {
+  if (id === CHECKOUT) return Promise.resolve(TREE)
+  return CONTAINERS.some((c) => c.id === id) ? Promise.resolve({ roots: [], truncated: false }) : notFound()
+}
+
 /** What the API would keep of the fixture entries for a query; the cursor is an index. */
 function page(q: EntryQuery): S['EntryPage'] {
-  const kept = LEDGER_EVENTS.filter(
+  // The checkout container's own entries are the ones its tree is made of (ledger-tree.ts).
+  const source = q.container === CHECKOUT ? TREE_ENTRIES : LEDGER_EVENTS
+  const kept = source.filter(
     (e) =>
       (q.kind === undefined || q.kind.length === 0 || q.kind.includes(e.kind)) &&
       (q.minSeverity === undefined || severityRank(e.severity) >= severityRank(q.minSeverity)) &&
@@ -36,7 +45,7 @@ function detail(id: string): Promise<S['EntryDetail']> {
 export const fixtureLedger: LedgerApi = {
   entries: (q) => Promise.resolve(page(q)),
   entry: detail,
-  tree: notFound,
+  tree,
   containers: () => Promise.resolve(CONTAINERS),
   density: () => Promise.resolve(fixtureDensity),
   stream: (h) => {

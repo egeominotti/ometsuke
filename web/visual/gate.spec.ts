@@ -123,3 +123,11 @@ test('DecisionDetail, light: a seal chip and a filled tag drawn in the ground co
     byText('span', 'Critical').style.color = ground`
   expect(await mutated(page, 'DecisionDetail', 'light', body)).toContain('marks')
 })
+
+test('ProcessTree, dark: a well with a select is named by the chosen option alone, not by every option', async ({ page }) => {
+  await prepare(page, 'ProcessTree', 'dark')
+  const shot = await captureMockup(page, 'ProcessTree', 'dark')
+  expect(shot.corners.map((c) => c.text)).toContain('Container checkout-api, 9c41d07be2a1')
+  // The page is as it was found: all three options are still there.
+  expect(await page.locator('#pt-container option').count()).toBe(3)
+})

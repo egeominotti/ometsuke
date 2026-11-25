@@ -16,4 +16,9 @@ export const screens: ScreenCase[] = [
   { mockup: 'Sidebar.dc.html', path: '/__board/sidebar' },
   // The selected entry is the first of fixtures/ledger-events.ts.
   { mockup: 'Events.dc.html', path: '/events?entry=entry-01' },
+  // The selected process is 52714, the one the kernel killed (its exec ID is fixtures/ledger-tree.ts's).
+  {
+    mockup: 'ProcessTree.dc.html',
+    path: '/tree/9c41d07be2a1f3c5d8e0b7a6c4f2e1d?process=bGFiLXZtLTAxOjk3MTg2MjUwMDAwMDA6NTI3MTQ%3D',
+  },
 ]

@@ -65,8 +65,28 @@ export async function corners(page: Page): Promise<Corner[]> {
       )
       const radius = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].join(' ')
       if (!bordered || radius === '0px 0px 0px 0px') return []
-      const value = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement ? el.value : el.innerText
-      return [{ text: value.replace(/\s+/g, ' ').trim(), radius }]
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) {
+        return [{ text: el.value.replace(/\s+/g, ' ').trim(), radius }]
+      }
+      // A select inside is named by its chosen option alone, as the text check reads it: the others
+      // are the data's, not the design's (a mockup's second option is "billing-worker", the API's "billing-worker, 4b7e19c03fa2").
+      const selects = [...el.querySelectorAll('select')]
+      const styles = selects.map((select) => select.getAttribute('style'))
+      const stand = selects.map((select) => {
+        const span = document.createElement('span')
+        span.textContent = select.selectedOptions[0]?.text ?? ''
+        select.after(span)
+        select.style.setProperty('display', 'none', 'important')
+        return span
+      })
+      const text = el.innerText
+      selects.forEach((select, i) => {
+        stand[i]?.remove()
+        const style = styles[i]
+        if (style === null || style === undefined) select.removeAttribute('style')
+        else select.setAttribute('style', style)
+      })
+      return [{ text: text.replace(/\s+/g, ' ').trim(), radius }]
     }),
   )
 }
