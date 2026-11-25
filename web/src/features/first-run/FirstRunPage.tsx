@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useState } from 'react'
+import { type FormEvent, useCallback, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { NotAvailableError } from '@/api/client'
 import { messageOf } from '@/api/hooks/loadable'
@@ -27,9 +27,12 @@ function ConnectForm() {
   const [socket, setSocket] = useState(SOCKET)
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
   const [pending, setPending] = useState(false)
+  // The state is read one render late; the ref stops a second press within the same moment.
+  const connecting = useRef(false)
   const connect = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (pending) return
+    if (connecting.current) return
+    connecting.current = true
     setRefusal(undefined)
     setPending(true)
     client.agent
@@ -37,7 +40,10 @@ function ConnectForm() {
       .catch((error: unknown) => {
         setRefusal(error instanceof NotAvailableError ? NOT_IN_THIS_RELEASE : messageOf(error))
       })
-      .finally(() => setPending(false))
+      .finally(() => {
+        connecting.current = false
+        setPending(false)
+      })
   }
   return (
     <form onSubmit={connect} className="corner-ticks flex flex-col gap-[8px] border border-border bg-surface p-[20px]">
@@ -56,9 +62,10 @@ function ConnectForm() {
         />
         <button
           type="submit"
-          disabled={pending}
+          // Busy, the button keeps the focus but does nothing (aria-disabled, not disabled).
+          aria-disabled={pending ? true : undefined}
           aria-busy={pending ? true : undefined}
-          className="inline-flex h-[36px] cursor-pointer items-center disabled:cursor-wait rounded-sm border-0 bg-accent px-[16px] py-0 text-body font-semibold text-on-accent [font-family:inherit]"
+          className="inline-flex h-[36px] cursor-pointer items-center aria-disabled:cursor-wait rounded-sm border-0 bg-accent px-[16px] py-0 text-body font-semibold text-on-accent [font-family:inherit]"
         >
           Connect
         </button>

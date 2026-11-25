@@ -1,18 +1,15 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import type { Tone } from '../domain/sentence'
 import { cx } from './cx'
+import { fillTone } from './tone'
 
 /** The tones of a tag, and two greys: `ink` for the chosen step, `neutral` for a quiet one. */
 export type MarkTone = Tone | 'ink' | 'neutral'
 
-const FILL: Record<MarkTone, string> = {
-  danger: 'bg-danger',
-  warning: 'bg-warning',
-  info: 'bg-info',
-  live: 'bg-live',
-  success: 'bg-success',
-  ink: 'bg-ink',
-  neutral: 'bg-border-strong',
+/** The fill of a mark: the tones' from tone.ts (a word it does not hold is drawn muted, as `neutral` is). */
+function fillOf(tone: MarkTone): string {
+  if (tone === 'ink') return 'bg-ink'
+  return fillTone(tone === 'neutral' ? 'muted' : tone)
 }
 
 const SIDE: Record<7 | 8 | 9 | 12 | 14, string> = {
@@ -37,7 +34,7 @@ export function Mark({ tone, shape, size, className, ...props }: MarkProps) {
       data-tone={tone}
       data-shape={shape}
       data-size={size}
-      className={cx('inline-block', SIDE[size], FILL[tone], shape === 'diamond' && 'rotate-45', className)}
+      className={cx('inline-block', SIDE[size], fillOf(tone), shape === 'diamond' && 'rotate-45', className)}
       {...props}
     />
   )

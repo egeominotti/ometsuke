@@ -3,6 +3,7 @@ import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/rea
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef } from 'react'
 import type { components } from '@/api/generated/schema'
 import { cx } from '@/components/cx'
+import { gridMove } from '@/components/gridKeys'
 import { columns, features, GRID, LedgerRow, rowId } from './LedgerRow'
 
 type Entry = components['schemas']['Entry']
@@ -10,12 +11,6 @@ type Entry = components['schemas']['Entry']
 /** Every row is 32px tall (Events:68); the header row too (8 + 16 + 8, Events:58). */
 const ROW = 32
 const HEAD = 32
-const KEYS: Record<string, (index: number, last: number) => number> = {
-  ArrowDown: (i, last) => Math.min(i + 1, last),
-  ArrowUp: (i) => Math.max(i - 1, 0),
-  Home: () => 0,
-  End: (_, last) => last,
-}
 
 export interface LedgerProps {
   entries: Entry[]
@@ -89,7 +84,7 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
   }, [])
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
-    const step = KEYS[event.key]
+    const step = gridMove(event.key)
     if (step === undefined) return
     event.preventDefault()
     const index = step(

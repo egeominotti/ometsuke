@@ -56,7 +56,7 @@ function Row({ row }: { row: PolicyRow }) {
 /** The policies of the host (Policies:33-63), in the order the API sent them. */
 export function PolicyTable({ rows }: { rows: PolicyRow[] }) {
   return (
-    <Panel as="section" aria-label="Policies" className="overflow-x-auto">
+    <Panel as="section" scroll label="Policies">
       <div role="table" aria-label="Policies" className="min-w-[920px]">
         <div role="row" className={`${GRID} bg-surface-sunken px-[20px] py-[8px] text-label text-ink-muted uppercase`}>
           <div role="columnheader">

@@ -28,6 +28,7 @@ export function RouteStep({ kind, mark, line = false, onward, selected, children
   return (
     <div
       data-selected={framed ? String(selected) : undefined}
+      aria-current={selected === true ? 'step' : undefined}
       className={cx(
         'flex flex-col gap-[10px]',
         framed ? 'py-[12px] pr-[20px] pl-[12px]' : line && 'pr-[20px]',

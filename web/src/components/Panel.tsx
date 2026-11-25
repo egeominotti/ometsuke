@@ -26,8 +26,9 @@ export function Panel({ as: Element = 'div', ticks = false, scroll = false, labe
     <Element
       data-ticks={String(ticks)}
       className={cx('border border-border bg-surface', ticks && 'corner-ticks', scroll && 'overflow-x-auto', className)}
-      {...region}
       {...props}
+      // Last, so a caller cannot take the role, the tab stop or the name a scrolling panel needs.
+      {...region}
     />
   )
 }

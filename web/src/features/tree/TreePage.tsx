@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
+import { InlineRetry } from '@/components/TextButton'
 import { findContainer, printable, shortContainerId } from '@/domain/ids'
 import { clockMinutes } from '@/domain/time'
 import { earliestObserved, flatten, marks } from '@/domain/tree'
@@ -120,9 +121,7 @@ function TreeBody({ container, name }: { container: string; name: string }) {
       <span key="marks" role="alert" className="text-danger">
         {NO_MARKS}
       </span>,
-      <button key="retry" type="button" onClick={() => entries.retry()} className="cursor-pointer border-0 bg-transparent p-0 text-link underline [font:inherit]">
-        Try again
-      </button>,
+      <InlineRetry key="retry" onRetry={() => entries.retry()} />,
     )
   }
 

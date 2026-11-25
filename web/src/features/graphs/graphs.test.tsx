@@ -71,6 +71,7 @@ describe('the Decision graphs screen', () => {
       'Propose to isolate the container',
     ])
     expect(all.map((s) => s.dataset.selected)).toEqual(['false', 'true', 'false', 'false', 'false'])
+    expect(all.map((s) => s.getAttribute('aria-current'))).toEqual([null, 'step', null, null, null])
     const [, judged, , , action] = all as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement]
     expect(within(judged).getByText('Judged by jev')).toBeInTheDocument()
     expect(within(judged).getByText('no at 0.15, yes at 0.85')).toHaveClass('font-mono')

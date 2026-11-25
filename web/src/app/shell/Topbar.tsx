@@ -3,7 +3,7 @@ import type { Instruments } from '@/api/pending/status'
 import { Wordmark } from '@/components/brand/generated/Wordmark'
 import { AppLink } from '@/components/AppLink'
 import { cx } from '@/components/cx'
-import { FILL_TONE, TEXT_TONE } from '@/components/tone'
+import { fillTone, textTone } from '@/components/tone'
 import mark from '@brand/ometsuke-mark.svg'
 import { OperatorMenu } from './OperatorMenu'
 import { useInstruments } from './useInstruments'
@@ -43,14 +43,14 @@ function Readings({ instruments, loading }: { instruments: Instruments; loading:
           value={
             tetragon && (
               <>
-                <span className={cx('size-[7px]', FILL_TONE[tetragon.tone])} />
+                <span className={cx('size-[7px]', fillTone(tetragon.tone))} />
                 {tetragon.text}
               </>
             )
           }
         />
       </Instrument>
-      <Instrument to="/health" label="Events lost" tone={lost && TEXT_TONE[lost.tone]}>
+      <Instrument to="/health" label="Events lost" tone={lost && textTone(lost.tone)}>
         <Value loading={loading} className="font-medium" value={lost?.text} />
       </Instrument>
       <Instrument to="/policies" label="Enforcing">

@@ -37,6 +37,11 @@ function mockupMutedSpans(): string[] {
 }
 
 describe('Policies', () => {
+  it('scrolls the wide table inside a named region the keyboard reaches', async () => {
+    await openList()
+    expect(screen.getByRole('region', { name: 'Policies' })).toHaveAttribute('tabindex', '0')
+  })
+
   it('lists the six policies in the API order with their standings', async () => {
     await openList()
     expect(rows().map((r) => within(r).getAllByRole('link')[0]?.textContent)).toEqual([

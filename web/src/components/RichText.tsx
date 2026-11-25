@@ -3,19 +3,12 @@ import { clockMinutes } from '../domain/time'
 import type { Part, Sentence, Tone } from '../domain/sentence'
 import { AppLink } from './AppLink'
 import { RefMark } from './RefMark'
-
-const TONE: Record<Tone, string> = {
-  danger: 'text-danger',
-  warning: 'text-warning',
-  info: 'text-info',
-  live: 'text-live',
-  success: 'text-success',
-}
+import { textTone } from './tone'
 
 /** One piece of text in a tone, semibold; a tone a newer server sends is drawn muted. */
 function Toned({ tone, children }: { tone: Tone; children: string }) {
   return (
-    <span data-tone={tone} className={`${Object.hasOwn(TONE, tone) ? TONE[tone] : 'text-ink-muted'} font-semibold`}>
+    <span data-tone={tone} className={`${textTone(tone)} font-semibold`}>
       {children}
     </span>
   )

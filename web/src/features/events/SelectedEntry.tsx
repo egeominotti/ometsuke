@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { useEntry } from '@/api/hooks/useEntry'
 import { usePending } from '@/api/hooks/usePending'
 import { AppLink } from '@/components/AppLink'
@@ -11,6 +10,7 @@ import { Panel } from '@/components/Panel'
 import { RichText } from '@/components/RichText'
 import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
+import { canCopy, useCopy } from '@/components/useCopy'
 import { type DetailRow, detailRows } from './detailRows'
 
 const ASIDE = 'min-w-0 flex-[2_1_360px]'
@@ -18,27 +18,14 @@ const LABEL = 'text-label text-ink-muted uppercase'
 
 /** The short exec ID as text that copies the full one (Events:102); plain text without a clipboard. */
 function ExecId({ text, full }: { text: string; full: string }) {
-  const [said, setSaid] = useState('')
-  const timer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  if (typeof navigator === 'undefined' || typeof navigator.clipboard?.writeText !== 'function') return text
-  const say = (words: string) => {
-    setSaid(words)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setSaid(''), 3000)
-  }
-  const copy = () => {
-    navigator.clipboard.writeText(full).then(
-      () => say('Copied'),
-      () => say('Could not copy'),
-    )
-  }
+  const { said, copy } = useCopy()
+  if (!canCopy()) return text
   return (
     <>
       <button
         type="button"
         aria-label={`Copy the exec ID ${text}`}
-        onClick={copy}
+        onClick={() => copy(full)}
         className="cursor-pointer border-0 bg-transparent p-0 text-left [color:inherit] [font:inherit] [letter-spacing:inherit]"
       >
         {text}

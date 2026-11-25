@@ -64,4 +64,5 @@ export function CasePage({ id, title }: { id: string; title: string }) {
     <PageStates view={view} area="decisions" seal="判" title={title} header={<Header title={title} />} reading="Reading the case">
       {(data) => <Case view={data} />}
     </PageStates>
-  )}
+  )
+}

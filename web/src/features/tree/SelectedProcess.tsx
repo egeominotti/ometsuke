@@ -8,7 +8,7 @@ import { DefinitionList, type DefinitionRow } from '@/components/DefinitionList'
 import { Panel } from '@/components/Panel'
 import { StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
-import { TEXT_TONE } from '@/components/tone'
+import { textTone } from '@/components/tone'
 import { commandLine, printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
 import { exitStatusWords, lineageWords } from '@/domain/words'
@@ -46,7 +46,7 @@ function rowsOf({ process, depth, parent, insight }: SelectedProcessProps & { pr
     ...facts.map((fact) => ({
       label: printable(fact.label),
       value:
-        fact.tone === undefined ? printable(fact.value) : <span className={`${TEXT_TONE[fact.tone]} font-semibold`}>{printable(fact.value)}</span>,
+        fact.tone === undefined ? printable(fact.value) : <span className={`${textTone(fact.tone)} font-semibold`}>{printable(fact.value)}</span>,
     })),
   ]
 }

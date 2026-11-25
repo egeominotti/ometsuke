@@ -54,7 +54,7 @@ export function Select({ bare = false, className, ...props }: SelectProps) {
     <select
       className={cx(
         '[font-family:inherit] text-[14px]',
-        bare ? 'h-[28px] border-0 bg-transparent text-ink' : cx('box-border h-[32px] px-[8px]', BOX),
+        bare ? 'h-[28px] border-0 bg-transparent text-ink outline-0' : cx('box-border h-[32px] px-[8px]', BOX),
         className,
       )}
       {...props}

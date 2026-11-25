@@ -66,4 +66,5 @@ export function PolicyPage({ name }: { name: string }) {
     <PageStates view={view} area="policies" seal="令" title={`Policy ${printable(name)}`} header={<Header name={name} />} reading="Reading the policy">
       {(data) => <Policy view={data} />}
     </PageStates>
-  )}
+  )
+}

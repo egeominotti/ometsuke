@@ -130,6 +130,16 @@ describe('Panel', () => {
     }
   })
 
+  it('keeps a scrolling panel a named region the keyboard reaches, whatever the caller passes', () => {
+    render(
+      <Panel scroll label="Policies" role="presentation" tabIndex={-1} aria-label="other">
+        x
+      </Panel>,
+    )
+    const region = screen.getByRole('region', { name: 'Policies' })
+    expect(region).toHaveAttribute('tabindex', '0')
+  })
+
   it('cannot scroll without a name, nor take a name without scrolling', () => {
     // @ts-expect-error a panel the focus stops on needs a name
     const unnamed = <Panel scroll>x</Panel>

@@ -50,6 +50,17 @@ describe('Field', () => {
     expect(input.parentElement?.matches(':focus-within')).toBe(true)
     expect(screen.getByTestId('icon').parentElement).toHaveAttribute('aria-hidden', 'true')
   })
+
+  it('leaves the ring to the well: a bare control draws no outline of its own', () => {
+    render(
+      <InputWell icon={<svg />}>
+        <Select bare aria-label="container">
+          <option>a</option>
+        </Select>
+      </InputWell>,
+    )
+    expect(screen.getByRole('combobox', { name: 'container' })).toHaveClass('outline-0')
+  })
 })
 
 describe('CommandWell', () => {

@@ -1,5 +1,6 @@
 import type { components } from '../api/generated/schema'
 import { severityRank } from './severity'
+import { commandLine } from './ids'
 
 type S = components['schemas']
 
@@ -40,7 +41,7 @@ function runsRow(depth: number, group: S['TreeNode'][]): TreeRow {
   return {
     kind: 'runs',
     depth,
-    command: first.args === '' ? first.binary : `${first.binary} ${first.args}`,
+    command: commandLine(first),
     count: group.length,
     everySeconds: Math.round(median(gaps)),
     first: first.started ?? '',

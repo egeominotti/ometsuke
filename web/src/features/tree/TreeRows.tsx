@@ -1,5 +1,6 @@
-import { type KeyboardEvent, type ReactNode, useRef } from 'react'
+import { type KeyboardEvent, memo, type ReactNode, useCallback, useEffect, useRef } from 'react'
 import { cx } from '@/components/cx'
+import { gridMove } from '@/components/gridKeys'
 import { IncompleteMark } from '@/components/IncompleteMark'
 import { Mark as Square, type MarkTone } from '@/components/Mark'
 import { SeverityTag, Tag } from '@/components/Tag'
@@ -82,8 +83,37 @@ interface RowProps {
   register: (execId: string, element: HTMLDivElement | null) => void
 }
 
-/** One line of the lineage (ProcessTree:38-52): 36px high, indented by depth, the lit path in `live`. */
-function TreeLine({ row, mark, since, selected, expanded, tabbable, onSelect, onKey, register }: RowProps) {
+/**
+ * Whether a line draws the same: rows are made anew on every selection (flatten lights the path),
+ * so they are compared by what they show, the process by identity (it is the tree's own object).
+ */
+function sameRow(a: TreeRow, b: TreeRow): boolean {
+  if (a.kind === 'process' && b.kind === 'process') return a.process === b.process && a.depth === b.depth && a.onPath === b.onPath
+  if (a.kind === 'runs' && b.kind === 'runs') {
+    return a.depth === b.depth && a.command === b.command && a.count === b.count && a.everySeconds === b.everySeconds && a.first === b.first
+  }
+  return false
+}
+
+function sameLine(a: RowProps, b: RowProps): boolean {
+  return (
+    sameRow(a.row, b.row) &&
+    a.mark === b.mark &&
+    a.since === b.since &&
+    a.selected === b.selected &&
+    a.expanded === b.expanded &&
+    a.tabbable === b.tabbable &&
+    a.onSelect === b.onSelect &&
+    a.onKey === b.onKey &&
+    a.register === b.register
+  )
+}
+
+/**
+ * One line of the lineage (ProcessTree:38-52): 36px high, indented by depth, the lit path in `live`.
+ * Memoised: a step of the selection draws again only the lines whose selection or path changed.
+ */
+const TreeLine = memo(function TreeLine({ row, mark, since, selected, expanded, tabbable, onSelect, onKey, register }: RowProps) {
   const { dot, tag, quiet, unobserved } = look(row.kind === 'process' ? mark : undefined)
   const process = row.kind === 'process' ? row.process : undefined
   const onPath = row.kind === 'process' && row.onPath
@@ -130,14 +160,7 @@ function TreeLine({ row, mark, since, selected, expanded, tabbable, onSelect, on
       </span>
     </div>
   )
-}
-
-const KEYS: Record<string, (index: number, last: number) => number> = {
-  ArrowDown: (i, last) => Math.min(i + 1, last),
-  ArrowUp: (i) => Math.max(i - 1, 0),
-  Home: () => 0,
-  End: (_, last) => last,
-}
+}, sameLine)
 
 export interface TreeRowsProps {
   rows: TreeRow[]
@@ -160,24 +183,32 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
   // The one row Tab reaches: the selected process, else the first.
   const tabbable = selected !== undefined && ids.includes(selected) ? selected : ids[0]
 
-  const register = (id: string, element: HTMLDivElement | null) => {
+  // The handlers stay the same function across renders, so the memoised lines are not drawn again
+  // for them; they read the rows and the caller's onSelect of the latest render.
+  const latest = useRef({ ids, onSelect })
+  useEffect(() => {
+    latest.current = { ids, onSelect }
+  })
+  const register = useCallback((id: string, element: HTMLDivElement | null) => {
     if (element === null) elements.current.delete(id)
     else elements.current.set(id, element)
-  }
-  const onKey = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
+  }, [])
+  const select = useCallback((id: string) => latest.current.onSelect(id), [])
+  const onKey = useCallback((event: KeyboardEvent<HTMLDivElement>, id: string) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      onSelect(id)
+      latest.current.onSelect(id)
       return
     }
-    const step = KEYS[event.key]
+    const step = gridMove(event.key)
     if (step === undefined) return
     event.preventDefault()
-    const target = ids[step(ids.indexOf(id), ids.length - 1)]
+    const all = latest.current.ids
+    const target = all[step(all.indexOf(id), all.length - 1)]
     if (target === undefined) return
     elements.current.get(target)?.focus()
-    onSelect(target)
-  }
+    latest.current.onSelect(target)
+  }, [])
 
   return (
     <>
@@ -191,7 +222,7 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
             selected={row.kind === 'process' && row.process.exec_id === selected}
             expanded={row.kind === 'process' && (rows[index + 1]?.depth ?? 0) > row.depth}
             tabbable={row.kind === 'process' && row.process.exec_id === tabbable}
-            onSelect={onSelect}
+            onSelect={select}
             onKey={onKey}
             register={register}
           />
