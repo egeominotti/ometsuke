@@ -23,19 +23,22 @@ var (
 
 var base = time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 
-// seed stores the chain node -> sh -> sh -> kworkerd in container c, plus a
+// cid is the container of seed, 31 characters as Tetragon reports it.
+const cid ledger.ContainerID = "9c41d07be2a1f3c5d8e0b7a6c4f2e1d"
+
+// seed stores the chain node -> sh -> sh -> kworkerd in container cid, plus a
 // kprobe entry of kworkerd, and returns that kprobe entry.
 func seed(t *testing.T, uow port.UnitOfWork) ledger.Entry {
 	t.Helper()
 	exec := func(id, parent ledger.ExecID, pid uint32, bin string, after time.Duration) ledger.Entry {
 		return porttest.MakeEntry(t, porttest.Spec{
 			Kind: ledger.KindExec, Exec: id, Parent: parent, PID: pid,
-			Binary: bin, Container: "c", At: base.Add(after * time.Second),
+			Binary: bin, Container: cid, At: base.Add(after * time.Second),
 		})
 	}
 	kprobe := porttest.MakeEntry(t, porttest.Spec{
 		Kind: ledger.KindKprobe, Exec: "kworkerd", Parent: "sh2", PID: 52714,
-		Binary: "/tmp/.x/kworkerd", Container: "c", Hook: "security_file_open",
+		Binary: "/tmp/.x/kworkerd", Container: cid, Hook: "security_file_open",
 		At: base.Add(10 * time.Second),
 	})
 	es := []ledger.Entry{
@@ -52,7 +55,7 @@ func seed(t *testing.T, uow port.UnitOfWork) ledger.Entry {
 		if err := r.Processes().Upsert(context.Background(), ledger.ProcessUpdates(es)); err != nil {
 			return err
 		}
-		return r.Containers().Put(context.Background(), ledger.Container{ID: "c", Name: "checkout-api", Image: "shop:1"})
+		return r.Containers().Put(context.Background(), ledger.Container{ID: cid, Name: "checkout-api", Image: "shop:1"})
 	})
 	if err != nil {
 		t.Fatalf("seed: %v", err)
@@ -171,7 +174,7 @@ func TestTree(t *testing.T) {
 	// A second child of node, started before sh1, must come first.
 	early := porttest.MakeEntry(t, porttest.Spec{
 		Kind: ledger.KindExec, Exec: "early", Parent: "node", Binary: "/bin/early",
-		Container: "c", At: base,
+		Container: cid, At: base,
 	})
 	err := uow.Do(context.Background(), func(r port.Repos) error {
 		return r.Processes().Upsert(context.Background(), ledger.ProcessUpdates([]ledger.Entry{early}))
@@ -180,7 +183,7 @@ func TestTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tree, err := view.New(uow).Tree(context.Background(), "c")
+	tree, err := view.New(uow).Tree(context.Background(), cid)
 	if err != nil {
 		t.Fatalf("Tree: %v", err)
 	}
@@ -217,7 +220,7 @@ func TestTreeKeepsTheMostRecentlyStarted(t *testing.T) {
 		var ps []ledger.Process
 		for i := range tc.processes {
 			p := ledger.Process{
-				ExecID: ledger.ExecID(fmt.Sprintf("p%04d", i)), Container: "c",
+				ExecID: ledger.ExecID(fmt.Sprintf("p%04d", i)), Container: cid,
 				Started: base.Add(time.Duration(i) * time.Second)}
 			if i > 0 {
 				p.Parent = "p0000"
@@ -230,7 +233,7 @@ func TestTreeKeepsTheMostRecentlyStarted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tree, err := view.New(uow).Tree(context.Background(), "c")
+		tree, err := view.New(uow).Tree(context.Background(), cid)
 		if err != nil {
 			t.Fatalf("Tree: %v", err)
 		}

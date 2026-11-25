@@ -6,7 +6,6 @@ package view
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -26,7 +25,9 @@ func New(uow port.UnitOfWork) *Service {
 	return &Service{uow: uow, now: time.Now}
 }
 
-// Entries returns the page of entries q selects, after normalizing q.
+// Entries returns the page of entries q selects, after normalizing q. A
+// container filter names a stored container with ledger.MatchContainer; one
+// that names none selects nothing.
 func (s *Service) Entries(ctx context.Context, q ledger.Query) (ledger.Page, error) {
 	q, err := q.Normalized()
 	if err != nil {
@@ -34,6 +35,16 @@ func (s *Service) Entries(ctx context.Context, q ledger.Query) (ledger.Page, err
 	}
 	var page ledger.Page
 	err = s.uow.Do(ctx, func(r port.Repos) error {
+		if q.Container != "" {
+			id, err := resolveContainer(ctx, r, q.Container)
+			if errors.Is(err, errs.ErrNotFound) {
+				return nil // a filter that matches nothing
+			}
+			if err != nil {
+				return err
+			}
+			q.Container = id
+		}
 		var err error
 		page, err = r.Entries().List(ctx, q)
 		return err
@@ -66,15 +77,17 @@ func (s *Service) Entry(ctx context.Context, id ledger.EntryID) (ledger.Detail, 
 
 // Tree returns the process forest of a container, cut to the
 // ledger.TreeLimit most recently started processes. It reads one more than
-// the limit to know whether it cut any. An empty ID is errs.ErrInvalid.
+// the limit to know whether it cut any. The ID names a stored container with
+// ledger.MatchContainer: one that names none is errs.ErrNotFound, and a
+// malformed or ambiguous one errs.ErrInvalid.
 func (s *Service) Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree, error) {
-	if id == "" {
-		return ledger.Tree{}, fmt.Errorf("container id is empty: %w", errs.ErrInvalid)
-	}
 	var ps []ledger.Process
 	err := s.uow.Do(ctx, func(r port.Repos) error {
-		var err error
-		ps, err = r.Processes().ByContainer(ctx, id, ledger.TreeLimit+1)
+		stored, err := resolveContainer(ctx, r, id)
+		if err != nil {
+			return err
+		}
+		ps, err = r.Processes().ByContainer(ctx, stored, ledger.TreeLimit+1)
 		return err
 	})
 	if err != nil {
@@ -85,6 +98,20 @@ func (s *Service) Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree,
 		ps = ps[:ledger.TreeLimit] // newest first, so the oldest goes
 	}
 	return ledger.Tree{Roots: ledger.Forest(ps), Truncated: truncated}, nil
+}
+
+// resolveContainer finds the stored container ID that asked names, among
+// every container the ledger has seen.
+func resolveContainer(ctx context.Context, r port.Repos, asked ledger.ContainerID) (ledger.ContainerID, error) {
+	cs, err := r.Containers().List(ctx)
+	if err != nil {
+		return "", err
+	}
+	known := make([]ledger.ContainerID, 0, len(cs))
+	for _, c := range cs {
+		known = append(known, c.ID)
+	}
+	return ledger.MatchContainer(string(asked), known)
 }
 
 func process(ctx context.Context, r port.Repos, e ledger.Entry) (ledger.Process, error) {

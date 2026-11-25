@@ -105,6 +105,7 @@ func (e Severity) Valid() bool {
 
 // Container defines model for Container.
 type Container struct {
+	// ID As Tetragon reports it: the first 31 characters of the container ID.
 	ID    string `json:"id"`
 	Image string `json:"image"`
 	Name  string `json:"name"`
@@ -114,6 +115,9 @@ type Container struct {
 type ContainerList struct {
 	Containers []Container `json:"containers"`
 }
+
+// ContainerRef A container ID or its prefix, 12 to 64 hex characters.
+type ContainerRef = string
 
 // Density defines model for Density.
 type Density struct {
@@ -279,8 +283,8 @@ type ListEntriesParams struct {
 	// MinSeverity Keep only entries at or above this severity.
 	MinSeverity *Severity `form:"min_severity,omitempty" json:"min_severity,omitempty"`
 
-	// Container Keep only entries of processes in this container.
-	Container *string `form:"container,omitempty" json:"container,omitempty"`
+	// Container Keep only entries of processes in this container, named as described above; one that matches no stored container gives an empty page.
+	Container *ContainerRef `form:"container,omitempty" json:"container,omitempty"`
 
 	// Policy Keep only entries recorded by this tracing policy.
 	Policy *string `form:"policy,omitempty" json:"policy,omitempty"`
@@ -299,7 +303,7 @@ type ServerInterface interface {
 	ListContainers(w http.ResponseWriter, r *http.Request)
 	// GetContainerTree Get the process tree of a container.
 	// (GET /api/v1/containers/{id}/tree)
-	GetContainerTree(w http.ResponseWriter, r *http.Request, id string)
+	GetContainerTree(w http.ResponseWriter, r *http.Request, id ContainerRef)
 	// GetDensity Count entries per time bucket and severity.
 	// (GET /api/v1/density)
 	GetDensity(w http.ResponseWriter, r *http.Request, params GetDensityParams)
@@ -341,7 +345,7 @@ func (siw *ServerInterfaceWrapper) GetContainerTree(w http.ResponseWriter, r *ht
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id string
+	var id ContainerRef
 
 	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
@@ -685,7 +689,7 @@ func (response ListContainers200JSONResponse) VisitListContainersResponse(w http
 }
 
 type GetContainerTreeRequestObject struct {
-	ID string `json:"id"`
+	ID ContainerRef `json:"id"`
 }
 
 type GetContainerTreeResponseObject interface {
@@ -718,6 +722,22 @@ func (response GetContainerTree400ApplicationProblemPlusJSONResponse) VisitGetCo
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerTree404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetContainerTree404ApplicationProblemPlusJSONResponse) VisitGetContainerTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -922,7 +942,7 @@ func (sh *strictHandler) ListContainers(w http.ResponseWriter, r *http.Request) 
 }
 
 // GetContainerTree operation middleware
-func (sh *strictHandler) GetContainerTree(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) GetContainerTree(w http.ResponseWriter, r *http.Request, id ContainerRef) {
 	var request GetContainerTreeRequestObject
 
 	request.ID = id

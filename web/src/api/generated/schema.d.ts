@@ -180,7 +180,10 @@ export interface components {
              */
             exit_status: number | null;
         };
+        /** @description A container ID or its prefix, 12 to 64 hex characters. */
+        ContainerRef: string;
         Container: {
+            /** @description As Tetragon reports it: the first 31 characters of the container ID. */
             id: string;
             name: string;
             image: string;
@@ -271,8 +274,8 @@ export interface operations {
                 kind?: components["schemas"]["Kind"][];
                 /** @description Keep only entries at or above this severity. */
                 min_severity?: components["schemas"]["Severity"];
-                /** @description Keep only entries of processes in this container. */
-                container?: string;
+                /** @description Keep only entries of processes in this container, named as described above; one that matches no stored container gives an empty page. */
+                container?: components["schemas"]["ContainerRef"];
                 /** @description Keep only entries recorded by this tracing policy. */
                 policy?: string;
                 /** @description Opaque cursor; the `next` of a previous page. */
@@ -346,7 +349,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                /** @description The container, named as described above. */
+                id: components["schemas"]["ContainerRef"];
             };
             cookie?: never;
         };
@@ -362,6 +366,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
         };
     };
     getDensity: {

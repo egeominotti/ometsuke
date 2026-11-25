@@ -30,6 +30,13 @@ info:
     To miss no entry, a client subscribes to the stream first, then lists
     with `listEntries`, and de-duplicates by entry `id`: an entry stored
     between the two can arrive both ways. It does the same after a `reset`.
+
+    Container IDs: Tetragon reports the first 31 characters of a container
+    ID, and the ledger stores them so (`container_id`, `Container.id`).
+    Where a request names a container it accepts 12 to 64 hex characters,
+    such as Docker's short or full ID, and finds the stored ID by prefix in
+    either direction. An ID that is malformed, or that matches more than one
+    stored container, is answered 400 with a `Problem` that names them.
 paths:
   /api/v1/entries:
     get:
@@ -38,7 +45,7 @@ paths:
       parameters:
         - {name: kind, in: query, description: Keep only entries of these kinds., style: form, explode: true, schema: {type: array, items: {$ref: '#/components/schemas/Kind'}}}
         - {name: min_severity, in: query, description: Keep only entries at or above this severity., schema: {$ref: '#/components/schemas/Severity'}}
-        - {name: container, in: query, description: Keep only entries of processes in this container., schema: {type: string}}
+        - {name: container, in: query, description: 'Keep only entries of processes in this container, named as described above; one that matches no stored container gives an empty page.', schema: {$ref: '#/components/schemas/ContainerRef'}}
         - {name: policy, in: query, description: Keep only entries recorded by this tracing policy., schema: {type: string}}
         - {name: before, in: query, description: 'Opaque cursor; the `next` of a previous page.', schema: {type: string}}
         - {name: limit, in: query, description: 'Page size; the server picks one when absent.', schema: {type: integer, minimum: 1, maximum: 500}}
@@ -82,7 +89,7 @@ paths:
         process whose parent was left out is a root, and `truncated` says
         whether any were left out.
       parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, description: 'The container, named as described above.', schema: {$ref: '#/components/schemas/ContainerRef'}}
       responses:
         '200':
           description: The container's process forest.
@@ -90,6 +97,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ProcessTree'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/density:
     get:
       operationId: getDensity
@@ -185,11 +193,15 @@ components:
         gaps: {type: array, items: {$ref: '#/components/schemas/Gap'}}
         exit_signal: {type: string}
         exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: The exit code of an exit entry; null for every other kind.}
+    ContainerRef:
+      type: string
+      description: A container ID or its prefix, 12 to 64 hex characters.
+      pattern: '^[0-9a-fA-F]{12,64}$'
     Container:
       type: object
       required: [id, name, image]
       properties:
-        id: {type: string}
+        id: {type: string, description: 'As Tetragon reports it: the first 31 characters of the container ID.'}
         name: {type: string}
         image: {type: string}
     ContainerList:
