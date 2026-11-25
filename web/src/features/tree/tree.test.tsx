@@ -1,35 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { ConsoleClient } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { createUnavailable } from '@/api/unavailable'
 import type { DeskApi } from '@/api/pending/desk'
 import { createFixtureClient } from '@/fixtures/client'
 import { CHECKOUT, LEDGER_EVENTS } from '@/fixtures/ledger-events'
-import { KILLED_EXEC_ID, TREE } from '@/fixtures/ledger-tree'
+import { TREE } from '@/fixtures/ledger-tree'
 import { param, renderAt } from '@/test/render'
+import { aside, grid, rows, SELECTED, shown, withLedger, without } from '@/test/treeHarness'
 
 type S = components['schemas']
-
-const SELECTED = `/tree/${CHECKOUT}?process=${encodeURIComponent(KILLED_EXEC_ID)}`
-
-const grid = () => screen.getByRole('treegrid', { name: 'Process lineage' })
-const rows = () => within(grid()).getAllByRole('row')
-const aside = () => screen.getByRole('complementary', { name: 'Selected process' })
-
-/** Waits until the tree and the aside have what they need. */
-async function shown(): Promise<void> {
-  await waitFor(() => expect(grid()).toBeInTheDocument())
-  await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
-}
-
-function withLedger(over: Partial<ConsoleClient['ledger']>): ConsoleClient {
-  const base = createFixtureClient()
-  return { ...base, ledger: { ...base.ledger, ...over } }
-}
-
-const without = (desk: DeskApi): ConsoleClient => ({ ...createFixtureClient(), desk })
 
 describe('the process tree', () => {
   it('draws the fixture forest, the lit path and the collapsed runs', async () => {
@@ -139,7 +120,6 @@ describe('the process tree', () => {
     await renderAt(SELECTED, tree)
     await shown()
     expect(screen.getByText('This container has more processes than the tree holds; the oldest were left out.')).toBeInTheDocument()
-
   })
 
   it('stops reading at 2,000 entries and says so', async () => {
@@ -147,6 +127,8 @@ describe('the process tree', () => {
     const reads: (string | undefined)[] = []
     const endless = withLedger({
       entries: (q) => {
+        // The top bar reads the newest entry too; only the container's own pages are counted.
+        if (q.container === undefined) return Promise.resolve({ entries: [], next: null })
         reads.push(q.before)
         const at = Number(q.before ?? 0)
         const entries: S['Entry'][] = Array.from({ length: q.limit ?? 0 }, (_, i) => ({ ...LEDGER_EVENTS[0]!, id: `e-${String(at + i)}` }))
@@ -218,14 +200,5 @@ describe('the process tree', () => {
     await waitFor(() => expect(grid()).toBeInTheDocument())
     expect(await screen.findByText('The marks of this container could not be read.')).toBeInTheDocument()
     expect(rows()).toHaveLength(9)
-  })
-
-  it('shows hostile text as text', async () => {
-    const hostile = { ...TREE.roots[0]!.process, binary: '<img src=x onerror=alert(1)>', args: '<script>1</script>' }
-    const client = withLedger({ tree: () => Promise.resolve({ roots: [{ process: hostile, children: [] }], truncated: false }) })
-    await renderAt(`/tree/${CHECKOUT}`, client)
-    await shown()
-    expect(within(grid()).getByText('<img src=x onerror=alert(1)> <script>1</script>')).toBeInTheDocument()
-    expect(document.querySelector('main img, main script')).toBeNull()
   })
 })

@@ -131,3 +131,8 @@ test('ProcessTree, dark: a well with a select is named by the chosen option alon
   // The page is as it was found: all three options are still there.
   expect(await page.locator('#pt-container option').count()).toBe(3)
 })
+
+test('ProcessTree, dark: a well that holds a select with a 4px radius instead of 2px fails on its corners', async ({ page }) => {
+  const body = `one('#pt-container').parentElement.style.borderRadius = '4px'`
+  expect(await mutated(page, 'ProcessTree', 'dark', body)).toContain('corners')
+})

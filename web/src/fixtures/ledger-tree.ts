@@ -1,5 +1,5 @@
 import type { components } from '../api/generated/schema'
-import { CHECKOUT, execId, LEDGER_EVENTS } from './ledger-events'
+import { execId, LEDGER_EVENTS } from './ledger-events'
 
 type S = components['schemas']
 type Node = S['TreeNode']
@@ -87,18 +87,14 @@ function entryOf(id: string, process: S['Process'], severity: S['Severity'], tim
   }
 }
 
-const IN_TREE = new Set([1, 52699, 52706, 52707, 52712, 52714])
-
 /**
- * What `entries({ container })` answers for the checkout container, newest first: the entries of
- * the Events fixtures that belong to the tree's processes and one exec each for the two the
- * Events fixtures lack. The marks of the tree come from these.
+ * What a read of the checkout container at the API's largest page (the tree's) answers, newest
+ * first: the 16 entries of the Events fixtures, with the kill's connection as the mockup words it
+ * (ProcessTree:76), and one exec each for the two processes the Events fixtures lack. The marks
+ * of the tree are made of these; a smaller page (the Events screen's) holds the 16 alone.
  */
 export const TREE_ENTRIES: S['Entry'][] = [
-  ...LEDGER_EVENTS.filter((e) => e.process.container_id === CHECKOUT && IN_TREE.has(e.process.pid)).map((e) =>
-    // The kill is of the connection to the address alone (ProcessTree:76).
-    e.hook === 'tcp_connect' && e.process.pid === 52714 ? { ...e, args: ['203.0.113.7:4444'] } : e,
-  ),
+  ...LEDGER_EVENTS.map((e) => (e.hook === 'tcp_connect' && e.process.pid === 52714 ? { ...e, args: ['203.0.113.7:4444'] } : e)),
   entryOf('tree-52709', MKDIR, 'low', '14:02:11.004'),
   entryOf('tree-52710', FETCH, 'high', '14:02:11.010'),
 ].sort((a, b) => b.at.localeCompare(a.at))

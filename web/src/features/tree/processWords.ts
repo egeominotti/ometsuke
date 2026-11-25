@@ -1,4 +1,5 @@
 import type { components } from '@/api/generated/schema'
+import { printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
 
 type S = components['schemas']
@@ -28,7 +29,7 @@ export function depthWords(depth: number): string {
 /** The Ended row: the time and the signal that ended it, when there was one. */
 export function endedWords(p: S['Process']): string | undefined {
   if (p.exited === null) return undefined
-  return p.exit_signal === '' ? clock(p.exited) : `${clock(p.exited)}, ${p.exit_signal}`
+  return p.exit_signal === '' ? clock(p.exited) : `${clock(p.exited)}, ${printable(p.exit_signal)}`
 }
 
 export interface DidLine {
@@ -37,16 +38,16 @@ export interface DidLine {
   danger?: boolean
 }
 
-/** What a process did (ProcessTree:72-79): one line per entry, oldest first, and a line for a kill. */
+/** What a process did (ProcessTree:72-79): one line per entry, oldest first, and a line for a kill. Event text is `printable`. */
 export function didLines(entries: S['Entry'][]): DidLine[] {
   return entries.flatMap((entry) => {
     let text: string
     if (entry.kind === 'exec') text = 'exec'
-    else if (entry.kind === 'exit') text = entry.exit_signal === '' ? 'exit' : `exit, ${entry.exit_signal}`
-    else text = [entry.hook === '' ? entry.kind : entry.hook, ...entry.args].join(' ')
+    else if (entry.kind === 'exit') text = entry.exit_signal === '' ? 'exit' : `exit, ${printable(entry.exit_signal)}`
+    else text = printable([entry.hook === '' ? entry.kind : entry.hook, ...entry.args].join(' '))
     const lines: DidLine[] = [{ at: clock(entry.at), text }]
     if (entry.action === 'sigkill') {
-      lines.push({ at: clock(entry.at), text: entry.policy === '' ? 'killed' : `killed by ${entry.policy}`, danger: true })
+      lines.push({ at: clock(entry.at), text: entry.policy === '' ? 'killed' : `killed by ${printable(entry.policy)}`, danger: true })
     }
     return lines
   })

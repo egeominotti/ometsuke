@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
-import { shortContainerId } from '@/domain/ids'
+import { printable, shortContainerId } from '@/domain/ids'
 import { clockMinutes } from '@/domain/time'
 import { earliestObserved, flatten, marks } from '@/domain/tree'
 import { SelectedProcess } from './SelectedProcess'
@@ -26,7 +26,8 @@ const TRUNCATED_TREE = 'This container has more processes than the tree holds; t
 const TRUNCATED_ENTRIES = 'Only the latest 2,000 entries of this container were read; older marks may be missing.'
 const NO_MARKS = 'The marks of this container could not be read.'
 
-const optionText = (c: S['Container']): string => (c.name === '' ? shortContainerId(c.id) : `${c.name}, ${shortContainerId(c.id)}`)
+const optionText = (c: S['Container']): string =>
+  c.name === '' ? shortContainerId(c.id) : `${printable(c.name)}, ${shortContainerId(c.id)}`
 
 /** What a read that is not ready draws: its wait or its failure; an area that does not answer reads as a failure. */
 function Blocked({ read }: { read: Loadable<unknown> }) {
@@ -99,7 +100,10 @@ function TreeBody({ container, name }: { container: string; name: string }) {
 
   const since = earliestObserved(tree.data, found)
   const unobserved = rows.some((r) => r.kind === 'process' && found.get(r.process.exec_id)?.gaps.includes('from-procfs') === true)
-  const lit = process === undefined ? '' : ` The lit path leads to ${insight.status === 'ready' && insight.data.caseLabel !== undefined ? `the process in ${insight.data.caseLabel}` : 'the selected process'}.`
+  // The case is named once the desk has answered, so the sentence never changes its words under the reader.
+  const answered = insight.status !== 'loading'
+  const caseLabel = insight.status === 'ready' ? insight.data.caseLabel : undefined
+  const lit = process === undefined || !answered ? '' : ` The lit path leads to ${caseLabel === undefined ? 'the selected process' : `the process in ${printable(caseLabel)}`}.`
   const footer: ReactNode[] = []
   if (tree.data.truncated) footer.push(<span key="tree">{TRUNCATED_TREE}</span>)
   if (entries.truncated) footer.push(<span key="entries">{TRUNCATED_ENTRIES}</span>)
@@ -167,7 +171,7 @@ export function TreePage() {
   // `/tree` opens the first container.
   if (container === undefined && first !== undefined) return <Navigate to={`/tree/${encodeURIComponent(first.id)}`} replace />
   const known = list?.find((c) => c.id === container)
-  const name = known === undefined || known.name === '' ? shortContainerId(container ?? '') : known.name
+  const name = known === undefined || known.name === '' ? shortContainerId(container ?? '') : printable(known.name)
 
   return (
     <>

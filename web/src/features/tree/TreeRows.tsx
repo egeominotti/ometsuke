@@ -5,10 +5,29 @@ import { Mark as Square, type MarkTone } from '@/components/Mark'
 import { SeverityTag, Tag } from '@/components/Tag'
 import { severityLook } from '@/domain/severity'
 import { clock, clockMinutes } from '@/domain/time'
-import { commandLine } from '@/domain/ids'
+import { commandLine, printable } from '@/domain/ids'
 import type { Mark, TreeRow } from '@/domain/tree'
 
 const FROM_PROCFS = 'from-procfs'
+// What a row needs to stay readable (ProcessTree:38-52): the indent, the elbow, the dot and their
+// gaps, a floor for the command, the room of a tag, the pid and time columns, and the right padding.
+// A grid is never narrower than its widest row needs, so a deep tree scrolls sideways to its command.
+const COMMAND_FLOOR = 220
+const TAG_ROOM = 80
+const NEEDS = 18 + 10 + 9 + 10 + COMMAND_FLOOR + (10 + 76) + (10 + 100) + 16
+const BASE_WIDTH = 640
+
+const indent = (depth: number): number => 16 + depth * 28
+
+/** The narrowest grid that shows every row's command: 640px, or what the deepest or most tagged row needs. */
+function gridWidth(rows: TreeRow[], marks: Map<string, Mark>): number {
+  return rows.reduce((wide, row) => {
+    const mark = row.kind === 'process' ? marks.get(row.process.exec_id) : undefined
+    const tagged = mark !== undefined && (mark.severity !== 'low' || mark.gaps.includes(FROM_PROCFS))
+    return Math.max(wide, indent(row.depth) + NEEDS + (tagged ? TAG_ROOM : 0))
+  }, BASE_WIDTH)
+}
+
 const SMALL_MONO = 'shrink-0 text-right font-mono text-code-sm text-ink-muted'
 
 /** What a row says of its process: the dot, the tag, whether it is quiet, from what its mark says (ProcessTree:107-115). */
@@ -55,6 +74,8 @@ interface RowProps {
   mark: Mark | undefined
   since: string | undefined
   selected: boolean
+  /** True when the next row is one level deeper: the row's children follow it. */
+  expanded: boolean
   tabbable: boolean
   onSelect: (execId: string) => void
   onKey: (event: KeyboardEvent<HTMLDivElement>, execId: string) => void
@@ -62,7 +83,7 @@ interface RowProps {
 }
 
 /** One line of the lineage (ProcessTree:38-52): 36px high, indented by depth, the lit path in `live`. */
-function TreeLine({ row, mark, since, selected, tabbable, onSelect, onKey, register }: RowProps) {
+function TreeLine({ row, mark, since, selected, expanded, tabbable, onSelect, onKey, register }: RowProps) {
   const { dot, tag, quiet, unobserved } = look(row.kind === 'process' ? mark : undefined)
   const process = row.kind === 'process' ? row.process : undefined
   const onPath = row.kind === 'process' && row.onPath
@@ -72,11 +93,18 @@ function TreeLine({ row, mark, since, selected, tabbable, onSelect, onKey, regis
       role="row"
       aria-level={row.depth + 1}
       aria-selected={process === undefined ? undefined : selected}
+      // The tree cannot be collapsed, so a row with children is always expanded.
+      aria-expanded={expanded ? true : undefined}
       data-on-path={onPath ? 'true' : undefined}
       tabIndex={process === undefined ? undefined : tabbable ? 0 : -1}
       onClick={process === undefined ? undefined : () => onSelect(process.exec_id)}
       onKeyDown={process === undefined ? undefined : (event) => onKey(event, process.exec_id)}
-      style={{ paddingLeft: 16 + row.depth * 28 }}
+      onFocus={(event) => {
+        // A deep row is scrolled to its command, not to its padding.
+        const command = event.currentTarget.querySelector('[data-command]')
+        if (command instanceof HTMLElement && typeof command.scrollIntoView === 'function') command.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }}
+      style={{ paddingLeft: indent(row.depth) }}
       className={cx(
         'flex min-h-[36px] items-center gap-[10px] pr-[16px]',
         process !== undefined && 'cursor-pointer',
@@ -84,8 +112,14 @@ function TreeLine({ row, mark, since, selected, tabbable, onSelect, onKey, regis
       )}
     >
       <ElbowAndDot depth={row.depth} onPath={onPath} dot={dot} />
-      <span role="gridcell" className={cx('min-w-0 grow truncate font-mono text-code', quiet ? 'text-ink-muted' : 'text-ink')}>
-        {row.kind === 'runs' ? `${row.command} ${String(row.count)} runs, one every ${String(row.everySeconds)} s` : commandLine(row.process)}
+      <span
+        role="gridcell"
+        data-command=""
+        className={cx('min-w-[220px] grow truncate font-mono text-code', quiet ? 'text-ink-muted' : 'text-ink')}
+      >
+        {row.kind === 'runs'
+          ? `${printable(row.command)} ${String(row.count)} runs, one every ${String(row.everySeconds)} s`
+          : printable(commandLine(row.process))}
       </span>
       {tag !== null && <span role="gridcell" className="contents">{tag}</span>}
       <span role="gridcell" className={cx(SMALL_MONO, 'w-[76px]')}>
@@ -147,7 +181,7 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
 
   return (
     <>
-      <div role="treegrid" aria-label="Process lineage" className="min-w-[640px] py-[12px]">
+      <div role="treegrid" aria-label="Process lineage" style={{ minWidth: gridWidth(rows, marks) }} className="py-[12px]">
         {rows.map((row, index) => (
           <TreeLine
             key={row.kind === 'process' ? row.process.exec_id : `runs-${String(index)}`}
@@ -155,6 +189,7 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
             mark={row.kind === 'process' ? marks.get(row.process.exec_id) : undefined}
             since={since}
             selected={row.kind === 'process' && row.process.exec_id === selected}
+            expanded={row.kind === 'process' && (rows[index + 1]?.depth ?? 0) > row.depth}
             tabbable={row.kind === 'process' && row.process.exec_id === tabbable}
             onSelect={onSelect}
             onKey={onKey}

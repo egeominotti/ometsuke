@@ -79,14 +79,16 @@ export async function corners(page: Page): Promise<Corner[]> {
         select.style.setProperty('display', 'none', 'important')
         return span
       })
-      const text = el.innerText
-      selects.forEach((select, i) => {
-        stand[i]?.remove()
-        const style = styles[i]
-        if (style === null || style === undefined) select.removeAttribute('style')
-        else select.setAttribute('style', style)
-      })
-      return [{ text: text.replace(/\s+/g, ' ').trim(), radius }]
+      try {
+        return [{ text: el.innerText.replace(/\s+/g, ' ').trim(), radius }]
+      } finally {
+        selects.forEach((select, i) => {
+          stand[i]?.remove()
+          const style = styles[i]
+          if (style === null || style === undefined) select.removeAttribute('style')
+          else select.setAttribute('style', style)
+        })
+      }
     }),
   )
 }

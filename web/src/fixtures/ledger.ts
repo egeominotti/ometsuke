@@ -19,8 +19,8 @@ function tree(id: string): Promise<S['ProcessTree']> {
 
 /** What the API would keep of the fixture entries for a query; the cursor is an index. */
 function page(q: EntryQuery): S['EntryPage'] {
-  // The checkout container's own entries are the ones its tree is made of (ledger-tree.ts).
-  const source = q.container === CHECKOUT ? TREE_ENTRIES : LEDGER_EVENTS
+  // The tree reads a container at the API's largest page and gets the entries only it needs too (ledger-tree.ts).
+  const source = q.container === CHECKOUT && q.limit === 500 ? TREE_ENTRIES : LEDGER_EVENTS
   const kept = source.filter(
     (e) =>
       (q.kind === undefined || q.kind.length === 0 || q.kind.includes(e.kind)) &&

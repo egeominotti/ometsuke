@@ -9,7 +9,7 @@ import { Panel } from '@/components/Panel'
 import { StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
 import { TEXT_TONE } from '@/components/tone'
-import { commandLine } from '@/domain/ids'
+import { commandLine, printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
 import type { Mark } from '@/domain/tree'
 import { depthWords, didLines, endedWords, livedWords } from './processWords'
@@ -35,11 +35,12 @@ function rowsOf({ process, depth, parent, insight }: SelectedProcessProps & { pr
   return [
     { label: 'Started', value: process.started === null ? 'unknown' : clock(process.started), mono: true },
     ...(ended === undefined ? [] : [{ label: 'Ended', value: ended, mono: true }]),
-    { label: 'Started by', value: parent === undefined ? 'unknown' : `${parent.binary}, pid ${String(parent.pid)}`, mono: true },
+    { label: 'Started by', value: parent === undefined ? 'unknown' : `${printable(parent.binary)}, pid ${String(parent.pid)}`, mono: true },
     { label: 'Depth', value: depthWords(depth) },
     ...facts.map((fact) => ({
-      label: fact.label,
-      value: fact.tone === undefined ? fact.value : <span className={`${TEXT_TONE[fact.tone]} font-semibold`}>{fact.value}</span>,
+      label: printable(fact.label),
+      value:
+        fact.tone === undefined ? printable(fact.value) : <span className={`${TEXT_TONE[fact.tone]} font-semibold`}>{printable(fact.value)}</span>,
     })),
   ]
 }
@@ -86,7 +87,7 @@ export function SelectedProcess(props: SelectedProcessProps) {
         {mark !== undefined && <SeverityTag severity={mark.severity} size="head" />}
         <span className="font-mono text-code-sm text-ink-muted">{livedWords(process)}</span>
       </div>
-      <CommandWell>{commandLine(process)}</CommandWell>
+      <CommandWell>{printable(commandLine(process))}</CommandWell>
       <DefinitionList labelWidth={112} rows={rowsOf({ ...props, process })} />
       <WhatItDid mark={mark} />
       <div className="flex flex-wrap gap-[8px]">
