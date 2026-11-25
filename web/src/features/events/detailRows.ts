@@ -3,7 +3,7 @@ import type { EntryInsight } from '@/api/pending/desk'
 import { commandLine, printable, shortContainerId, shortExecId } from '@/domain/ids'
 import type { Part, Sentence } from '@/domain/sentence'
 import { clock } from '@/domain/time'
-import { actionTone, actionWords, gapWords, headline, hookArgsLabel, lineageWords } from '@/domain/words'
+import { actionTone, actionWords, exitStatusWords, gapWords, headline, hookArgsLabel, lineageWords } from '@/domain/words'
 
 type S = components['schemas']
 
@@ -66,8 +66,12 @@ export function detailRows(detail: S['EntryDetail'], insight?: EntryInsight): En
     { label: 'Exec ID', kind: 'execId', text: printable(shortExecId(process.exec_id)), full: process.exec_id },
     { label: 'Parent', kind: 'mono', text: parent === undefined ? 'unknown' : `${printable(parent.binary)}, pid ${String(parent.pid)}` },
     { label: 'User', kind: 'mono', text: `uid ${String(process.uid)}` },
-    containerRow(process, container),
   ]
+  // Left out when the API has no value: the working directory, the exit code of a process that exited.
+  if (process.cwd !== '') rows.push({ label: 'Working directory', kind: 'mono', text: printable(process.cwd) })
+  const status = exitStatusWords(process)
+  if (status !== undefined) rows.push({ label: 'Exit status', kind: 'mono', text: status })
+  rows.push(containerRow(process, container))
   if (container.image !== '') rows.push({ label: 'Image', kind: 'mono', text: printable(container.image) })
   if (inContainer) rows.push({ label: 'Lineage', kind: 'text', text: lineageWords(process.in_init_tree) })
   if (entry.args.length > 0) rows.push({ label: hookArgsLabel(entry.hook), kind: 'mono', text: printable(entry.args.join(', ')) })

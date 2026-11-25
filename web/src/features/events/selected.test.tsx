@@ -115,6 +115,31 @@ describe('the selected entry', () => {
     expect(box.queryByRole('link', { name: 'See its lineage' })).toBeNull()
   })
 
+  it('shows the exit status and the working directory of a process that has them', async () => {
+    const process = { ...makeEntry('x').process, cwd: '/home/ometsuke', exited: '2026-11-25T12:23:09.32Z', exit_status: 127 }
+    await renderAt('/events?entry=x', withOne(makeEntry('x', { kind: 'exit', exit_status: 127, process })))
+    const box = within(await shown())
+    expect(box.getByText('Exit status', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^127$/)
+    expect(box.getByText('Working directory', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^\/home\/ometsuke$/)
+  })
+
+  it('leaves both rows out without a value, and the code of a process a signal ended', async () => {
+    const killed = { ...makeEntry('s').process, exited: '2026-11-25T14:02:11.483Z', exit_signal: 'SIGKILL', exit_status: 0 }
+    await renderAt('/events?entry=s', withOne(makeEntry('s', { process: killed })))
+    const box = within(await shown())
+    expect(box.queryByText('Exit status')).toBeNull()
+    expect(box.queryByText('Working directory')).toBeNull()
+  })
+
+  it('says a process started by docker exec does not descend from the first process', async () => {
+    const process = { ...makeEntry('e').process, container_id: 'c1', in_init_tree: false }
+    await renderAt('/events?entry=e', withOne(makeEntry('e', { process })))
+    const box = within(await shown())
+    expect(box.getByText('Lineage', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+      "Does not descend from the container's first process",
+    )
+  })
+
   it('offers to try again when the entry cannot be read', async () => {
     const base = createFixtureClient()
     const client = { ...base, ledger: { ...base.ledger, entry: () => Promise.reject(new Error('down')) } }

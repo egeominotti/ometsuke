@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
-import { printable, shortContainerId } from '@/domain/ids'
+import { findContainer, printable, shortContainerId } from '@/domain/ids'
 import { clockMinutes } from '@/domain/time'
 import { earliestObserved, flatten, marks } from '@/domain/tree'
 import { SelectedProcess } from './SelectedProcess'
@@ -45,7 +45,11 @@ function Region({ children }: { children: ReactNode }) {
   return <section aria-label="Lineage">{children}</section>
 }
 
-/** The container choice (ProcessTree:28-32); the one the address names is among the options, known or not. */
+/**
+ * The container choice (ProcessTree:28-32); the one the address names is among the options, known
+ * or not. `current` is the listed ID of the container the address names, or the address itself
+ * when no listed container matches it.
+ */
 function ContainerSelect({ containers, current }: { containers: S['Container'][]; current: string | undefined }) {
   const navigate = useNavigate()
   const options = containers.some((c) => c.id === current) || current === undefined ? containers : [...containers, { id: current, name: '', image: '' }]
@@ -170,13 +174,14 @@ export function TreePage() {
   const first = list?.[0]
   // `/tree` opens the first container.
   if (container === undefined && first !== undefined) return <Navigate to={`/tree/${encodeURIComponent(first.id)}`} replace />
-  const known = list?.find((c) => c.id === container)
-  const name = known === undefined || known.name === '' ? shortContainerId(container ?? '') : printable(known.name)
+  // The address may name the container by its short or full ID; the API and this page match it by prefix.
+  const known = list === undefined ? undefined : findContainer(list, container)
+  const name = known === undefined || known.name === '' ? printable(shortContainerId(known?.id ?? container ?? '')) : printable(known.name)
 
   return (
     <>
       <PageHeader seal={<SectionSeal char="見" size={32} />} title="Process tree">
-        {list !== undefined && <ContainerSelect containers={list} current={container} />}
+        {list !== undefined && <ContainerSelect containers={list} current={known?.id ?? container} />}
       </PageHeader>
       {container !== undefined && <TreeBody key={container} container={container} name={name} />}
       {container === undefined && containers.status === 'ready' && <StatePanel state="empty">{NO_CONTAINER}</StatePanel>}

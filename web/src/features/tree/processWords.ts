@@ -20,12 +20,6 @@ export function livedWords(p: S['Process']): string {
   return `${pid}, lived ${span(Date.parse(p.exited) - Date.parse(p.started))}`
 }
 
-/** The Depth row (ProcessTree:68), counted from the container's first process. */
-export function depthWords(depth: number): string {
-  if (depth === 0) return "The container's first process"
-  return `${depth === 1 ? '1 step' : `${String(depth)} steps`} below the container's first process`
-}
-
 /** The Ended row: the time and the signal that ended it, when there was one. */
 export function endedWords(p: S['Process']): string | undefined {
   if (p.exited === null) return undefined

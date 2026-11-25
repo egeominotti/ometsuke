@@ -92,6 +92,16 @@ describe('the Operator menu', () => {
     expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
   })
 
+  it('stands in a named region while open, so every part of the page is in a landmark', async () => {
+    mockSystemTheme(true)
+    await renderAt('/policies', createFixtureClient())
+    expect(screen.queryByRole('region', { name: 'Operator menu' })).toBeNull()
+    await openMenu()
+    expect(screen.getByRole('region', { name: 'Operator menu' })).toContainElement(screen.getByRole('menu'))
+    fireEvent.keyDown(screen.getAllByRole('menuitemradio')[0]!, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Operator menu' })).toBeNull())
+  })
+
   it('opens with Enter, moves with the arrows, and Escape returns focus to Operator', async () => {
     mockSystemTheme(true)
     await renderAt('/policies', createFixtureClient())

@@ -52,6 +52,8 @@ test('the connection out of the container shows in full', async ({ page }) => {
       'Exec ID': expect.stringMatching(/^…[\w+/=]{8}$/) as unknown as string,
       Parent: '/bin/sh, pid 21466',
       User: 'uid 0',
+      'Working directory': '/',
+      'Exit status': '0',
       Container: 'lab-scenario 79468db89ca1',
       Image: 'debian:trixie-slim',
       Lineage: "Does not descend from the container's first process",
@@ -77,14 +79,23 @@ test('a shell that ended with status 127', async ({ page }) => {
 })
 
 test('the selected entry shows its exit status and working directory', async ({ page }) => {
-  test.fail(true, 'Product gap (task-18 report, G1): the API sends exit_status and cwd; no screen shows them')
   await open(page, '/events?kind=exit')
   await ledgerRow(page, '12:23:09.320Z').scrollIntoViewIfNeeded()
   await ledgerRow(page, '12:23:09.320Z').click()
   const aside = selectedEntry(page)
   await expect(aside.getByText('12:23:09.320Z, exit', { exact: true })).toBeVisible()
-  await expect(aside.getByText('127', { exact: true })).toBeVisible({ timeout: 2_000 })
-  await expect(aside.getByText('/home/ometsuke', { exact: true })).toBeVisible({ timeout: 2_000 })
+  await expect.poll(async () => (await definitions(aside))['Exit status']).toBe('127')
+  expect((await definitions(aside))['Working directory']).toBe('/home/ometsuke')
+  // The exec of the same shell reads the code of the process's end too.
+  await open(page, '/events?kind=exec')
+  await ledgerRow(page, '12:23:09.235Z').scrollIntoViewIfNeeded()
+  await ledgerRow(page, '12:23:09.235Z').click()
+  await expect.poll(async () => (await definitions(aside))['Exit status']).toBe('127')
+  // A process the kernel's signal ended shows its signal where it ended, never a code of 0.
+  await open(page, `/tree/${FULL_ID}`)
+  await treeRow(page, 21423).click()
+  await expect.poll(async () => (await definitions(selectedProcess(page))).Ended).toBe('12:27:59.525Z, SIGKILL')
+  expect(await definitions(selectedProcess(page))).not.toHaveProperty('Exit status')
 })
 
 test('the process tree of lab-scenario, by its 12-character ID', async ({ page }) => {
@@ -95,7 +106,7 @@ test('the process tree of lab-scenario, by its 12-character ID', async ({ page }
   const aside = selectedProcess(page)
   await expect(aside.getByText('pid 21476, lived 23 ms', { exact: true })).toBeVisible()
   await expect.poll(async () => (await definitions(aside))['Started by']).toBe('/bin/sh, pid 21466')
-  expect((await definitions(aside)).Ended).toBe('12:27:57.332Z')
+  expect(await definitions(aside)).toMatchObject({ Ended: '12:27:57.332Z', 'Exit status': '0', 'Working directory': '/' })
   await expect(aside.getByText('tcp_connect tcp 172.17.0.2:32950 -> 1.1.1.1:443', { exact: true })).toBeVisible()
 
   // The container's first process was killed when the container stopped.
@@ -109,15 +120,20 @@ test('the process tree of lab-scenario, by its 12-character ID', async ({ page }
   await expect(ledger(page)).toHaveAttribute('aria-rowcount', '14')
 })
 
-test('a process exec’d into the container is not placed below its first process', async ({ page }) => {
-  test.fail(true, 'Product bug (task-18 report, B3): the tree counts depth from any root, so docker exec reads as the first process')
+test('a process exec’d into the container reads the same on both screens', async ({ page }) => {
+  const OUTSIDE = "Does not descend from the container's first process"
   await open(page, `/tree/${FULL_ID}`)
-  await treeRow(page, 21466).click()
   const aside = selectedProcess(page)
+  await treeRow(page, 21466).click()
   await expect(aside.getByText(/^pid 21466, /)).toBeVisible()
-  await expect.poll(async () => (await definitions(aside)).Depth, { timeout: 2_000 }).not.toBe("The container's first process")
+  await expect.poll(async () => (await definitions(aside)).Depth).toBe(OUTSIDE)
   await treeRow(page, 21476).click()
-  await expect.poll(async () => (await definitions(aside)).Depth, { timeout: 2_000 }).not.toMatch(/below the container's first process/)
+  await expect(aside.getByText(/^pid 21476, /)).toBeVisible()
+  await expect.poll(async () => (await definitions(aside)).Depth).toBe(OUTSIDE)
+
+  await open(page, '/events?kind=kprobe')
+  await ledgerRow(page, '12:27:57.309Z').click()
+  await expect.poll(async () => (await definitions(selectedEntry(page))).Lineage).toBe(OUTSIDE)
 })
 
 test('the overview counts the real recording', async ({ page }) => {

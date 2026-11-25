@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandLine, count, printable, shortContainerId, shortExecId } from './ids'
+import { commandLine, count, findContainer, printable, shortContainerId, shortExecId } from './ids'
 
 describe('ids', () => {
   it('shortens an exec ID to an ellipsis and its last 8 characters', () => {
@@ -15,6 +15,21 @@ describe('ids', () => {
   it('shortens a container ID to its first 12 characters', () => {
     expect(shortContainerId('9c41d07be2a1f3c5d8e0b7a6c4f2e1d')).toBe('9c41d07be2a1')
     expect(shortContainerId('short')).toBe('short')
+  })
+
+  it('finds a container by its short, reported or full ID', () => {
+    const stored = { id: '79468db89ca1f24eedc282e9a74ba93', name: 'lab-scenario' }
+    const other = { id: '9c41d07be2a1f3c5d8e0b7a6c4f2e1d', name: 'checkout-api' }
+    const list = [other, stored]
+    expect(findContainer(list, '79468db89ca1')).toBe(stored)
+    expect(findContainer(list, '79468DB89CA1')).toBe(stored)
+    expect(findContainer(list, stored.id)).toBe(stored)
+    expect(findContainer(list, '79468db89ca1f24eedc282e9a74ba9342ccc977f9f6a867393ba020b956195d1')).toBe(stored)
+    expect(findContainer(list, '79468db89ca2')).toBeUndefined()
+    expect(findContainer(list, undefined)).toBeUndefined()
+    // Fewer than 12 characters is no prefix the API takes; two matches name no single container.
+    expect(findContainer(list, '79468db8')).toBeUndefined()
+    expect(findContainer([stored, { id: '79468db89ca1ffff', name: '' }], '79468db89ca1')).toBeUndefined()
   })
 
   it('joins the binary and its arguments', () => {

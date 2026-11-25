@@ -11,8 +11,9 @@ import { SeverityTag } from '@/components/Tag'
 import { TEXT_TONE } from '@/components/tone'
 import { commandLine, printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
+import { exitStatusWords, lineageWords } from '@/domain/words'
 import type { Mark } from '@/domain/tree'
-import { depthWords, didLines, endedWords, livedWords } from './processWords'
+import { didLines, endedWords, livedWords } from './processWords'
 
 type S = components['schemas']
 
@@ -31,12 +32,17 @@ export interface SelectedProcessProps {
 
 function rowsOf({ process, depth, parent, insight }: SelectedProcessProps & { process: S['Process'] }): DefinitionRow[] {
   const ended = endedWords(process)
+  const status = exitStatusWords(process)
   const facts = insight.status === 'ready' ? (insight.data.facts ?? []) : []
+  // A row without a value is left out (reference section 5): the exit code and the working directory too.
   return [
     { label: 'Started', value: process.started === null ? 'unknown' : clock(process.started), mono: true },
     ...(ended === undefined ? [] : [{ label: 'Ended', value: ended, mono: true }]),
+    ...(status === undefined ? [] : [{ label: 'Exit status', value: status, mono: true }]),
     { label: 'Started by', value: parent === undefined ? 'unknown' : `${printable(parent.binary)}, pid ${String(parent.pid)}`, mono: true },
-    { label: 'Depth', value: depthWords(depth) },
+    ...(process.cwd === '' ? [] : [{ label: 'Working directory', value: printable(process.cwd), mono: true }]),
+    // The API's in_init_tree decides; the depth counts only inside the first process's lineage.
+    { label: 'Depth', value: lineageWords(process.in_init_tree, depth) },
     ...facts.map((fact) => ({
       label: printable(fact.label),
       value:

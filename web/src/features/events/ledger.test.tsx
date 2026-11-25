@@ -49,6 +49,14 @@ describe('the ledger', () => {
     expect(grid()).toHaveAttribute('aria-rowcount', '17')
   })
 
+  it('names every column, the two the mockup leaves blank for assistive technology only', async () => {
+    await renderAt('/events', createFixtureClient())
+    await rowsShown(16)
+    const headers = within(grid()).getAllByRole('columnheader')
+    expect(headers.map((h) => h.textContent)).toEqual(['Time, UTC', 'Severity mark', 'Severity', 'Kind', 'Process', 'PID', 'Something missing'])
+    for (const blank of [headers[1]!, headers[6]!]) expect(blank.firstElementChild).toHaveClass('sr-only')
+  })
+
   it('marks the entry that arrived with its parent missing', async () => {
     await renderAt('/events', createFixtureClient())
     const shown = await rowsShown(16)

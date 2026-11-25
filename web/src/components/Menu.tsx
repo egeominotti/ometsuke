@@ -8,10 +8,12 @@ import { type ReactNode, useId } from 'react'
 export interface MenuProps {
   /** The element that opens the menu; it must be a button. */
   trigger: ReactNode
+  /** The name of the region the open menu stands in, outside every other landmark. */
+  label: string
   children: ReactNode
 }
 
-export function Menu({ trigger, children }: MenuProps) {
+export function Menu({ trigger, label, children }: MenuProps) {
   /* Not modal: a modal menu locks the page's scroll by adding a <style> element, which the
      console's content security policy (style-src 'self', no inline styles) refuses. Focus, the
      keyboard and Escape behave the same; a click outside closes the menu and also reaches what
@@ -20,13 +22,17 @@ export function Menu({ trigger, children }: MenuProps) {
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={4}
-          className="min-w-[200px] border border-border-strong bg-surface-raised py-[4px] font-sans text-body text-ink shadow-overlay"
-        >
-          {children}
-        </DropdownMenu.Content>
+        {/* The portal puts the menu at the end of the body, outside the page's landmarks; a named
+            region holds it, so all content stays inside one. */}
+        <div role="region" aria-label={label}>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={4}
+            className="min-w-[200px] border border-border-strong bg-surface-raised py-[4px] font-sans text-body text-ink shadow-overlay"
+          >
+            {children}
+          </DropdownMenu.Content>
+        </div>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   )

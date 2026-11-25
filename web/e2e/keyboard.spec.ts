@@ -40,11 +40,18 @@ test('the first Tab stop skips to the page', async ({ page }) => {
 })
 
 test('the skip link shows while it has the focus', async ({ page }) => {
-  test.fail(true, 'Product bug (task-18 report, B2): the focused skip link keeps sr-only\'s clip-path: inset(50%)')
   await open(page, '/events')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to the page' })).toBeFocused()
-  await expect(page.getByRole('link', { name: 'Skip to the page' })).toBeInViewport({ timeout: 2_000 })
+  const skip = page.getByRole('link', { name: 'Skip to the page' })
+  await expect(skip).toBeInViewport({ ratio: 1 })
+  expect(await skip.evaluate((el) => getComputedStyle(el).clipPath)).toBe('none')
+  const box = await skip.boundingBox()
+  expect(box?.width).toBeGreaterThan(100)
+  expect(box?.height).toBeGreaterThan(20)
+  // Out of the focus it is hidden again.
+  await page.keyboard.press('Tab')
+  await expect(skip).not.toBeInViewport()
 })
 
 test('every sidebar link is reached by Tab alone', async ({ page }) => {

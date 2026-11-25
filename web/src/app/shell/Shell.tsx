@@ -8,6 +8,14 @@ const PAGE = 'dot-grid gap-[16px] p-[24px]'
 // ConfirmEnforce:23: the dialog stands alone on a sunken ground.
 const DIALOG = 'items-center bg-surface-sunken px-[24px] py-[48px]'
 
+/**
+ * The skip link is `sr-only` until it has the keyboard's focus; then every part of `sr-only` is
+ * undone (Tailwind's clips with `clip-path`, not `clip`) and it stands on a raised panel with the
+ * focus ring of base.css.
+ */
+const SKIP =
+  'sr-only focus-visible:top-[8px] focus-visible:left-[16px] focus-visible:z-10 focus-visible:m-0 focus-visible:size-auto focus-visible:overflow-visible focus-visible:[clip-path:none] focus-visible:[clip:auto] focus-visible:border focus-visible:border-border-strong focus-visible:bg-surface-raised focus-visible:px-[12px] focus-visible:py-[6px] focus-visible:text-ink focus-visible:no-underline'
+
 function moveToPage(event: MouseEvent<HTMLAnchorElement>): void {
   event.preventDefault()
   document.getElementById('page')?.focus()
@@ -23,7 +31,7 @@ export function Shell({ variant = 'page', children }: { variant?: 'page' | 'dial
       <a
         href="#page"
         onClick={moveToPage}
-        className="sr-only focus:top-[8px] focus:left-[16px] focus:z-10 focus:m-0 focus:size-auto focus:overflow-visible focus:border focus:border-border-strong focus:bg-surface-raised focus:px-[12px] focus:py-[6px] focus:[clip:auto] focus:text-ink focus:no-underline"
+        className={SKIP}
       >
         Skip to the page
       </a>

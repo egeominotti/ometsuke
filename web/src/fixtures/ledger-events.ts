@@ -64,7 +64,8 @@ function processOf(command: string, pid: number, ktime: string): S['Process'] {
     auid: 4294967295,
     binary: space < 0 ? command : command.slice(0, space),
     args: space < 0 ? '' : command.slice(space + 1),
-    cwd: '/app',
+    // The mockups draw no working directory, so the fixtures carry none (the API sends it empty when unknown).
+    cwd: '',
     container_id: CHECKOUT,
     in_init_tree: true,
     started: exec === undefined ? null : at(exec[0]),

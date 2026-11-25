@@ -15,12 +15,15 @@ type Entry = components['schemas']['Entry']
 export const features = tableFeatures({})
 const helper = createColumnHelper<typeof features, Entry>()
 
-/** The columns of Events:58-80, in the mockup's order; two have no header. */
+/** A header the mockup leaves blank, named for assistive technology only (Events:58). */
+const unseen = (words: string) => () => <span className="sr-only">{words}</span>
+
+/** The columns of Events:58-80, in the mockup's order; two have no visible header. */
 export const columns = helper.columns([
   helper.display({ id: 'time', header: 'Time, UTC', cell: ({ row }) => printable(clock(row.original.at)) }),
   helper.display({
     id: 'mark',
-    header: '',
+    header: unseen('Severity mark'),
     cell: ({ row }) => <Mark tone={severityLook(row.original.severity).tone} shape="square" size={7} />,
   }),
   helper.display({ id: 'severity', header: 'Severity', cell: ({ row }) => <SeverityTag severity={row.original.severity} /> }),
@@ -29,7 +32,7 @@ export const columns = helper.columns([
   helper.display({ id: 'pid', header: 'PID', cell: ({ row }) => String(row.original.process.pid) }),
   helper.display({
     id: 'gap',
-    header: '',
+    header: unseen('Something missing'),
     cell: ({ row }) => (row.original.gaps.length > 0 ? <IncompleteMark label={printable(gapWords(row.original.gaps))} /> : null),
   }),
 ])

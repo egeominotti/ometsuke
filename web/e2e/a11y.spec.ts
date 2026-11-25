@@ -1,18 +1,18 @@
 /* axe on every screen of the real binary, in both themes, at the canvas width and at 1024×768:
-   no serious or critical violation. Each test notes what axe found of lesser impact. */
+   no violation of any impact (the bar is serious and critical; minor and moderate ones were fixed
+   too, and stay fixed). Each test notes what axe found. */
 import AxeBuilder from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from './binary.ts'
 import { LAB } from './paths.ts'
 import { CHECKOUT_CONTAINER, KWORKERD_EXEC, open, replayed } from './screens.ts'
 
-const BLOCKING = new Set(['serious', 'critical'])
 const SIZES = [
   { width: 1440, height: 1000 },
   { width: 1024, height: 768 },
 ]
 
-/** Runs axe on `path` in both themes and both sizes; returns the blocking violations. */
+/** Runs axe on `path` in both themes and both sizes; returns every violation. */
 async function audit(page: Page, info: TestInfo, path: string, prepare?: (page: Page) => Promise<void>): Promise<string[]> {
   const blocking: string[] = []
   for (const theme of ['dark', 'light'] as const) {
@@ -28,7 +28,7 @@ async function audit(page: Page, info: TestInfo, path: string, prepare?: (page: 
         type: 'axe',
         description: `${path} ${where}: ${violations.map((v) => `${v.impact ?? ''} ${v.id}`).join(', ') || 'none'}`,
       })
-      for (const v of violations.filter((v) => BLOCKING.has(v.impact ?? ''))) {
+      for (const v of violations) {
         blocking.push(`${where} ${v.impact ?? ''} ${v.id}: ${v.help} at ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
       }
     }

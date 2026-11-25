@@ -47,6 +47,7 @@ test('an entry opens its lineage', async ({ page }) => {
       Started: '14:02:11.480Z',
       Ended: '14:02:11.483Z, SIGKILL',
       'Started by': '/bin/sh, pid 52707',
+      'Working directory': '/app',
       Depth: "3 steps below the container's first process",
     })
   await expect(aside.getByText('killed by tmp-binary-connect', { exact: true })).toBeVisible()
@@ -76,10 +77,10 @@ test('a container is found by its short ID', async ({ page }) => {
 })
 
 test('a container named by its short ID is named, and listed once', async ({ page }) => {
-  test.fail(true, 'Product bug (task-18 report, B1): TreePage matches the address to listContainers by equality, not by prefix')
   await open(page, '/tree/9c41d07be2a1')
-  await expect(page.getByRole('combobox', { name: 'Container' }).getByRole('option')).toHaveText(['checkout-api, 9c41d07be2a1'], { timeout: 2_000 })
-  await expect(page.getByText(/^Everything that ran in checkout-api since 14:00, by who started what\.$/)).toBeVisible({ timeout: 2_000 })
+  await expect(page.getByRole('combobox', { name: 'Container' }).getByRole('option')).toHaveText(['checkout-api, 9c41d07be2a1'])
+  await expect(page.getByText(/^Everything that ran in checkout-api since 14:00, by who started what\.$/)).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Container' })).toHaveValue(CHECKOUT_CONTAINER)
 })
 
 test('selecting a row puts the process in the address', async ({ page }) => {

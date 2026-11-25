@@ -12,6 +12,7 @@ export function OperatorMenu() {
   const { choice, setChoice } = useTheme()
   return (
     <Menu
+      label="Operator menu"
       trigger={
         <button
           type="button"

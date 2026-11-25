@@ -8,6 +8,19 @@ export function shortContainerId(id: string): string {
   return id.slice(0, 12)
 }
 
+/**
+ * The container an address names, from the containers the API listed. An address may hold the
+ * short ID `docker ps` prints (12 characters), the 31 Tetragon reports or the full 64, as the API
+ * accepts; each is matched by prefix against the listed ID. Undefined when none matches, or more
+ * than one does.
+ */
+export function findContainer<C extends { id: string }>(containers: readonly C[], address: string | undefined): C | undefined {
+  if (address === undefined || address.length < 12) return containers.find((c) => c.id === address)
+  const id = address.toLowerCase()
+  const found = containers.filter((c) => c.id === id || c.id.startsWith(id) || id.startsWith(c.id))
+  return found.length === 1 ? found[0] : undefined
+}
+
 /** The binary, a space and the arguments; the binary alone when there are none. */
 export function commandLine(p: { binary: string; args: string }): string {
   return p.args === '' ? p.binary : `${p.binary} ${p.args}`

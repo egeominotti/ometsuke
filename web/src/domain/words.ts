@@ -51,11 +51,27 @@ export function hookArgsLabel(hook: string): string {
   return hook === 'tcp_connect' ? 'Destination' : 'Arguments'
 }
 
-/** Whether a process descends from the container's first one. */
-export function lineageWords(inInitTree: boolean): string {
-  return inInitTree
-    ? "Descends from the container's first process"
-    : "Does not descend from the container's first process"
+/**
+ * Where a process stands against the container's first one. The API's `in_init_tree` is the
+ * truth: a process outside that lineage (`docker exec`) never reads as below the first process,
+ * whatever its place in a tree. With `depth`, its steps below the tree's root (ProcessTree:68); the
+ * process tree passes it, Events does not.
+ */
+export function lineageWords(inInitTree: boolean, depth?: number): string {
+  if (!inInitTree) return "Does not descend from the container's first process"
+  if (depth === undefined) return "Descends from the container's first process"
+  if (depth === 0) return "The container's first process"
+  return `${depth === 1 ? '1 step' : `${String(depth)} steps`} below the container's first process`
+}
+
+/**
+ * How an exited process ended, as its exit code, or undefined when there is no code to show: the
+ * process has not exited, the ledger has no code for it, or a signal ended it (Tetragon then
+ * reports 0; the signal is shown where the end is, as the tree's Ended row does).
+ */
+export function exitStatusWords(process: { exit_status: number | null; exit_signal: string }): string | undefined {
+  if (process.exit_status === null || process.exit_signal !== '') return undefined
+  return String(process.exit_status)
 }
 
 const CASE_STATUS: Record<string, { words: string; tone: Extract<Tone, 'warning' | 'info'> }> = {

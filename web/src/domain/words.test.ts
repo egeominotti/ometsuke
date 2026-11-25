@@ -4,6 +4,7 @@ import {
   actionWords,
   budgetWords,
   caseStatusLook,
+  exitStatusWords,
   gapWords,
   headline,
   hookArgsLabel,
@@ -59,6 +60,22 @@ describe('words', () => {
   it('says whether a process descends from the first one', () => {
     expect(lineageWords(true)).toBe("Descends from the container's first process")
     expect(lineageWords(false)).toBe("Does not descend from the container's first process")
+  })
+
+  it('counts the steps below the first process only inside its lineage', () => {
+    expect(lineageWords(true, 0)).toBe("The container's first process")
+    expect(lineageWords(true, 1)).toBe("1 step below the container's first process")
+    expect(lineageWords(true, 3)).toBe("3 steps below the container's first process")
+    // A process started by docker exec is a root of its own in the tree, at any depth.
+    expect(lineageWords(false, 0)).toBe("Does not descend from the container's first process")
+    expect(lineageWords(false, 2)).toBe("Does not descend from the container's first process")
+  })
+
+  it('gives an exit code only for a process that exited without a signal', () => {
+    expect(exitStatusWords({ exit_status: 127, exit_signal: '' })).toBe('127')
+    expect(exitStatusWords({ exit_status: 0, exit_signal: '' })).toBe('0')
+    expect(exitStatusWords({ exit_status: 0, exit_signal: 'SIGKILL' })).toBeUndefined()
+    expect(exitStatusWords({ exit_status: null, exit_signal: '' })).toBeUndefined()
   })
 
   it('ranks severities as the contract orders them', () => {

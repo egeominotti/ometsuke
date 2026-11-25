@@ -33,6 +33,8 @@ test('selecting an entry shows its detail', async ({ page }) => {
       'Exec ID': '…NTI3MTQ=',
       Parent: '/bin/sh, pid 52707',
       User: 'uid 1000',
+      'Working directory': '/app',
+      // Killed by a signal: Tetragon's 0 is no exit code, so the row is left out.
       Container: 'checkout-api 9c41d07be2a1',
       Image: 'registry.example/checkout-api:2.4.1',
       Lineage: "Descends from the container's first process",

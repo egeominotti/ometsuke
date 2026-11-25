@@ -121,6 +121,17 @@ describe('the skip link', () => {
     expect(within(screen.getByRole('banner')).getAllByRole('link')[0]).toHaveFocus()
   })
 
+  it('undoes every part of sr-only while it has the keyboard focus', async () => {
+    await renderAt('/policies', createFixtureClient())
+    const link = screen.getByRole('link', { name: 'Skip to the page' })
+    const classes = link.className.split(' ')
+    expect(classes).toContain('sr-only')
+    // Tailwind's sr-only sets position, size, padding, margin, overflow, clip-path and white-space.
+    for (const undo of ['size-auto', 'm-0', 'px-[12px]', 'overflow-visible', '[clip-path:none]']) {
+      expect(classes).toContain(`focus-visible:${undo}`)
+    }
+  })
+
   it('moves focus to the page when used with Enter', async () => {
     await renderAt('/policies', createFixtureClient())
     await userEvent.tab()
