@@ -24,6 +24,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"ListNewestFirstAndPaginates", listPaginates},
 		{"ListFilters", listFilters},
 		{"GetMissingIsNotFound", getMissingIsNotFound},
+		{"RoundTrip", roundTrip},
 		{"UpsertMergesExit", upsertMergesExit},
 		{"UpsertExitFirst", upsertExitFirst},
 		{"ByContainer", byContainer},
