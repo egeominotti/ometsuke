@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react'
+import type { Loadable } from '@/api/hooks/loadable'
 import { usePending } from '@/api/hooks/usePending'
+import type { CaseView } from '@/api/pending/desk'
 import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
+import { caseStatusLook } from '@/domain/words'
 import { CaseEvidence } from './CaseEvidence'
 import { CaseRoute } from './CaseRoute'
 import { CaseSeal } from './CaseSeal'
@@ -21,12 +24,23 @@ function Header({ title, children }: { title: string; children?: ReactNode }) {
   )
 }
 
+/** One case as the desk answers it; the page and its document title read the same query. */
+export function useCase(id: string): Loadable<CaseView> {
+  return usePending(['desk', 'case', id], (c) => c.desk.case(id))
+}
+
+/** The page's name: the case's own label once it is read, else `fallback` (from the address). */
+export function useCaseTitle(id: string, fallback: string): string {
+  const view = useCase(id)
+  return view.status === 'ready' ? printable(view.data.label) : fallback
+}
+
 /**
  * One case (DecisionDetail:25-158): what it is about, the route it took, the entries it rests on
  * and the place for your seal. `title` names the page while the case is not read yet.
  */
 export function CasePage({ id, title }: { id: string; title: string }) {
-  const view = usePending(['desk', 'case', id], (c) => c.desk.case(id))
+  const view = useCase(id)
   if (view.status === 'unavailable') return <NotAvailable area="decisions" seal="判" title={title} />
   if (view.status === 'loading') {
     return (
@@ -47,11 +61,12 @@ export function CasePage({ id, title }: { id: string; title: string }) {
     )
   }
   const data = view.data
+  const status = caseStatusLook(data.status)
   return (
     <>
       <Header title={printable(data.label)}>
-        <Tag tone="warning" size="head">
-          {printable(data.status)}
+        <Tag tone={status.tone} size="head">
+          {printable(status.words)}
         </Tag>
       </Header>
       <CaseSummary view={data} />

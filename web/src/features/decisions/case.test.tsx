@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { DeskApi } from '@/api/pending/desk'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
+import { CASE_0142 } from '@/fixtures/desk-cases'
 import { renderAt } from '@/test/render'
 
 const GAUGE = '0.94 on a scale from 0 to 1. Below 0.15 is no, above 0.85 is yes, between them is uncertain.'
@@ -16,6 +17,15 @@ async function openCase(client: ConsoleClient = createFixtureClient()) {
   const rendered = await renderAt('/decisions/0142', client)
   await screen.findByRole('img', { name: GAUGE })
   return rendered
+}
+
+/** A promise the test settles. */
+function deferred(): { promise: Promise<void>; resolve(): void } {
+  let resolve = () => undefined as void
+  const promise = new Promise<void>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
 }
 
 const evidence = () => screen.getByRole('table', { name: 'Evidence' })
@@ -72,8 +82,12 @@ describe('one case', () => {
     await openCase(client)
     await userEvent.clear(reason())
     await userEvent.click(screen.getByRole('button', { name: 'Approve and isolate' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(NO_REASON)
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(NO_REASON)
     expect(reason()).toHaveFocus()
+    expect(reason()).toHaveAttribute('aria-invalid', 'true')
+    expect(reason()).toHaveAttribute('aria-describedby', alert.id)
+    expect(reason()).toHaveAccessibleDescription(NO_REASON)
     await userEvent.type(reason(), '   ')
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
     expect(seal).not.toHaveBeenCalled()
@@ -100,6 +114,43 @@ describe('one case', () => {
     await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
   })
 
+  it('ignores a second press while the seal is recorded, and says it is recording', async () => {
+    const client = createFixtureClient()
+    const pending = deferred()
+    const seal = vi.spyOn(client.desk, 'seal').mockReturnValue(pending.promise)
+    const rendered = await openCase(client)
+    const approve = screen.getByRole('button', { name: 'Approve and isolate' })
+    await userEvent.click(approve)
+    expect(screen.getByText('Recording the seal…')).toHaveAttribute('role', 'status')
+    for (const name of ['Approve and isolate', 'Reject']) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expect(button).not.toBeDisabled()
+    }
+    expect(approve).toHaveFocus()
+    await userEvent.click(approve)
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(seal).toHaveBeenCalledOnce()
+    pending.resolve()
+    await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
+  })
+
+  it('stays where the person went when a slow seal is recorded after they left the case', async () => {
+    const client = createFixtureClient()
+    const pending = deferred()
+    vi.spyOn(client.desk, 'seal').mockReturnValue(pending.promise)
+    const rendered = await openCase(client)
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Decisions' }))
+    await waitFor(() => expect(rendered.location().pathname).toBe('/decisions'))
+    await act(async () => {
+      pending.resolve()
+      await pending.promise
+      await new Promise((settle) => setTimeout(settle, 20))
+    })
+    expect(rendered.location().pathname).toBe('/decisions')
+  })
+
   it('stays on the case and says so when the seal is not recorded', async () => {
     const client = createFixtureClient()
     vi.spyOn(client.desk, 'seal').mockRejectedValue(new Error('down'))
@@ -107,6 +158,30 @@ describe('one case', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve and isolate' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
     expect(rendered.location().pathname).toBe('/decisions/0142')
+    // A failure is not the reason's fault: the field is not marked invalid.
+    expect(reason()).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByRole('button', { name: 'Approve and isolate' })).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('draws the status from its word: sealed and unknown words in the neutral tone', async () => {
+    for (const [status, words, tone] of [
+      ['sealed', 'Sealed', 'info'],
+      ['escalated', 'escalated', 'info'],
+    ] as const) {
+      const client = createFixtureClient()
+      vi.spyOn(client.desk, 'case').mockResolvedValue({ ...CASE_0142, status })
+      await openCase(client)
+      expect(screen.getByText(words)).toHaveAttribute('data-tone', tone)
+      cleanup()
+    }
+  })
+
+  it('takes the document title from the case once it is read', async () => {
+    const client = createFixtureClient()
+    vi.spyOn(client.desk, 'case').mockResolvedValue({ ...CASE_0142, label: 'Case 142' })
+    await openCase(client)
+    await waitFor(() => expect(document.title).toBe('Case 142 · Ometsuke'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Case 142' })).toBeInTheDocument()
   })
 
   it('asks the language model and adds its answer above the note', async () => {
@@ -118,6 +193,7 @@ describe('one case', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(ask).toHaveBeenCalledExactlyOnceWith('0142', 'Did anything else run from /tmp in this container today?')
     const answer = await within(panel).findByText(/No other program was started from \/tmp/)
+    expect(answer.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
     const note = within(panel).getByText(/It answers only from the ledger of this host/)
     expect(answer.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(panel).getAllByText('Did anything else run from /tmp in this container today?', { selector: 'span' })).toHaveLength(1)

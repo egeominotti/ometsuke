@@ -63,7 +63,7 @@ export const DECISIONS: DecisionsView = {
 export const CASE_0142: CaseView = {
   id: '0142',
   label: 'Case 0142',
-  status: 'Waiting for your seal',
+  status: 'waiting',
   severity: 'critical',
   openedAt: '2026-11-25T14:02:11.482Z',
   container: 'checkout-api',

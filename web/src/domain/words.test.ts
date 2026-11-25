@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionTone, actionWords, gapWords, headline, hookArgsLabel, lineageWords } from './words'
+import { actionTone, actionWords, caseStatusLook, gapWords, headline, hookArgsLabel, lineageWords } from './words'
 import { severityLook, severityRank } from './severity'
 
 describe('words', () => {
@@ -68,5 +68,13 @@ describe('words', () => {
     expect(actionWords('teleport')).toBe('teleport')
     expect(headline('quantum', 'x')).toBe('A quantum event on x')
     expect(severityLook('urgent')).toEqual({ tone: 'info', filled: false })
+  })
+
+  it('names where a case stands, and an unknown or inherited status by its own word in the neutral tone', () => {
+    expect(caseStatusLook('waiting')).toEqual({ words: 'Waiting for your seal', tone: 'warning' })
+    expect(caseStatusLook('sealed')).toEqual({ words: 'Sealed', tone: 'info' })
+    expect(caseStatusLook('escalated')).toEqual({ words: 'escalated', tone: 'info' })
+    expect(caseStatusLook('toString')).toEqual({ words: 'toString', tone: 'info' })
+    expect(caseStatusLook('__proto__')).toEqual({ words: '__proto__', tone: 'info' })
   })
 })

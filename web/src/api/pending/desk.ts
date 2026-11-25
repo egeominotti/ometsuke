@@ -128,13 +128,19 @@ export interface CaseAnswer {
   answer: Sentence
 }
 
+/** Where a case stands; the API may add words, which pass through as they came. */
+export type CaseStatus = 'waiting' | 'sealed' | (string & {})
+
 /** One case (DecisionDetail:25-158). */
 export interface CaseView {
   id: string
   /** The case's name: `Case 0142`. */
   label: string
-  /** Where the case stands, in the mockup's words: `Waiting for your seal`. */
-  status: string
+  /**
+   * Where the case stands: `waiting` for a seal or `sealed`. A word this interface does not know
+   * is shown as it came, in the neutral tone.
+   */
+  status: CaseStatus
   severity: string
   /** When the entry that opened it happened, ISO. */
   openedAt: string

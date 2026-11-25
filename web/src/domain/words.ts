@@ -55,3 +55,13 @@ export function lineageWords(inInitTree: boolean): string {
     ? "Descends from the container's first process"
     : "Does not descend from the container's first process"
 }
+
+const CASE_STATUS: Record<string, { words: string; tone: Extract<Tone, 'warning' | 'info'> }> = {
+  waiting: { words: 'Waiting for your seal', tone: 'warning' },
+  sealed: { words: 'Sealed', tone: 'info' },
+}
+
+/** Where a case stands, as its tag says it: an unknown status is its own word in the neutral tone. */
+export function caseStatusLook(status: string): { words: string; tone: Extract<Tone, 'warning' | 'info'> } {
+  return own(CASE_STATUS, status) ?? { words: status, tone: 'info' }
+}

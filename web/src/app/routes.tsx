@@ -7,7 +7,7 @@ import { Panel } from '@/components/Panel'
 import type { SectionChar } from '@/components/SectionSeal'
 import { printable } from '@/domain/ids'
 import type { Area } from '@/domain/sentence'
-import { CasePage } from '@/features/decisions/CasePage'
+import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
 import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
@@ -95,11 +95,13 @@ function Decisions() {
 
 function DecisionDetail() {
   const id = useParams().id ?? ''
-  // The address is the reader's to type: its controls are named, as event text is.
-  const title = `Case ${printable(id)}`
+  // The address is the reader's to type: its controls are named, as event text is. Once the case
+  // is read, the document takes its own label.
+  const fallback = `Case ${printable(id)}`
+  const title = useCaseTitle(id, fallback)
   return (
     <Titled title={title}>
-      <CasePage id={id} title={title} />
+      <CasePage id={id} title={fallback} />
     </Titled>
   )
 }

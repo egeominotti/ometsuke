@@ -104,6 +104,34 @@ describe('RichText', () => {
     expect(container.querySelector('code')).toHaveTextContent('e⟨U+200B⟩f')
   })
 
+  it('follows only links inside the interface; another origin is shown as its words', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <p>
+          <RichText
+            value={[
+              { link: 'evil', to: 'https://evil.example' },
+              { link: 'also evil', to: '//evil.example', code: true },
+              { link: 'slash', to: '/\\evil.example' },
+              { link: 'policy', to: '/policies/x' },
+              { link: 'here', to: '#entries' },
+            ]}
+          />
+        </p>
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/policies/x', '#entries'])
+    expect(container).toHaveTextContent('evil')
+    expect(screen.getByText('also evil')).toHaveClass('font-mono')
+    expect(screen.getByText('also evil').closest('a')).toBeNull()
+    expect(container.querySelector('a[href*="evil"]')).toBeNull()
+  })
+
+  it('draws a tone it does not know, or an inherited name, in the quiet grey', () => {
+    render(<RichText value={[{ tone: 'toString' as never, text: 'odd' }]} />)
+    expect(screen.getByText('odd')).toHaveClass('text-ink-muted')
+  })
+
   it('renders a reference as plain text without a target', () => {
     render(<RichText value={[{ ref: 3 }]} />)
     expect(screen.getByText('3').closest('a')).toBeNull()

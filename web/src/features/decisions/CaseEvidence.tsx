@@ -107,9 +107,13 @@ function Ask({ view }: { view: CaseView }) {
           Ask
         </Button>
       </div>
-      {[...view.ask.answers, ...asked].map((item, index) => (
-        <Answer key={index} item={item} />
-      ))}
+      {/* The answers are read out as they arrive. The list takes the panel's gap; empty, it takes
+          it back (-10px), so the note keeps its place. */}
+      <div aria-live="polite" className="flex flex-col gap-[10px] empty:-mt-[10px]">
+        {[...view.ask.answers, ...asked].map((item, index) => (
+          <Answer key={index} item={item} />
+        ))}
+      </div>
       {failure !== undefined && (
         <p role="alert" className="m-0 text-danger">
           {failure}
@@ -129,7 +133,7 @@ export function CaseEvidence({ view }: { view: CaseView }) {
     <section id="entries" aria-label="Evidence" className="flex min-w-0 flex-[3_1_480px] flex-col gap-[12px]">
       <div className="flex flex-wrap items-baseline gap-[12px]">
         <h2 className="m-0 grow text-subtitle">The entries it rests on</h2>
-        <span className={`${TEXT_TONE[view.backing.tone]} text-[13px] leading-5 font-semibold`}>{printable(view.backing.text)}</span>
+        <span className={`${Object.hasOwn(TEXT_TONE, view.backing.tone) ? TEXT_TONE[view.backing.tone] : TEXT_TONE.muted} text-[13px] leading-5 font-semibold`}>{printable(view.backing.text)}</span>
       </div>
       <Panel className="overflow-x-auto">
         <div role="table" aria-label="Evidence" className="min-w-[560px]">
