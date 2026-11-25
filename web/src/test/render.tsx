@@ -1,6 +1,7 @@
 /* Helpers of the shell's tests: the whole app on a memory router, and a stand-in for the system theme. */
 import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { useEffect } from 'react'
+import { type Location, MemoryRouter, useLocation } from 'react-router'
 import { expect, vi } from 'vitest'
 import type { ConsoleClient } from '@/api/client'
 import type { Instruments } from '@/api/pending/status'
@@ -12,11 +13,27 @@ export function withInstruments(client: ConsoleClient, instruments: Instruments)
   return { ...client, status: { instruments: () => Promise.resolve(instruments) } }
 }
 
+/** Keeps the router's current address where a test can read it. */
+function LocationProbe({ onLocation }: { onLocation: (location: Location) => void }) {
+  const location = useLocation()
+  useEffect(() => {
+    onLocation(location)
+  }, [location, onLocation])
+  return null
+}
+
+export interface Rendered {
+  /** The address the app is at now, as `pathname` and `search`. */
+  location(): Location
+}
+
 /** Renders the app at a path and waits until the top bar has its answer. */
-export async function renderAt(path: string, client: ConsoleClient): Promise<void> {
+export async function renderAt(path: string, client: ConsoleClient): Promise<Rendered> {
+  const at: { current: Location | undefined } = { current: undefined }
   render(
     <Providers client={client}>
       <MemoryRouter initialEntries={[path]}>
+        <LocationProbe onLocation={(location) => (at.current = location)} />
         <AppRoutes />
       </MemoryRouter>
     </Providers>,
@@ -24,6 +41,17 @@ export async function renderAt(path: string, client: ConsoleClient): Promise<voi
   await waitFor(() => {
     expect(screen.getByRole('banner')).not.toHaveAttribute('aria-busy', 'true')
   })
+  return {
+    location() {
+      if (at.current === undefined) throw new Error('the app has not rendered')
+      return at.current
+    },
+  }
+}
+
+/** A search parameter of the current address. */
+export function param(rendered: Rendered, name: string): string | null {
+  return new URLSearchParams(rendered.location().search).get(name)
 }
 
 /** The system's colour scheme as a test controls it; `matchMedia` is missing from jsdom. */

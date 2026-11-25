@@ -14,4 +14,6 @@ export type ScreenCase = {
 export const screens: ScreenCase[] = [
   { mockup: 'Topbar.dc.html', path: '/__board/topbar' },
   { mockup: 'Sidebar.dc.html', path: '/__board/sidebar' },
+  // The selected entry is the first of fixtures/ledger-events.ts.
+  { mockup: 'Events.dc.html', path: '/events?entry=entry-01' },
 ]

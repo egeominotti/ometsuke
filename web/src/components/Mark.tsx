@@ -43,15 +43,30 @@ export function Mark({ tone, shape, size, className, ...props }: MarkProps) {
   )
 }
 
-/** The stream's marker and its word: `Live` (Main:131), or `live, 412 a minute` in mono (Events:28). */
-export function LiveMark({ mono = false, children, className, ...props }: { mono?: boolean; children: ReactNode } & HTMLAttributes<HTMLSpanElement>) {
+/**
+ * The stream's marker and its word: `Live` (Main:131), or `live, 412 a minute` in mono (Events:28).
+ * A stream that is reconnecting takes the `warning` tone.
+ */
+export function LiveMark({
+  mono = false,
+  tone = 'live',
+  children,
+  className,
+  ...props
+}: { mono?: boolean; tone?: 'live' | 'warning'; children: ReactNode } & HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
       data-mono={String(mono)}
-      className={cx('inline-flex items-center gap-[6px] text-live', mono ? 'font-mono text-code' : 'text-caption font-semibold', className)}
+      data-tone={tone}
+      className={cx(
+        'inline-flex items-center gap-[6px]',
+        tone === 'live' ? 'text-live' : 'text-warning',
+        mono ? 'font-mono text-code' : 'text-caption font-semibold',
+        className,
+      )}
       {...props}
     >
-      <Mark tone="live" shape="square" size={7} />
+      <Mark tone={tone} shape="square" size={7} />
       {children}
     </span>
   )

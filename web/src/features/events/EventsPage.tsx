@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import type { LiveStatus } from '@/api/client'
+import type { components } from '@/api/generated/schema'
+import { useDensity } from '@/api/hooks/useDensity'
+import { type Ledger as LedgerState, type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
+import { useClient } from '@/api/provider'
+import { Button } from '@/components/Button'
+import { IncompleteMark } from '@/components/IncompleteMark'
+import { PauseIcon, ResumeIcon } from '@/components/icons/generated'
+import { LiveMark } from '@/components/Mark'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
+import { SectionSeal } from '@/components/SectionSeal'
+import { StatePanel } from '@/components/StatePanel'
+import { windowWords } from '@/domain/density'
+import { count } from '@/domain/ids'
+import { type FilterName, Filters } from './Filters'
+import { Ledger } from './Ledger'
+import { EMPTY, SelectedEntry } from './SelectedEntry'
+
+type S = components['schemas']
+
+const LEDGER = 'min-w-0 flex-[3_1_560px]'
+
+/** The words of the stream's marker (Events:28). */
+function liveWords(live: LiveStatus, held: boolean, waiting: number): string {
+  if (held) return `held, ${String(waiting)} waiting`
+  if (live.state === 'connecting') return 'connecting'
+  if (live.state === 'reconnecting') return 'reconnecting'
+  return `live, ${String(live.perMinute)} a minute`
+}
+
+/** "16 of 6,180 entries in the last 15 minutes." once the window is known, else "16 entries." */
+function Footer({ ledger }: { ledger: LedgerState }) {
+  const density = useDensity()
+  const client = useClient()
+  const shown = count(ledger.rows.length)
+  let words = `${shown} entries.`
+  if (density.status === 'ready') {
+    const span = windowWords(density.data, client.now())
+    words = `${shown} of ${count(density.data.total)} entries ${span.charAt(0).toLowerCase()}${span.slice(1)}.`
+  }
+  return (
+    <div
+      aria-busy={density.status === 'loading' ? true : undefined}
+      className="flex flex-wrap items-center gap-x-[16px] gap-y-[6px] border-t border-border px-[16px] py-[8px] text-caption text-ink-muted"
+    >
+      <span>{words}</span>
+      <span className="inline-flex items-center gap-[6px]">
+        <IncompleteMark label="the entry arrived with something missing" size={14} decorative />
+        the entry arrived with something missing
+      </span>
+      {ledger.message !== undefined && (
+        <>
+          <span role="alert" className="text-danger">
+            {ledger.message}
+          </span>
+          <button type="button" onClick={() => ledger.retry()} className="cursor-pointer border-0 bg-transparent p-0 text-link underline [font:inherit]">
+            Try again
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** The policy names seen so far, in the order they were first seen; a filter never shrinks the list. */
+function useSeenPolicies(rows: S['Entry'][]): string[] {
+  const [seen, setSeen] = useState<string[]>([])
+  const added = rows.map((e) => e.policy).filter((p, i, all) => p !== '' && !seen.includes(p) && all.indexOf(p) === i)
+  if (added.length > 0) setSeen([...seen, ...added])
+  return added.length > 0 ? [...seen, ...added] : seen
+}
+
+/** Events (Events:25-125): the ledger, its filters and live stream, and the selected entry. */
+export function EventsPage() {
+  const [params, setParams] = useSearchParams()
+  const entry = params.get('entry') ?? undefined
+  const kind = params.get('kind') ?? undefined
+  const policy = params.get('policy') ?? undefined
+  const container = params.get('container') ?? undefined
+  const asked = params.get('severity')
+  const severity = asked === 'medium' || asked === 'critical' ? asked : undefined
+
+  const filters = useMemo<LedgerFilters>(
+    // The kind goes to the API as the address wrote it; an unknown one is the API's to refuse.
+    () => ({ kind: kind === undefined ? undefined : [kind as S['Kind']], minSeverity: severity, container, policy }),
+    [kind, severity, container, policy],
+  )
+  const ledger = useLedger(filters)
+  const policies = useSeenPolicies(ledger.rows)
+
+  const write = useCallback(
+    (name: FilterName | 'entry', value: string | undefined) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          if (value === undefined) next.delete(name)
+          else next.set(name, value)
+          return next
+        },
+        { replace: name === 'entry' },
+      ),
+    [setParams],
+  )
+  const select = useCallback((id: string) => write('entry', id), [write])
+
+  // Without an entry in the address the newest row is chosen, once.
+  const chosen = useRef(entry !== undefined)
+  const newest = ledger.rows[0]?.id
+  useEffect(() => {
+    if (chosen.current || newest === undefined) return
+    chosen.current = true
+    select(newest)
+  }, [newest, select])
+
+  return (
+    <>
+      <PageHeader seal={<SectionSeal char="見" size={32} />} title="Events">
+        <LiveMark mono tone={!ledger.held && ledger.live.state === 'reconnecting' ? 'warning' : 'live'}>
+          {liveWords(ledger.live, ledger.held, ledger.waiting)}
+        </LiveMark>
+        <Button
+          variant="outline"
+          icon={ledger.held ? <ResumeIcon size={16} /> : <PauseIcon size={16} />}
+          onClick={() => (ledger.held ? ledger.resume() : ledger.hold())}
+        >
+          {ledger.held ? 'Resume the stream' : 'Hold the stream'}
+        </Button>
+      </PageHeader>
+      <Filters kind={kind} policy={policy} severity={severity} policies={policies} onChange={write} />
+      <div className="flex flex-wrap items-start gap-[16px]">
+        {ledger.status === 'ready' && ledger.rows.length > 0 ? (
+          <Panel as="section" aria-label="Ledger" className={LEDGER}>
+            <Ledger
+              entries={ledger.rows}
+              selected={entry}
+              onSelect={select}
+              hasOlder={ledger.hasOlder}
+              // A stable callback, so the ledger's end-reached effect runs when the ledger changes, not on
+              // every render. useLedger's methods are closures that do not use `this`.
+              // eslint-disable-next-line @typescript-eslint/unbound-method
+              loadOlder={ledger.loadOlder}
+              footer={<Footer ledger={ledger} />}
+            />
+          </Panel>
+        ) : (
+          <section aria-label="Ledger" className={LEDGER}>
+            {ledger.status === 'loading' && <StatePanel state="loading" />}
+            {ledger.status === 'error' && (
+              <StatePanel state="error" onRetry={() => ledger.retry()}>
+                {ledger.message}
+              </StatePanel>
+            )}
+            {ledger.status === 'ready' && <StatePanel state="empty">{EMPTY}</StatePanel>}
+          </section>
+        )}
+        <SelectedEntry id={entry} ledger={ledger} />
+      </div>
+    </>
+  )
+}

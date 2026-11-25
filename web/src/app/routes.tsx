@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import type { SectionChar } from '@/components/SectionSeal'
 import type { Area } from '@/domain/sentence'
+import { EventsPage } from '@/features/events/EventsPage'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
 
@@ -38,6 +39,14 @@ function pending(area: Pending, seal: SectionChar, title: (params: Readonly<Reco
   }
 }
 
+function Events() {
+  return (
+    <Titled title="Events">
+      <EventsPage />
+    </Titled>
+  )
+}
+
 const Decisions = pending('decisions', '判', () => 'Decisions')
 const DecisionDetail = pending('decisions', '判', (p) => `Case ${p.id ?? ''}`)
 const Graphs = pending('graphs', '判', () => 'Decision graphs')
@@ -67,6 +76,7 @@ export const appRoutes: RouteObject[] = [
   {
     element: <PageLayout />,
     children: [
+      { path: '/events', element: <Events /> },
       { path: '/decisions', element: <Decisions /> },
       { path: '/decisions/:id', element: <DecisionDetail /> },
       { path: '/graphs', element: <Graphs /> },

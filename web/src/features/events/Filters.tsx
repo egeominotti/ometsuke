@@ -1,0 +1,102 @@
+import type { ChangeEvent } from 'react'
+import type { components } from '@/api/generated/schema'
+import { usePending } from '@/api/hooks/usePending'
+import { Field, InputWell, Select, TextInput } from '@/components/Field'
+import { FilterIcon } from '@/components/icons/generated'
+import { Panel } from '@/components/Panel'
+
+type Kind = components['schemas']['Kind']
+
+// Every kind of the contract, in its order; a Record so that a kind added there fails to compile here.
+const CONTRACT_KINDS: Record<Kind, true> = {
+  exec: true,
+  exit: true,
+  kprobe: true,
+  tracepoint: true,
+  uprobe: true,
+  lsm: true,
+  usdt: true,
+  loader: true,
+}
+const KINDS = Object.keys(CONTRACT_KINDS)
+
+const EVERY_KIND = 'Every kind'
+const EVERY_POLICY = 'Every policy'
+// Reference section 4: the words of each choice and the parameter it writes.
+const SEVERITIES = [
+  { label: 'Every severity', param: undefined },
+  { label: 'Medium and above', param: 'medium' },
+  { label: 'Critical only', param: 'critical' },
+] as const
+
+const UNAVAILABLE = 'Not available yet: it arrives with the live Tetragon connection'
+
+export type FilterName = 'kind' | 'policy' | 'severity'
+
+export interface FiltersProps {
+  kind?: string
+  policy?: string
+  severity?: string
+  /** The policy names seen in the entries loaded so far. */
+  policies: string[]
+  onChange: (name: FilterName, value: string | undefined) => void
+}
+
+/** The choices with the address's value among them, also when this interface does not know it. */
+const withCurrent = (choices: string[], current: string | undefined): string[] =>
+  current === undefined || choices.includes(current) ? choices : [...choices, current]
+
+/**
+ * The filter bar (Events:32-52). The address holds the filters; each option is its own value, as
+ * in the mockup, and the first one of a list writes no parameter.
+ */
+export function Filters({ kind, policy, severity, policies, onChange }: FiltersProps) {
+  const expression = usePending(['agent', 'filter'], (c) => c.agent.filter())
+  const ready = expression.status === 'ready'
+  const pick = (name: FilterName, every: string) => (event: ChangeEvent<HTMLSelectElement>) =>
+    onChange(name, event.target.value === every ? undefined : event.target.value)
+  const level = SEVERITIES.find((s) => s.param === severity) ?? SEVERITIES[0]
+
+  return (
+    <Panel aria-busy={expression.status === 'loading' ? true : undefined} className="flex flex-wrap items-end gap-[12px] px-[16px] py-[12px]">
+      <Field label="Filter, evaluated inside Tetragon" htmlFor="ev-filter" className="min-w-0 flex-[3_1_320px]">
+        <InputWell icon={<FilterIcon size={16} />}>
+          <TextInput
+            id="ev-filter"
+            bare
+            mono
+            readOnly
+            disabled={!ready}
+            value={ready ? expression.data : ''}
+            placeholder={expression.status === 'error' ? expression.message : ready ? undefined : UNAVAILABLE}
+          />
+        </InputWell>
+      </Field>
+      <Field label="Kind" htmlFor="ev-type" className="flex-[1_1_150px]">
+        <Select id="ev-type" value={kind ?? EVERY_KIND} onChange={pick('kind', EVERY_KIND)}>
+          {[EVERY_KIND, ...withCurrent(KINDS, kind)].map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Policy" htmlFor="ev-policy" className="flex-[1_1_150px]">
+        <Select id="ev-policy" value={policy ?? EVERY_POLICY} onChange={pick('policy', EVERY_POLICY)}>
+          {[EVERY_POLICY, ...withCurrent(policies, policy)].map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Severity" htmlFor="ev-sev" className="flex-[1_1_150px]">
+        <Select
+          id="ev-sev"
+          value={level.label}
+          onChange={(event) => onChange('severity', SEVERITIES.find((s) => s.label === event.target.value)?.param)}
+        >
+          {SEVERITIES.map((s) => (
+            <option key={s.label}>{s.label}</option>
+          ))}
+        </Select>
+      </Field>
+    </Panel>
+  )
+}

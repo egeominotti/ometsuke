@@ -1,0 +1,123 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ConsoleClient } from '@/api/client'
+import type { components } from '@/api/generated/schema'
+import type { DeskApi } from '@/api/pending/desk'
+import { makeEntry } from '@/api/testkit'
+import { createUnavailable } from '@/api/unavailable'
+import { createFixtureClient } from '@/fixtures/client'
+import { FIRST_ENTRY } from '@/fixtures/ledger-events'
+import { renderAt } from '@/test/render'
+
+type S = components['schemas']
+
+const aside = () => screen.getByRole('complementary', { name: 'Selected entry' })
+
+/** Waits until the aside shows an entry and has read what the desk says of it. */
+async function shown(): Promise<HTMLElement> {
+  await waitFor(() => expect(within(aside()).getByRole('heading', { level: 2 })).toBeInTheDocument())
+  await waitFor(() => expect(aside()).not.toHaveAttribute('aria-busy', 'true'))
+  return aside()
+}
+
+/** A client that knows one entry, given as its row and its detail. */
+function withOne(entry: S['Entry'], lineage: S['Process'][] = []): ConsoleClient {
+  const base = createFixtureClient()
+  const detail: S['EntryDetail'] = {
+    entry,
+    process: entry.process,
+    container: { id: entry.process.container_id, name: '', image: '' },
+    lineage,
+  }
+  return {
+    ...base,
+    ledger: {
+      ...base.ledger,
+      entries: () => Promise.resolve({ entries: [entry], next: null }),
+      entry: () => Promise.resolve(detail),
+    },
+  }
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(695)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('the selected entry', () => {
+  it('shows the fixture entry with its context', async () => {
+    await renderAt(`/events?entry=${FIRST_ENTRY}`, createFixtureClient())
+    const box = within(await shown())
+    expect(box.getByText('14:02:11.482Z, kprobe on tcp_connect')).toBeInTheDocument()
+    expect(box.getByRole('heading', { level: 2, name: 'An outbound connection from a binary in /tmp' })).toBeInTheDocument()
+    expect(box.getByText('…NTI3MTQ=')).toBeInTheDocument()
+    expect(box.getByText('/bin/sh, pid 52707')).toBeInTheDocument()
+    expect(box.getByText('uid 1000')).toBeInTheDocument()
+    expect(box.getByText('9c41d07be2a1').parentElement).toHaveTextContent('checkout-api 9c41d07be2a1')
+    expect(box.getByText('registry.example/checkout-api:2.4.1')).toBeInTheDocument()
+    expect(box.getByText("Descends from the container's first process")).toBeInTheDocument()
+    expect(box.getByText('Destination').nextElementSibling).toHaveTextContent('203.0.113.7:4444, tcp')
+    expect(box.getByRole('link', { name: 'tmp-binary-connect' })).toHaveAttribute('href', '/policies/tmp-binary-connect')
+    expect(box.getByText('Killed the process')).toBeInTheDocument()
+    expect(box.getByText('In plain words, from the language model')).toBeInTheDocument()
+    expect(box.getByRole('link', { name: 'Ask the model about it' })).toHaveAttribute('href', '/decisions/0142')
+    expect(box.getByText('How far to trust this entry')).toBeInTheDocument()
+    expect(box.getByRole('link', { name: 'Read the case' })).toHaveAttribute('href', '/decisions/0142')
+    const lineage = box.getByRole('link', { name: 'See its lineage' }).getAttribute('href') ?? ''
+    expect(lineage).toBe(
+      `/tree/9c41d07be2a1f3c5d8e0b7a6c4f2e1d?process=${encodeURIComponent('bGFiLXZtLTAxOjk3MTg2MjUwMDAwMDA6NTI3MTQ=')}`,
+    )
+  })
+
+  it('uses the headline and leaves out what the desk would say while it is unavailable', async () => {
+    const client = { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions') }
+    await renderAt(`/events?entry=${FIRST_ENTRY}`, client)
+    const box = within(await shown())
+    expect(box.getByRole('heading', { level: 2, name: 'A kprobe event on tcp_connect' })).toBeInTheDocument()
+    expect(box.queryByText('In plain words, from the language model')).toBeNull()
+    expect(box.queryByRole('link', { name: 'Read the case' })).toBeNull()
+    expect(box.getByText('How far to trust this entry')).toBeInTheDocument()
+  })
+
+  it('shows hostile text as text', async () => {
+    const hostile = '"><img src=x onerror=alert(1)>\nsecond line'
+    const entry = makeEntry('h', { process: { ...makeEntry('h').process, binary: '/bin/x', args: hostile } })
+    await renderAt('/events?entry=h', withOne(entry))
+    const box = within(await shown())
+    const row = within(screen.getByRole('grid', { name: 'Event ledger' })).getAllByRole('row')[1]!
+    expect(row).toHaveTextContent('/bin/x "><img src=x onerror=alert(1)> second line')
+    expect(box.getByText(/onerror=alert\(1\)>/)).toHaveTextContent('/bin/x "><img src=x onerror=alert(1)> second line')
+    expect(document.querySelector('img[src="x"], [onerror]')).toBeNull()
+  })
+
+  it('says what was missing from the entry', async () => {
+    const entry = makeEntry('g', { gaps: ['truncated', 'parent-missing'] })
+    await renderAt('/events?entry=g', withOne(entry))
+    const box = within(await shown())
+    expect(box.getByText('Arguments were truncated; Parent not found in the process cache')).toBeInTheDocument()
+    expect(box.getByText('unknown')).toBeInTheDocument()
+  })
+
+  it('leaves out the container rows and the lineage link for a process outside a container', async () => {
+    await renderAt('/events?entry=a', withOne(makeEntry('a')))
+    const box = within(await shown())
+    expect(box.getByRole('heading', { level: 2, name: 'A program started' })).toBeInTheDocument()
+    expect(box.getByText('host')).toBeInTheDocument()
+    expect(box.queryByText('Lineage')).toBeNull()
+    expect(box.queryByText('Image')).toBeNull()
+    expect(box.queryByText('Policy')).toBeNull()
+    expect(box.queryByText('What the kernel did')).toBeNull()
+    expect(box.queryByRole('link', { name: 'See its lineage' })).toBeNull()
+  })
+
+  it('offers to try again when the entry cannot be read', async () => {
+    const base = createFixtureClient()
+    const client = { ...base, ledger: { ...base.ledger, entry: () => Promise.reject(new Error('down')) } }
+    await renderAt(`/events?entry=${FIRST_ENTRY}`, client)
+    expect(await within(aside()).findByRole('button', { name: 'Try again' }, { timeout: 2000 })).toBeInTheDocument()
+  })
+})
