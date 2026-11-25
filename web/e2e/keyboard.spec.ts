@@ -39,6 +39,25 @@ test('the first Tab stop skips to the page', async ({ page }) => {
   await expect(page.getByRole('main')).toBeFocused()
 })
 
+test('following a link of the page by keyboard moves the focus to the new page and says its title', async ({ page }) => {
+  await open(page, '/')
+  const link = page.getByRole('main').getByRole('link', { name: 'Open the ledger' }).first()
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/events/)
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page.locator('#route-announcer')).toHaveText('Events')
+  // Tab goes on from the page, not from the top of the document.
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => document.getElementById('page')?.contains(document.activeElement))).toBe(true)
+})
+
+test('the first load moves nothing and says nothing', async ({ page }) => {
+  await open(page, '/events')
+  await expect(page.locator('#route-announcer')).toHaveText('')
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+})
+
 test('the skip link shows while it has the focus', async ({ page }) => {
   await open(page, '/events')
   await page.keyboard.press('Tab')

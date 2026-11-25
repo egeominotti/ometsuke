@@ -10,15 +10,16 @@ export const CONSOLE_FAILED = 'The console failed to draw.'
 
 /**
  * Around the page of every route: a page that fails to draw says so where it stood, and the top bar
- * and the sidebar keep working. It is keyed by the address's path, so another page starts clean;
- * "Try again" forgets the answers no page holds any more (the failed page's), so they are read anew.
+ * and the sidebar keep working. A new path forgets the failure, so another page starts clean, and a
+ * page that did not fail is not mounted anew (the tree keeps its chooser and its focus); "Try
+ * again" forgets the answers no page holds any more (the failed page's), so they are read anew.
  */
 export function PageBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const queries = useQueryClient()
   return (
     <ErrorBoundary
-      key={pathname}
+      resetKey={pathname}
       onRetry={() => queries.removeQueries({ type: 'inactive' })}
       fallback={(retry) => (
         <StatePanel state="error" onRetry={retry}>

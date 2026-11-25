@@ -19,6 +19,7 @@ import { PolicyPage } from '@/features/policies/PolicyPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TreePage } from '@/features/tree/TreePage'
 import { PageBoundary } from './boundaries'
+import { RouteAnnouncer } from './RouteAnnouncer'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
 
@@ -138,7 +139,12 @@ export const appRoutes: RouteObject[] = [
   },
 ]
 
-/** The routes of the interface, and `extra` ones (the boards of the fixtures build). */
+/** The routes of the interface, and `extra` ones (the boards of the fixtures build), then the announcer of a new page. */
 export function AppRoutes({ extra = [] }: { extra?: RouteObject[] }) {
-  return useRoutes([...extra, ...appRoutes])
+  return (
+    <>
+      {useRoutes([...extra, ...appRoutes])}
+      <RouteAnnouncer />
+    </>
+  )
 }

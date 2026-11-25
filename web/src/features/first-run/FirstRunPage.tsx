@@ -96,7 +96,7 @@ export function FirstRunPage() {
           no agent connected
         </span>
       </header>
-      <main className="mx-auto box-border flex w-full max-w-[1120px] grow flex-wrap items-center gap-[48px] px-[24px] py-[48px]">
+      <main id="page" tabIndex={-1} className="mx-auto box-border flex w-full max-w-[1120px] grow flex-wrap items-center gap-[48px] px-[24px] py-[48px]">
         <img src={icon} alt="The Ometsuke inspector standing in front of the moon" className="h-auto w-[380px] max-w-full flex-[0_1_380px]" />
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-[24px]">
           <div className="flex flex-col gap-[12px]">
