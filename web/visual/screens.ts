@@ -34,4 +34,9 @@ export const screens: ScreenCase[] = [
   { mockup: 'Policies.dc.html', path: '/policies' },
   { mockup: 'PolicyDetail.dc.html', path: '/policies/shadow-write-guard' },
   { mockup: 'ConfirmEnforce.dc.html', path: '/policies/shadow-write-guard/enforce' },
+  // The stages, the probes, the agent, the audit entries and the settings are the pending areas'
+  // fixtures (fixtures/health.ts, audit.ts, settings.ts).
+  { mockup: 'Health.dc.html', path: '/health' },
+  { mockup: 'AuditLog.dc.html', path: '/audit' },
+  { mockup: 'Settings.dc.html', path: '/settings' },
 ]

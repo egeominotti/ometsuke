@@ -210,6 +210,19 @@ describe('StepMark, StatusWord and Rail', () => {
     expect(light?.firstElementChild).toHaveAttribute('data-shape', 'square')
     expect(strong?.firstElementChild).toHaveAttribute('data-shape', 'diamond')
   })
+
+  it('draws a tone it does not know, even a name every object has, muted', () => {
+    const { container } = render(
+      <>
+        <StatusWord tone={'constructor' as never}>odd</StatusWord>
+        <Rail tone={'toString' as never} strong />
+        <Rail tone="muted" />
+      </>,
+    )
+    expect(screen.getByText('odd')).toHaveAttribute('data-tone', 'muted')
+    expect(screen.getByText('odd')).toHaveClass('text-ink-muted')
+    expect([...container.querySelectorAll('[data-shape]')].map((m) => m.getAttribute('data-tone'))).toEqual(['neutral', 'neutral'])
+  })
 })
 
 describe('RouteStep and RouteLine', () => {

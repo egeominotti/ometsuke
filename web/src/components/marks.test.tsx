@@ -108,5 +108,12 @@ describe('Panel', () => {
     const { container } = render(<Panel as="section" aria-label="The watch">x</Panel>)
     expect(container.firstElementChild).not.toHaveClass('corner-ticks')
     expect(screen.getByRole('region', { name: 'The watch' })).toBe(container.firstElementChild)
+    expect(container.firstElementChild).not.toHaveAttribute('tabindex')
+  })
+
+  it('scrolls a wide table inside it and takes the focus so the keyboard can scroll it', () => {
+    const { container } = render(<Panel scroll>x</Panel>)
+    expect(container.firstElementChild).toHaveClass('overflow-x-auto')
+    expect(container.firstElementChild).toHaveAttribute('tabindex', '0')
   })
 })

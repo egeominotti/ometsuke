@@ -1,17 +1,27 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import type { ConsoleClient } from '@/api/client'
+import type { AuditApi } from '@/api/pending/audit'
 import type { DeskApi } from '@/api/pending/desk'
 import type { GraphsApi } from '@/api/pending/graphs'
+import type { HealthApi } from '@/api/pending/health'
 import type { PoliciesApi } from '@/api/pending/policies'
+import type { SettingsApi } from '@/api/pending/settings'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
 
-const PENDING = [
-  ['/health', 'No health readings yet', 'Health'],
-  ['/audit', 'Nothing has been sealed yet', 'Audit log'],
-  ['/settings', 'Nothing to set yet', 'Settings'],
-] as const
+// The fixtures answer for these areas; production does not, and the screens say so.
+const PENDING: [string, string, string, () => ConsoleClient][] = [
+  ['/health', 'No health readings yet', 'Health', () => ({ ...createFixtureClient(), health: createUnavailable<HealthApi>('health') })],
+  ['/audit', 'Nothing has been sealed yet', 'Audit log', () => ({ ...createFixtureClient(), audit: createUnavailable<AuditApi>('audit') })],
+  [
+    '/settings',
+    'Nothing to set yet',
+    'Settings',
+    () => ({ ...createFixtureClient(), settings: createUnavailable<SettingsApi>('settings') }),
+  ],
+]
 
 describe('the routes', () => {
   // The fixtures answer for the policies; production does not, and the screens say so.
@@ -27,9 +37,11 @@ describe('the routes', () => {
     expect(document.title).toBe(`${title} · Ometsuke`)
   })
 
-  it.each(PENDING)('%s shows its area and sets the title', async (path, heading, title) => {
-    await renderAt(path, createFixtureClient())
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+  it.each(PENDING)('%s shows its area without its backend and sets the title', async (path, heading, title, client) => {
+    await renderAt(path, client())
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(screen.getByText('Not available yet')).toBeInTheDocument()
     expect(document.title).toBe(`${title} · Ometsuke`)
   })
 

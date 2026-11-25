@@ -1,21 +1,21 @@
 import { Navigate, Outlet, type RouteObject, useParams, useRoutes } from 'react-router'
 import { useNewest } from '@/api/hooks/useNewest'
 import { AppLink } from '@/components/AppLink'
-import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
-import type { SectionChar } from '@/components/SectionSeal'
 import { printable } from '@/domain/ids'
-import type { Area } from '@/domain/sentence'
+import { AuditPage } from '@/features/audit/AuditPage'
 import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
 import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
 import { GraphsPage } from '@/features/graphs/GraphsPage'
+import { HealthPage } from '@/features/health/HealthPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { EnforcePage } from '@/features/policies/EnforcePage'
 import { PoliciesPage } from '@/features/policies/PoliciesPage'
 import { PolicyPage } from '@/features/policies/PolicyPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TreePage } from '@/features/tree/TreePage'
 import { Shell } from './shell/Shell'
 import { Titled } from './Titled'
@@ -34,20 +34,6 @@ function DialogLayout() {
       <Outlet />
     </Shell>
   )
-}
-
-type Pending = Exclude<Area, 'agent'>
-
-/** A page whose backend does not exist yet: the area's own unavailable screen under the mockup's title. */
-function pending(area: Pending, seal: SectionChar, title: (params: Readonly<Record<string, string | undefined>>) => string) {
-  return function PendingPage() {
-    const name = title(useParams())
-    return (
-      <Titled title={name}>
-        <NotAvailable area={area} seal={seal} title={name} />
-      </Titled>
-    )
-  }
 }
 
 /**
@@ -147,9 +133,30 @@ function ConfirmEnforcement() {
   )
 }
 
-const Health = pending('health', '機', () => 'Health')
-const Audit = pending('audit', '録', () => 'Audit log')
-const Settings = pending('settings', '機', () => 'Settings')
+// Without their backends the three pages draw their areas' unavailable screens themselves.
+function Health() {
+  return (
+    <Titled title="Health">
+      <HealthPage />
+    </Titled>
+  )
+}
+
+function Audit() {
+  return (
+    <Titled title="Audit log">
+      <AuditPage />
+    </Titled>
+  )
+}
+
+function Settings() {
+  return (
+    <Titled title="Settings">
+      <SettingsPage />
+    </Titled>
+  )
+}
 
 function NotFound() {
   return (

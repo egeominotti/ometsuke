@@ -19,12 +19,17 @@ export const FILL_TONE: Record<ToneOrMuted, string> = {
   muted: 'bg-border-strong',
 }
 
+/** A tone the API sent, or `muted` for a word the tables do not hold (a newer server's, or `constructor`). */
+export function knownTone(tone: string): ToneOrMuted {
+  return Object.hasOwn(TEXT_TONE, tone) ? (tone as ToneOrMuted) : 'muted'
+}
+
 /** The fill of a tone the API sent; a word the table does not hold is drawn muted. */
 export function fillTone(tone: string): string {
-  return Object.hasOwn(FILL_TONE, tone) ? FILL_TONE[tone as ToneOrMuted] : FILL_TONE.muted
+  return FILL_TONE[knownTone(tone)]
 }
 
 /** The text colour of a tone the API sent; a word the table does not hold is drawn muted. */
 export function textTone(tone: string): string {
-  return Object.hasOwn(TEXT_TONE, tone) ? TEXT_TONE[tone as ToneOrMuted] : TEXT_TONE.muted
+  return TEXT_TONE[knownTone(tone)]
 }
