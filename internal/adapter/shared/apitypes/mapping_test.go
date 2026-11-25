@@ -106,7 +106,7 @@ func TestFromEntryCopiesFields(t *testing.T) {
 }
 
 func TestFromProcessNullExit(t *testing.T) {
-	p := ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "exec-1", Started: at}}
+	p := ledger.Process{ExecID: "exec-1", Started: at}
 	if got := fields(t, apitypes.FromProcess(p)); got["exited"] != "null" {
 		t.Fatalf("exited = %s, want null", got["exited"])
 	}

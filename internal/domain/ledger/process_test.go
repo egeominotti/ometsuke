@@ -49,13 +49,13 @@ func TestProcessUpdates(t *testing.T) {
 }
 
 func TestMergeFillsUnknownFields(t *testing.T) {
-	got := ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "x"}}.
-		Merge(ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "x", Binary: "/bin/sh", PID: 7}})
+	got := ledger.Process{ExecID: "x"}.
+		Merge(ledger.Process{ExecID: "x", Binary: "/bin/sh", PID: 7})
 	if got.Binary != "/bin/sh" || got.PID != 7 {
 		t.Errorf("got %+v", got)
 	}
-	kept := ledger.Process{ProcessRef: ledger.ProcessRef{Binary: "/a"}}.
-		Merge(ledger.Process{ProcessRef: ledger.ProcessRef{Binary: "/b"}})
+	kept := ledger.Process{Binary: "/a"}.
+		Merge(ledger.Process{Binary: "/b"})
 	if kept.Binary != "/a" {
 		t.Errorf("Binary = %q, want /a", kept.Binary)
 	}
@@ -64,8 +64,8 @@ func TestMergeFillsUnknownFields(t *testing.T) {
 func TestMergeExitBeforeExec(t *testing.T) {
 	exited := time.Date(2026, 11, 25, 12, 1, 0, 0, time.UTC)
 	started := exited.Add(-time.Minute)
-	got := ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "x"}, Exited: exited, ExitSignal: "SIGKILL"}.
-		Merge(ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "x", Binary: "/bin/sh", Started: started}})
+	got := ledger.Process{ExecID: "x", Exited: exited, ExitSignal: "SIGKILL"}.
+		Merge(ledger.Process{ExecID: "x", Binary: "/bin/sh", Started: started})
 	if got.Binary != "/bin/sh" || !got.Started.Equal(started) || !got.Exited.Equal(exited) || got.ExitSignal != "SIGKILL" {
 		t.Errorf("got %+v", got)
 	}
@@ -73,7 +73,7 @@ func TestMergeExitBeforeExec(t *testing.T) {
 
 func TestMergeTakesExitFromNewer(t *testing.T) {
 	exited := time.Date(2026, 11, 25, 12, 1, 0, 0, time.UTC)
-	got := ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: "x"}}.
+	got := ledger.Process{ExecID: "x"}.
 		Merge(ledger.Process{Exited: exited, ExitSignal: "SIGTERM"})
 	if !got.Exited.Equal(exited) || got.ExitSignal != "SIGTERM" {
 		t.Errorf("got %+v", got)

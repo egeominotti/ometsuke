@@ -31,7 +31,7 @@ var gapOrder = []ledger.Gap{
 // once, in the order of the Gap constants; unrelated flags are ignored.
 func gaps(flags string) []ledger.Gap {
 	seen := map[ledger.Gap]bool{}
-	for _, f := range strings.Fields(flags) {
+	for f := range strings.FieldsSeq(flags) {
 		if g, ok := gapFlags[f]; ok {
 			seen[g] = true
 		}

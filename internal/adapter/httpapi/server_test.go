@@ -205,7 +205,7 @@ func TestUnexpectedErrorIs500WithoutDetail(t *testing.T) {
 
 func TestContainerTree(t *testing.T) {
 	proc := func(exec ledger.ExecID) ledger.Process {
-		return ledger.Process{ProcessRef: ledger.ProcessRef{ExecID: exec, Container: "c1", Started: base}}
+		return ledger.Process{ExecID: exec, Container: "c1", Started: base}
 	}
 	v := &apptest.Viewer{Nodes: []ledger.TreeNode{
 		{Process: proc("init"), Children: []ledger.TreeNode{{Process: proc("child")}}},

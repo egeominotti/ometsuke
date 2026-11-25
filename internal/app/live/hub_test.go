@@ -84,7 +84,7 @@ func TestOverflowDropsOnlySlowSubscriber(t *testing.T) {
 		}
 	}
 
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		e, ok := recv(t, slow.C())
 		if !ok || e.ID != es[i].ID {
 			t.Fatalf("slow entry %d: got %v ok=%v", i, e.ID, ok)

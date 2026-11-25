@@ -53,7 +53,7 @@ func gitFiles(t *testing.T, root string) []string {
 		t.Fatalf("git ls-files in %s: %v\n%s", root, err, stderr.String())
 	}
 	var files []string
-	for _, f := range strings.Split(string(out), "\x00") {
+	for f := range strings.SplitSeq(string(out), "\x00") {
 		if f != "" {
 			files = append(files, f)
 		}

@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -77,12 +78,7 @@ func (e Entry) strictlyOlder(c Cursor) bool {
 }
 
 func hasKind(kinds []Kind, k Kind) bool {
-	for _, c := range kinds {
-		if c == k {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(kinds, k)
 }
 
 // Page is one slice of query results. Next is nil on the last page.

@@ -22,7 +22,7 @@ func TestStoreFakeLeavesNothingOnFailureAcrossRepos(t *testing.T) {
 		if err := r.Containers().Put(ctx, ledger.Container{ID: "c1"}); err != nil {
 			return err
 		}
-		if err := r.Processes().Upsert(ctx, []ledger.Process{{ProcessRef: ledger.ProcessRef{ExecID: "e1"}}}); err != nil {
+		if err := r.Processes().Upsert(ctx, []ledger.Process{{ExecID: "e1"}}); err != nil {
 			return err
 		}
 		return boom

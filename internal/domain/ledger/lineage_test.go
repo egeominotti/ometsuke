@@ -8,11 +8,11 @@ import (
 )
 
 func proc(id, parent ledger.ExecID, started int) ledger.Process {
-	return ledger.Process{ProcessRef: ledger.ProcessRef{
+	return ledger.Process{
 		ExecID:  id,
 		Parent:  parent,
 		Started: time.Date(2026, 11, 25, 12, 0, started, 0, time.UTC),
-	}}
+	}
 }
 
 func lookup(ps ...ledger.Process) func(ledger.ExecID) (ledger.Process, bool) {

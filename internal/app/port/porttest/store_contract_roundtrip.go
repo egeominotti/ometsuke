@@ -46,11 +46,9 @@ func fullEntry(t *testing.T) ledger.Entry {
 func fullProcess() ledger.Process {
 	started := epoch.Add(-time.Hour + 3*time.Nanosecond)
 	return ledger.Process{
-		ProcessRef: ledger.ProcessRef{
-			ExecID: "exec-1", Parent: "exec-0", PID: 4242, UID: 1000,
-			Binary: "/usr/bin/curl", Args: "-s http://example.test",
-			Container: "c1", InInitTree: true, Started: started,
-		},
+		ExecID: "exec-1", Parent: "exec-0", PID: 4242, UID: 1000,
+		Binary: "/usr/bin/curl", Args: "-s http://example.test",
+		Container: "c1", InInitTree: true, Started: started,
 		Exited:     started.Add(90*time.Second + 5*time.Nanosecond),
 		ExitSignal: "SIGKILL",
 	}
