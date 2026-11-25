@@ -48,7 +48,7 @@ describe('useLedger, every read of the first page', () => {
     expect(ids(result.current.rows)).toEqual(['missed', 'f1', 'a'])
   })
 
-  it('loading older entries during a reload does not end the reload', async () => {
+  it('loading older entries during a reload neither ends the reload nor is lost', async () => {
     let top = [makeEntry('a')]
     const { requests, wrapper, source } = setup(
       (url) =>
@@ -64,8 +64,8 @@ describe('useLedger, every read of the first page', () => {
     await settle(5)
     act(() => result.current.loadOlder())
     await settle(400)
-    expect(requests.map((u) => u.search)).toEqual(['?limit=100', '?limit=100'])
-    expect(ids(result.current.rows)).toEqual(['f1', 'a'])
+    expect(requests.map((u) => u.search)).toEqual(['?limit=100', '?limit=100', '?before=c1&limit=100'])
+    expect(ids(result.current.rows)).toEqual(['f1', 'a', 'old'])
   })
 
   it('older entries loaded after a failed reload do not prune the live ones', async () => {

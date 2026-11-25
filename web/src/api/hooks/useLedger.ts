@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EntryQuery, LiveStatus } from '../client'
 import type { components } from '../generated/schema'
 import { useClient } from '../provider'
+import { createReads } from './ledgerReads'
 import { messageOf } from './loadable'
 
 type Entry = components['schemas']['Entry']
@@ -18,7 +19,10 @@ export interface Ledger {
   message?: string
   retry(): void
   hasOlder: boolean
+  /** Reads the next older page; asked during another read, it waits its turn and is not lost. */
   loadOlder(): void
+  /** True from the call of `loadOlder` until its page has arrived. */
+  loadingOlder: boolean
   live: LiveStatus
   held: boolean
   /** Live entries counted, not shown, while held. */
@@ -57,6 +61,7 @@ interface Fresh {
  * Without filters a live entry is prepended; with filters the list is read again at most once a
  * second, because only the API knows what matches. `options.limit` is the size of the first page;
  * below a page it is also the most rows shown (the Overview asks for 6).
+ * One instance per set of filters is supported; two screens reading the same set at once are not.
  */
 export function useLedger(filters: LedgerFilters, options: { limit?: number } = {}): Ledger {
   const client = useClient()
@@ -69,6 +74,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
   const [fresh, setFresh] = useState<Fresh>({ key, list: [] })
   const [held, setHeld] = useState(false)
   const [waiting, setWaiting] = useState(0)
+  const [pendingOlder, setPendingOlder] = useState(false)
   const [live, setLive] = useState<LiveStatus>({ state: 'connecting', perMinute: 0 })
   // Another set of filters starts from an empty buffer, also when it is a set seen before.
   if (fresh.key !== key) setFresh({ key, list: [] })
@@ -85,15 +91,21 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     if (buffer.current.key !== key) buffer.current = { key, list: [] }
   }, [filtered, queryKey, key])
 
-  // Reads the pages again from the top. While held nothing is read: `resume` does it.
-  const reload = useCallback(() => {
-    if (latest.current.held) return
-    const target = latest.current.queryKey
-    // A read still in flight for a query with no data would absorb a refetch; end it first.
-    void queries.cancelQueries({ queryKey: target, exact: true }).then(() => {
-      void queries.refetchQueries({ queryKey: target, exact: true })
+  // The reads of this query in order. They need the query's own functions, which come further
+  // down, so they are made in an effect and reached through the ref.
+  const own = useRef<{ fetchMore(): Promise<unknown>; refetch(): Promise<unknown> } | undefined>(undefined)
+  const reads = useRef<ReturnType<typeof createReads> | undefined>(undefined)
+  useEffect(() => {
+    reads.current = createReads({
+      queries,
+      queryKey: () => latest.current.queryKey,
+      held: () => latest.current.held,
+      fetchMore: () => own.current?.fetchMore() ?? Promise.resolve(),
+      refetch: () => own.current?.refetch() ?? Promise.resolve(),
+      setPending: setPendingOlder,
     })
   }, [queries])
+  const reload = useCallback(() => reads.current?.reload(), [])
 
   // Whoever read the first page, a reload, a retry or the first mount, the answer holds in order
   // the live entries that were there when the read began: they leave the buffer, and those that
@@ -104,11 +116,13 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
         return
       }
       if (event.action.type === 'error') readFrom.current = undefined
-      if (event.action.type !== 'success' || !readFrom.current) return
-      const before = readFrom.current
-      readFrom.current = undefined
-      buffer.current = { key: buffer.current.key, list: buffer.current.list.filter((e) => !before.has(e.id)) }
-      setFresh(buffer.current)
+      if (event.action.type === 'success' && readFrom.current) {
+        const before = readFrom.current
+        readFrom.current = undefined
+        buffer.current = { key: buffer.current.key, list: buffer.current.list.filter((e) => !before.has(e.id)) }
+        setFresh(buffer.current)
+      }
+      if (event.query.state.fetchStatus === 'idle') reads.current?.pump()
     })
   }, [queries])
 
@@ -172,12 +186,12 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     return options.limit !== undefined && options.limit < PAGE ? all.slice(0, options.limit) : all
   }, [query.data, filtered, fresh, key, options.limit])
 
-  const { refetch, fetchNextPage, hasNextPage, isFetching } = query
-  const retry = useCallback(() => void refetch(), [refetch])
-  const loadOlder = useCallback(() => {
-    // Never cancels a re-read of the top: asking while one is under way waits for it.
-    if (hasNextPage && !isFetching) void fetchNextPage({ cancelRefetch: false })
-  }, [fetchNextPage, hasNextPage, isFetching])
+  const { refetch, fetchNextPage, hasNextPage } = query
+  useEffect(() => {
+    own.current = { fetchMore: () => fetchNextPage({ cancelRefetch: false }), refetch: () => refetch() }
+  }, [fetchNextPage, refetch])
+  const retry = useCallback(() => reads.current?.retry(), [])
+  const loadOlder = useCallback(() => reads.current?.loadOlder(), [])
   const hold = useCallback(() => {
     latest.current.held = true
     setWaiting(0)
@@ -198,6 +212,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     retry,
     hasOlder: hasNextPage,
     loadOlder,
+    loadingOlder: pendingOlder || query.isFetchingNextPage,
     live,
     held,
     waiting,
