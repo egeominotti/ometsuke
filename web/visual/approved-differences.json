@@ -1,0 +1,10 @@
+[
+  {
+    "screen": "ProcessTree.dc.html",
+    "theme": "both",
+    "kind": "text",
+    "expected": "4 steps below the container's first process",
+    "actual": "3 steps below the container's first process",
+    "reason": "The mockup's own tree puts the process three levels below the first one (ProcessTree:107-115). The interface counts."
+  }
+]
