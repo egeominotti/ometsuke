@@ -1,0 +1,135 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import { Button, ButtonLink } from './Button'
+import { PageHeader } from './PageHeader'
+import { RefMark } from './RefMark'
+import { RichText } from './RichText'
+import type { Sentence } from '../domain/sentence'
+
+describe('ButtonLink', () => {
+  it('is a link named by its words, with the seal chip hidden from the name', () => {
+    render(
+      <ButtonLink variant="primary" size={36} seal="可" href="/audit">
+        Approve and isolate
+      </ButtonLink>,
+    )
+    const link = screen.getByRole('link', { name: 'Approve and isolate' })
+    expect(link).toHaveAttribute('href', '/audit')
+    expect(link).toHaveAttribute('data-variant', 'primary')
+    expect(link.querySelector('[lang="ja"]')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('goes through the router inside one', () => {
+    render(
+      <MemoryRouter>
+        <ButtonLink variant="outline" href="/events">
+          Open the ledger
+        </ButtonLink>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Open the ledger' })).toHaveAttribute('href', '/events')
+  })
+})
+
+describe('Button', () => {
+  it('is a button that runs its handler', () => {
+    const onClick = vi.fn()
+    render(
+      <Button variant="outline" onClick={onClick}>
+        Hold the stream
+      </Button>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Hold the stream' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('has type button, so it never submits a form by accident', () => {
+    render(<Button variant="primary">Load a policy</Button>)
+    expect(screen.getByRole('button')).toHaveAttribute('type', 'button')
+  })
+
+  it('names itself by its words when sealed, and shows the icon', () => {
+    render(
+      <Button variant="outline" size={36} seal="否" icon={<svg data-testid="icon" />}>
+        Reject
+      </Button>,
+    )
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+    expect(screen.getByTestId('icon')).toBeInTheDocument()
+  })
+})
+
+describe('RichText', () => {
+  const sentence: Sentence = [
+    'In ',
+    { code: '6,180' },
+    { tone: 'success', text: 'None were lost.' },
+    { link: 'Two are waiting', to: '/decisions' },
+    '<b>x</b>',
+  ]
+
+  it('renders code, a tone, a link and literal text', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <p>
+          <RichText value={sentence} />
+        </p>
+      </MemoryRouter>,
+    )
+    expect(container.querySelectorAll('code')).toHaveLength(1)
+    expect(container.querySelector('code')).toHaveTextContent('6,180')
+    expect(screen.getByRole('link', { name: 'Two are waiting' })).toHaveAttribute('href', '/decisions')
+    expect(screen.getByText('None were lost.')).toHaveAttribute('data-tone', 'success')
+    expect(container.querySelector('b')).toBeNull()
+    expect(container).toHaveTextContent('<b>x</b>')
+    expect(container.querySelector('p')?.lastChild?.textContent).toBe('<b>x</b>')
+  })
+
+  it('renders without a router, and strong text and references', () => {
+    const { container } = render(
+      <p>
+        <RichText value={[{ strong: 'Nothing' }, ' ', { ref: 2 }, { link: 'a', to: '/x', code: true }]} refTo="#entries" />
+      </p>
+    )
+    expect(container.querySelector('strong')).toHaveTextContent('Nothing')
+    expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('href', '#entries')
+    expect(screen.getByRole('link', { name: 'a' })).toHaveAttribute('href', '/x')
+  })
+
+  it('renders a reference as plain text without a target', () => {
+    render(<RichText value={[{ ref: 3 }]} />)
+    expect(screen.getByText('3').closest('a')).toBeNull()
+  })
+})
+
+describe('RefMark', () => {
+  it('is a link with a target and plain without one', () => {
+    render(
+      <>
+        <RefMark n={1} to="#entries" />
+        <RefMark n={2} />
+      </>,
+    )
+    expect(screen.getByRole('link', { name: '1' })).toHaveAttribute('href', '#entries')
+    expect(screen.getByText('2').closest('a')).toBeNull()
+  })
+})
+
+describe('PageHeader', () => {
+  it('names the page with an h1 and shows the crumb above it', () => {
+    render(
+      <PageHeader title="Case 0142" crumb={{ label: 'Decisions', to: '/decisions' }}>
+        <span>extra</span>
+      </PageHeader>,
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'Case 0142' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Decisions' })).toHaveAttribute('href', '/decisions')
+    expect(screen.getByText('extra')).toBeInTheDocument()
+  })
+
+  it('sets a mono title in mono', () => {
+    render(<PageHeader title="shadow-write-guard" mono />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('data-mono', 'true')
+  })
+})

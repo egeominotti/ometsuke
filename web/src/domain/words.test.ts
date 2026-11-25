@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { actionTone, actionWords, gapWords, headline, hookArgsLabel, lineageWords } from './words'
+import { severityLook, severityRank } from './severity'
+
+describe('words', () => {
+  it('names every gap and joins several with a semicolon', () => {
+    expect(gapWords(['truncated'])).toBe('Arguments were truncated')
+    expect(gapWords(['parent-missing'])).toBe('Parent not found in the process cache')
+    expect(gapWords(['from-procfs'])).toBe('Read from procfs at startup, not observed')
+    expect(gapWords(['process-unknown'])).toBe('Tetragon did not know this process')
+    expect(gapWords(['read-error'])).toBe('Part of the entry could not be read')
+    expect(gapWords(['truncated', 'read-error'])).toBe(
+      'Arguments were truncated; Part of the entry could not be read',
+    )
+    expect(gapWords([])).toBe('')
+  })
+
+  it('says what the kernel did', () => {
+    expect(actionWords('sigkill')).toBe('Killed the process')
+    expect(actionWords('override')).toBe('Refused the operation')
+    expect(actionWords('signal')).toBe('Sent the process a signal')
+    expect(actionWords('post')).toBe('Recorded it')
+    expect(actionWords('')).toBe('Recorded it')
+  })
+
+  it('colours only the actions that stopped something', () => {
+    expect(actionTone('sigkill')).toBe('danger')
+    expect(actionTone('override')).toBe('danger')
+    expect(actionTone('signal')).toBe('danger')
+    expect(actionTone('post')).toBeUndefined()
+    expect(actionTone('')).toBeUndefined()
+    expect(actionTone('teleport')).toBeUndefined()
+  })
+
+  it('writes the headline of an entry', () => {
+    expect(headline('exec')).toBe('A program started')
+    expect(headline('exit', '')).toBe('A process ended')
+    expect(headline('kprobe', 'tcp_connect')).toBe('A kprobe event on tcp_connect')
+    expect(headline('lsm')).toBe('A lsm event')
+    expect(headline('lsm', '')).toBe('A lsm event')
+  })
+
+  it('labels the hook arguments', () => {
+    expect(hookArgsLabel('tcp_connect')).toBe('Destination')
+    expect(hookArgsLabel('security_file_open')).toBe('Arguments')
+  })
+
+  it('says whether a process descends from the first one', () => {
+    expect(lineageWords(true)).toBe("Descends from the container's first process")
+    expect(lineageWords(false)).toBe("Does not descend from the container's first process")
+  })
+
+  it('ranks severities as the contract orders them', () => {
+    expect(['low', 'medium', 'high', 'critical'].map(severityRank)).toEqual([1, 2, 3, 4])
+    expect(severityRank('urgent')).toBe(0)
+  })
+
+  it('looks up the tone of a severity', () => {
+    expect(severityLook('critical')).toEqual({ tone: 'danger', filled: true })
+    expect(severityLook('high')).toEqual({ tone: 'danger', filled: false })
+    expect(severityLook('medium')).toEqual({ tone: 'warning', filled: false })
+    expect(severityLook('low')).toEqual({ tone: 'info', filled: false })
+  })
+
+  it('unknown words pass through', () => {
+    expect(gapWords(['novel'])).toBe('novel')
+    expect(gapWords(['truncated', 'novel'])).toBe('Arguments were truncated; novel')
+    expect(actionWords('teleport')).toBe('teleport')
+    expect(headline('quantum', 'x')).toBe('A quantum event on x')
+    expect(severityLook('urgent')).toEqual({ tone: 'info', filled: false })
+  })
+})
