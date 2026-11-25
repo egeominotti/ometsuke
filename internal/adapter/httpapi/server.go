@@ -1,0 +1,75 @@
+// Package httpapi serves the ledger over HTTP: the operations of
+// api/openapi.yaml through the generated strict server, and the live stream
+// of new entries as server-sent events.
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	"github.com/egeominotti/ometsuke/internal/app"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+// server implements the generated strict server interface and the stream.
+type server struct {
+	viewer app.Viewer
+	feed   app.Feed
+	log    *slog.Logger
+}
+
+var _ apitypes.StrictServerInterface = (*server)(nil)
+
+// New returns the HTTP API: the contract's operations and GET /api/v1/stream
+// on one mux. A nil log means slog.Default().
+func New(v app.Viewer, f app.Feed, log *slog.Logger) http.Handler {
+	if log == nil {
+		log = slog.Default()
+	}
+	s := &server{viewer: v, feed: f, log: log}
+	mux := http.NewServeMux()
+	strict := apitypes.NewStrictHandlerWithOptions(s, nil, apitypes.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  s.badRequest,
+		ResponseErrorHandlerFunc: s.writeError,
+	})
+	apitypes.HandlerWithOptions(strict, apitypes.StdHTTPServerOptions{
+		BaseRouter:       mux,
+		ErrorHandlerFunc: s.badRequest,
+	})
+	mux.HandleFunc("GET /api/v1/stream", s.stream)
+	return mux
+}
+
+// ListEntries answers listEntries. Errors go to the strict server's error
+// handler, writeError.
+func (s *server) ListEntries(ctx context.Context, req apitypes.ListEntriesRequestObject) (apitypes.ListEntriesResponseObject, error) {
+	q, err := apitypes.ToQuery(req.Params)
+	if err != nil {
+		return nil, err
+	}
+	page, err := s.viewer.Entries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.ListEntries200JSONResponse(apitypes.FromPage(page)), nil
+}
+
+// GetEntry answers getEntry.
+func (s *server) GetEntry(ctx context.Context, req apitypes.GetEntryRequestObject) (apitypes.GetEntryResponseObject, error) {
+	d, err := s.viewer.Entry(ctx, ledger.EntryID(req.Id))
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.GetEntry200JSONResponse(apitypes.FromDetail(d)), nil
+}
+
+// GetContainerTree answers getContainerTree.
+func (s *server) GetContainerTree(ctx context.Context, req apitypes.GetContainerTreeRequestObject) (apitypes.GetContainerTreeResponseObject, error) {
+	roots, err := s.viewer.Tree(ctx, ledger.ContainerID(req.Id))
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.GetContainerTree200JSONResponse(apitypes.FromTree(roots)), nil
+}

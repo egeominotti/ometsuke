@@ -1,0 +1,168 @@
+package httpapi
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	"github.com/egeominotti/ometsuke/internal/app/apptest"
+	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+// This file is in package httpapi so a test can shorten pingInterval.
+
+func streamServer(t *testing.T) (*httptest.Server, *apptest.Subscription) {
+	t.Helper()
+	sub := apptest.NewSubscription()
+	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, slog.New(slog.DiscardHandler)))
+	t.Cleanup(srv.Close)
+	return srv, sub
+}
+
+// openStream starts GET /api/v1/stream and checks the response headers. It
+// returns once the handler has flushed them, so the handler is subscribed.
+func openStream(t *testing.T, ctx context.Context, srv *httptest.Server) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/v1/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("open stream: %v", err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	if resp.StatusCode != http.StatusOK ||
+		resp.Header.Get("Content-Type") != "text/event-stream" ||
+		resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("stream response: status %d, headers %v", resp.StatusCode, resp.Header)
+	}
+	return resp
+}
+
+type event struct {
+	name string
+	data []string
+}
+
+// nextEvent reads the next event, skipping comments.
+func nextEvent(t *testing.T, r *bufio.Reader) event {
+	t.Helper()
+	var ev event
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatalf("read stream after %+v: %v", ev, err)
+		}
+		line = strings.TrimSuffix(line, "\n")
+		switch {
+		case line == "" && ev.name != "":
+			return ev
+		case strings.HasPrefix(line, "event: "):
+			ev.name = strings.TrimPrefix(line, "event: ")
+		case strings.HasPrefix(line, "data: "):
+			ev.data = append(ev.data, strings.TrimPrefix(line, "data: "))
+		}
+	}
+}
+
+func timeout(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func TestStreamKeepsArgumentsExact(t *testing.T) {
+	srv, sub := streamServer(t)
+	e := porttest.MakeEntry(t, porttest.Spec{
+		Kind: ledger.KindKprobe, Exec: "exec-1", Binary: "/bin/sh", Hook: "security_file_open",
+		At: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC),
+	})
+	e.Args = []string{"a\nb", "\"q\"", "</script>"}
+	sub.Send(e)
+
+	ev := nextEvent(t, bufio.NewReader(openStream(t, timeout(t), srv).Body))
+	if ev.name != "entry" || len(ev.data) != 1 {
+		t.Fatalf("event = %+v, want one entry with exactly one data line", ev)
+	}
+	want, err := json.Marshal(apitypes.FromEntry(e))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev.data[0] != string(want) {
+		t.Fatalf("data = %s, want %s", ev.data[0], want)
+	}
+	var got apitypes.Entry
+	if err := json.Unmarshal([]byte(ev.data[0]), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Args, e.Args) {
+		t.Fatalf("args = %q, want %q", got.Args, e.Args)
+	}
+}
+
+func TestStreamSendsResetWhenDropped(t *testing.T) {
+	srv, sub := streamServer(t)
+	e := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExec, Exec: "exec-1", Binary: "/bin/sh",
+		At: time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)})
+	sub.Send(e)
+	sub.Drop()
+
+	body, err := io.ReadAll(openStream(t, timeout(t), srv).Body)
+	if err != nil {
+		t.Fatalf("the response did not end: %v", err)
+	}
+	s := string(body)
+	entryAt, resetAt := strings.Index(s, "event: entry\n"), strings.Index(s, "event: reset\ndata: {}\n\n")
+	if entryAt < 0 || resetAt < entryAt || !strings.HasSuffix(s, "event: reset\ndata: {}\n\n") {
+		t.Fatalf("body = %q, want the entry, then a reset that ends it", s)
+	}
+	if !sub.Closed() {
+		t.Fatal("the subscription was not closed")
+	}
+}
+
+func TestStreamClosesSubscriptionOnDisconnect(t *testing.T) {
+	srv, sub := streamServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	resp := openStream(t, ctx, srv)
+	cancel()
+	resp.Body.Close()
+
+	deadline := time.Now().Add(time.Second)
+	for !sub.Closed() {
+		if time.Now().After(deadline) {
+			t.Fatal("the subscription was not closed within 1s of the disconnect")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestStreamSendsPings(t *testing.T) {
+	old := pingInterval
+	pingInterval = 10 * time.Millisecond
+	t.Cleanup(func() { pingInterval = old })
+	srv, _ := streamServer(t) // registered after the restore, so it closes first
+
+	r := bufio.NewReader(openStream(t, timeout(t), srv).Body)
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatalf("no ping before %v", err)
+		}
+		if line == ": ping\n" {
+			return
+		}
+	}
+}
