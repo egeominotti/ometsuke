@@ -108,12 +108,12 @@ Go, from the repository root:
 - `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` and the long tests (such as the WAL bound) included.
 - `go test -short ./...`: the same without the end-to-end and the long tests.
 - `go generate ./...`: bundle `api/openapi/` into `api/openapi.yaml`, then regenerate the API types from it; never edit the generated files by hand.
-- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`. The listen address must be loopback.
+- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`; it prints `Open the console: http://127.0.0.1:7070/#k=<token>` once to standard error, the only link with which the console can change things. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`. The listen address must be loopback.
 
 The console, in `web/` (Node 26 and the pnpm that `packageManager` names; `pnpm --dir web <script>` from the root):
 
 - `pnpm install --frozen-lockfile`: install exactly what `pnpm-lock.yaml` pins.
-- `pnpm dev`: Vite on `127.0.0.1:5173`, proxying `/api` to a binary on `127.0.0.1:7070`. `pnpm dev:fixtures`: every screen on the fixtures, no binary needed.
+- `pnpm dev`: Vite on `127.0.0.1:5173`, proxying `/api` to a binary on `127.0.0.1:7070`; start it with `OMETSUKE_LINK` set to the link the binary printed and it prints the same link for the dev server. `pnpm dev:fixtures`: every screen on the fixtures, no binary needed.
 - `pnpm generate`: regenerate the theme from `docs/design/tokens.json`, the icons and the wordmark from `brand/`, the API types from `api/openapi.yaml` (run `go generate ./...` first after changing `api/openapi/`) and the subset fonts. Never edit what it writes.
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`: ESLint (with the import boundaries and `max-lines`), the TypeScript compiler, and the Vitest unit tests.
 - `pnpm build`: build the console into `internal/adapter/web/dist`.

@@ -62,7 +62,7 @@ cd "${ARCHIVE%.tar.gz}"                          # ometsuke_v0.0.2_linux_amd64/
 ./ometsuke -replay recordings/lab-docker-exec.jsonl
 ```
 
-Then open <http://127.0.0.1:7070>. The recording is 53 real events from a Debian 13 lab VM: a container started with Docker, a binary copied into `/tmp` and run, and a connection out to `1.1.1.1:443` caught by a `tcp_connect` kprobe. `recordings/checkout-attack.jsonl` is a shorter, hand-written story.
+Then open the link it prints, `Open the console: http://127.0.0.1:7070/#k=…`: <http://127.0.0.1:7070> alone shows everything, and the link also lets the console change things (it carries this run's token; see `SECURITY.md`). The recording is 53 real events from a Debian 13 lab VM: a container started with Docker, a binary copied into `/tmp` and run, and a connection out to `1.1.1.1:443` caught by a `tcp_connect` kprobe. `recordings/checkout-attack.jsonl` is a shorter, hand-written story.
 
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|

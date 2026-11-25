@@ -131,6 +131,41 @@ func TestAFormPostIsRefused(t *testing.T) {
 	}
 }
 
+func TestMoreThanOneContentTypeIsRefused(t *testing.T) {
+	h := &inner{}
+	req := mutation(`{}`)
+	req.Header.Add("Content-Type", "application/json")
+	refused(t, send(t, testToken, h, req), h, http.StatusUnsupportedMediaType, apitypes.ProblemCodeNotJSON)
+}
+
+// TestRefusalsAreLoggedOncePerSecondWithoutTheToken: a burst of refusals
+// leaves one line per code, and no line carries the token, the one sent or
+// the server's.
+func TestRefusalsAreLoggedOncePerSecondWithoutTheToken(t *testing.T) {
+	log, logs := debugLog()
+	srv := httpapi.New(&apptest.Viewer{}, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log, &inner{}, testToken)
+	for range 50 {
+		for _, set := range []func(*http.Request){
+			func(r *http.Request) { r.Header.Del("Origin") },
+			func(r *http.Request) { r.Header.Set("Ometsuke-Token", testToken+"x") },
+			func(r *http.Request) { r.Header.Set("Content-Type", "text/plain") },
+		} {
+			req := mutation(`{}`)
+			set(req)
+			srv.ServeHTTP(httptest.NewRecorder(), req)
+		}
+	}
+	text := logs.String()
+	for _, code := range []string{"forbidden_origin", "forbidden_token", "not_json"} {
+		if n := strings.Count(text, "code="+code); n != 1 {
+			t.Errorf("%d lines for %s, want 1:\n%s", n, code, text)
+		}
+	}
+	if strings.Contains(text, testToken) {
+		t.Errorf("a log line carries the token:\n%s", text)
+	}
+}
+
 func TestASameOriginJSONPostPasses(t *testing.T) {
 	for name, set := range map[string]func(*http.Request){
 		"as the console sends it": func(*http.Request) {},

@@ -130,7 +130,7 @@ func TestBinaryServesConsole(t *testing.T) {
 		maps.Copy(m, extra)
 		return m
 	}
-	html := map[string]string{"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"}
+	html := map[string]string{"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}
 
 	resp, index := p.fetch(http.MethodGet, "/", "")
 	expect(t, "GET /", resp, http.StatusOK, with(html))

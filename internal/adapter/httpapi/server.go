@@ -9,6 +9,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app"
@@ -23,6 +24,8 @@ type server struct {
 	log      *slog.Logger
 	// token is this run's mutation token, which guarded requires.
 	token string
+	// refusals limits the guard's log lines.
+	refusals *refusals
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)
@@ -40,7 +43,7 @@ func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger, c
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: v, feed: f, shutdown: shutdown, log: log, token: token}
+	s := &server{viewer: v, feed: f, shutdown: shutdown, log: log, token: token, refusals: newRefusals(time.Now)}
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, nil, apitypes.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  s.badRequest,

@@ -83,6 +83,7 @@ func (e Kind) Valid() bool {
 const (
 	ProblemCodeBudgetExhausted ProblemCode = "budget_exhausted"
 	ProblemCodeConflict        ProblemCode = "conflict"
+	ProblemCodeForbiddenHost   ProblemCode = "forbidden_host"
 	ProblemCodeForbiddenOrigin ProblemCode = "forbidden_origin"
 	ProblemCodeForbiddenToken  ProblemCode = "forbidden_token"
 	ProblemCodeInvalid         ProblemCode = "invalid"
@@ -100,6 +101,8 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeBudgetExhausted:
 		return true
 	case ProblemCodeConflict:
+		return true
+	case ProblemCodeForbiddenHost:
 		return true
 	case ProblemCodeForbiddenOrigin:
 		return true

@@ -10,14 +10,15 @@ Shared by every task that adds an operation. `api/openapi.yaml` is the source; t
 |---|---|---|---|
 | `ErrInvalid` | 400 | `invalid` | Invalid request |
 | `ErrSealRequired` | 400 | `seal_required` | A seal needs a reason |
-| cross-origin or no `Origin`, a missing or wrong mutation token, not JSON, too large (Task 2) | 403, 403, 415, 413 | `forbidden_origin`, `forbidden_token`, `not_json`, `too_large` | Cross-origin request refused; Console token refused; JSON only; Request too large |
+| a `Host` that is not loopback | 403 | `forbidden_host` | Forbidden host |
+| cross-origin or no `Origin`, a missing or wrong mutation token, not one JSON body, too large (Task 2) | 403, 403, 415, 413 | `forbidden_origin`, `forbidden_token`, `not_json`, `too_large` | Cross-origin request refused; Console token refused; JSON only; Request too large |
 | `ErrNotFound` | 404 | `not_found` | Not found |
 | `ErrConflict` | 409 | `conflict` | the error's own sentence |
 | `ErrBudgetExhausted` | 409 | `budget_exhausted` | Today's budget is spent |
 | `ErrUnavailable` (a dependency failed) | 502 | `unavailable` | the dependency's sentence: "Tetragon did not answer" |
 | `ErrNotConfigured` | 503 | `not_configured` | the heading of section 2; `detail` says what to set |
 
-- Every request that changes something needs an `Origin` equal to the console's own loopback origin and the run's mutation token in `Ometsuke-Token`, which the console reads from `<meta name="ometsuke-token">` in the page it was served (controller ruling; a request without `Origin` is refused). `api/openapi.yaml` is generated from its sources in `api/openapi/`, one file per area: an operation of a task goes into its area's file.
+- Every request that changes something needs an `Origin` equal to the console's own loopback origin and the run's mutation token in `Ometsuke-Token` (controller ruling; a request without `Origin` is refused). The token is in no page or answer: Ometsuke prints it once to standard error as `Open the console: http://<listen>/#k=<token>`, and the console reads `k` from the fragment, keeps it in session and local storage, and strips it from the address; without it, or on `forbidden_token`, the console says "Open the link Ometsuke printed when it started." (fix round 1 of Task 2). `api/openapi.yaml` is generated from its sources in `api/openapi/`, one file per area: an operation of a task goes into its area's file.
 - A POST answers 204 with no body unless a schema is named. Bodies are JSON objects; unknown properties are refused (400).
 - Times are RFC 3339 in UTC. Counts are integers; the server formats a count only inside a sentence.
 - Event text inside a view (a command, a policy name, a container name) is sent unchanged; the console prints it through `printable()`.

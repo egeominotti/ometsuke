@@ -50,7 +50,7 @@ func startOn(t *testing.T, ln net.Listener, cfg Config) *running {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &running{base: "http://" + ln.Addr().String(), cancel: cancel, done: make(chan error, 1)}
 	cfg.Listen = ln.Addr().String()
-	go func() { r.done <- Serve(ctx, cfg, ln, slog.New(slog.NewTextHandler(io.Discard, nil))) }()
+	go func() { r.done <- Serve(ctx, cfg, ln, slog.New(slog.NewTextHandler(io.Discard, nil)), nil) }()
 	t.Cleanup(func() { cancel(); <-r.done })
 	return r
 }

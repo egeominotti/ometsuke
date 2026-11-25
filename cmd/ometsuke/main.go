@@ -64,7 +64,7 @@ func run(args []string, getenv func(string) string, read bootstrap.FileReader, a
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log := slog.New(slog.NewTextHandler(stderr, nil))
-	if err := bootstrap.Run(ctx, cfg, log); err != nil {
+	if err := bootstrap.Run(ctx, cfg, log, stderr); err != nil {
 		log.Error("ometsuke stopped", "err", err)
 		return 1
 	}

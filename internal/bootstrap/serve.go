@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -36,7 +37,9 @@ const (
 )
 
 // Run listens on cfg.Listen and serves until ctx ends or a component fails.
-func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
+// The console's one-time link is printed to link, the process's standard
+// error.
+func Run(ctx context.Context, cfg Config, log *slog.Logger, link io.Writer) error {
 	if err := ValidateListen(cfg.Listen); err != nil {
 		return err
 	}
@@ -44,7 +47,7 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	return Serve(ctx, cfg, ln, log)
+	return Serve(ctx, cfg, ln, log, link)
 }
 
 // Serve wires the adapters and use cases and serves the API and the console
@@ -55,8 +58,10 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 // recording while serving and keeps serving after the recording ends; ingest
 // stops when ctx ends. Serve returns nil once ctx has ended and the server
 // and ingest have stopped, or the error of the component that failed. The
-// store is closed last, and ln is closed on every return.
-func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (err error) {
+// store is closed last, and ln is closed on every return. Once listening, it
+// prints the console's link with this run's mutation token to link, once;
+// a nil link prints nothing, and then nothing can be changed.
+func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, link io.Writer) (err error) {
 	defer ln.Close()
 	if err := boundToLoopback(ln.Addr()); err != nil {
 		return err
@@ -90,15 +95,19 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (
 
 	hub := live.NewHub(hubBuffer)
 	ingestor := ingest.New(rec, rec, store, hub, ingest.Config{}, log)
-	// The mutation token is new on every start and lives only in memory: the
-	// console's page carries it, the guard requires it, and nothing logs it
-	// or hands it to the MCP server.
+	// The mutation token is new on every start and lives only in memory. It
+	// is never in a page or an answer and never logged: the one-time link
+	// printed below is its only way out, and the guard requires it.
 	token := rand.Text()
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
-		return httpapi.New(view.New(store), hub, shutdown, log, web.Handler(token), token)
+		return httpapi.New(view.New(store), hub, shutdown, log, web.Handler(), token)
 	})
 	finished := func() {
 		log.Info("replay finished", "stored", ingestor.Stored(), "skipped", rec.Skipped())
+	}
+	if link != nil {
+		fmt.Fprintf(link, "Open the console: http://%s/#k=%s\n", ln.Addr(), token)
+		log.Info("console link printed", "to", "standard error")
 	}
 	log.Info("listening", "addr", ln.Addr().String())
 	return supervise(ctx, srv, ln, ingestor.Run, finished, log)

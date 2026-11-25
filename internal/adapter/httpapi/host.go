@@ -17,7 +17,8 @@ func (s *server) loopbackOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !loopbackHost(r.Host) {
 			detail := fmt.Sprintf("host %q is not a loopback address or localhost", r.Host)
-			s.writeProblem(w, r, apitypes.Problem{Status: http.StatusForbidden, Title: "Forbidden host", Detail: &detail})
+			code := apitypes.ProblemCodeForbiddenHost
+			s.writeProblem(w, r, apitypes.Problem{Status: http.StatusForbidden, Code: &code, Title: "Forbidden host", Detail: &detail})
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -48,7 +48,7 @@ func body(t *testing.T, res *http.Response) string {
 }
 
 // wantIndex checks that res is the index document, sent so that it is
-// revalidated on every use.
+// never stored by a cache.
 func wantIndex(t *testing.T, res *http.Response, target string) {
 	t.Helper()
 	if res.StatusCode != http.StatusOK {
@@ -60,32 +60,32 @@ func wantIndex(t *testing.T, res *http.Response, target string) {
 	if got := res.Header.Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Errorf("GET %s Content-Type = %q", target, got)
 	}
-	if got := res.Header.Get("Cache-Control"); got != "no-cache" {
-		t.Errorf("GET %s Cache-Control = %q, want no-cache", target, got)
+	if got := res.Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("GET %s Cache-Control = %q, want no-store", target, got)
 	}
 }
 
 func TestServesIndexAtRoot(t *testing.T) {
-	wantIndex(t, serve(t, handler(build, ""), http.MethodGet, "/"), "/")
-	wantIndex(t, serve(t, handler(build, ""), http.MethodGet, "/index.html"), "/index.html")
+	wantIndex(t, serve(t, handler(build), http.MethodGet, "/"), "/")
+	wantIndex(t, serve(t, handler(build), http.MethodGet, "/index.html"), "/index.html")
 }
 
 func TestRoutesFallBackToIndex(t *testing.T) {
 	for _, target := range []string{"/events", "/tree/abc", "/decisions/0142", "/assets/", "/licenses/", "/events?entry=42", "/a/b/c/d"} {
-		wantIndex(t, serve(t, handler(build, ""), http.MethodGet, target), target)
+		wantIndex(t, serve(t, handler(build), http.MethodGet, target), target)
 	}
 }
 
 // A Kubernetes object name may hold dots, so a route's last segment may too.
 func TestRoutesWithADottedNameFallBackToIndex(t *testing.T) {
 	for _, target := range []string{"/policies/block.tmp-exec", "/policies/v1.2", "/policies/a.b/enforce"} {
-		wantIndex(t, serve(t, handler(build, ""), http.MethodGet, target), target)
+		wantIndex(t, serve(t, handler(build), http.MethodGet, target), target)
 	}
 }
 
 func TestMissingFileIs404(t *testing.T) {
 	for _, target := range []string{"/assets/nope.js", "/favicon.ico", "/licenses/nope.txt", "/robots.txt", "/assets/emptydir.with.dot"} {
-		res := serve(t, handler(build, ""), http.MethodGet, target)
+		res := serve(t, handler(build), http.MethodGet, target)
 		if res.StatusCode != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", target, res.StatusCode)
 		}
@@ -109,7 +109,7 @@ func TestUncleanPathsRedirectToTheCleanOne(t *testing.T) {
 		"//evil.example/x?y=1":   "/evil.example/x?y=1",
 		`/./\evil.example/x`:     "/%5Cevil.example/x",
 	} {
-		res := serve(t, handler(build, ""), http.MethodGet, target)
+		res := serve(t, handler(build), http.MethodGet, target)
 		if res.StatusCode != http.StatusMovedPermanently {
 			t.Errorf("GET %s = %d, want 301", target, res.StatusCode)
 			continue
@@ -125,7 +125,7 @@ func TestUncleanPathsRedirectToTheCleanOne(t *testing.T) {
 // read by browsers as //evil.example/x) or the asterisk form, is refused.
 func TestTargetsThatAreNotAPathAreRefused(t *testing.T) {
 	for _, target := range []string{`http:\evil.example/x`, "http:evil.example", "*"} {
-		res := serve(t, handler(build, ""), http.MethodGet, target)
+		res := serve(t, handler(build), http.MethodGet, target)
 		if res.StatusCode != http.StatusBadRequest {
 			t.Errorf("GET %s = %d, want 400", target, res.StatusCode)
 		}
@@ -136,24 +136,30 @@ func TestTargetsThatAreNotAPathAreRefused(t *testing.T) {
 }
 
 func TestAssetsAreImmutable(t *testing.T) {
-	res := serve(t, handler(build, ""), http.MethodGet, "/assets/index-AbC123.js")
+	res := serve(t, handler(build), http.MethodGet, "/assets/index-AbC123.js")
 	if res.StatusCode != http.StatusOK || body(t, res) != "console.log(1)" {
 		t.Fatalf("GET asset = %d", res.StatusCode)
 	}
 	if got := res.Header.Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
 		t.Errorf("asset Cache-Control = %q", got)
 	}
-	nested := serve(t, handler(build, ""), http.MethodGet, "/assets/sub/chunk-AbC123.js")
+	nested := serve(t, handler(build), http.MethodGet, "/assets/sub/chunk-AbC123.js")
 	if got := nested.Header.Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
 		t.Errorf("nested asset Cache-Control = %q", got)
 	}
 }
 
 func TestIndexIsNotCached(t *testing.T) {
-	for _, target := range []string{"/", "/theme-boot.js", "/licenses/jost-OFL.txt"} {
-		res := serve(t, handler(build, ""), http.MethodGet, target)
-		if got := res.Header.Get("Cache-Control"); got != "no-cache" {
-			t.Errorf("GET %s Cache-Control = %q, want no-cache", target, got)
+	for target, want := range map[string]string{
+		"/":                      "no-store",
+		"/index.html":            "no-store",
+		"/events":                "no-store",
+		"/theme-boot.js":         "no-cache",
+		"/licenses/jost-OFL.txt": "no-cache",
+	} {
+		res := serve(t, handler(build), http.MethodGet, target)
+		if got := res.Header.Get("Cache-Control"); got != want {
+			t.Errorf("GET %s Cache-Control = %q, want %s", target, got, want)
 		}
 	}
 }
@@ -164,7 +170,7 @@ func TestServesUnhashedFilesFromTheBuild(t *testing.T) {
 		"/licenses/jost-OFL.txt":      "SIL Open Font License",
 		"/licenses/nested/deep/a.txt": "deep",
 	} {
-		res := serve(t, handler(build, ""), http.MethodGet, target)
+		res := serve(t, handler(build), http.MethodGet, target)
 		if res.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s = %d, want 200", target, res.StatusCode)
 		}
@@ -185,7 +191,7 @@ func TestContentTypes(t *testing.T) {
 		"/licenses/jost-OFL.txt":      "text/plain; charset=utf-8",
 		"/assets/data-AbC123.unknown": "application/octet-stream",
 	} {
-		res := serve(t, handler(build, ""), http.MethodGet, target)
+		res := serve(t, handler(build), http.MethodGet, target)
 		if got := res.Header.Get("Content-Type"); got != want {
 			t.Errorf("GET %s Content-Type = %q, want %q", target, got, want)
 		}
@@ -193,7 +199,7 @@ func TestContentTypes(t *testing.T) {
 }
 
 func TestRevalidatesWithETag(t *testing.T) {
-	h := handler(build, "")
+	h := handler(build)
 	first := serve(t, h, http.MethodGet, "/")
 	tag := first.Header.Get("ETag")
 	if !regexp.MustCompile(`^"[0-9a-f]{32}"$`).MatchString(tag) {
@@ -213,7 +219,7 @@ func TestRevalidatesWithETag(t *testing.T) {
 }
 
 func TestHeadSendsNoBody(t *testing.T) {
-	res := serve(t, handler(build, ""), http.MethodHead, "/assets/index-AbC123.js")
+	res := serve(t, handler(build), http.MethodHead, "/assets/index-AbC123.js")
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("HEAD asset = %d", res.StatusCode)
 	}
@@ -227,7 +233,7 @@ func TestHeadSendsNoBody(t *testing.T) {
 
 func TestOnlyGetAndHead(t *testing.T) {
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch, http.MethodOptions} {
-		res := serve(t, handler(build, ""), method, "/")
+		res := serve(t, handler(build), method, "/")
 		if res.StatusCode != http.StatusMethodNotAllowed {
 			t.Errorf("%s / = %d, want 405", method, res.StatusCode)
 		}
@@ -243,5 +249,5 @@ func TestBuildWithoutIndexPanics(t *testing.T) {
 			t.Error("handler accepted a build without index.html")
 		}
 	}()
-	handler(fstest.MapFS{"assets/a.js": {Data: []byte("x")}}, "")
+	handler(fstest.MapFS{"assets/a.js": {Data: []byte("x")}})
 }

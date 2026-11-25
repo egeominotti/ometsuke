@@ -51,7 +51,7 @@ func (s *server) guarded(next http.Handler) http.Handler {
 				"Changes are accepted only from the console page of this run of Ometsuke. Reload the page and try again.")
 			return
 		}
-		if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		if !isJSON(r.Header.Values("Content-Type")) {
 			s.refuse(w, r, http.StatusUnsupportedMediaType, apitypes.ProblemCodeNotJSON, "JSON only",
 				"The body must be sent as application/json.")
 			return
@@ -86,6 +86,16 @@ func ownOrigin(r *http.Request) bool {
 		strings.EqualFold(u.Host, r.Host)
 }
 
+// isJSON reports whether values is exactly one media type, application/json
+// with any parameters.
+func isJSON(values []string) bool {
+	if len(values) != 1 {
+		return false
+	}
+	mt, _, err := mime.ParseMediaType(values[0])
+	return err == nil && mt == "application/json"
+}
+
 // tokenMatches reports whether values is exactly this run's token, compared
 // in constant time. A server without a token accepts none.
 func (s *server) tokenMatches(values []string) bool {
@@ -104,9 +114,13 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 }
 
 // refuse answers the problem of a request the guard turned away, and logs
-// it: a refused origin or token can be a page or a program trying to act as
-// the operator. The token is never logged.
+// it, at most once per code per second with the count held back since: a
+// refused origin or token can be a page or a program trying to act as the
+// operator. No header is logged, so no token is.
 func (s *server) refuse(w http.ResponseWriter, r *http.Request, status int, code apitypes.ProblemCode, title, detail string) {
-	s.log.WarnContext(r.Context(), "request refused", "method", r.Method, "path", r.URL.Path, "status", status, "code", string(code))
+	if log, held := s.refusals.note(code); log {
+		s.log.WarnContext(r.Context(), "request refused", "method", r.Method, "path", r.URL.Path,
+			"status", status, "code", string(code), "unlogged_since", held)
+	}
 	s.writeProblem(w, r, apitypes.Problem{Status: status, Code: &code, Title: title, Detail: &detail})
 }

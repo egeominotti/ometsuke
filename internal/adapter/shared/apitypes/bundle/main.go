@@ -3,7 +3,8 @@
 // which holds openapi and info, and one file per area, which may hold only
 // paths and components. The areas are merged in the order of their names; a
 // path or a component defined twice, or a $ref that does not resolve inside
-// the bundle, is refused. go generate runs it before oapi-codegen.
+// the bundle, is refused, and so is any file but the .yaml sources and a
+// README. go generate runs it before oapi-codegen.
 //
 // Usage: go run ./bundle -src <dir> -out <file>
 package main
@@ -52,11 +53,10 @@ func bundle(dir string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	names, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	names, err := sources(dir)
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(names)
 	paths := section(root, "paths")
 	components := section(root, "components")
 	seen := map[string]string{}
@@ -88,6 +88,28 @@ func bundle(dir string) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// sources returns the paths of the .yaml files in dir, sorted. Any other
+// entry but a README is refused, so that a source misnamed .yml, or left
+// as a backup, is not silently missing from the bundle.
+func sources(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		switch {
+		case e.Type().IsRegular() && filepath.Ext(e.Name()) == ".yaml":
+			names = append(names, filepath.Join(dir, e.Name()))
+		case e.Type().IsRegular() && strings.HasPrefix(e.Name(), "README"):
+		default:
+			return nil, fmt.Errorf("%s: only .yaml sources and a README belong in %s", e.Name(), dir)
+		}
+	}
+	slices.Sort(names)
+	return names, nil
 }
 
 // load reads the file at name, which must hold one mapping.

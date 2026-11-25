@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -43,16 +44,35 @@ type proc struct {
 	t      *testing.T
 	cmd    *exec.Cmd
 	base   string
-	stderr *bytes.Buffer
+	stderr *syncBuffer
 	exited chan struct{}
 	err    error // the Wait result, valid once exited is closed
+}
+
+// syncBuffer is the standard error of a process, safe to read while the
+// process writes it: a test reads the console's link from it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // spawn starts the binary with args and returns without waiting for it to
 // serve. Cleanup stops it and, if the test failed, prints its stderr.
 func spawn(t *testing.T, args ...string) *proc {
 	t.Helper()
-	p := &proc{t: t, stderr: &bytes.Buffer{}, exited: make(chan struct{})}
+	p := &proc{t: t, stderr: &syncBuffer{}, exited: make(chan struct{})}
 	p.cmd = exec.Command(binary, args...)
 	p.cmd.Stderr = p.stderr
 	if err := p.cmd.Start(); err != nil {

@@ -12,17 +12,18 @@ import (
 	"time"
 )
 
-var tokenMeta = regexp.MustCompile(`<meta name="ometsuke-token" content="([A-Za-z0-9_-]{16,})" />`)
+var consoleLink = regexp.MustCompile(`Open the console: (http://[^/\s]+)/#k=([A-Za-z0-9_-]{16,})\n`)
 
-// token returns the mutation token the console's page carries.
+// token returns the mutation token of the one-time link the process
+// printed to standard error, and checks that it printed exactly one link
+// for its own address.
 func (p *proc) token() string {
 	p.t.Helper()
-	_, index := p.fetch(http.MethodGet, "/", "")
-	m := tokenMeta.FindStringSubmatch(index)
-	if m == nil {
-		p.t.Fatalf("the console's page carries no token:\n%s", index)
+	links := consoleLink.FindAllStringSubmatch(p.stderr.String(), -1)
+	if len(links) != 1 || links[0][1] != p.base {
+		p.t.Fatalf("want one console link for %s on standard error, got %q", p.base, links)
 	}
-	return m[1]
+	return links[0][2]
 }
 
 // post sends a POST of {} to path with the given headers and returns the
@@ -52,13 +53,16 @@ func (p *proc) post(path string, header map[string]string) (int, string) {
 
 // TestBinaryGuardsEveryRequestThatChangesSomething drives the guard from
 // outside: only a request from the console's own origin, with the token of
-// this run, gets past it, and a new run has a new token.
+// the link this run printed, gets past it; the token is printed once and is
+// in no page, answer or log line; a new run has a new token.
 func TestBinaryGuardsEveryRequestThatChangesSomething(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	p := start(t, dir)
 	token := p.token()
-	if again := p.token(); again != token {
-		t.Errorf("the token changed within a run: %q, then %q", token, again)
+	for _, path := range []string{"/", "/index.html", "/events", "/api/v1/entries"} {
+		if _, body := p.fetch(http.MethodGet, path, ""); strings.Contains(body, token) {
+			t.Errorf("GET %s carries the token", path)
+		}
 	}
 	own := map[string]string{"Origin": p.base, "Content-Type": "application/json", "Ometsuke-Token": token}
 	with := func(k, v string) map[string]string {
@@ -90,6 +94,13 @@ func TestBinaryGuardsEveryRequestThatChangesSomething(t *testing.T) {
 	}
 	if err := p.stop(5 * time.Second); err != nil {
 		t.Fatalf("stop: %v", err)
+	}
+	stderr := p.stderr.String()
+	if n := strings.Count(stderr, token); n != 1 {
+		t.Errorf("the token is %d times on standard error, want once, in the link:\n%s", n, stderr)
+	}
+	if !strings.Contains(stderr, `msg="console link printed" to="standard error"`) {
+		t.Errorf("no log line says where the link went:\n%s", stderr)
 	}
 
 	next := start(t, dir)

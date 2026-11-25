@@ -18,7 +18,7 @@ func TestServeRefusesADataDirectoryInUse(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	err := Serve(ctx, Config{DataDir: dir, Replay: fixture}, listen(t), discard)
+	err := Serve(ctx, Config{DataDir: dir, Replay: fixture}, listen(t), discard, nil)
 	if err == nil || !strings.Contains(err.Error(), "another ometsuke") || !strings.Contains(err.Error(), dir) {
 		t.Fatalf("second Serve = %v, want a refusal naming the data directory", err)
 	}

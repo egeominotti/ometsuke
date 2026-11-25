@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/apptest"
 )
 
@@ -47,7 +48,9 @@ func TestOnlyLoopbackHostsAreServed(t *testing.T) {
 					}
 					continue
 				}
-				problem(t, rec.Result(), rec.Body.Bytes(), http.StatusForbidden, "Forbidden host")
+				if p := problem(t, rec.Result(), rec.Body.Bytes(), http.StatusForbidden, "Forbidden host"); p.Code == nil || *p.Code != apitypes.ProblemCodeForbiddenHost {
+					t.Errorf("Host %q: code %v, want forbidden_host", tc.host, deref(p.Code))
+				}
 			}
 		})
 	}

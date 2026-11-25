@@ -19,7 +19,7 @@ info:
     so `0` is not a way to ask for the default.
     Every request must name a loopback host in its `Host` header
     (`localhost`, `127.0.0.0/8` or `::1`, on any port); any other host gets
-    403 with a `Problem` titled `Forbidden host`, which keeps pages on other
+    403 with a `Problem` titled `Forbidden host` (`forbidden_host`), which keeps pages on other
     origins out through DNS rebinding.
 
     Requests that change something (every method but GET, HEAD and
@@ -27,10 +27,12 @@ info:
     an `Origin` header equal to the request's own loopback origin
     (`http://` and the `Host`) is required, and a `Sec-Fetch-Site` other
     than `same-origin` or `none` is refused (403, `forbidden_origin`); the
-    `Ometsuke-Token` header must hold the token the console's page carries
-    in its `<meta name="ometsuke-token">`, which is new each time Ometsuke
-    starts (403, `forbidden_token`); the body must be `application/json`
-    (415, `not_json`) of at most 1 MiB (413, `too_large`). A problem's
+    `Ometsuke-Token` header must hold this run's token, which is new each
+    time Ometsuke starts and leaves the process only in the one-time link
+    it prints to standard error (`http://<listen>/#k=<token>`); no page or
+    answer carries it (403, `forbidden_token`); the body must be one
+    `application/json` (415, `not_json`) of at most 1 MiB (413,
+    `too_large`). A problem's
     `code` says which; a 500 carries none.
 
     Live stream: `GET /api/v1/stream` serves server-sent events

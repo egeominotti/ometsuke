@@ -237,7 +237,7 @@ export interface components {
          * @description What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
          * @enum {string}
          */
-        ProblemCode: "invalid" | "seal_required" | "forbidden_origin" | "forbidden_token" | "not_json" | "too_large" | "not_found" | "conflict" | "budget_exhausted" | "unavailable" | "not_configured";
+        ProblemCode: "invalid" | "seal_required" | "forbidden_host" | "forbidden_origin" | "forbidden_token" | "not_json" | "too_large" | "not_found" | "conflict" | "budget_exhausted" | "unavailable" | "not_configured";
         Problem: {
             title: string;
             status: number;

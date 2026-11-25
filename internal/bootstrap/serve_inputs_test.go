@@ -47,7 +47,7 @@ func TestServeRefusesAListenerNotOnLoopback(t *testing.T) {
 	ln := otherAddr{Listener: listen(t), addr: &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 7070}}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	err := Serve(ctx, Config{DataDir: data, Replay: fixture}, ln, discard)
+	err := Serve(ctx, Config{DataDir: data, Replay: fixture}, ln, discard, nil)
 	if err == nil || !strings.Contains(err.Error(), "loopback") {
 		t.Fatalf("Serve = %v, want an error naming loopback", err)
 	}
@@ -60,7 +60,7 @@ func TestRunWithAMissingReplayCreatesNothing(t *testing.T) {
 	var logs lockedBuffer
 	data := filepath.Join(t.TempDir(), "data")
 	cfg := Config{Listen: "127.0.0.1:0", DataDir: data, Replay: filepath.Join(t.TempDir(), "missing.jsonl")}
-	err := Run(context.Background(), cfg, slog.New(slog.NewTextHandler(&logs, nil)))
+	err := Run(context.Background(), cfg, slog.New(slog.NewTextHandler(&logs, nil)), nil)
 	if err == nil || !strings.Contains(err.Error(), "open replay") {
 		t.Fatalf("Run = %v, want an open replay error", err)
 	}
@@ -78,7 +78,7 @@ func TestRunWithoutARecordingSaysToGiveOne(t *testing.T) {
 		{Listen: "127.0.0.1:0", DataDir: data},
 		{Listen: "127.0.0.1:0", DataDir: data, Tetragon: "unix:///var/run/tetragon/tetragon.sock"},
 	} {
-		err := Run(context.Background(), cfg, discard)
+		err := Run(context.Background(), cfg, discard, nil)
 		if err == nil || !strings.Contains(err.Error(), "-replay") {
 			t.Fatalf("Run(%+v) = %v, want an error asking for -replay", cfg, err)
 		}
@@ -91,7 +91,7 @@ func TestRunWithoutARecordingSaysToGiveOne(t *testing.T) {
 func TestRunRefusesARecordingThatIsNotAFile(t *testing.T) {
 	data := filepath.Join(t.TempDir(), "data")
 	cfg := Config{Listen: "127.0.0.1:0", DataDir: data, Replay: t.TempDir()}
-	err := Run(context.Background(), cfg, discard)
+	err := Run(context.Background(), cfg, discard, nil)
 	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Fatalf("Run = %v, want a not-a-regular-file error", err)
 	}
@@ -105,7 +105,7 @@ func TestServeLogsWhatTheReplayStoredAndSkipped(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	cfg := Config{DataDir: filepath.Join(t.TempDir(), "data"), Replay: fixture}
-	go func() { done <- Serve(ctx, cfg, listen(t), slog.New(slog.NewTextHandler(&logs, nil))) }()
+	go func() { done <- Serve(ctx, cfg, listen(t), slog.New(slog.NewTextHandler(&logs, nil)), nil) }()
 	defer func() { cancel(); <-done }()
 
 	deadline := time.Now().Add(5 * time.Second)

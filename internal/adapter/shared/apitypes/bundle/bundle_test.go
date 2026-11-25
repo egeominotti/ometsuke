@@ -47,7 +47,7 @@ components:
   responses:
     R: {description: r}
 `,
-		"notes.txt": "not an area",
+		"README.md": "# The sources of the contract\n",
 	})
 	got, err := bundle(dir)
 	if err != nil {
@@ -82,6 +82,9 @@ func TestBundleRefuses(t *testing.T) {
 		"an external $ref": {"index.yaml": index, "a.yaml": "components: {schemas: {X: {$ref: 'other.yaml#/X'}}}\n"},
 		"not a mapping":    {"index.yaml": index, "a.yaml": "- a\n"},
 		"not YAML":         {"index.yaml": index, "a.yaml": "paths: {\n"},
+		"a .yml file":      {"index.yaml": index, "a.yml": "paths: {}\n"},
+		"another file":     {"index.yaml": index, "notes.txt": "not an area"},
+		"a backup":         {"index.yaml": index, "a.yaml~": "paths: {}\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if out, err := bundle(writeSources(t, files)); err == nil {
