@@ -30,18 +30,30 @@ The web console, embedded in the binary.
 - SQLite: the write-ahead log is bounded under continuous readers. Once it reaches 16 MB, a checkpoint runs behind a short read gate; over 300,000 events with 8 readers the file stays near 22 MB, where it had grown to 153–314 MB on the VM and 199 MB on the Mac.
 - The stream and the row lists are encoded with `encoding/json/v2`.
 - The contract states that an exit by a signal has status 0, as Tetragon reports it.
+- Contract changes from 0.0.1, all from naming containers by their Docker ID:
+  - `getContainerTree` of a container the ledger has never seen answers 404 with a `Problem`; 0.0.1 answered 200 with an empty tree.
+  - A container ID that is not 12 to 64 hex characters, in `getContainerTree` or in the `container` filter of `listEntries`, answers 400; so does one that matches more than one stored container, unless a stored ID equals it.
+  - `listEntries?container=web`, a container's name rather than its ID, answers 400; 0.0.1 answered 200 with an empty page.
+- Release archives unpack into one directory, `ometsuke_<version>_<os>_<arch>/`, instead of into the current one.
+- A checkpoint of the write-ahead log that gives up on one of its bounded waits is logged at debug level; five in a row, or any other failure, log one warning.
 
 ### Fixed
 
+- Release binaries are stamped `vcs.modified=false` with the tagged revision. 0.0.1 wrote each archive into the checkout before building the next binary, so its linux/arm64 and darwin/arm64 binaries say `vcs.modified=true`. The release now writes outside the checkout and checks the stamp of every binary.
 - A stored login user ID or exit status outside 32 bits is refused instead of being truncated.
 - A request target that is not an absolute path is answered 400; the console's clean-path redirect had echoed the opaque form `http:\host/x` as `/\host/x`, which browsers read as another host.
 
 ### Security
 
-- Every response carries a strict Content-Security-Policy (this origin only, no inline script or style, no `data:` images, no framing), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device.
+- Every response carries a strict Content-Security-Policy (this origin only, no inline script or style, no `data:` images, no framing), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device. Every answer under `/api` carries `Cache-Control: no-store`, so no cache keeps ledger data.
 - The database and its write-ahead files are created `0600`, and earlier files are reset to it; the data directory is created `0700` (an existing directory is left as it is; the files inside are `0600`).
 - A second instance on the same data directory is refused at start.
 - Every hashed asset of the console is served as immutable, and a test keeps every file under `assets/` hashed.
+
+### Upgrading from 0.0.1
+
+- The database migrates in place at the first start of 0.0.2. After that, 0.0.1 refuses to open it ("database was created by a newer ometsuke"); copy the data directory first if you may go back.
+- Rows written by 0.0.1 keep what 0.0.1 knew: no exit codes, login user IDs or working directories, and an image that an exec replaced in place still reads as running. The events were not stored raw, so nothing can fill them in. For the full picture, replay the recording into a new data directory (`-data`).
 
 ## [0.0.1] - 2026-11-25
 
