@@ -12,11 +12,18 @@ Decided:
 
 - The name, and the logo in `brand/`.
 - The facts in `docs/research/`, within the limits each file states.
+- **Backend language: Go.** It uses Tetragon's own gRPC client, ships as a single binary next to the agent, and calls jev and the LLM as plain HTTP APIs. The LLM is called only at specific graph nodes with a closed question, so no agent framework is needed.
+- **Everything is an API.** Each external service (Tetragon, jev, the LLM, Docker) sits behind a Go interface, and the web UI is only a client of Ometsuke's own HTTP API. Development on macOS runs against a fake Tetragon that replays recorded events; the Linux VM is for real tests.
+
+- **Frontend:** React, TypeScript and Vite, built to static files embedded in the Go binary. React Flow for the process tree and the decision graph, Tailwind with shadcn/ui, TanStack Query plus `EventSource` for data, TanStack Table with virtualisation for the event list, CodeMirror for the policy editor (its schema-validation plugin is still to be verified).
+- **Design bar: enterprise grade and fully custom.** The UI must read as a professional security console with its own identity. No generic dashboard patterns: no rounded cards, no pills, no row of big-number tiles, no neon glow, no stock icon set.
+- **Design language:** four-cornered shapes; flat tags for machine states and square seals (可 approved, 否 rejected) for human decisions; a decision drawn as a route of diamonds over a dot grid, with a probability gauge showing thresholds; isometric blocks for policies; events as a ledger on a time rail; four corner ticks on the selected panel. Palette: neutral near-black with four signal colours (green for on or allowed, amber for attention and the primary action, coral red for blocked or lost, blue for live, selected and links), shared with the maintainer's Interlock console, in a dark and a light theme. The logo keeps its own illustration colours.
+- **Design system:** tokens, type, usage rules, logo and icons live in the Ometsuke design system at https://claude.ai/artifact/1VTnG8X5nDDthiFETJyo7k, and the screen mockups at https://claude.ai/artifact/WLd2RNm2PxqGUwavWH6zeR (both private to the maintainer). There are no coded components yet, and the tokens are not yet mirrored as files in this repository. shadcn/ui components must be restyled to this language, not used with their defaults.
 
 Proposed, **not yet approved by the maintainer**. Do not build on these as if settled; ask first:
 
 - **First prototype scope:** one Linux host, live events with a process tree, one decision subgraph (exec inside containers), no automatic enforcement.
-- **Stack:** Go backend with an embedded React UI (TypeScript, Vite), SQLite, Server-Sent Events, gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
+- **Rest of the stack:** SQLite, Server-Sent Events, gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
 
 A written design must be approved by the maintainer before any product code is scaffolded.
 
@@ -35,11 +42,11 @@ A written design must be approved by the maintainer before any product code is s
 | Path | Contents |
 |---|---|
 | `README.md` | Public description and status |
-| `brand/` | Logo: `ometsuke-icon.svg` (square) and `ometsuke-lockup.svg` (with wordmark) |
+| `brand/` | Logo (`ometsuke-mark.svg`, `ometsuke-icon.svg`, `ometsuke-lockup.svg`, `ometsuke-wordmark.svg`), the 24 custom icons in `brand/icons/`, and the scripts that generate both |
 | `docs/research/` | Study notes on Tetragon and eBPF; start at `docs/research/README.md` |
 | `.agents/skills/` | Project skills, one folder per skill with a `SKILL.md` |
 
-The logo files are generated artwork with the wordmark outlined as paths (from Jost and Noto Sans JP, both SIL OFL). The script that generated them is not in the repository; do not hand-edit the paths.
+The logo and icons are generated: change `brand/make_logo.py` or `brand/make_icons.py` and run it, rather than hand-editing the SVG paths. The logo is flat inks with a dark keyline, with no gradients or glow; the wordmark is custom squared letterforms, not a typeface. `make_logo.py` needs a folder holding `NotoSansJP.ttf` (SIL OFL) for the three characters in the lockup. Icons use a 24px grid, a 1.5px stroke, square ends and mitred corners; do not add icons from another set.
 
 ## Skills
 
@@ -64,5 +71,7 @@ None yet. When a build, test or lint command exists, record it here; do not inve
 
 ## External services
 
-- **jev (TypeSafe):** probabilistic judgments over HTTP. Pin the model version, because thresholds are only valid for the version they were tuned on. The official API documentation has not been read yet.
-- **LLM:** used only on the uncertain branches of the decision graph.
+Ometsuke uses a judge and an LLM, with separate jobs. Neither can act: every action needs a person's approval.
+
+- **Judge (a decision model):** puts a probability on a question the decision graph asks. Two must be supported behind one Go interface: **jev** (TypeSafe) and **d1-ultra** (Liquid AI). Neither returns prose, and neither is an LLM. Pin the judge and its version per graph revision: thresholds are only valid for the judge and version they were tuned on, so switching means replaying recorded events and comparing answers first. What is known about both, and what is still unverified, is in `docs/research/decision-models.md`; the official API documentation of neither has been read yet.
+- **LLM:** helps a person understand. It explains an entry or a case in plain words with references to the ledger entries it used, investigates the uncertain branches of the graph, and answers the operator's questions about a case. It sits behind one Go interface (a closed question in, a structured answer out), so the provider is a configuration choice; the first version wires up a single LLM and does not build a set of provider adapters.
