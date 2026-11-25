@@ -157,3 +157,18 @@ test('ProcessTree, dark: a well that holds a select with a 4px radius instead of
   const body = `one('#pt-container').parentElement.style.borderRadius = '4px'`
   expect(await mutated(page, 'ProcessTree', 'dark', body)).toContain('corners')
 })
+
+// Final review: these two passed the gate when anti-aliased pixels were left out and up to 8 in a
+// cluster could differ. The Pause icon swapped for Resume differs by 17 pixels, mostly anti-aliased;
+// the primary action is unbordered, so the corner check never named it.
+test('Events, dark: the Pause icon of "Hold the stream" swapped for the Resume icon fails', async ({ page }) => {
+  const body = `byText('button', 'Hold the stream').querySelector('svg path').setAttribute('d', 'M7 5l12 7-12 7z')`
+  expect(await mutated(page, 'Events', 'dark', body)).toContain('pixels')
+})
+
+for (const theme of THEMES) {
+  test(`Main, ${theme}: the primary action with a 4px radius instead of 2px fails`, async ({ page }) => {
+    const body = `byText('a', 'Read the case').style.borderRadius = '4px'`
+    expect((await mutated(page, 'Main', theme, body)).length).toBeGreaterThan(0)
+  })
+}

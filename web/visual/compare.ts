@@ -1,13 +1,19 @@
 /* Pixel identity. A pixel differs when its colour is further from the mockup's than the two closest
-   distinct colours of the theme are from each other; anti-aliased pixels are left out. A screen
-   passes when no 8-connected cluster of differing pixels is larger than MAX_CLUSTER and they number
-   MAX_TOTAL at most. */
+   distinct colours of the theme are from each other; anti-aliased pixels count like any other. A
+   screen passes when no 8-connected cluster of differing pixels is larger than MAX_CLUSTER and they
+   number MAX_TOTAL at most. */
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import { THEMES, palette } from './sources.ts'
 
-export const MAX_CLUSTER = 8
-export const MAX_TOTAL = 200
+/* The budget is the floor, and the floor is 0. Measured on 2026-11-25 with anti-aliased pixels
+   included, every screen in both themes differed by 0 pixels from its mockup on macOS (Chromium of
+   Playwright 1.65, Apple Silicon) and on Linux (the same Chromium, Debian 13, x86-64), even at a
+   threshold of 0. So any differing pixel fails, and an approval is the only allowance: with 8 in a
+   cluster and 200 in all, a Pause icon swapped for Resume (17 pixels, most of them anti-aliased)
+   and a 4px radius on an unbordered button passed. */
+export const MAX_CLUSTER = 0
+export const MAX_TOTAL = 0
 /** How far below the closest pair the threshold sits: the margin covers pixelmatch's lookup tables. */
 const MARGIN = 0.9
 
@@ -123,7 +129,7 @@ function largestCluster(mask: Uint8Array, width: number, height: number): number
 }
 
 export interface PixelDiff {
-  /** Differing pixels, anti-aliasing left out. */
+  /** Differing pixels, anti-aliased ones included. */
   total: number
   /** The largest 8-connected cluster of them. */
   largestCluster: number
@@ -140,7 +146,7 @@ function sameSize(a: PNG, b: PNG): void {
 function differ(a: PNG, b: PNG): PixelDiff {
   sameSize(a, b)
   const { width, height } = a
-  const options = { threshold: PIXEL_THRESHOLD, includeAA: false }
+  const options = { threshold: PIXEL_THRESHOLD, includeAA: true }
   const drawn = new PNG({ width, height })
   const total = pixelmatch(a.data, b.data, drawn.data, width, height, { ...options, diffMask: true })
   const mask = new Uint8Array(width * height)

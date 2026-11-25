@@ -75,13 +75,24 @@ describe('comparePng', () => {
     expect(pixelsPass(result)).toBe(false)
   })
 
-  it(`fails a cluster of ${String(MAX_CLUSTER + 1)} pixels and passes one of ${String(MAX_CLUSTER)}`, () => {
-    const nine = comparePng(plain, image(200, 200, GROUND, block({ x: 5, y: 5, width: 3, height: 3 }, INK)), [])
-    expect(nine.largestCluster).toBe(9)
-    expect(pixelsPass(nine)).toBe(false)
-    const eight = comparePng(plain, image(200, 200, GROUND, block({ x: 5, y: 5, width: 4, height: 2 }, INK)), [])
-    expect(eight.largestCluster).toBe(8)
-    expect(pixelsPass(eight)).toBe(true)
+  it('has no budget: the floor measured on both platforms is 0', () => {
+    expect([MAX_CLUSTER, MAX_TOTAL]).toEqual([0, 0])
+  })
+
+  it('fails one differing pixel', () => {
+    const one = comparePng(plain, image(200, 200, GROUND, block({ x: 5, y: 5, width: 1, height: 1 }, INK)), [])
+    expect(one).toMatchObject({ total: 1, largestCluster: 1 })
+    expect(pixelsPass(one)).toBe(false)
+  })
+
+  it('counts anti-aliased pixels: an edge softened by one column of blended pixels fails', () => {
+    // Pixelmatch reads the blended column as anti-aliasing; left out, it would pass.
+    const sharp = image(200, 200, GROUND, block(BLOCK, INK))
+    const mid: Rgb = [127, 128, 131]
+    const softened = image(200, 200, GROUND, (x, y) => (inside(BLOCK, x, y) ? INK : x === BLOCK.x + BLOCK.width && y >= BLOCK.y && y < BLOCK.y + BLOCK.height ? mid : undefined))
+    const result = comparePng(sharp, softened, [])
+    expect(result.total).toBe(BLOCK.height)
+    expect(pixelsPass(result)).toBe(false)
   })
 
   it('joins pixels that touch at a corner', () => {
@@ -89,12 +100,9 @@ describe('comparePng', () => {
     expect(comparePng(plain, diagonal, []).largestCluster).toBe(9)
   })
 
-  it(`fails more than ${String(MAX_TOTAL)} scattered pixels`, () => {
-    const scattered = (n: number): Buffer => image(200, 200, GROUND, (x, y) => (x % 4 === 0 && y % 4 === 0 && (y / 4) * 50 + x / 4 < n ? INK : undefined))
-    const over = comparePng(plain, scattered(MAX_TOTAL + 1), [])
-    expect(over).toMatchObject({ total: MAX_TOTAL + 1, largestCluster: 1 })
-    expect(pixelsPass(over)).toBe(false)
-    expect(pixelsPass(comparePng(plain, scattered(MAX_TOTAL), []))).toBe(true)
+  it('counts scattered pixels one by one', () => {
+    const scattered = image(200, 200, GROUND, (x, y) => (x % 4 === 0 && y % 4 === 0 && (y / 4) * 50 + x / 4 < 20 ? INK : undefined))
+    expect(comparePng(plain, scattered, [])).toMatchObject({ total: 20, largestCluster: 1 })
   })
 
   it('ignores the block under a mask', () => {
