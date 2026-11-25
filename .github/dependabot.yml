@@ -9,7 +9,8 @@ updates:
       # with the research, not on its own.
       - dependency-name: github.com/cilium/tetragon/api
   - package-ecosystem: github-actions
-    directory: /
+    # The workflows, and the composite action the CI jobs share.
+    directories: [/, /.github/actions/go]
     schedule:
       interval: weekly
   # The console's packages (pnpm reads the npm ecosystem's updates). Each update
