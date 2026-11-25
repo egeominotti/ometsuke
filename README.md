@@ -42,7 +42,7 @@ The real console, on the recording of Tetragon v1.8.0 in `testdata/recordings/la
 
 ## Quick start
 
-Releases are built for linux/amd64, linux/arm64 and darwin/arm64. Each archive holds the binary, `LICENSE`, `THIRD_PARTY_NOTICES`, this README, the changelog and two recordings to replay.
+Releases are built for linux/amd64, linux/arm64 and darwin/arm64. Each archive unpacks into one directory named like it, `ometsuke_<version>_<os>_<arch>/`, holding the binary, `LICENSE`, `THIRD_PARTY_NOTICES`, this README, the changelog and two recordings to replay.
 
 ```sh
 VERSION=v0.0.2
@@ -58,6 +58,7 @@ gh attestation verify "$ARCHIVE" --repo egeominotti/ometsuke \
   --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 
 tar -xzf "$ARCHIVE"
+cd "${ARCHIVE%.tar.gz}"                          # ometsuke_v0.0.2_linux_amd64/
 ./ometsuke -replay recordings/lab-docker-exec.jsonl
 ```
 
