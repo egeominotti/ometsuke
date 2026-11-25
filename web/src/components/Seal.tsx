@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react'
 import { cx } from './cx'
+import { SEAL_FONT, SEAL_FONT_AUDIT } from './sealFont'
 
 export type Verdict = 'approved' | 'rejected' | 'machine' | 'owed'
 
@@ -16,9 +17,6 @@ const LOOK: Record<Verdict, { box: string; char: string; name?: string }> = {
   machine: { box: 'border-dashed border-border-strong text-ink-muted', char: '', name: 'Done by Ometsuke' },
   owed: { box: 'border-dashed border-ink-muted', char: '' },
 }
-
-const FONT_16 = "'Noto Sans JP', sans-serif"
-const FONT_15 = "'Noto Sans JP', 'IBM Plex Mono', sans-serif"
 
 export interface SealProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   verdict: Verdict
@@ -46,7 +44,7 @@ export function Seal({ verdict, size, glyph = 16, className, style, ...props }: 
         look.box,
         className,
       )}
-      style={{ fontFamily: glyph === 15 ? FONT_15 : FONT_16, ...style }}
+      style={{ fontFamily: glyph === 15 ? SEAL_FONT_AUDIT : SEAL_FONT, ...style }}
       {...props}
     >
       {look.char}

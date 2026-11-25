@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react'
 import { cx } from './cx'
+import { SEAL_FONT } from './sealFont'
 
 export type SectionChar = '見' | '判' | '令' | '録' | '機'
 
@@ -23,7 +24,7 @@ export function SectionSeal({ char, size, className, ...props }: SectionSealProp
       aria-hidden="true"
       data-size={size}
       className={cx('box-border inline-flex items-center justify-center border-solid font-medium leading-none', LOOK[size], className)}
-      style={{ fontFamily: "'Noto Sans JP', sans-serif" }}
+      style={{ fontFamily: SEAL_FONT }}
       {...props}
     >
       {char}

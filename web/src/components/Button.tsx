@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 import { AppLink } from './AppLink'
 import { cx } from './cx'
+import { SEAL_FONT } from './sealFont'
 
 interface Look {
   variant: 'primary' | 'outline'
@@ -29,9 +30,12 @@ function classes(kind: 'button' | 'link', { variant, size, seal, icon }: Look): 
     padding,
     'py-0 rounded-sm',
     primary ? 'bg-accent text-on-accent' : 'border border-border-strong text-ink',
-    kind === 'button' && (primary ? 'border-0' : 'bg-bg'),
+    // Only the unsealed 28 and 32px outline buttons paint `bg` (Main:28, PolicyDetail:42, Events:29);
+    // the sealed and 36px ones sit on a surface and have no ground of their own (DecisionDetail:155).
+    kind === 'button' && (primary ? 'border-0' : height === 36 || seal !== undefined ? 'bg-transparent' : 'bg-bg'),
     kind === 'button' ? 'box-border cursor-pointer [font-family:inherit]' : 'no-underline',
-    kind === 'link' && seal !== undefined && !primary && 'box-border',
+    // Border-box wherever the mockup says so: every outline link of 36px (DecisionDetail:155, ConfirmEnforce:70).
+    kind === 'link' && !primary && height === 36 && 'box-border',
     kind === 'button' && (height === 28 ? 'text-[13px] leading-5' : 'text-body'),
     kind === 'link' && height === 28 && 'text-[13px] leading-5',
     (primary || kind === 'link' || seal !== undefined) && 'font-semibold',
@@ -51,7 +55,7 @@ function Chip({ seal, variant }: { seal: '可' | '否'; variant: Look['variant']
           ? 'bg-on-accent text-(color:--figure-seal-on-action)'
           : 'box-border border border-solid border-ink',
       )}
-      style={{ fontFamily: "'Noto Sans JP', sans-serif" }}
+      style={{ fontFamily: SEAL_FONT }}
     >
       {seal}
     </span>
