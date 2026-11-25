@@ -67,14 +67,24 @@ class Run {
     return this.child.exitCode === null && this.child.signalCode === null
   }
 
-  /** Polls `GET /api/v1/entries` until it answers 200; false if the process exited first or time ran out. */
+  /** Whether this run said it listens on `address` (`127.0.0.1:7070`): the port is its own. */
+  listensOn(address: string): boolean {
+    return this.stderr.includes(`msg=listening addr=${address}`)
+  }
+
+  /**
+   * Polls `GET /api/v1/entries` until it answers 200 from this run; false if the process exited
+   * first or time ran out. A 200 counts only while this process is alive and has said it listens
+   * on the port: a port free a moment ago may be another test's binary by now.
+   */
   async ready(origin: string): Promise<boolean> {
     const deadline = Date.now() + READY_WITHIN
+    const address = new URL(origin).host
     while (Date.now() < deadline && this.running) {
       try {
         const response = await fetch(`${origin}/api/v1/entries`, { signal: AbortSignal.timeout(1_000) })
         await response.body?.cancel()
-        if (response.status === 200) return true
+        if (response.status === 200 && this.running && this.listensOn(address)) return true
       } catch {
         // Not listening yet.
       }

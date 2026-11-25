@@ -159,7 +159,8 @@ test.describe('replayed live', () => {
   test('the real events arrive live', async ({ page }) => {
     await page.goto('/events')
     await expect(page.getByText(/^live, \d+ a minute$/)).toBeVisible()
-    await expect(page.getByText(/^53 of 53 entries/)).toBeVisible({ timeout: 30_000 })
+    // The recording spans more than the counts' window: the rows beyond it are said apart.
+    await expect(page.getByText(/^53 (of 53 entries|entries shown; \d+ in the window)/)).toBeVisible({ timeout: 30_000 })
     await expect(ledgerRows(page).first()).toContainText('12:27:59.531Z')
     await expect(ledger(page)).toHaveAttribute('aria-rowcount', '54')
   })

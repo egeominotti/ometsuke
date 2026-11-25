@@ -88,8 +88,9 @@ test.describe('on a replay at speed 20', () => {
 })
 
 test('the ledger survives a restart of the server', async ({ page, console, guard }) => {
-  // While the server is down, the browser reports the refused stream and reads on its console.
-  guard.allow(/ERR_CONNECTION_REFUSED|Failed to load resource/)
+  // While the server is down, the browser reports the refused stream and reads on its console;
+  // nothing else may fail.
+  guard.allow(/net::ERR_CONNECTION_REFUSED/)
   await replayed(page, 11)
   await open(page, '/events')
   await expect(liveMarker(page)).toHaveText(/^live, \d+ a minute$/)
