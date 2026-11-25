@@ -1,0 +1,53 @@
+import type { SectionChar } from '@/components/SectionSeal'
+
+export type NavId = 'overview' | 'events' | 'tree' | 'decisions' | 'graphs' | 'policies' | 'health' | 'audit' | 'settings'
+
+export interface NavItem {
+  id: NavId
+  label: string
+  to: string
+}
+
+export interface NavGroup {
+  seal: SectionChar
+  label: string
+  items: NavItem[]
+}
+
+// Sidebar:46-66
+export const NAV: NavGroup[] = [
+  {
+    seal: '見',
+    label: 'Watch',
+    items: [
+      { id: 'overview', label: 'Overview', to: '/' },
+      { id: 'events', label: 'Events', to: '/events' },
+      { id: 'tree', label: 'Process tree', to: '/tree' },
+    ],
+  },
+  {
+    seal: '判',
+    label: 'Judge',
+    items: [
+      { id: 'decisions', label: 'Decisions', to: '/decisions' },
+      { id: 'graphs', label: 'Decision graphs', to: '/graphs' },
+    ],
+  },
+  { seal: '令', label: 'Enforce', items: [{ id: 'policies', label: 'Policies', to: '/policies' }] },
+  { seal: '録', label: 'Record', items: [{ id: 'audit', label: 'Audit log', to: '/audit' }] },
+  {
+    seal: '機',
+    label: 'System',
+    items: [
+      { id: 'health', label: 'Health', to: '/health' },
+      { id: 'settings', label: 'Settings', to: '/settings' },
+    ],
+  },
+]
+
+/** The item whose page, or a page below it, the address is: `/decisions/0142` is Decisions. */
+export function activeItem(pathname: string): NavId | undefined {
+  const items = NAV.flatMap((group) => group.items)
+  if (pathname === '/') return 'overview'
+  return items.find((item) => item.to !== '/' && (pathname === item.to || pathname.startsWith(`${item.to}/`)))?.id
+}

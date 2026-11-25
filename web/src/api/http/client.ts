@@ -8,6 +8,7 @@ import type { PoliciesApi } from '../pending/policies'
 import type { SettingsApi } from '../pending/settings'
 import { createUnavailable } from '../unavailable'
 import { createHttpLedger } from './ledger'
+import { createHttpStatus } from './status'
 
 export interface HttpDeps {
   fetch?: typeof fetch
@@ -17,11 +18,11 @@ export interface HttpDeps {
 
 /** The production client: the ledger over HTTP, every other area unavailable. */
 export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
+  const ledger = createHttpLedger(deps)
   return {
     now: deps.now ?? (() => new Date()),
-    ledger: createHttpLedger(deps),
-    // Task 9 gives this area its one method.
-    status: {},
+    ledger,
+    status: createHttpStatus(ledger),
     desk: createUnavailable<DeskApi>('decisions'),
     graphs: createUnavailable<GraphsApi>('graphs'),
     policies: createUnavailable<PoliciesApi>('policies'),

@@ -1,4 +1,25 @@
-// The top bar's instruments. Task 9 gives this area its one method; the connection
-// readings follow with the live Tetragon plan.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- methods are added by the task that builds the screen
-export interface StatusApi {}
+import type { Tone } from '../../domain/sentence'
+
+/** A reading of the top bar: the words as printed, and the tone of the colour that carries them. */
+export interface Reading {
+  text: string
+  tone: Tone
+}
+
+/**
+ * What the top bar shows. A field without a source is absent and the bar says "not available".
+ * Over HTTP only `host` is set; the readings follow with the live Tetragon plan.
+ */
+export interface Instruments {
+  host?: string
+  tetragon?: Reading
+  lost?: Reading
+  enforcing?: string
+  budget?: string
+  /** Cases waiting for a seal: the badge of Decisions in the sidebar. */
+  waiting?: number
+}
+
+export interface StatusApi {
+  instruments(signal?: AbortSignal): Promise<Instruments>
+}

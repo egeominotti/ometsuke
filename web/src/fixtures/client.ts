@@ -7,6 +7,7 @@ import type { HealthApi } from '../api/pending/health'
 import type { PoliciesApi } from '../api/pending/policies'
 import type { SettingsApi } from '../api/pending/settings'
 import { createUnavailable } from '../api/unavailable'
+import { fixtureStatus } from './status'
 
 const NOW = '2026-11-25T14:02:30Z'
 
@@ -28,7 +29,7 @@ export function createFixtureClient(): ConsoleClient {
         return { close() {} }
       },
     },
-    status: {},
+    status: fixtureStatus,
     desk: createUnavailable<DeskApi>('decisions'),
     graphs: createUnavailable<GraphsApi>('graphs'),
     policies: createUnavailable<PoliciesApi>('policies'),

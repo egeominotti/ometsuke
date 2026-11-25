@@ -1,0 +1,112 @@
+import { fireEvent, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { createFixtureClient } from '@/fixtures/client'
+import { renderAt, withInstruments } from '../testing'
+
+/** The top bar's block for a label: the link, or the div of the host. */
+function block(label: string): HTMLElement {
+  const element = within(screen.getByRole('banner')).getByText(label).parentElement
+  if (element === null) throw new Error(`no block for ${label}`)
+  return element
+}
+
+const nav = () => screen.getByRole('navigation', { name: 'Main' })
+
+/** The label of a sidebar link: its first span, without the badge. */
+const labelOf = (link: HTMLElement) => link.firstElementChild?.textContent
+
+describe('the top bar', () => {
+  it('reads the fixture instruments', async () => {
+    await renderAt('/policies', createFixtureClient())
+    expect(block('Host')).toHaveTextContent('lab-vm-01')
+    expect(block('Tetragon')).toHaveTextContent('1.8.0 connected')
+    expect(block('Events lost')).toHaveTextContent('0')
+    expect(block('Enforcing')).toHaveTextContent('1 of 5 policies')
+    expect(block('Judgment budget')).toHaveTextContent("12% of today's cap")
+  })
+
+  it('links to the logo, health twice, policies and settings', async () => {
+    await renderAt('/policies', createFixtureClient())
+    const links = within(screen.getByRole('banner')).getAllByRole('link')
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/', '/health', '/health', '/policies', '/settings'])
+    expect(block('Host').tagName).toBe('DIV')
+  })
+
+  it('says "not available" for what has no source, keeping the links', async () => {
+    await renderAt('/policies', withInstruments(createFixtureClient(), { host: 'lab-vm-01' }))
+    expect(block('Host')).toHaveTextContent('lab-vm-01')
+    for (const label of ['Tetragon', 'Events lost', 'Enforcing', 'Judgment budget']) {
+      expect(block(label)).toHaveTextContent('not available')
+      expect(block(label).tagName).toBe('A')
+    }
+  })
+
+  it('says "not available" for the host too when there is none', async () => {
+    await renderAt('/policies', withInstruments(createFixtureClient(), {}))
+    expect(block('Host')).toHaveTextContent('not available')
+  })
+})
+
+describe('the sidebar', () => {
+  it('lists the five groups and their pages in order', async () => {
+    await renderAt('/policies', createFixtureClient())
+    const groups = within(nav()).getAllByText(/^(Watch|Judge|Enforce|Record|System)$/)
+    expect(groups.map((g) => g.textContent)).toEqual(['Watch', 'Judge', 'Enforce', 'Record', 'System'])
+    const links = within(nav()).getAllByRole('link')
+    expect(links.map(labelOf)).toEqual([
+      'Overview',
+      'Events',
+      'Process tree',
+      'Decisions',
+      'Decision graphs',
+      'Policies',
+      'Audit log',
+      'Health',
+      'Settings',
+    ])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/',
+      '/events',
+      '/tree',
+      '/decisions',
+      '/graphs',
+      '/policies',
+      '/audit',
+      '/health',
+      '/settings',
+    ])
+  })
+
+  it('marks the page of a sub-route as current', async () => {
+    await renderAt('/decisions/0142', createFixtureClient())
+    const current = within(nav()).getAllByRole('link', { current: 'page' })
+    expect(current.map(labelOf)).toEqual(['Decisions'])
+  })
+
+  it('marks Policies at the enforcement dialog', async () => {
+    await renderAt('/policies/x/enforce', createFixtureClient())
+    expect(within(nav()).getAllByRole('link', { current: 'page' }).map(labelOf)).toEqual(['Policies'])
+  })
+
+  it('shows the badge for waiting cases and no badge for none', async () => {
+    await renderAt('/policies', createFixtureClient())
+    const decisions = within(nav()).getAllByRole('link').filter((a) => labelOf(a) === 'Decisions')[0]
+    expect(within(decisions!).getByText('2')).toBeInTheDocument()
+  })
+
+  it.each([undefined, 0])('has no badge when waiting is %s', async (waiting) => {
+    await renderAt('/policies', withInstruments(createFixtureClient(), { host: 'lab-vm-01', waiting }))
+    const decisions = within(nav()).getAllByRole('link').filter((a) => labelOf(a) === 'Decisions')[0]
+    expect(decisions).toHaveTextContent(/^Decisions$/)
+  })
+})
+
+describe('the skip link', () => {
+  it('comes first and moves focus to the page', async () => {
+    await renderAt('/policies', createFixtureClient())
+    const first = document.querySelector<HTMLElement>('a[href], button, [tabindex]:not([tabindex="-1"])')
+    expect(first).toBe(screen.getByRole('link', { name: 'Skip to the page' }))
+    fireEvent.click(first!)
+    expect(screen.getByRole('main')).toHaveFocus()
+  })
+})

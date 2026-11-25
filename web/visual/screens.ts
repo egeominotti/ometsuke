@@ -11,4 +11,7 @@ export type ScreenCase = {
   props?: Record<string, unknown>
 }
 
-export const screens: ScreenCase[] = []
+export const screens: ScreenCase[] = [
+  { mockup: 'Topbar.dc.html', path: '/__board/topbar' },
+  { mockup: 'Sidebar.dc.html', path: '/__board/sidebar' },
+]

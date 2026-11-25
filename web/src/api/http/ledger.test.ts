@@ -137,6 +137,7 @@ describe('the areas without a backend', () => {
       const api = client[area] as unknown as { anything(): Promise<unknown> }
       await expect(api.anything()).rejects.toBeInstanceOf(NotAvailableError)
     }
-    expect(client.status).toEqual({})
+    // The status area has its one method since the shell (Task 9); the rest of it is not a backend yet.
+    expect(Object.keys(client.status)).toEqual(['instruments'])
   })
 })
