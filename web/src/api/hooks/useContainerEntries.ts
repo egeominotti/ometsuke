@@ -31,6 +31,9 @@ async function read(client: ConsoleClient, container: string, signal: AbortSigna
 
 const NONE: Entry[] = []
 
+/** Where the cache keeps the entries of a container, as the address names it. */
+export const containerEntriesKey = (containerId: string | undefined) => ['container-entries', containerId] as const
+
 export interface ContainerEntries {
   entries: Entry[]
   /** True when the container has more entries than were read. */
@@ -47,7 +50,7 @@ export interface ContainerEntries {
 export function useContainerEntries(containerId: string | undefined): ContainerEntries {
   const client = useClient()
   const query = useQuery({
-    queryKey: ['container-entries', containerId],
+    queryKey: containerEntriesKey(containerId),
     queryFn: ({ signal }) => read(client, containerId as string, signal),
     enabled: containerId !== undefined,
   })

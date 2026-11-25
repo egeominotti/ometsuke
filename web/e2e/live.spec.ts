@@ -2,7 +2,7 @@
    entry comes at once, then three more 3.5 to 4.5 s apart, then the attack's seven within 0.7 ms
    of recorded time. Rows come from the stream, not from a reload. */
 import { expect, test } from './binary.ts'
-import { CHECKOUT_TIMES, ledgerRows, ledgerTimes, liveMarker, open, replayed, settled } from './screens.ts'
+import { CHECKOUT_CONTAINER, CHECKOUT_TIMES, ledgerRows, ledgerTimes, liveMarker, open, replayed, settled, treeRow, treeRows } from './screens.ts'
 
 const LIVE = { timeout: 30_000 }
 
@@ -65,6 +65,16 @@ test.describe('on a replay at speed 20', () => {
     await expect(ledgerRows(page).first()).toContainText('14:02:11.482Z')
     await replayed(page, 11)
     await expect(ledgerRows(page)).toHaveCount(1)
+  })
+
+  test('the open tree takes the processes that start while it is open', async ({ page }) => {
+    // The story's first entry is in checkout-api; the attack's processes come about 12 s later.
+    await expect.poll(async () => ((await (await page.request.get('/api/v1/containers')).json()) as { containers: unknown[] }).containers.length, LIVE).toBe(1)
+    await open(page, `/tree/${CHECKOUT_CONTAINER}`)
+    expect(await treeRows(page).count()).toBeLessThan(8)
+    await expect(treeRow(page, 52714)).toHaveCount(0)
+    await expect(treeRows(page)).toHaveCount(8, LIVE)
+    await expect(treeRow(page, 52714).getByText('critical', { exact: true })).toBeVisible(LIVE)
   })
 
   test('the overview’s latest entries are live', async ({ page }) => {

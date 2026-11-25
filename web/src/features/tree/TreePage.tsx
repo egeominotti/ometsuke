@@ -2,6 +2,7 @@ import { type ReactNode, useMemo } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { components } from '@/api/generated/schema'
 import { useContainerEntries } from '@/api/hooks/useContainerEntries'
+import { useContainerFreshness } from '@/api/hooks/useContainerFreshness'
 import { useContainers } from '@/api/hooks/useContainers'
 import { type Loadable, NO_ANSWER } from '@/api/hooks/loadable'
 import { usePending } from '@/api/hooks/usePending'
@@ -171,6 +172,8 @@ export function TreePage() {
   const { container } = useParams()
   const containers = useContainers()
   const list = containers.status === 'ready' ? containers.data : undefined
+  // On a live ledger the tree, its marks and the containers follow what arrives.
+  useContainerFreshness(container, list)
   const first = list?.[0]
   // `/tree` opens the first container.
   if (container === undefined && first !== undefined) return <Navigate to={`/tree/${encodeURIComponent(first.id)}`} replace />

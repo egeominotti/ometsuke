@@ -62,8 +62,10 @@ interface Fresh {
  * second, because only the API knows what matches. `options.limit` is the size of the first page;
  * below a page it is also the most rows shown (the Overview asks for 6).
  * One instance per set of filters is supported; two screens reading the same set at once are not.
+ * `options.onEntry` sees every live entry first, held or not, for a screen that keeps other answers
+ * fresh from the same stream; it changes nothing of the ledger's own rows.
  */
-export function useLedger(filters: LedgerFilters, options: { limit?: number } = {}): Ledger {
+export function useLedger(filters: LedgerFilters, options: { limit?: number; onEntry?: (entry: Entry) => void } = {}): Ledger {
   const client = useClient()
   const queries = useQueryClient()
   const limit = options.limit ?? PAGE
@@ -81,6 +83,10 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
 
   // What the stream's handlers read when an entry arrives; they outlive any one render.
   const latest = useRef({ filtered, held: false, queryKey, key })
+  const observe = useRef(options.onEntry)
+  useEffect(() => {
+    observe.current = options.onEntry
+  })
   const buffer = useRef<Fresh>({ key, list: [] })
   // The live entries held when the read of the first page that is under way began.
   const readFrom = useRef<Set<string> | undefined>(undefined)
@@ -135,6 +141,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
       onOpen: reload,
       onReset: reload,
       onEntry(entry) {
+        observe.current?.(entry)
         const now = latest.current
         if (now.held) {
           setWaiting((n) => n + 1)

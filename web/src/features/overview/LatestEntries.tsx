@@ -1,7 +1,9 @@
 import type { LiveStatus } from '@/api/client'
 import type { components } from '@/api/generated/schema'
+import { containerKeysFor } from '@/api/hooks/useContainerFreshness'
 import { useContainers } from '@/api/hooks/useContainers'
 import { type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
+import { useStaleOn } from '@/api/hooks/useStaleOn'
 import { LiveMark, Mark } from '@/components/Mark'
 import { Panel } from '@/components/Panel'
 import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
@@ -69,10 +71,13 @@ function Row({ entry, containers }: { entry: S['Entry']; containers: S['Containe
 
 /** Latest entries (Main:128-149): the six newest rows of the ledger, live, with a link to all of them. */
 export function LatestEntries() {
-  const ledger = useLedger(ALL, { limit: LATEST })
   const containers = useContainers()
+  const listed = containers.status === 'ready' ? containers.data : undefined
+  // A live entry of a container not listed yet reads the containers again, so its name comes.
+  const learn = useStaleOn((entry) => containerKeysFor(entry, listed))
+  const ledger = useLedger(ALL, { limit: LATEST, onEntry: learn })
   // Without names the column falls back to the short ID; it waits for them, not for ever.
-  const named = containers.status === 'ready' ? containers.data : []
+  const named = listed ?? []
   const busy = ledger.status === 'loading' || containers.status === 'loading'
   return (
     <section aria-label="Latest from policies" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-col gap-[12px]">

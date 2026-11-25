@@ -9,15 +9,24 @@ export function shortContainerId(id: string): string {
 }
 
 /**
- * The container an address names, from the containers the API listed. An address may hold the
- * short ID `docker ps` prints (12 characters), the 31 Tetragon reports or the full 64, as the API
- * accepts; each is matched by prefix against the listed ID. Undefined when none matches, or more
- * than one does.
+ * Whether a listed container ID is the one an address names. An address may hold the short ID
+ * `docker ps` prints (12 characters), the 31 Tetragon reports or the full 64, as the API accepts;
+ * one of 12 or more is matched by prefix either way, a shorter one only whole.
+ */
+export function namesContainer(id: string, address: string): boolean {
+  if (address.length < 12) return id === address
+  const wanted = address.toLowerCase()
+  return id === wanted || id.startsWith(wanted) || wanted.startsWith(id)
+}
+
+/**
+ * The container an address names, from the containers the API listed (`namesContainer`).
+ * Undefined when none matches, or when an address of 12 or more characters matches more than one.
  */
 export function findContainer<C extends { id: string }>(containers: readonly C[], address: string | undefined): C | undefined {
-  if (address === undefined || address.length < 12) return containers.find((c) => c.id === address)
-  const id = address.toLowerCase()
-  const found = containers.filter((c) => c.id === id || c.id.startsWith(id) || id.startsWith(c.id))
+  if (address === undefined) return undefined
+  if (address.length < 12) return containers.find((c) => c.id === address)
+  const found = containers.filter((c) => namesContainer(c.id, address))
   return found.length === 1 ? found[0] : undefined
 }
 
