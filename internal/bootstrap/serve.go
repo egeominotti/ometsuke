@@ -47,7 +47,8 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger) error {
 // Serve wires the adapters and use cases and serves the API on ln, which
 // must be bound to a loopback address. It opens the recording before it
 // creates the data directory and the store, so a bad recording leaves
-// nothing behind, and logs "listening" only once it is about to serve. It
+// nothing behind, and refuses a data directory another ometsuke holds. It
+// logs "listening" only once it is about to serve. It
 // ingests the recording while serving and keeps serving after the recording
 // ends; ingest stops when ctx ends. Serve returns nil once ctx has ended and
 // the server and ingest have stopped, or the error of the component that
@@ -64,6 +65,11 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger) (
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return fmt.Errorf("create data directory: %w", err)
 	}
+	unlock, err := lockDataDir(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	store, err := sqlite.Open(filepath.Join(cfg.DataDir, "ometsuke.db"))
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)

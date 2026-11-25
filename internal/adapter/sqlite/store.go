@@ -21,10 +21,14 @@ var _ port.UnitOfWork = (*Store)(nil)
 
 // Open opens the database at path, creating it and applying any pending
 // migrations. It refuses a database whose schema is newer than this build
-// knows.
+// knows. The database and its -wal and -shm files are made readable and
+// writable by the owner only, whatever the umask.
 func Open(path string) (*Store, error) {
 	ms, err := loadMigrations(migrationFiles)
 	if err != nil {
+		return nil, err
+	}
+	if err := createOwnerOnly(path); err != nil {
 		return nil, err
 	}
 	db, err := sql.Open("sqlite", dsn(path))
@@ -37,6 +41,10 @@ func Open(path string) (*Store, error) {
 	if err := migrate(context.Background(), db, ms); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate %s: %w", path, err)
+	}
+	if err := restrictFiles(path); err != nil {
+		db.Close()
+		return nil, err
 	}
 	return &Store{db: db}, nil
 }
