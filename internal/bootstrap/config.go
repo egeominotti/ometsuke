@@ -29,12 +29,16 @@ type Config struct {
 	// ReplaySpeed scales the recorded gaps by 1/ReplaySpeed; 0 means as fast
 	// as possible.
 	ReplaySpeed float64
+	// Version asks for the version instead of a server; when it is set,
+	// nothing else is read or checked.
+	Version bool
 }
 
 // ParseConfig reads the configuration from args (without the program name)
 // and the environment. A flag wins over the environment, and the environment
-// over the default. Asking for help returns an error wrapping flag.ErrHelp
-// that carries the usage text.
+// over the default; OMETSUKE_REPLAY_SPEED is not read at all when
+// -replay-speed is given. Positional arguments are an error. Asking for help
+// returns an error matching flag.ErrHelp whose text is the usage.
 func ParseConfig(args []string, getenv func(string) string) (Config, error) {
 	env := func(name, def string) string {
 		if v := getenv(name); v != "" {
@@ -42,14 +46,6 @@ func ParseConfig(args []string, getenv func(string) string) (Config, error) {
 		}
 		return def
 	}
-	speed := 0.0
-	if v := getenv("OMETSUKE_REPLAY_SPEED"); v != "" {
-		var err error
-		if speed, err = strconv.ParseFloat(v, 64); err != nil {
-			return Config{}, fmt.Errorf("OMETSUKE_REPLAY_SPEED: %w", err)
-		}
-	}
-
 	var cfg Config
 	var usage bytes.Buffer
 	fs := flag.NewFlagSet("ometsuke", flag.ContinueOnError)
@@ -57,12 +53,28 @@ func ParseConfig(args []string, getenv func(string) string) (Config, error) {
 	fs.StringVar(&cfg.Listen, "listen", env("OMETSUKE_LISTEN", defaultListen), "loopback `address` to serve the API on (OMETSUKE_LISTEN)")
 	fs.StringVar(&cfg.DataDir, "data", env("OMETSUKE_DATA", defaultDataDir), "`directory` for the database (OMETSUKE_DATA)")
 	fs.StringVar(&cfg.Replay, "replay", getenv("OMETSUKE_REPLAY"), "recording of Tetragon events to ingest, required (OMETSUKE_REPLAY)")
-	fs.Float64Var(&cfg.ReplaySpeed, "replay-speed", speed, "replay speed factor, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")
+	fs.Float64Var(&cfg.ReplaySpeed, "replay-speed", 0, "replay speed factor, 0 for as fast as possible (OMETSUKE_REPLAY_SPEED)")
+	fs.BoolVar(&cfg.Version, "version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return Config{}, fmt.Errorf("%w\n%s", err, usage.String())
+			return Config{}, helpError{usage: usage.String()}
 		}
 		return Config{}, err
+	}
+	if fs.NArg() > 0 {
+		return Config{}, fmt.Errorf("unexpected argument %q: ometsuke takes only flags", fs.Arg(0))
+	}
+	if cfg.Version {
+		return Config{Version: true}, nil
+	}
+	if !flagGiven(fs, "replay-speed") {
+		if v := getenv("OMETSUKE_REPLAY_SPEED"); v != "" {
+			speed, err := strconv.ParseFloat(v, 64)
+			if err != nil {
+				return Config{}, fmt.Errorf("OMETSUKE_REPLAY_SPEED: %w", err)
+			}
+			cfg.ReplaySpeed = speed
+		}
 	}
 	if cfg.Replay == "" {
 		return Config{}, errors.New("-replay is required until the Tetragon source lands")
@@ -74,6 +86,20 @@ func ParseConfig(args []string, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// helpError is what ParseConfig returns for -h: its text is the usage, and
+// it matches flag.ErrHelp.
+type helpError struct{ usage string }
+
+func (e helpError) Error() string { return e.usage }
+func (e helpError) Unwrap() error { return flag.ErrHelp }
+
+// flagGiven reports whether args set the named flag.
+func flagGiven(fs *flag.FlagSet, name string) bool {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == name })
+	return given
 }
 
 // ValidateListen accepts only a loopback host: localhost, 127.0.0.0/8 or ::1.

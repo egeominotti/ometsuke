@@ -123,6 +123,17 @@ func TestIngestPublishesOnlyNewEntries(t *testing.T) {
 	}
 }
 
+func TestIngestCountsWhatItStored(t *testing.T) {
+	r, es := newRig(2), trio(t)
+	svc := r.service(porttest.Source(append(es, es[0])...))
+	if err := svc.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := svc.Stored(); got != 3 {
+		t.Errorf("Stored = %d, want 3: the repeated entry is not counted", got)
+	}
+}
+
 func TestIngestMergesProcesses(t *testing.T) {
 	r, es := newRig(2), trio(t)
 	if err := r.service(porttest.Source(es...)).Run(context.Background()); err != nil {

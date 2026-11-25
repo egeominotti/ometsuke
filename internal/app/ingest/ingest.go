@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -37,6 +38,7 @@ type Service struct {
 	cfg     Config
 	log     *slog.Logger
 	settled map[ledger.ContainerID]struct{}
+	stored  atomic.Int64
 }
 
 // New returns a Service. A nil log means slog.Default().
@@ -55,6 +57,10 @@ func New(src port.EventSource, dir port.ContainerDirectory, uow port.UnitOfWork,
 		settled: map[ledger.ContainerID]struct{}{},
 	}
 }
+
+// Stored counts the entries this Service stored for the first time, over
+// all its runs. It is safe for concurrent use.
+func (s *Service) Stored() int { return int(s.stored.Load()) }
 
 // item is one result of the source: an entry or the error that ended it.
 type item struct {

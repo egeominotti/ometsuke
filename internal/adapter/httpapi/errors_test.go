@@ -25,7 +25,7 @@ func debugLog() (*slog.Logger, *bytes.Buffer) {
 func TestCanceledRequestIsNotAnError(t *testing.T) {
 	log, logs := debugLog()
 	v := &apptest.Viewer{Err: fmt.Errorf("begin: %w", context.Canceled)}
-	h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, log)
+	h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -57,7 +57,7 @@ func (w *brokenWriter) Write([]byte) (int, error) { w.bytes++; return 0, errors.
 func TestNothingIsWrittenAfterTheResponseStarted(t *testing.T) {
 	log, logs := debugLog()
 	v := &apptest.Viewer{Page: ledger.Page{}}
-	h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, log)
+	h := httpapi.New(v, &apptest.Feed{Sub: apptest.NewSubscription()}, nil, log)
 
 	w := &brokenWriter{header: http.Header{}}
 	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/v1/entries", nil))

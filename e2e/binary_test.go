@@ -119,6 +119,26 @@ func TestBinaryRefusesNonLoopback(t *testing.T) {
 	}
 }
 
+func TestBinaryExitsOneWhenIngestFails(t *testing.T) {
+	dir := t.TempDir() // a directory opens, but reading it as a recording fails
+	p := spawn(t, "-replay", dir, "-data", filepath.Join(t.TempDir(), "data"), "-listen", freeAddr(t))
+	select {
+	case <-p.exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ometsuke kept running after its recording failed")
+	}
+	if code := exitCode(p.err); code != 1 {
+		t.Errorf("exit status = %d, want 1", code)
+	}
+	stderr := p.stderr.String()
+	if !strings.Contains(stderr, "ingest: read events") || !strings.Contains(stderr, "is a directory") {
+		t.Errorf("stderr %q does not carry the ingest error", stderr)
+	}
+	if strings.Contains(stderr, "ingest: ingest:") {
+		t.Errorf("stderr %q repeats the error's prefix", stderr)
+	}
+}
+
 func TestBinaryRestartKeepsOneCopy(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	first := start(t, dir)

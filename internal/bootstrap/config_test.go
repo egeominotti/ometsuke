@@ -100,6 +100,7 @@ func TestParseConfigErrors(t *testing.T) {
 		{"bad speed in env", []string{"-replay", "r"}, map[string]string{"OMETSUKE_REPLAY_SPEED": "fast"}, "OMETSUKE_REPLAY_SPEED"},
 		{"negative speed", []string{"-replay", "r", "-replay-speed", "-1"}, nil, "replay-speed"},
 		{"unknown flag", []string{"-nope"}, nil, "nope"},
+		{"positional argument", []string{"-replay", "r", "extra"}, nil, `"extra"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -111,12 +112,35 @@ func TestParseConfigErrors(t *testing.T) {
 	}
 }
 
-func TestParseConfigHelpReturnsTheFlagError(t *testing.T) {
+func TestParseConfigHelpReturnsTheUsage(t *testing.T) {
 	_, err := ParseConfig([]string{"-h"}, envOf(nil))
 	if !errors.Is(err, flag.ErrHelp) {
 		t.Fatalf("err = %v, want flag.ErrHelp", err)
 	}
-	if !strings.Contains(err.Error(), "-listen") {
+	if !strings.Contains(err.Error(), "-listen") || !strings.Contains(err.Error(), "-version") {
 		t.Fatalf("help text %q does not list the flags", err)
+	}
+	if strings.Contains(err.Error(), "help requested") {
+		t.Fatalf("help text %q carries the flag package's error", err)
+	}
+}
+
+func TestParseConfigReadsTheSpeedFromTheEnvironmentOnlyWithoutTheFlag(t *testing.T) {
+	env := envOf(map[string]string{"OMETSUKE_REPLAY_SPEED": "fast"})
+	cfg, err := ParseConfig([]string{"-replay", "r", "-replay-speed", "2"}, env)
+	if err != nil || cfg.ReplaySpeed != 2 {
+		t.Fatalf("cfg = %+v, %v; want speed 2 and the environment unread", cfg, err)
+	}
+}
+
+func TestParseConfigVersion(t *testing.T) {
+	for _, args := range [][]string{{"-version"}, {"-version=true"}, {"--version"}} {
+		cfg, err := ParseConfig(args, envOf(map[string]string{"OMETSUKE_REPLAY_SPEED": "fast"}))
+		if err != nil || !cfg.Version {
+			t.Errorf("ParseConfig(%q) = %+v, %v; want Version and no error", args, cfg, err)
+		}
+	}
+	if cfg, err := ParseConfig([]string{"-version=false", "-replay", "r"}, envOf(nil)); err != nil || cfg.Version {
+		t.Errorf("-version=false gave %+v, %v", cfg, err)
 	}
 }

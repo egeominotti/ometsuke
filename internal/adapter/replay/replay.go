@@ -121,8 +121,10 @@ func (r *Replay) Events(ctx context.Context) iter.Seq2[ledger.Entry, error] {
 func (r *Replay) stream(ctx context.Context, src io.Reader, yield func(ledger.Entry, error) bool) {
 	sc := bufio.NewScanner(src)
 	sc.Buffer(make([]byte, 0, 64*1024), maxLine)
+	skips := skipLog{log: r.log}
+	defer skips.summarize()
 	var prev time.Time
-	for sc.Scan() {
+	for n := 1; sc.Scan(); n++ {
 		if ctx.Err() != nil {
 			return
 		}
@@ -130,8 +132,10 @@ func (r *Replay) stream(ctx context.Context, src io.Reader, yield func(ledger.En
 		if len(line) == 0 {
 			continue
 		}
-		e, ok := r.parse(line)
-		if !ok {
+		e, err := parse(line)
+		if err != nil {
+			r.skipped.Add(1)
+			skips.add(n, err)
 			continue
 		}
 		if !prev.IsZero() && !wait(ctx, r.gap(prev, e.At)) {
@@ -147,20 +151,39 @@ func (r *Replay) stream(ctx context.Context, src io.Reader, yield func(ledger.En
 	}
 }
 
-// parse decodes one line; a line that is not a process event is counted,
-// logged and reported as not ok.
-func (r *Replay) parse(line []byte) (ledger.Entry, bool) {
+// parse decodes one line into an entry; it fails for a line that is not a
+// process event.
+func parse(line []byte) (ledger.Entry, error) {
 	ev := &tetragon.GetEventsResponse{}
-	err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(line, ev)
-	if err == nil {
-		var e ledger.Entry
-		if e, err = tetragonmap.Entry(ev); err == nil {
-			return e, true
-		}
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(line, ev); err != nil {
+		return ledger.Entry{}, err
 	}
-	r.skipped.Add(1)
-	r.log.Warn("replay: skipping line", "error", err)
-	return ledger.Entry{}, false
+	return tetragonmap.Entry(ev)
+}
+
+// maxLineWarnings is how many skipped lines one pass warns about one by one;
+// the rest are summed up in a single warning when the pass ends.
+const maxLineWarnings = 10
+
+// skipLog warns about the lines one pass skips without flooding the log.
+type skipLog struct {
+	log *slog.Logger
+	n   int
+}
+
+// add records that line number line was skipped for err.
+func (s *skipLog) add(line int, err error) {
+	s.n++
+	if s.n <= maxLineWarnings {
+		s.log.Warn("replay: skipping line", "line", line, "error", err)
+	}
+}
+
+// summarize warns once about the skipped lines add did not name.
+func (s *skipLog) summarize() {
+	if extra := s.n - maxLineWarnings; extra > 0 {
+		s.log.Warn("replay: skipped more lines without naming them", "lines", extra)
+	}
 }
 
 // gap is the time to wait between two recorded entries at the configured speed.

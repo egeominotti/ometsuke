@@ -24,7 +24,7 @@ import (
 func streamServer(t *testing.T) (*httptest.Server, *apptest.Subscription) {
 	t.Helper()
 	sub := apptest.NewSubscription()
-	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, slog.New(slog.DiscardHandler)))
+	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, slog.New(slog.DiscardHandler)))
 	t.Cleanup(srv.Close)
 	return srv, sub
 }
@@ -154,6 +154,21 @@ func TestStreamAnswersOnlyGet(t *testing.T) {
 	}
 }
 
+func TestStreamEndsWhenTheServerShutsDown(t *testing.T) {
+	sub := apptest.NewSubscription()
+	shutdown := make(chan struct{})
+	srv := httptest.NewServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, shutdown, slog.New(slog.DiscardHandler)))
+	t.Cleanup(srv.Close)
+	resp := openStream(t, timeout(t), srv)
+	close(shutdown)
+	if _, err := io.ReadAll(resp.Body); err != nil {
+		t.Fatalf("the stream did not end on shutdown: %v", err)
+	}
+	if !sub.Closed() {
+		t.Error("the subscription was not closed")
+	}
+}
+
 func TestStreamClosesSubscriptionOnDisconnect(t *testing.T) {
 	srv, sub := streamServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -202,7 +217,7 @@ func TestStreamSendsPings(t *testing.T) {
 func TestStreamOutlivesServerWriteTimeout(t *testing.T) {
 	shortPings(t, 30*time.Millisecond)
 	sub := apptest.NewSubscription()
-	srv := httptest.NewUnstartedServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, slog.New(slog.DiscardHandler)))
+	srv := httptest.NewUnstartedServer(New(&apptest.Viewer{}, &apptest.Feed{Sub: sub}, nil, slog.New(slog.DiscardHandler)))
 	srv.Config.WriteTimeout = 10 * time.Millisecond // shorter than one ping interval
 	srv.Start()
 	t.Cleanup(srv.Close)

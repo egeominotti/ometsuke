@@ -24,20 +24,18 @@ func main() {
 
 // run is main without the process globals; it returns the exit status.
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	for _, a := range args {
-		if a == "-version" || a == "--version" {
-			fmt.Fprintf(stdout, "ometsuke %s\n", version)
-			return 0
-		}
-	}
 	cfg, err := bootstrap.ParseConfig(args, getenv)
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintln(stderr, err)
+		fmt.Fprint(stderr, err) // the usage
 		return 0
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "ometsuke: %v\n", err)
 		return 2
+	}
+	if cfg.Version {
+		fmt.Fprintf(stdout, "ometsuke %s\n", version)
+		return 0
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -13,14 +13,19 @@ info:
     errors with `application/problem+json` documents, and any of them may
     also answer 500 with a `Problem` that carries no `detail`. A path or
     method outside this document gets the router's plain-text 404 or 405.
+    Every request must name a loopback host in its `Host` header
+    (`localhost`, `127.0.0.0/8` or `::1`, on any port); any other host gets
+    403 with a `Problem` titled `Forbidden host`, which keeps pages on other
+    origins out through DNS rebinding.
 
     Live stream: `GET /api/v1/stream` serves server-sent events
     (`text/event-stream`). Each new entry arrives as `event: entry` with one
     `data:` line holding an `Entry` as JSON. A `: ping` comment is sent every
     15 seconds. When the client fell behind, the server sends `event: reset`
     with `data: {}` and ends the stream; the client reloads with `listEntries`
-    and reconnects. The stream is kept out of `paths`, so the generator does
-    not handle it.
+    and reconnects. The stream also ends when the server shuts down. Any
+    method but GET, HEAD included, gets a plain-text 405. The stream is kept
+    out of `paths`, so the generator does not handle it.
 paths:
   /api/v1/entries:
     get:

@@ -48,6 +48,7 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 	for _, id := range unknown {
 		s.settled[id] = struct{}{}
 	}
+	s.stored.Add(int64(len(fresh)))
 	for _, e := range fresh {
 		s.pub.Publish(e)
 	}

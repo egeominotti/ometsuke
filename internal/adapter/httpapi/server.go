@@ -15,20 +15,24 @@ import (
 
 // server implements the generated strict server interface and the stream.
 type server struct {
-	viewer app.Viewer
-	feed   app.Feed
-	log    *slog.Logger
+	viewer   app.Viewer
+	feed     app.Feed
+	shutdown <-chan struct{}
+	log      *slog.Logger
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)
 
 // New returns the HTTP API: the contract's operations and GET /api/v1/stream
-// on one mux. A nil log means slog.Default().
-func New(v app.Viewer, f app.Feed, log *slog.Logger) http.Handler {
+// on one mux, behind a check that the request names a loopback host. Open
+// streams end when shutdown is closed, which only the stream watches, so the
+// server's other requests keep their grace; a nil shutdown never fires. A
+// nil log means slog.Default().
+func New(v app.Viewer, f app.Feed, shutdown <-chan struct{}, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: v, feed: f, log: log}
+	s := &server{viewer: v, feed: f, shutdown: shutdown, log: log}
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, nil, apitypes.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  s.badRequest,
@@ -42,7 +46,7 @@ func New(v app.Viewer, f app.Feed, log *slog.Logger) http.Handler {
 	// Without a method in the pattern, so that the handler, not the mux's
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
-	return mux
+	return s.loopbackOnly(mux)
 }
 
 // ListEntries answers listEntries. Errors go to the strict server's error

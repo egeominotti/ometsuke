@@ -23,7 +23,8 @@ const writeGrace = 3
 // stream serves GET /api/v1/stream: each new entry as `event: entry` with the
 // entry as one `data:` line of JSON, and `event: reset` when the viewer fell
 // behind and the hub dropped it. It returns when the client disconnects or
-// stops reading, or the subscription ends, and always closes the subscription.
+// stops reading, the subscription ends, or the server shuts down, and always
+// closes the subscription.
 // Any other method, HEAD included, is answered 405 without subscribing.
 func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -49,6 +50,8 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 		var msg string
 		select {
 		case <-r.Context().Done():
+			return
+		case <-s.shutdown:
 			return
 		case <-ping.C:
 			msg = ": ping\n\n"

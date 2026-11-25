@@ -2,7 +2,9 @@ package replay_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,6 +103,34 @@ func TestReplaySkipsBadLines(t *testing.T) {
 	}
 	if r.Skipped() != 2 {
 		t.Fatalf("Skipped = %d, want 2", r.Skipped())
+	}
+}
+
+func TestReplayWarnsAboutTheFirstSkippedLinesThenSums(t *testing.T) {
+	lines := []string{fixtureLines(t)[0]}
+	for range 15 {
+		lines = append(lines, "{not json")
+	}
+	var logs bytes.Buffer
+	r, err := replay.Open(writeRecording(t, lines...), replay.Options{Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := collect(t, r); len(got) != 1 {
+		t.Fatalf("entries = %d, want 1", len(got))
+	}
+	if r.Skipped() != 15 {
+		t.Fatalf("Skipped = %d, want 15", r.Skipped())
+	}
+	out := logs.String()
+	if n := strings.Count(out, `msg="replay: skipping line"`); n != 10 {
+		t.Errorf("%d per-line warnings, want 10:\n%s", n, out)
+	}
+	if !strings.Contains(out, "line=2 ") || !strings.Contains(out, "line=11 ") || strings.Contains(out, "line=12 ") {
+		t.Errorf("the warnings do not name lines 2 to 11:\n%s", out)
+	}
+	if n := strings.Count(out, "lines=5"); n != 1 {
+		t.Errorf("want one summary of the 5 further lines:\n%s", out)
 	}
 }
 
