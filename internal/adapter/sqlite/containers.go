@@ -36,15 +36,12 @@ func (r containerRepo) Get(ctx context.Context, id ledger.ContainerID) (ledger.C
 }
 
 // List joins the container IDs of processes and of stored containers with
-// their descriptions: named ones first by name, then the unnamed by ID.
+// their descriptions: named ones first by name, then the unnamed by ID. The
+// IDs of processes come from a loose scan of their index, one step per
+// distinct ID, so the work follows the number of containers, not of
+// processes.
 func (r containerRepo) List(ctx context.Context) ([]ledger.Container, error) {
-	rows, err := r.tx.QueryContext(ctx, `
-SELECT ids.id, COALESCE(c.name, ''), COALESCE(c.image, '')
-FROM (SELECT container_id AS id FROM processes WHERE container_id <> ''
-      UNION
-      SELECT id FROM containers WHERE id <> '') AS ids
-LEFT JOIN containers c ON c.id = ids.id
-ORDER BY COALESCE(c.name, '') = '', c.name, ids.id`)
+	rows, err := r.tx.QueryContext(ctx, listContainers)
 	if err != nil {
 		return nil, fmt.Errorf("list containers: %w", err)
 	}
@@ -64,3 +61,15 @@ ORDER BY COALESCE(c.name, '') = '', c.name, ids.id`)
 	}
 	return out, nil
 }
+
+const listContainers = `
+WITH RECURSIVE seen(id) AS (
+  SELECT MIN(container_id) FROM processes WHERE container_id > ''
+  UNION ALL
+  SELECT (SELECT MIN(container_id) FROM processes WHERE container_id > seen.id) FROM seen WHERE seen.id IS NOT NULL)
+SELECT ids.id, COALESCE(c.name, ''), COALESCE(c.image, '')
+FROM (SELECT id FROM seen WHERE id IS NOT NULL
+      UNION
+      SELECT id FROM containers WHERE id <> '') AS ids
+LEFT JOIN containers c ON c.id = ids.id
+ORDER BY COALESCE(c.name, '') = '', c.name, ids.id`

@@ -4,6 +4,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 
@@ -12,9 +13,15 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/port"
 )
 
-// Store is a port.UnitOfWork backed by one SQLite database file.
+// readConns is how many read-only connections serve Read at once.
+const readConns = 4
+
+// Store is a port.UnitOfWork backed by one SQLite database file in WAL mode:
+// one connection writes, and a pool of read-only connections reads beside
+// it, each read on its own snapshot, so reads never wait for a write.
 type Store struct {
-	db *sql.DB
+	db    *sql.DB // the writer
+	reads *sql.DB // the read-only pool
 }
 
 var _ port.UnitOfWork = (*Store)(nil)
@@ -31,12 +38,14 @@ func Open(path string) (*Store, error) {
 	if err := createOwnerOnly(path); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", dsn(path))
+	db, err := sql.Open("sqlite", dsn(path, writerPragmas))
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	// One connection serializes the units of work in this process, so a
-	// transaction that reads and then writes never fails to upgrade its lock.
+	// transaction that reads and then writes never fails to upgrade its lock:
+	// the readers below never write, so no other connection can commit
+	// between its read and its write (SQLITE_BUSY_SNAPSHOT).
 	db.SetMaxOpenConns(1)
 	if err := migrate(context.Background(), db, ms); err != nil {
 		db.Close()
@@ -46,19 +55,45 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	// The readers open after the migrations, on the file in WAL mode.
+	reads, err := sql.Open("sqlite", dsn(path, readerPragmas))
+	if err == nil {
+		reads.SetMaxOpenConns(readConns)
+		reads.SetMaxIdleConns(readConns)
+		err = reads.PingContext(context.Background())
+	}
+	if err != nil {
+		db.Close()
+		if reads != nil {
+			reads.Close()
+		}
+		return nil, fmt.Errorf("open %s for reading: %w", path, err)
+	}
+	return &Store{db: db, reads: reads}, nil
 }
 
-// dsn is the driver's file: URI for path, with the store's pragmas. The path
-// is percent-escaped, so a ?, # or % in it is part of the file name rather
+// The pragmas of each connection. WAL is a property of the file, set by
+// the writer. A reader is query_only, so any write on it fails. Each
+// connection's page cache may grow to 16 MiB, 8 times SQLite's default
+// (measured: density over 300,000 entries 13% faster, the process tree 11%;
+// 64 MiB gained nothing more), so at most 80 MiB for the five connections.
+// synchronous stays at its default, FULL, and mmap_size at 0: neither
+// NORMAL nor a 256 MiB map was faster in the benchmarks, so neither the
+// durability of a commit nor the handling of I/O errors is traded away.
+const (
+	writerPragmas = "_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)"
+	readerPragmas = "_pragma=query_only(1)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)"
+)
+
+// dsn is the driver's file: URI for path, with pragmas. The path is
+// percent-escaped, so a ?, # or % in it is part of the file name rather
 // than the start of the query, a fragment or an escape.
-func dsn(path string) string {
-	return "file:" + (&url.URL{Path: path}).EscapedPath() +
-		"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+func dsn(path, pragmas string) string {
+	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + pragmas
 }
 
-// Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+// Close closes the readers and the writer.
+func (s *Store) Close() error { return errors.Join(s.reads.Close(), s.db.Close()) }
 
 // Do runs fn in one transaction: it commits when fn returns nil and rolls
 // back otherwise, also when fn panics or ends its goroutine with
@@ -74,7 +109,7 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 			_ = tx.Rollback()
 		}
 	}()
-	if err := fn(repos{tx: tx}); err != nil {
+	if err := fn(repos{tx: newTxn(tx)}); err != nil {
 		return err
 	}
 	committed = true // a failed Commit has already ended the transaction
@@ -84,15 +119,14 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 	return nil
 }
 
-// querier is the part of *sql.Tx the repositories use.
-type querier interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+// Read runs fn in a read-only transaction on a reader. The snapshot it
+// reads is taken at its first read. It always rolls back, as there is
+// nothing to keep, and returns fn's error unchanged.
+func (s *Store) Read(ctx context.Context, fn func(port.Repos) error) error {
+	tx, err := s.reads.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return fmt.Errorf("begin read: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // nothing to keep
+	return fn(repos{tx: newTxn(tx)})
 }
-
-type repos struct{ tx querier }
-
-func (r repos) Entries() port.EntryRepository        { return entryRepo(r) }
-func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
-func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }

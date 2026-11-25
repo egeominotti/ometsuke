@@ -12,7 +12,7 @@ import (
 // by name, then the unnamed by ID.
 func (s *Service) Containers(ctx context.Context) ([]ledger.Container, error) {
 	var cs []ledger.Container
-	err := s.uow.Do(ctx, func(r port.Repos) error {
+	err := s.uow.Read(ctx, func(r port.Repos) error {
 		var err error
 		cs, err = r.Containers().List(ctx)
 		return err
@@ -28,7 +28,7 @@ func (s *Service) Containers(ctx context.Context) ([]ledger.Container, error) {
 // work.
 func (s *Service) Density(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error) {
 	var d ledger.Density
-	err := s.uow.Do(ctx, func(r port.Repos) error {
+	err := s.uow.Read(ctx, func(r port.Repos) error {
 		newest := s.now()
 		page, err := r.Entries().List(ctx, ledger.Query{Limit: 1})
 		if err != nil {

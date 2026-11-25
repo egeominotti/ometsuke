@@ -20,7 +20,7 @@ type Service struct {
 	now func() time.Time
 }
 
-// New returns a Service that reads through uow.
+// New returns a Service that reads through uow, with UnitOfWork.Read only.
 func New(uow port.UnitOfWork) *Service {
 	return &Service{uow: uow, now: time.Now}
 }
@@ -34,7 +34,7 @@ func (s *Service) Entries(ctx context.Context, q ledger.Query) (ledger.Page, err
 		return ledger.Page{}, err
 	}
 	var page ledger.Page
-	err = s.uow.Do(ctx, func(r port.Repos) error {
+	err = s.uow.Read(ctx, func(r port.Repos) error {
 		if q.Container != "" {
 			id, err := resolveContainer(ctx, r, q.Container)
 			if errors.Is(err, errs.ErrNotFound) {
@@ -53,11 +53,11 @@ func (s *Service) Entries(ctx context.Context, q ledger.Query) (ledger.Page, err
 }
 
 // Entry returns the entry with its process, container and lineage, all read
-// in one unit of work. A process or container the ledger never stored is
+// in one read-only unit of work. A process or container the ledger never stored is
 // rebuilt from what the entry itself says.
 func (s *Service) Entry(ctx context.Context, id ledger.EntryID) (ledger.Detail, error) {
 	var d ledger.Detail
-	err := s.uow.Do(ctx, func(r port.Repos) error {
+	err := s.uow.Read(ctx, func(r port.Repos) error {
 		e, err := r.Entries().Get(ctx, id)
 		if err != nil {
 			return err
@@ -82,7 +82,7 @@ func (s *Service) Entry(ctx context.Context, id ledger.EntryID) (ledger.Detail, 
 // malformed or ambiguous one errs.ErrInvalid.
 func (s *Service) Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree, error) {
 	var ps []ledger.Process
-	err := s.uow.Do(ctx, func(r port.Repos) error {
+	err := s.uow.Read(ctx, func(r port.Repos) error {
 		stored, err := resolveContainer(ctx, r, id)
 		if err != nil {
 			return err

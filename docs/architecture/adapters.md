@@ -11,7 +11,7 @@ Every adapter implements one or more ports from [application.md](application.md)
 | `replay` | EventSource | Reads `tetra getevents -o json` output: one event per line, protobuf JSON with snake_case names, the same format as Tetragon's export file |
 | `docker` | ContainerDirectory | Plain HTTP over `/var/run/docker.sock`; Docker accepts the ID prefix Tetragon provides. Results are cached |
 | `metrics` | LossMeter | Reads Tetragon's metrics endpoint |
-| `sqlite` | UnitOfWork and repositories | One file. Migrations are embedded and run at start. The audit table rejects updates and deletes with triggers |
+| `sqlite` | UnitOfWork and repositories | One file in WAL mode: one connection writes, four read-only (`query_only`) connections serve Read beside it. Statements are prepared once per transaction. Migrations are embedded and run at start. The audit table rejects updates and deletes with triggers |
 | `cel` | ExpressionEngine | The same expression language Tetragon uses in its filters |
 | `graphfile` | none | YAML into a DTO, then `decision.NewGraph`. It validates nothing itself |
 | `policyschema` | PolicySchema | Tetragon's JSON Schema for the pinned version, embedded |

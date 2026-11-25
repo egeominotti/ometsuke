@@ -16,7 +16,7 @@ import (
 // contract. Each subtest gets a fresh store from open.
 func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 	t.Helper()
-	for _, c := range []struct {
+	for _, c := range append([]struct {
 		name string
 		run  func(*testing.T, port.UnitOfWork)
 	}{
@@ -40,7 +40,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"DensityRejectsEmptyWindow", densityRejectsEmptyWindow},
 		{"ContainersList", containersList},
 		{"ContainersMatch", containersMatch},
-	} {
+	}, readCases...) {
 		t.Run(c.name, func(t *testing.T) { c.run(t, open(t)) })
 	}
 }

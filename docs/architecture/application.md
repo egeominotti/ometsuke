@@ -35,8 +35,12 @@ type Publisher interface{ Publish(e ledger.Entry) } // fan-out to live viewers
 type Clock interface{ Now() time.Time }
 type IDs interface{ New() string }
 
-// Persistence. Writes that belong together go through one unit of work.
-type UnitOfWork interface{ Do(ctx context.Context, fn func(Repos) error) error }
+// Persistence. Writes that belong together go through one unit of work;
+// reads go through a read-only one that never waits for a write.
+type UnitOfWork interface {
+	Do(ctx context.Context, fn func(Repos) error) error
+	Read(ctx context.Context, fn func(Repos) error) error
+}
 type Repos interface {
     Entries() EntryRepository
     Processes() ProcessRepository
@@ -58,7 +62,7 @@ Each is a small struct built with the ports it needs, with one exported method p
 |---|---|---|---|
 | `ingest.Run` | Read the source, enrich with container data, store in batches, publish, hand matching entries to `decide` | EventSource, ContainerDirectory, UnitOfWork, Publisher | no |
 | `live.Hub` | Fan out new entries to web viewers and agents; a subscriber that falls behind is dropped | none | no |
-| `view.Entries`, `Entry`, `Tree` | Read the ledger: a page of entries, one entry with its lineage, a container's process tree | UnitOfWork | no |
+| `view.Entries`, `Entry`, `Tree` | Read the ledger: a page of entries, one entry with its lineage, a container's process tree | UnitOfWork (Read only) | no |
 | `decide.Evaluate` | Walk the matching graphs for one entry; open a case on an action outcome | ExpressionEngine, Judge, Explainer, Screener, UnitOfWork, Clock | case opened |
 | `cases.Explain`, `cases.Answer` | Ask the model about a case, within the budget, after redaction and screening | Explainer, Screener, UnitOfWork | no |
 | `cases.Seal` | Apply a seal; the case and its audit record are written together | UnitOfWork, Clock | yes |

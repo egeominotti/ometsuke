@@ -84,3 +84,12 @@ Changes, before → after, Mac / VM:
 | JSON: row lists decode with `json.Unmarshal` (v2, invalid UTF-8 kept as U+FFFD), and `[]` skips the codec | listEntries (100); 500 | 400 → 394 µs, 5,629 → 5,036 allocs; 1,696 → 1,600 µs | 525 → 487 µs; 2,647 → 2,516 µs | kept |
 | JSON: v2 API for the API's responses (the generated strict server already writes through `json.Encoder`) | `httpapi` `BenchmarkJSON`, page of 100 | v1 Encoder 67.7 µs, v2 MarshalWrite 68.4 µs | 81.0 vs 82.2 µs | not changed: no gain |
 | JSON: `bytedance/sonic` v1.15.5 (measured outside the repository) | page of 100, `ConfigStd` | 94.9 µs vs v1 73.0 µs (slower on arm64) | 48.1 vs 94.5 µs | rejected: slower on darwin/arm64, and JSON is under a fifth of `listEntries` |
+| SQLite: each statement prepared once per transaction (`txn`), not once per row | Ingest synthetic-50k; getEntry | 17,343 → 39,128 events/s; 55 → 47 µs | 16,277 → 34,404 events/s (whole SQLite change) | kept |
+| SQLite: `Read` on a pool of 4 `query_only` connections beside the one writer (WAL); `view` reads only through it | reads under ingest p95 | 40.1 ms → 0.67 ms | 41.5 → 1.11 ms | kept |
+| SQLite: index `(container_id, started DESC, exec_id DESC)` replaces `(container_id)` (migration 4) | getContainerTree p95 | 65.7 → 5.3 ms | 69.1 → 10.8 ms | kept |
+| SQLite: container list by a loose index scan (needed once the old index went: 5.8 → 9.9 ms without it) | listContainers p95 | 6.4 ms → 36 µs | 5.6 ms → 104 µs | kept |
+| SQLite: `cache_size` 16 MiB per connection (64 MiB gained nothing more) | getDensity 24 h p95 | 111 → 99 ms | 89.8 → 82.9 ms | kept |
+| SQLite: `synchronous=NORMAL`; `mmap_size` 256 MiB | ingest, reads | no change beyond noise | — | rejected: no gain, so no durability traded |
+| SQLite: keep `(container_id)` beside the new index | ingest synthetic-50k | 37.4k → 34.8k events/s | — | rejected |
+| SQLite: `ncruces/go-sqlite3` v0.38.0 (wasm2go) on the same code, outside the repository | ingest synthetic-300k; getDensity 24 h | 27,076 vs 26,214 events/s (1.03×); 84 vs 95 ms | 31,077 vs 32,066 events/s (0.97×); 93.6 vs 79.1 ms | rejected: far from 1.3× on ingest; binary 31.7 vs 27.0 MB |
+| SQLite: `modernc.org/sqlite` v1.64.0 | — | — | — | not published: the changelog lists it (2026-11-23, an opt-in VFS lock API only) but the module proxy and GitLab tags end at v1.63.0, which we use |

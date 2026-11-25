@@ -16,6 +16,10 @@ exit_signal, cwd, auid, exit_status, replaced_by, exec_seen`
 const upsertProcess = `INSERT OR REPLACE INTO processes (` + processColumns + `)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
+// byContainer reads a container's newest processes in the order of the
+// processes_container_started index, so it never sorts them all.
+const byContainer = `SELECT ` + processColumns + ` FROM processes WHERE container_id = ? ORDER BY started DESC, exec_id DESC LIMIT ?`
+
 type processRepo struct{ tx querier }
 
 // Upsert reads the stored process, merges the new one into it with
@@ -58,9 +62,7 @@ func (r processRepo) ByContainer(ctx context.Context, id ledger.ContainerID, lim
 	if limit <= 0 { // SQLite reads a negative LIMIT as no limit at all
 		return nil, fmt.Errorf("processes limit %d: %w", limit, errs.ErrInvalid)
 	}
-	rows, err := r.tx.QueryContext(ctx,
-		`SELECT `+processColumns+` FROM processes WHERE container_id = ? ORDER BY started DESC, exec_id DESC LIMIT ?`,
-		string(id), limit)
+	rows, err := r.tx.QueryContext(ctx, byContainer, string(id), limit)
 	if err != nil {
 		return nil, fmt.Errorf("processes of container %q: %w", id, err)
 	}

@@ -91,3 +91,21 @@ func newestKprobe(tb testing.TB, h http.Handler) string {
 	}
 	return page.Entries[0].ID
 }
+
+// BenchmarkAPIParallel serves listEntries and getEntry from GOMAXPROCS
+// goroutines at once on the large ledger: what several viewers cost
+// together. ns/op is the time per request across all of them.
+func BenchmarkAPIParallel(b *testing.B) {
+	h := api(openStore(b, largeLedger(b)))
+	entry := newestKprobe(b, h)
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		for i := 0; pb.Next(); i++ {
+			target := "/api/v1/entries"
+			if i%2 == 1 {
+				target = "/api/v1/entries/" + entry
+			}
+			get(b, h, target)
+		}
+	})
+}

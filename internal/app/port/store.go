@@ -6,10 +6,18 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
-// UnitOfWork runs fn against the repositories as one atomic change: when fn
-// returns an error nothing it did is kept, and Do returns that error.
+// UnitOfWork runs units of work against the repositories.
 type UnitOfWork interface {
+	// Do runs fn as one atomic change: when fn returns an error nothing it
+	// did is kept, and Do returns that error. Changes are made one Do at a
+	// time.
 	Do(ctx context.Context, fn func(Repos) error) error
+	// Read runs fn as a read-only unit of work and returns fn's error. All
+	// that fn reads comes from one state of the store: what the Do calls
+	// committed before its first read, and nothing committed while it runs.
+	// It never waits for a Do to finish, so readers are not held up by
+	// writes. A write inside it fails and nothing is kept.
+	Read(ctx context.Context, fn func(Repos) error) error
 }
 
 // Repos gives access to the repositories inside a UnitOfWork.

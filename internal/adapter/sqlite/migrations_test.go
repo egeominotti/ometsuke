@@ -42,7 +42,7 @@ func TestMigration3KeepsOlderRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "ometsuke.db")
-	db, err := sql.Open("sqlite", dsn(path))
+	db, err := sql.Open("sqlite", dsn(path, writerPragmas))
 	if err != nil {
 		t.Fatal(err)
 	}

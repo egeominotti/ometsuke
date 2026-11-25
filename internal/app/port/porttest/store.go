@@ -3,10 +3,12 @@ package porttest
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -28,22 +30,27 @@ func (d data) clone() data {
 	}
 }
 
-// store is an in-memory port.UnitOfWork.
+// store is an in-memory port.UnitOfWork. The committed state is never
+// changed in place: a Do replaces it with a changed copy, so a Read can keep
+// reading the state it started on without a lock.
 type store struct {
-	mu   sync.Mutex
-	data data
+	mu        sync.Mutex // one Do at a time
+	committed atomic.Pointer[data]
 }
 
 // NewStore returns an empty in-memory store. Do works on a copy of the state
 // and keeps it only when the function succeeds, so a failed Do leaves nothing
-// behind, and like a database transaction it refuses to start on a context
+// behind; Read reads the committed state of when it starts and refuses
+// writes. Like a database transaction, both refuse to start on a context
 // that has already ended.
 func NewStore() port.UnitOfWork {
-	return &store{data: data{
+	s := &store{}
+	s.committed.Store(&data{
 		entries:    map[ledger.EntryID]ledger.Entry{},
 		processes:  map[ledger.ExecID]ledger.Process{},
 		containers: map[ledger.ContainerID]ledger.Container{},
-	}}
+	})
+	return s
 }
 
 func (s *store) Do(ctx context.Context, fn func(port.Repos) error) error {
@@ -52,23 +59,39 @@ func (s *store) Do(ctx context.Context, fn func(port.Repos) error) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	work := s.data.clone()
-	if err := fn(repos{&work}); err != nil {
+	work := s.committed.Load().clone()
+	if err := fn(repos{d: &work}); err != nil {
 		return err
 	}
-	s.data = work
+	s.committed.Store(&work)
 	return nil
 }
 
-type repos struct{ d *data }
+func (s *store) Read(ctx context.Context, fn func(port.Repos) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return fn(repos{d: s.committed.Load(), readOnly: true})
+}
+
+// errReadOnly is the failure of a write inside Read.
+var errReadOnly = errors.New("write inside a read-only unit of work")
+
+type repos struct {
+	d        *data
+	readOnly bool
+}
 
 func (r repos) Entries() port.EntryRepository        { return entryRepo(r) }
 func (r repos) Processes() port.ProcessRepository    { return processRepo(r) }
 func (r repos) Containers() port.ContainerRepository { return containerRepo(r) }
 
-type entryRepo struct{ d *data }
+type entryRepo repos
 
 func (r entryRepo) Add(_ context.Context, e ledger.Entry) (bool, error) {
+	if r.readOnly {
+		return false, errReadOnly
+	}
 	if _, ok := r.d.entries[e.ID]; ok {
 		return false, nil
 	}
@@ -132,9 +155,12 @@ func newestFirst(a, b ledger.Entry) int {
 	return 0
 }
 
-type processRepo struct{ d *data }
+type processRepo repos
 
 func (r processRepo) Upsert(_ context.Context, ps []ledger.Process) error {
+	if r.readOnly {
+		return errReadOnly
+	}
 	for _, p := range ps {
 		if old, ok := r.d.processes[p.ExecID]; ok {
 			p = old.Merge(p)
@@ -171,9 +197,12 @@ func (r processRepo) ByContainer(_ context.Context, id ledger.ContainerID, limit
 	return out[:min(limit, len(out))], nil
 }
 
-type containerRepo struct{ d *data }
+type containerRepo repos
 
 func (r containerRepo) Put(_ context.Context, c ledger.Container) error {
+	if r.readOnly {
+		return errReadOnly
+	}
 	r.d.containers[c.ID] = c
 	return nil
 }
