@@ -4,6 +4,9 @@ export type Area = 'decisions' | 'graphs' | 'policies' | 'health' | 'audit' | 's
 /** Every colour role a tag, a mark or a sentence may take; one vocabulary for all of them. */
 export type Tone = 'danger' | 'warning' | 'info' | 'live' | 'success'
 
+/** A tone, or the quiet grey of what is not in use: a status word and the share bar's `no` take it. */
+export type ToneOrMuted = Tone | 'muted'
+
 export type Part =
   | string
   | { strong: string }

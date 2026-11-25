@@ -1,0 +1,115 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import { NotAvailable, NotAvailableInline } from './NotAvailable'
+import { NotYetProvider, useNotYet } from './NotYet'
+import { StatePanel } from './StatePanel'
+
+const HEADINGS = {
+  decisions: 'No cases yet',
+  graphs: 'No decision graphs yet',
+  policies: 'No policies to show yet',
+  health: 'No health readings yet',
+  audit: 'Nothing has been sealed yet',
+  settings: 'Nothing to set yet',
+} as const
+
+describe('NotAvailable', () => {
+  it('shows the label, the heading, the paragraph and the way back', () => {
+    render(
+      <MemoryRouter>
+        <NotAvailable area="policies" seal="令" title="Policies" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Policies' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'No policies to show yet' })).toBeInTheDocument()
+    expect(screen.getByText(/cannot list, load or switch policies/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the ledger' })).toHaveAttribute('href', '/events')
+  })
+
+  it.each(Object.entries(HEADINGS))('has the heading of %s', (area, heading) => {
+    render(
+      <MemoryRouter>
+        <NotAvailable area={area as keyof typeof HEADINGS} seal="判" title={area} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
+  })
+
+  it('draws the inline form with its label and one sentence', () => {
+    render(<NotAvailableInline sentence="Cases appear here when decision graphs run." />)
+    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(screen.getByText('Cases appear here when decision graphs run.')).toBeInTheDocument()
+  })
+})
+
+describe('StatePanel', () => {
+  it('is busy while loading and says what it reads', () => {
+    const { container } = render(<StatePanel state="loading">ignored</StatePanel>)
+    expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText('Reading the ledger')).toBeInTheDocument()
+    expect(screen.queryByText('ignored')).toBeNull()
+  })
+
+  it('shows the empty message and is not busy', () => {
+    const { container } = render(<StatePanel state="empty">Nothing matches these filters.</StatePanel>)
+    expect(container.firstElementChild).not.toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText('Nothing matches these filters.')).toBeInTheDocument()
+  })
+
+  it('shows the error and retries from the button', () => {
+    const onRetry = vi.fn()
+    render(
+      <StatePanel state="error" onRetry={onRetry}>
+        The ledger did not answer.
+      </StatePanel>,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('The ledger did not answer.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no retry without a handler', () => {
+    render(<StatePanel state="error">The ledger did not answer.</StatePanel>)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('useNotYet', () => {
+  function Trigger() {
+    const notYet = useNotYet()
+    return (
+      <button type="button" onClick={notYet}>
+        Replay 200 recorded events
+      </button>
+    )
+  }
+
+  it('announces in one polite live region, each time it is used', () => {
+    render(
+      <NotYetProvider>
+        <Trigger />
+      </NotYetProvider>,
+    )
+    const region = screen.getByRole('status')
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toBeEmptyDOMElement()
+    act(() => {
+      fireEvent.click(screen.getByRole('button'))
+    })
+    expect(region).toHaveTextContent('Not available yet')
+    const first = region.textContent
+    act(() => {
+      fireEvent.click(screen.getByRole('button'))
+    })
+    expect(region.textContent).not.toBe(first)
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+  })
+
+  it('does nothing outside a provider', () => {
+    render(<Trigger />)
+    fireEvent.click(screen.getByRole('button'))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})
