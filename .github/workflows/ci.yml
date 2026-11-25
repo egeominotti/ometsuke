@@ -1,0 +1,73 @@
+name: CI
+
+# Every push to a branch and every pull request must pass this check. Tags are
+# not listed: a tag push runs it through release.yml, which calls this workflow.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      # The project uses the newest Go and its idioms; the modernizers of
+      # go fix are the check. go fix skips files that carry the "Code generated
+      # ... DO NOT EDIT." header, so api.gen.go needs no exclusion here, and
+      # the next step would undo any change to it anyway.
+      - name: Modern Go
+        run: |
+          diff="$(go fix -diff ./...)"
+          if [ -n "$diff" ]; then
+            echo "go fix wants these changes; run go fix ./... and commit:"
+            echo "$diff"
+            exit 1
+          fi
+
+      - name: Generated code is current
+        run: |
+          go generate ./...
+          git diff --exit-code
+
+      - name: Vet
+        run: go vet ./...
+
+      # Includes the architecture tests and the end-to-end tests of the built binary.
+      - name: Test
+        run: go test -race ./...
+
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - name: Build for each platform
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/arm64; do
+            echo "building $target"
+            GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/ometsuke
+          done

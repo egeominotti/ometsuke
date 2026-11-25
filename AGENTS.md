@@ -4,7 +4,7 @@
 
 Ometsuke is a planned open web UI for [Tetragon](https://github.com/cilium/tetragon) (eBPF runtime security). What sets it apart is AI-assisted triage: calibrated probabilities from jev (TypeSafe) and an explicit decision graph that shows why each action was proposed.
 
-**Status: design stage. There is no product code, no build, no tests.**
+**Status: the ledger core exists and runs on recorded events: replay, then SQLite, then an HTTP API with a live stream. It has a build, unit tests and end-to-end tests. The rest of the design (the UI, the decision graph, the judge and the LLM, the live Tetragon connection) is planned and not built.**
 
 ## What is decided and what is not
 
@@ -76,7 +76,7 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 ## Working conventions
 
 - **Language:** talk to the maintainer in Italian. Write everything in the repository (code, docs, commit messages) in English.
-- **Git:** work happens on `main` for now. Commit and push only when the maintainer asks.
+- **Git:** work happens on feature branches, merged to `main` after CI passes. Commit and push only when the maintainer asks.
 - **Research notes:** if you find a note wrong or out of date, correct it in the same change and update its provenance.
 - **Environment:** the maintainer develops on an Apple Silicon Mac. A Linux VM for Tetragon has not been set up yet.
 
@@ -86,6 +86,10 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 - `go test -short ./...`: the same without the end-to-end tests.
 - `go generate ./...`: regenerate the API types from `api/openapi.yaml`; never edit the generated files by hand.
 - `go run ./cmd/ometsuke -replay testdata/recordings/checkout-attack.jsonl`: run the console on a recording at `127.0.0.1:7070`. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-replay` / `OMETSUKE_REPLAY` (required), `-replay-speed` / `OMETSUKE_REPLAY_SPEED`. The listen address must be loopback.
+
+CI (`.github/workflows/ci.yml`) runs on every branch push and pull request and must pass before a merge. In order: `gofmt -l .` prints nothing, `go fix -diff ./...` prints nothing, `go generate ./...` leaves `git diff` clean, `go vet ./...`, `go test -race ./...`, `govulncheck ./...`, and `CGO_ENABLED=0 go build ./cmd/ometsuke` for `linux/amd64`, `linux/arm64` and `darwin/arm64`. Run the same commands before you commit.
+
+A release is built by `.github/workflows/release.yml` only when the maintainer pushes a `v*` tag (`v0.0.1`, then `0.0.x` for fixes and each later plan, `v0.1.0` when the seven plans are done, `v1.0.0` when the API and the data format are stable). Never create or push a tag yourself. Every action in the workflows is pinned to a full commit SHA; Dependabot proposes updates weekly.
 
 No lint command exists yet.
 

@@ -1,0 +1,61 @@
+name: Release
+
+# Only a version tag that the maintainer pushes starts a release; nothing is
+# released from a branch. Versions are semantic, starting at v0.0.1: 0.0.x for
+# fixes and each later plan, v0.1.0 when the seven plans are done, v1.0.0 when
+# the API and the data format are stable.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dist
+          for target in linux/amd64 linux/arm64 darwin/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            dir="$(mktemp -d)"
+            GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.version=${TAG}" \
+              -o "$dir/ometsuke" ./cmd/ometsuke
+            tar -C "$dir" -czf "dist/ometsuke_${TAG}_${os}_${arch}.tar.gz" ometsuke
+          done
+
+      - name: Check the version the binary reports
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          dir="$(mktemp -d)"
+          tar -C "$dir" -xzf "dist/ometsuke_${TAG}_linux_amd64.tar.gz"
+          got="$("$dir/ometsuke" -version)"
+          test "$got" = "ometsuke ${TAG}" || { echo "version prints: $got"; exit 1; }
+
+      - name: Checksums
+        run: cd dist && sha256sum ometsuke_*.tar.gz > checksums.txt
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --generate-notes dist/*.tar.gz dist/checksums.txt
