@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import type { DeskApi } from '@/api/pending/desk'
+import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
 
 const PENDING = [
-  ['/decisions', 'No cases yet', 'Decisions'],
-  ['/decisions/0142', 'No cases yet', 'Case 0142'],
   ['/graphs', 'No decision graphs yet', 'Decision graphs'],
   ['/policies', 'No policies to show yet', 'Policies'],
   ['/policies/shadow-write-guard', 'No policies to show yet', 'Policy shadow-write-guard'],
@@ -29,6 +29,18 @@ describe('the routes', () => {
     expect(document.title).toBe(`${title} · Ometsuke`)
   })
 
+  // The fixtures answer for the desk; production does not, and the screens say so.
+  it.each([
+    ['/decisions', 'Decisions'],
+    ['/decisions/0142', 'Case 0142'],
+  ])('%s shows its area without the decisions backend and sets the title', async (path, title) => {
+    await renderAt(path, { ...createFixtureClient(), desk: createUnavailable<DeskApi>('decisions') })
+    expect(await screen.findByRole('heading', { name: 'No cases yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(screen.getByText('Not available yet')).toBeInTheDocument()
+    expect(document.title).toBe(`${title} · Ometsuke`)
+  })
+
   it('names an address without a page', async () => {
     await renderAt('/nowhere', createFixtureClient())
     expect(screen.getByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument()
@@ -39,7 +51,8 @@ describe('the routes', () => {
 
   it('shows hostile text in an address as text', async () => {
     await renderAt('/decisions/%3Cimg%20src=x%3E', createFixtureClient())
-    expect(screen.getByRole('heading', { level: 1, name: 'Case <img src=x>' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Case <img src=x>' })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not found')
     expect(document.querySelector('main img')).toBeNull()
   })
 })

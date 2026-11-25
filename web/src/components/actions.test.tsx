@@ -93,8 +93,15 @@ describe('RichText', () => {
       </p>
     )
     expect(container.querySelector('strong')).toHaveTextContent('Nothing')
-    expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('href', '#entries')
+    expect(screen.getByRole('link', { name: 'Entry 2' })).toHaveAttribute('href', '#entries')
     expect(screen.getByRole('link', { name: 'a' })).toHaveAttribute('href', '/x')
+  })
+
+  it('names the controls of every part instead of obeying them', () => {
+    const { container } = render(<RichText value={['a\u202Eb', { strong: 'c\nd' }, { code: 'e\u200Bf' }]} />)
+    expect(container).toHaveTextContent('a⟨U+202E⟩b')
+    expect(container.querySelector('strong')?.textContent).toBe('c\\nd')
+    expect(container.querySelector('code')).toHaveTextContent('e⟨U+200B⟩f')
   })
 
   it('renders a reference as plain text without a target', () => {
@@ -111,7 +118,8 @@ describe('RefMark', () => {
         <RefMark n={2} />
       </>,
     )
-    expect(screen.getByRole('link', { name: '1' })).toHaveAttribute('href', '#entries')
+    expect(screen.getByRole('link', { name: 'Entry 1' })).toHaveAttribute('href', '#entries')
+    expect(screen.getByRole('link', { name: 'Entry 1' })).toHaveTextContent(/^1$/)
     expect(screen.getByText('2').closest('a')).toBeNull()
   })
 })

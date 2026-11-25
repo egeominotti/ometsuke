@@ -25,4 +25,7 @@ export const screens: ScreenCase[] = [
     mockup: 'ProcessTree.dc.html',
     path: '/tree/9c41d07be2a1f3c5d8e0b7a6c4f2e1d?process=bGFiLXZtLTAxOjk3MTg2MjUwMDAwMDA6NTI3MTQ%3D',
   },
+  // The cases, the seals and case 0142 are the pending desk's fixtures (fixtures/desk-cases.ts).
+  { mockup: 'Decisions.dc.html', path: '/decisions' },
+  { mockup: 'DecisionDetail.dc.html', path: '/decisions/0142' },
 ]

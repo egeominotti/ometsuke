@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { cx } from './cx'
 
 // The box every control shares (Events:42, DecisionDetail:151): the sunken ground, the strong border.
@@ -17,6 +17,8 @@ export function Field({ label, htmlFor, className, children }: { label: string; 
 }
 
 export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
+  /** The input itself, for a caller that moves the focus to it. */
+  ref?: Ref<HTMLInputElement>
   /** A name, an address, a command: mono 13 (Graphs:75, FirstRun:36). */
   mono?: boolean
   /** The box's height: 32, or 36 in the first-run form (FirstRun:36). */
@@ -60,7 +62,7 @@ export function Select({ bare = false, className, ...props }: SelectProps) {
   )
 }
 
-export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
   return (
     <textarea className={cx('box-border w-full resize-y px-[10px] py-[8px] text-body [font-family:inherit]', BOX, className)} {...props} />
   )

@@ -10,6 +10,11 @@ interface Look {
   /** The character on the chip of a sealed action: 可 approves, 否 rejects. */
   seal?: '可' | '否'
   icon?: ReactNode
+  /**
+   * The outline button that does a form's work: 14px sides and semibold, where the quiet one that
+   * changes a view has 12px and regular (DecisionDetail:131, AuditLog, Graphs; Main:28, Events:29).
+   */
+  strong?: boolean
 }
 
 const HEIGHT = { 28: 'h-[28px]', 32: 'h-[32px]', 36: 'h-[36px]' }
@@ -17,14 +22,14 @@ const HEIGHT = { 28: 'h-[28px]', 32: 'h-[32px]', 36: 'h-[36px]' }
 // A button and a link differ the way the mockups' do, and are not unified: a link is content-box
 // (an outlined one with its 1px border is 34px tall, Main:98) and takes its type from the page; a
 // button is border-box (32px, Main:28) and sets its own.
-function classes(kind: 'button' | 'link', { variant, size, seal, icon }: Look): string {
+function classes(kind: 'button' | 'link', { variant, size, seal, icon, strong = false }: Look): string {
   const height = size ?? (seal === undefined ? 32 : 36)
   const primary = variant === 'primary'
   const flex = kind === 'link' || seal !== undefined || icon !== undefined
   let padding: string
   if (seal !== undefined) padding = primary ? 'pl-[4px] pr-[14px]' : 'pl-[3px] pr-[14px]'
   else if (height === 28) padding = 'px-[10px]'
-  else padding = kind === 'button' && !primary && height === 32 ? 'px-[12px]' : 'px-[14px]'
+  else padding = kind === 'button' && !primary && height === 32 && !strong ? 'px-[12px]' : 'px-[14px]'
   return cx(
     HEIGHT[height],
     padding,
@@ -38,7 +43,7 @@ function classes(kind: 'button' | 'link', { variant, size, seal, icon }: Look): 
     kind === 'link' && !primary && height === 36 && 'box-border',
     kind === 'button' && (height === 28 ? 'text-[13px] leading-5' : 'text-body'),
     kind === 'link' && height === 28 && 'text-[13px] leading-5',
-    (primary || kind === 'link' || seal !== undefined) && 'font-semibold',
+    (primary || kind === 'link' || seal !== undefined || strong) && 'font-semibold',
     flex && 'inline-flex items-center',
     seal !== undefined ? 'gap-[10px]' : icon !== undefined && 'gap-[8px]',
   )
@@ -74,13 +79,13 @@ function Content({ seal, icon, variant, children }: Look & { children?: ReactNod
 
 export type ButtonProps = Look & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { type?: 'button' | 'submit' }
 
-export function Button({ variant, size, seal, icon, className, type = 'button', children, ...props }: ButtonProps) {
+export function Button({ variant, size, seal, icon, strong, className, type = 'button', children, ...props }: ButtonProps) {
   return (
     <button
       type={type}
       data-variant={variant}
       data-sealed={String(seal !== undefined)}
-      className={cx(classes('button', { variant, size, seal, icon }), className)}
+      className={cx(classes('button', { variant, size, seal, icon, strong }), className)}
       {...props}
     >
       <Content variant={variant} seal={seal} icon={icon}>
@@ -92,13 +97,13 @@ export function Button({ variant, size, seal, icon, className, type = 'button', 
 
 export type ButtonLinkProps = Look & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { href: string }
 
-export function ButtonLink({ variant, size, seal, icon, className, href, children, ...props }: ButtonLinkProps) {
+export function ButtonLink({ variant, size, seal, icon, strong, className, href, children, ...props }: ButtonLinkProps) {
   return (
     <AppLink
       href={href}
       data-variant={variant}
       data-sealed={String(seal !== undefined)}
-      className={cx(classes('link', { variant, size, seal, icon }), className)}
+      className={cx(classes('link', { variant, size, seal, icon, strong }), className)}
       {...props}
     >
       <Content variant={variant} seal={seal} icon={icon}>

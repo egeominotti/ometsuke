@@ -5,7 +5,10 @@ import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import type { SectionChar } from '@/components/SectionSeal'
+import { printable } from '@/domain/ids'
 import type { Area } from '@/domain/sentence'
+import { CasePage } from '@/features/decisions/CasePage'
+import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
@@ -81,8 +84,26 @@ function Tree() {
   )
 }
 
-const Decisions = pending('decisions', '判', () => 'Decisions')
-const DecisionDetail = pending('decisions', '判', (p) => `Case ${p.id ?? ''}`)
+// Without the decisions backend both pages draw the area's unavailable screen themselves.
+function Decisions() {
+  return (
+    <Titled title="Decisions">
+      <DecisionsPage />
+    </Titled>
+  )
+}
+
+function DecisionDetail() {
+  const id = useParams().id ?? ''
+  // The address is the reader's to type: its controls are named, as event text is.
+  const title = `Case ${printable(id)}`
+  return (
+    <Titled title={title}>
+      <CasePage id={id} title={title} />
+    </Titled>
+  )
+}
+
 const Graphs = pending('graphs', '判', () => 'Decision graphs')
 const Policies = pending('policies', '令', () => 'Policies')
 const PolicyDetail = pending('policies', '令', (p) => `Policy ${p.name ?? ''}`)

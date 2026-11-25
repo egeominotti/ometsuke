@@ -81,6 +81,21 @@ describe('grounds of outline buttons', () => {
     expect(ground(screen.getByRole('button', { name: 'Keep watching' }))).toBe('transparent')
   })
 
+  it('a strong outline button has 14px sides and semibold, the quiet one 12px and regular (DecisionDetail:131, Main:28)', () => {
+    render(
+      <>
+        <Button variant="outline" strong>Ask</Button>
+        <Button variant="outline">Last 15 minutes</Button>
+      </>,
+    )
+    const strong = classes(screen.getByRole('button', { name: 'Ask' }))
+    const quiet = classes(screen.getByRole('button', { name: 'Last 15 minutes' }))
+    expect(strong).toEqual(expect.arrayContaining(['px-[14px]', 'font-semibold', 'bg-bg', 'h-[32px]']))
+    expect(strong).not.toContain('px-[12px]')
+    expect(quiet).toContain('px-[12px]')
+    expect(quiet).not.toContain('font-semibold')
+  })
+
   it('a sealed outline button is border-box 36px, like its link', () => {
     render(<Button variant="outline" seal="否">Reject</Button>)
     const c = classes(screen.getByRole('button'))
