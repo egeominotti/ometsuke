@@ -76,7 +76,8 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
   // What the stream's handlers read when an entry arrives; they outlive any one render.
   const latest = useRef({ filtered, held: false, queryKey, key })
   const buffer = useRef<Fresh>({ key, list: [] })
-  const generation = useRef(0)
+  // The live entries held when the read of the first page that is under way began.
+  const readFrom = useRef<Set<string> | undefined>(undefined)
   useEffect(() => {
     latest.current.filtered = filtered
     latest.current.queryKey = queryKey
@@ -84,23 +85,31 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     if (buffer.current.key !== key) buffer.current = { key, list: [] }
   }, [filtered, queryKey, key])
 
-  // Reads the pages again from the top. The live entries held when it began are dropped once the
-  // answer lands, because it holds them in order; those that arrived meanwhile stay on top.
-  // While held nothing is read: `resume` does it.
+  // Reads the pages again from the top. While held nothing is read: `resume` does it.
   const reload = useCallback(() => {
     if (latest.current.held) return
-    const mine = ++generation.current
     const target = latest.current.queryKey
-    const before = new Set(buffer.current.list.map((e) => e.id))
-    void (async () => {
-      // A read still in flight for a query with no data would absorb a refetch; end it first.
-      await queries.cancelQueries({ queryKey: target, exact: true })
-      await queries.refetchQueries({ queryKey: target, exact: true })
-      if (mine !== generation.current || queries.getQueryState(target)?.status !== 'success') return
-      const kept = buffer.current.list.filter((e) => !before.has(e.id))
-      buffer.current = { key: buffer.current.key, list: kept }
+    // A read still in flight for a query with no data would absorb a refetch; end it first.
+    void queries.cancelQueries({ queryKey: target, exact: true }).then(() => {
+      void queries.refetchQueries({ queryKey: target, exact: true })
+    })
+  }, [queries])
+
+  // Whoever read the first page, a reload, a retry or the first mount, the answer holds in order
+  // the live entries that were there when the read began: they leave the buffer, and those that
+  // arrived since stay on top. A read of an older page, or one that failed, prunes nothing.
+  useEffect(() => {
+    return queries.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || JSON.stringify(event.query.queryKey) !== JSON.stringify(latest.current.queryKey)) {
+        return
+      }
+      if (event.action.type === 'error') readFrom.current = undefined
+      if (event.action.type !== 'success' || !readFrom.current) return
+      const before = readFrom.current
+      readFrom.current = undefined
+      buffer.current = { key: buffer.current.key, list: buffer.current.list.filter((e) => !before.has(e.id)) }
       setFresh(buffer.current)
-    })()
+    })
   }, [queries])
 
   // Subscribe first: this effect comes before the query's own, which asks for the list.
@@ -146,8 +155,13 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
 
   const query = useInfiniteQuery<Page, Error, InfiniteData<Page, string | undefined>, readonly unknown[], string | undefined>({
     queryKey,
-    queryFn: ({ pageParam, signal }) => client.ledger.entries({ ...filters, before: pageParam, limit }, signal),
+    queryFn: ({ pageParam, signal }) => {
+      if (pageParam === undefined) readFrom.current = new Set(buffer.current.list.map((e) => e.id))
+      return client.ledger.entries({ ...filters, before: pageParam, limit }, signal)
+    },
     initialPageParam: undefined,
+    // The stream's open and reset re-read the list, and `hold` must hold.
+    refetchOnReconnect: false,
     getNextPageParam: (last) => last.next ?? undefined,
   })
 
@@ -158,11 +172,12 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number } = 
     return options.limit !== undefined && options.limit < PAGE ? all.slice(0, options.limit) : all
   }, [query.data, filtered, fresh, key, options.limit])
 
-  const { refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = query
+  const { refetch, fetchNextPage, hasNextPage, isFetching } = query
   const retry = useCallback(() => void refetch(), [refetch])
   const loadOlder = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage])
+    // Never cancels a re-read of the top: asking while one is under way waits for it.
+    if (hasNextPage && !isFetching) void fetchNextPage({ cancelRefetch: false })
+  }, [fetchNextPage, hasNextPage, isFetching])
   const hold = useCallback(() => {
     latest.current.held = true
     setWaiting(0)
