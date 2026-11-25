@@ -1,6 +1,6 @@
 # Ometsuke: the decision graph
 
-**Status:** draft for the maintainer's review. The file format below is a proposal; no parser exists yet.
+**Status:** draft for the maintainer's review. The file format of section 3 is read by `internal/adapter/graphfile` and its expressions are compiled by `internal/adapter/cel`; the first graph, [`graphs/exec-in-container.yaml`](../graphs/exec-in-container.yaml), is embedded in the `graphs` package. Entries are not walked through it yet, and the `investigated` step is not built (J-7).
 
 A decision graph turns an event into either "record and close" or a proposed action. It is a file, kept under version control, that a person can read. The graph decides the route; the judge and the language model only answer the questions it puts to them.
 
@@ -18,66 +18,84 @@ A decision graph turns an event into either "record and close" or a proposed act
 | `read` | A CEL expression over the event and its process | yes, no |
 | `judged` | The judge: a probability compared with two thresholds | yes, no, uncertain |
 | `investigated` | The language model, given an open question and a bounded set of entries | a finding, then a `judged` or `read` step |
-| `check` | Code: for example, the confidence of the route so far | yes, no |
+| `check` | A CEL expression that also reads the confidence of the route so far | yes, no |
 | `action` | Nothing answers. It proposes an action and waits for a seal | approved, rejected |
 
 ## 3. The file
 
+A graph is one YAML file. Ometsuke reads the graphs built into the binary (`graphs/*.yaml`) and then the directory the operator names; a file there replaces the built-in graph of the same name, and two files of one place that declare the same graph are refused. An unknown key is an error, and so is an expression that does not compile: the graph is refused, naming the file and the step.
+
+The first graph, as shipped:
+
 ```yaml
 graph: exec-in-container
-revision: 7
-judge:
-  name: jev
-  version: jev-1.13.0
+revision: 1
+about: Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.
+judge: {name: jev, version: jev-1.14.0}
 enter:
-  when: event.kind == "exec" && process.container != null
-start: in-image
-
+  when: event.kind == "exec" && process.container_id != ""
+  settle: 3s
+start: writable-path
 steps:
-  in-image:
+  writable-path:
     kind: read
-    ask: Is the binary part of the container image?
-    expr: container.image.contains(process.binary)
-    yes: parent-shell
-    no: downloaded
-
-  downloaded:
+    ask: Was the program started from a directory anyone can write to?
+    expr: process.binary.startsWith("/tmp/") || process.binary.startsWith("/dev/shm/") || process.binary.startsWith("/var/tmp/")
+    yes: dropped
+    no: close
+    says: {yes: ran from a writable directory, no: not from a writable directory}
+  dropped:
     kind: judged
-    ask: Was it downloaded from the network and then executed?
-    proposition: >
-      The binary that was executed had been fetched from a network address
-      by the same process tree in the previous 60 seconds.
-    evidence:
-      scope: process-tree
-      window: 60s
-      max_entries: 40
+    ask: Was it put there and then executed by the same session?
+    proposition: Within the entries shown, a program was copied or downloaded into a world-writable directory, made executable, and then executed.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
     no_at: 0.15
     yes_at: 0.85
     yes: called-out
     no: close
-    uncertain: look-closer
-
+    uncertain: to-a-person
+    says: {yes: put there and executed, no: not dropped by this session, uncertain: may have been dropped}
   called-out:
     kind: read
     ask: Did it open a connection to the outside?
-    expr: entries.exists(e, e.kind == "kprobe" && e.function == "tcp_connect")
+    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect" && e.binary == process.binary)
     yes: confident
     no: propose-kill
-
+    says: {yes: called out, no: made no connection}
   confident:
     kind: check
     ask: Is the route confidence 0.90 or more?
-    rule: route_confidence >= 0.90
+    expr: route_confidence >= 0.90
     yes: propose-isolate
     no: to-a-person
-
-  propose-isolate:
-    kind: action
-    propose: isolate-container
-    needs_seal: true
+    says: {yes: confident route, no: not confident enough}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}
 ```
 
-Steps named `close`, `to-a-person`, `look-closer`, `parent-shell` and `propose-kill` are left out here for brevity.
+The keys:
+
+| Key | Meaning |
+|---|---|
+| `graph`, `revision`, `about` | The name (lower case, digits and `-`), the revision from 1, and a sentence on what the graph is for |
+| `judge {name, version}` | The judge the thresholds were tuned on. Required when a step is `judged`; the version must be exact (`-latest` and `-preview` are refused) |
+| `enter {when, settle}` | The expression an entry must satisfy to enter, and how long it waits (at most a minute) so that the entries after it exist before it is walked |
+| `start`, `steps` | The first step, and the steps by name in the file's order (at most 32). `close` is the exit that records the entry and ends the route |
+
+A step's keys:
+
+| Key | Steps | Meaning |
+|---|---|---|
+| `kind` | all | `read`, `judged`, `check` or `action` |
+| `ask` | all | The question, as a person reads it |
+| `expr` | read, check | The CEL expression that answers yes or no (section 5) |
+| `proposition`, `evidence {scope, window, max_entries}`, `no_at`, `yes_at` | judged | What the judge puts a probability on; the entries sent with it (`process-tree` or `container`, from 1 s to 1 h before the entry, at most 40); at or under `no_at` is no, at or over `yes_at` yes, between them uncertain |
+| `yes`, `no`, `uncertain` | all but action | The step, or `close`, each answer leads to; `uncertain` on judged steps only |
+| `propose` | action | `isolate-container`, `kill-process` or `review`. Every action waits for a person's seal; there is no key to say otherwise |
+| `says {yes, no, uncertain}` | optional | A few words per answer for the overview, at most 40 characters each |
+
+The graph must have no cycle, every step must be reachable from `start`, and an action must be reachable.
 
 ## 4. Rules
 
@@ -91,17 +109,22 @@ Steps named `close`, `to-a-person`, `look-closer`, `parent-shell` and `propose-k
 
 ## 5. What an expression can see
 
-*Proposed.* The CEL environment exposes:
+An expression is CEL (`cel.dev/cel-go`). Everything it reads is read-only data taken from events, bound as values and never parsed as an expression. Each record is a map of string to dyn, so a key a record lacks fails at evaluation, not at compile.
 
 | Name | What it is |
 |---|---|
-| `event` | The entry that entered the graph: kind, function or tracepoint, arguments, policy name |
-| `process` | Its process: binary, arguments, PID, user, whether it descends from the container's first process |
-| `container` | Name, ID, image |
-| `entries` | The bounded set of related entries, as chosen by the step's `evidence` |
-| `route_confidence` | The confidence of the route so far |
+| `event` | The entry that entered the graph: `kind`, `hook` (the function or tracepoint), `args` (a list of text), `policy`, `tags` (a list of text), `action`, `severity` |
+| `process` | Its process: `binary`, `args`, `cwd`, `pid`, `uid`, `in_init_tree` (whether it descends from the container's first process), `container_id` |
+| `container` | `id`, `name`, `image` |
+| `entries` | The related entries, each `kind`, `hook`, `args`, `policy`, `action`, `binary`, `process_args`, `pid` |
+| `route_confidence` | The confidence of the route so far, a double |
 
-Tetragon evaluates the same expression language in its own event filters, which is why CEL was chosen.
+The bounds, because the facts are attacker-controlled:
+
+- **At compile:** at most 1,024 characters; it must parse and type-check, and its result must be a bool (or dyn, checked when it runs). Of CEL's macros only `has`, `all`, `exists` and `exists_one` are available: none that builds a new list (`map`, `filter`). No extension library is loaded.
+- **At evaluation:** a cost limit of 100,000 and the caller's context, cut at 100 ms. A result that is not a bool, a missing key and a cost overrun are errors, never "no": the walk stops and the entry is not decided.
+
+Tetragon compiles the same expression language for its own event filters ([research/tetragon-api.md](research/tetragon-api.md)), which is why CEL was chosen.
 
 ## 6. Replay
 
@@ -117,7 +140,6 @@ A branch made only of `read` steps over fields Tetragon can filter (binary, argu
 
 ## 8. Open questions
 
-- The exact shape of `evidence` and how entries are chosen for a question.
 - How an `investigated` step hands its finding to the step after it.
-- Whether thresholds are tuned per step by hand, or proposed from replay.
-- How `container.image.contains` is answered.
+- Whether thresholds are tuned per step by hand, or proposed from replay. The shipped graph's 0.15 and 0.85 are untuned.
+- How "is the binary part of the container image" is answered: no source gives it yet, so the shipped graph asks where the program ran from instead.

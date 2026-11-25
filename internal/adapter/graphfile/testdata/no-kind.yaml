@@ -1,0 +1,11 @@
+graph: no-kind
+revision: 1
+enter: {when: 'event.kind == "exec"'}
+start: confident
+steps:
+  confident:
+    ask: Is the route confidence 0.90 or more?
+    expr: route_confidence >= 0.90
+    yes: to-a-person
+    no: close
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

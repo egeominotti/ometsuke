@@ -1,0 +1,11 @@
+graph: unknown-key
+revision: 1
+start: confident
+steps:
+  confident:
+    kind: check
+    ask: Is the route confidence 0.90 or more?
+    rule: route_confidence >= 0.90
+    yes: to-a-person
+    no: close
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}
