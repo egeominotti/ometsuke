@@ -27,7 +27,7 @@ Constraints, decisions and the file map are in [README.md](README.md); shared ta
 - [ ] **Step 3: Implement.** The top bar is `Topbar:16-45` (the mark from `@brand/ometsuke-mark.svg` at 28px, the generated `Wordmark`, five instrument blocks as `Topbar:21-24`, the Operator button); an instrument without a value keeps its link. The sidebar is `Sidebar:16-33` with the groups of `Sidebar:46-66`; the active item has the `surface-raised` ground, the 2px inset `live` mark and weight 600. `boards.tsx` registers `/__board/topbar` (the top bar alone) and `/__board/sidebar` (the sidebar alone, Overview active).
 - [ ] **Step 4: Add the two rows** `{ mockup: 'Topbar.dc.html', path: '/__board/topbar' }` and `{ mockup: 'Sidebar.dc.html', path: '/__board/sidebar' }` to `screens.ts`.
   Run: `pnpm lint && pnpm typecheck && pnpm test && pnpm visual`
-  Expected: PASS, four comparisons (two boards, two themes) within the limit and equal in text.
+  Expected: PASS, four comparisons (two boards, two themes) passing the identity gate (Decision 8).
 - [ ] **Step 5: Commit** — "Add the console shell, its routes and the two themes".
 
 ### Task 10: Events: the ledger and the selected entry
@@ -62,7 +62,7 @@ Layout and behaviour:
 - [ ] **Step 3: Implement** from the mockup lines above; `detailRows.ts` builds the aside's rows from an `EntryDetail` and an optional `EntryInsight`.
 - [ ] **Step 4: Add the row** `{ mockup: 'Events.dc.html', path: '/events?entry=<the fixture's first id>' }`.
   Run: `pnpm lint && pnpm typecheck && pnpm test && pnpm visual`
-  Expected: PASS; Events is within the limit and equal in text in both themes.
+  Expected: PASS; Events is passing the identity gate (Decision 8) in both themes.
 - [ ] **Step 5: Commit** — "Add the Events screen on the live ledger".
 
 ### Task 11: Process tree

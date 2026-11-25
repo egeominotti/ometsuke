@@ -15,6 +15,7 @@
 ## Global Constraints
 
 - **The mockups win.** Layout, sizes, spacing, type, colour and copy come from the `.dc.html` files. Where an inline value equals a token, use the token; where it does not (10px gaps, 14px paddings, 13px links), keep the exact value. Never round to the scale.
+- **One text node per mockup text node.** Chromium positions glyphs per text node, so a sentence React splits around an interpolation (`In the last {n} minutes`) shifts glyphs by under a pixel and fails the identity gate on a screen that looks identical. Build each mockup text node as one string (template literals; `Sentence`/`RichText` parts follow the mockup's node boundaries). Never add a region approval over text to get past this.
 - **Measure, do not read.** The mockups rely on the browser's defaults: `content-box` unless the inline style says `border-box`, underlined links unless it says `text-decoration: none`. An outlined 32px link with a 1px border is 34px tall on screen. Build from the rendered mockup (Task 5), not from the style text.
 - **Colours come from tokens only.** No hex, `rgb()` or named colour in `web/src` outside `theme/generated/` and `theme/figure.css`. Lengths may be literal.
 - **No file written by hand over 300 lines**, plan files included. Generated files live in a folder named `generated/` or carry the Go generated-code header; `dist` is skipped by the length test already.
