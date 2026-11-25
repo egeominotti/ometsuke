@@ -50,8 +50,9 @@ web/src/
                 (generated/, from api/openapi.yaml), the live stream, the query hooks, and the provisional
                 interfaces of later plans (pending/). The only code that knows a URL
   domain/       pure functions: format a time, shorten an exec ID, printable() for event text. No React
-  theme/        generated from tokens.json (generated/), the fonts, and figure.css; never edited by hand
-                except figure.css
+  theme/        generated/ (from tokens.json, and the seal glyphs), never edited by hand; and four
+                hand-written files: figure.css (the figure colours), fonts.css (the @font-face rules),
+                base.css and app.css
   components/   the design language as components: Tag, Seal, Gauge, RouteStep, PolicyBlock, Panel,
                 the state panels, the one menu on radix-ui. They never fetch data
   features/     one folder per screen. Composes components with queries

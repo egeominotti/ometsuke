@@ -1,0 +1,11 @@
+# Development dependencies of web/ whose output the build embeds in the console,
+# so the binary contains part of them although they are not runtime packages.
+# THIRD_PARTY_NOTICES and the web SBOM add these to the runtime packages.
+# One npm package name per line; a line from # on is a comment.
+@fontsource/ibm-plex-mono # font files
+@fontsource/ibm-plex-sans # font files
+@fontsource/jost # font files
+@fontsource/noto-sans-jp # font files, and the seal glyphs subset from it
+rolldown # the bundler's runtime helpers (CommonJS interop)
+tailwindcss # the generated stylesheet
+vite # the module preload polyfill

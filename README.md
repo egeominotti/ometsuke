@@ -8,9 +8,9 @@
 
 # Ometsuke
 
-Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon), the eBPF runtime security agent. It shows what the kernel saw on a host, what was decided about it and why, with AI-assisted triage in which a person seals every action.
+Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon), the eBPF runtime security agent. It shows what the kernel saw on a host. Later releases will add what was decided about it and why, through AI-assisted triage in which a person seals every action.
 
-Open source Tetragon gives deep visibility into processes, files and connections, and the means to stop them, but no interface: a command line and a stream of JSON. Ometsuke turns that stream into a ledger an operator can read, a process tree that shows who started what, and, in later releases, cases that a decision graph opens, a calibrated judge scores and a language model explains. Neither the judge nor the model can act. Nothing is killed, blocked or switched to enforce until a person approves it.
+Open source Tetragon gives deep visibility into processes, files and connections, and the means to stop them, but no interface: a command line and a stream of JSON. Ometsuke turns that stream into a ledger an operator can read, a process tree that shows who started what, and, in later releases, will add cases that a decision graph opens, a calibrated judge scores and a language model explains. Neither the judge nor the model will be able to act: nothing will be killed, blocked or switched to enforce until a person approves it.
 
 The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tokugawa shogunate.
 
@@ -52,7 +52,10 @@ gh release download "$VERSION" --repo egeominotti/ometsuke -p "$ARCHIVE" -p chec
 
 # Verify before running (see "Verifying a release" below).
 sha256sum --ignore-missing -c checksums.txt      # macOS: shasum -a 256 --ignore-missing -c checksums.txt
-gh attestation verify "$ARCHIVE" --repo egeominotti/ometsuke
+# Only for a release made while the repository is public (its notes say so):
+gh attestation verify "$ARCHIVE" --repo egeominotti/ometsuke \
+  --signer-workflow egeominotti/ometsuke/.github/workflows/release.yml \
+  --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 
 tar -xzf "$ARCHIVE"
 ./ometsuke -replay recordings/lab-docker-exec.jsonl
@@ -63,9 +66,9 @@ Then open <http://127.0.0.1:7070>. The recording is 53 real events from a Debian
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|
 | `-replay` | `OMETSUKE_REPLAY` | required | Tetragon JSON export to ingest (`tetra getevents -o json`, one event per line) |
-| `-replay-speed` | `OMETSUKE_REPLAY_SPEED` | `0` | Replay at the recorded pace divided by this factor; `0` is as fast as possible |
+| `-replay-speed` | `OMETSUKE_REPLAY_SPEED` | `0` | Replay speed factor: the recorded gaps are divided by it, so `2` replays twice as fast; `0` is as fast as possible |
 | `-listen` | `OMETSUKE_LISTEN` | `127.0.0.1:7070` | Address of the API and the console; must be loopback |
-| `-data` | `OMETSUKE_DATA` | `./ometsuke-data` | Directory of the database, readable by its owner only |
+| `-data` | `OMETSUKE_DATA` | `./ometsuke-data` | Directory of the database; created `0700` if missing, the files in it `0600` |
 | `-version` | | | Print the version and exit |
 
 ### Verifying a release
@@ -73,9 +76,17 @@ Then open <http://127.0.0.1:7070>. The recording is 53 real events from a Debian
 Every release carries, next to the archives:
 
 - `checksums.txt`: SHA-256 of every archive and SBOM. `sha256sum --ignore-missing -c checksums.txt` checks the files you downloaded.
-- A **build-provenance attestation** of each archive, signed through Sigstore by the release workflow. `gh attestation verify <archive> --repo egeominotti/ometsuke` checks that the archive was built by this repository's `release.yml` from the tagged commit.
-- **SBOMs** in CycloneDX JSON: `ometsuke_<version>_<os>_<arch>.go.cdx.json` for the Go modules linked into each binary (made by `cyclonedx-gomod`), and `ometsuke_<version>_web.cdx.json` for the console's runtime packages and fonts (made by `pnpm sbom`).
-- `THIRD_PARTY_NOTICES` inside each archive: the licence of every Go module, web package and font the binary contains.
+- A **build-provenance attestation** (SLSA provenance, signed through Sigstore) of each archive, each SBOM and `checksums.txt`, made only while the repository is public: GitHub attests private repositories only on Enterprise Cloud. The release notes say whether a release is attested; without an attestation, verify with `checksums.txt`. For an attested file:
+
+  ```sh
+  gh attestation verify <file> --repo egeominotti/ometsuke \
+    --signer-workflow egeominotti/ometsuke/.github/workflows/release.yml \
+    --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
+  ```
+
+  It proves that the file's SHA-256 is the one signed by a certificate GitHub's OIDC issuer gave to `.github/workflows/release.yml` of this repository, running on a GitHub-hosted runner for the tag `$VERSION`. It does not prove the source is free of defects, only where and from what the file was built.
+- **SBOMs** in CycloneDX JSON: `ometsuke_<version>_<os>_<arch>.go.cdx.json` for the Go modules linked into each binary (made by `cyclonedx-gomod`), and `ometsuke_<version>_web.cdx.json` for the console's runtime packages and the build-time packages whose output it embeds: the fonts, Tailwind CSS, Vite and Rolldown (made by `pnpm sbom`).
+- `THIRD_PARTY_NOTICES` inside each archive: the licence of every Go module, web package, font and embedded build output the binary contains.
 
 ## Build from source
 
@@ -142,7 +153,7 @@ Ometsuke sits next to an agent that can change what the kernel enforces, so it i
 - **No automatic enforcement.** Nothing kills a process, blocks an operation or switches a policy to enforce without a person's seal. The judge and the language model have no path to Tetragon, Docker or the audit log.
 - **Event text is data.** Command lines, paths and container names are attacker-controlled. The console renders them as text only (`dangerouslySetInnerHTML` is banned by lint), makes invisible and control characters visible with `printable()`, and later releases fence them as untrusted data in every prompt.
 - **Strict headers on every response:** a Content-Security-Policy that allows only the console's own origin (no inline script or style, no framing), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device. The page loads nothing from another host; the fonts are self-hosted.
-- **Owner-only data.** The data directory is created `0700` and the database files `0600`.
+- **Owner-only data.** A missing data directory is created `0700` (an existing one is left as it is); the database and its write-ahead files are `0600` whatever the umask.
 - **One instance per data directory.** An exclusive lock refuses a second process on the same data.
 
 Report a vulnerability as described in [SECURITY.md](SECURITY.md).
@@ -172,7 +183,7 @@ Measured on the project's own data, from [docs/architecture/quality.md](docs/arc
 | Process tree, 2,000 of 57,000 processes, p95 | 5.3 ms (10.8 ms) |
 | Density of 24 hours over 300,000 rows, p95 | 99 ms (83 ms) |
 | One live entry to one viewer | 1.3 µs, 754 bytes on the wire |
-| Write-ahead log during a 300,000-event ingest under 8 readers | about 22 MB at most; batch p99 under 50 ms on the VM, inside the 200 ms budget |
+| Write-ahead log during a 300,000-event ingest under 8 readers | about 22 MB at most; batch p99 at most 50 ms on the VM, inside the 200 ms budget |
 
 ## Roadmap
 

@@ -38,7 +38,7 @@ How the parts behave while running. Back to the [overview](README.md).
 - **Agents cannot act.** The MCP interface is off by default, loopback only, and has no sealing tool. An agent's proposals are drafts and recommendations, recorded with its name, that a person must seal. Tetragon's socket is never exposed to agents.
 - **Seals.** Domain types make an unsealed mode change or case decision impossible to construct.
 - **Secrets.** Redacted before leaving the host; API keys only from the environment.
-- **Data at rest.** The data directory is created `0700`, and the database and its write-ahead files `0600`, whatever the umask; files an earlier run left are reset to it. An exclusive lock on the data directory refuses a second instance.
+- **Data at rest.** A missing data directory is created `0700` (an existing one is left as it is), and the database and its write-ahead files `0600`, whatever the umask; files an earlier run left are reset to it. An exclusive lock on the data directory refuses a second instance.
 - **Limits.** With root on the host, an attacker can forge events and stop the agent. Ometsuke says so where it matters.
 
 ## 6. When something fails

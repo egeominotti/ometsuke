@@ -28,8 +28,8 @@ The full model is in [docs/architecture/runtime.md](docs/architecture/runtime.md
 - **No automatic enforcement.** Nothing kills a process, blocks an operation or switches a policy to enforce without a person's seal. Judges, language models and agents have no path to Tetragon, Docker or the audit log.
 - **Event text is attacker-controlled.** Command lines, paths and names are shown as text only, with invisible and control characters made visible, and are never followed as instructions.
 - **Headers.** Every response carries a strict Content-Security-Policy (own origin only, no inline script or style, no framing), `nosniff`, `no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device.
-- **Data at rest.** The data directory is `0700` and the database files `0600`; one instance at a time may use a data directory.
-- **Supply chain.** Every GitHub Action is pinned to a commit SHA; CI runs `govulncheck` and `pnpm audit`; releases carry SBOMs, third-party notices, SHA-256 checksums and build-provenance attestations (see the README, "Verifying a release").
+- **Data at rest.** A missing data directory is created `0700` (an existing one is left as it is); the database files are `0600`; one instance at a time may use a data directory.
+- **Supply chain.** Every GitHub Action is pinned to a commit SHA; CI runs `govulncheck` and `pnpm audit`; releases carry SBOMs, third-party notices and SHA-256 checksums, and build-provenance attestations only while the repository is public (GitHub attests private repositories only on Enterprise Cloud; the release notes say which). See the README, "Verifying a release".
 
 ## Out of scope
 

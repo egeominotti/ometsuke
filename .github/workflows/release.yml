@@ -18,7 +18,8 @@ concurrency:
 
 jobs:
   # Fails before anything is built when the tag is not a plain version, such
-  # as v1 or v1.2.3-rc1, which the "v*" filter lets through.
+  # as v1 or v1.2.3-rc1, which the "v*" filter lets through, or when the files
+  # that state the version do not state this one.
   tag:
     runs-on: ubuntu-latest
     steps:
@@ -30,6 +31,23 @@ jobs:
             echo "tag $TAG is not a version vMAJOR.MINOR.PATCH; nothing is released"
             exit 1
           fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The sources state the tag's version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          want="${TAG#v}"
+          web="$(jq -r .version web/package.json)"
+          api="$(awk '/^info:/ { on = 1; next } on && /^[^ ]/ { exit } on && $1 == "version:" { print $2; exit }' api/openapi.yaml)"
+          ok=1
+          [ "$web" = "$want" ] || { echo "web/package.json says version $web, the tag $want"; ok=0; }
+          [ "$api" = "$want" ] || { echo "api/openapi.yaml says info.version $api, the tag $want"; ok=0; }
+          [ "$ok" = 1 ] || exit 1
+          echo "web/package.json and api/openapi.yaml state $want"
 
   check:
     needs: tag
@@ -106,6 +124,7 @@ jobs:
       - name: Release notes
         env:
           TAG: ${{ github.ref_name }}
+          VISIBILITY: ${{ github.event.repository.visibility }}
         run: |
           awk -v v="${TAG#v}" '
             $0 ~ "^## \\[" v "\\]" { on = 1; next }
@@ -118,7 +137,19 @@ jobs:
           fi
           {
             echo
-            echo "Verify a download with \`sha256sum --ignore-missing -c checksums.txt\` and \`gh attestation verify <archive> --repo ${GITHUB_REPOSITORY}\`; the README explains both."
+            echo "## Verifying a download"
+            echo
+            echo "\`sha256sum --ignore-missing -c checksums.txt\` checks the files you downloaded against \`checksums.txt\`."
+            echo
+            if [ "$VISIBILITY" = public ]; then
+              echo "Each archive, each SBOM and \`checksums.txt\` carries a build-provenance attestation. This proves that the file was built on a GitHub-hosted runner by \`.github/workflows/release.yml\` of ${GITHUB_REPOSITORY}, from the tag ${TAG}:"
+              echo
+              echo '```sh'
+              echo "gh attestation verify <file> --repo ${GITHUB_REPOSITORY} --signer-workflow ${GITHUB_REPOSITORY}/.github/workflows/release.yml --source-ref refs/tags/${TAG} --deny-self-hosted-runners"
+              echo '```'
+            else
+              echo "Provenance is not attested while the repository is private; verify with \`checksums.txt\`."
+            fi
           } >> notes.md
 
       # The console is the build committed at internal/adapter/web/dist, which
@@ -164,10 +195,16 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum ometsuke_*.tar.gz ometsuke_*.cdx.json > checksums.txt
 
-      # Verified with: gh attestation verify <archive> --repo <owner>/ometsuke
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # Attestations need a public repository (or GitHub Enterprise Cloud), so
+      # they are made only while the repository is public; the release notes
+      # say which. Verified with the command in the README, "Verifying a release".
+      - if: github.event.repository.visibility == 'public'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/ometsuke_*.tar.gz
+          subject-path: |
+            dist/ometsuke_*.tar.gz
+            dist/ometsuke_*.cdx.json
+            dist/checksums.txt
 
       - name: Create the release
         env:

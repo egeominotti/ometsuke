@@ -19,7 +19,7 @@ The web console, embedded in the binary.
 - Tests of the console: unit tests (Vitest), an identity check of every screen against its mockup in both themes, and end-to-end tests of the built binary in Chromium with an accessibility check (axe) of every screen in both themes.
 - Benchmarks of decode, ingest, the API and the stream on the project's own data, with the results in `docs/architecture/quality.md`.
 - CI checks the console: lint, types, unit tests, generated sources, the committed build, identity, end to end and `pnpm audit`.
-- Releases carry CycloneDX SBOMs (Go modules per target, the console's packages), `THIRD_PARTY_NOTICES` in each archive, a build-provenance attestation of each archive, and the two recordings for the quick start.
+- Releases carry CycloneDX SBOMs (Go modules per target, the console's packages), `THIRD_PARTY_NOTICES` in each archive, build-provenance attestations of the archives, the SBOMs and `checksums.txt` while the repository is public, and the two recordings for the quick start. A release is made only when `web/package.json` and `api/openapi.yaml` state the tag's version.
 - `LICENSE` (Apache-2.0), `SECURITY.md`, `CONTRIBUTING.md` and this changelog.
 
 ### Changed
@@ -27,7 +27,7 @@ The web console, embedded in the binary.
 - The ledger records the process of every event, not only of execs and exits, and maps the exit status, the event's parent, the working directory, the login user ID, and an image replaced in place by an exec without `clone`.
 - Containers are named by their short or full Docker ID, matched by a bounded prefix lookup.
 - SQLite: statements are prepared once per transaction (ingest about twice as fast); reads use a pool of four `query_only` connections beside the single writer (reads during ingest from 40 ms to 0.67 ms at p95); a `(container_id, started, exec_id)` index serves the process tree (66 ms to 5.3 ms at p95); `cache_size` is 16 MiB per connection.
-- SQLite: the write-ahead log is bounded under continuous readers. Once it reaches 16 MB, a checkpoint runs behind a short read gate; over 300,000 events with 8 readers the file stays near 22 MB, where it had grown past 300 MB.
+- SQLite: the write-ahead log is bounded under continuous readers. Once it reaches 16 MB, a checkpoint runs behind a short read gate; over 300,000 events with 8 readers the file stays near 22 MB, where it had grown to 153–314 MB on the VM and 199 MB on the Mac.
 - The stream and the row lists are encoded with `encoding/json/v2`.
 - The contract states that an exit by a signal has status 0, as Tetragon reports it.
 
@@ -39,7 +39,7 @@ The web console, embedded in the binary.
 ### Security
 
 - Every response carries a strict Content-Security-Policy (this origin only, no inline script or style, no `data:` images, no framing), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device.
-- The database and its write-ahead files are created `0600`, and earlier files are reset to it; the data directory is `0700`.
+- The database and its write-ahead files are created `0600`, and earlier files are reset to it; the data directory is created `0700` (an existing directory is left as it is; the files inside are `0600`).
 - A second instance on the same data directory is refused at start.
 - Every hashed asset of the console is served as immutable, and a test keeps every file under `assets/` hashed.
 

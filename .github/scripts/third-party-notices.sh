@@ -3,7 +3,9 @@
 # component the ometsuke binary contains. That is the Go standard library, each
 # Go module linked into the binary on any release target, each runtime
 # dependency of the embedded console (web/package.json "dependencies" and what
-# they pull in), and the fonts the console embeds.
+# they pull in), and the build-time packages whose output the console embeds
+# (.github/scripts/embedded-build-packages.txt: the fonts, the stylesheet
+# generator, the bundler's helpers).
 #
 # Run from the repository root after `pnpm --dir web install --frozen-lockfile`.
 # Needs go, pnpm and jq. Fails when a component's licence cannot be found, so a
@@ -38,7 +40,8 @@ ometsuke binary also contains the third-party components listed below, each
 under its own licence, reproduced here as its authors distribute it.
 
 Sections: 1. Go standard library and runtime; 2. Go modules; 3. Web console
-runtime dependencies; 4. Fonts.
+runtime dependencies; 4. Build-time packages whose output the console embeds:
+fonts (SIL Open Font License 1.1), the stylesheet generator, the bundler.
 EOF
 
 rule
@@ -74,30 +77,36 @@ while IFS=$'\t' read -r module dir; do
   fi
 done <<<"$modules"
 
-rule
-echo "3. Web console runtime dependencies (embedded in the binary)"
-packages="$(
-  pnpm --dir web licenses list --prod --json |
-    jq -r '[.[][] | {name, license, author: (.author // ""), path: .paths[], versions}]
-      | sort_by(.name) | .[] | [.name, (.versions | join(", ")), .license, .path, .author] | join("\u001f")'
-)"
-# A unit separator, not a tab: read collapses runs of whitespace separators,
-# and an empty author would shift the fields.
-while IFS=$'\x1f' read -r name versions licence dir author; do
-  rule
-  echo "$name $versions ($licence)"
-  echo
-  if ! print_licence_files "$dir"; then
-    # A few packages publish no licence file; their package.json declares it.
-    echo "The package publishes no licence file. Its package.json declares the licence $licence${author:+, author $author}."
-  fi
-done <<<"$packages"
+# Prints a section of web packages: $1 is `pnpm licenses list --json` output,
+# filtered to the packages to print.
+print_web_packages() {
+  local name versions licence dir author
+  # A unit separator, not a tab: read collapses runs of whitespace separators,
+  # and an empty author would shift the fields.
+  while IFS=$'\x1f' read -r name versions licence dir author; do
+    rule
+    echo "$name $versions ($licence)"
+    echo
+    if ! print_licence_files "$dir"; then
+      # A few packages publish no licence file; their package.json declares it.
+      echo "The package publishes no licence file. Its package.json declares the licence $licence${author:+, author $author}."
+    fi
+  done < <(jq -r '[.[][] | {name, license, author: (.author // ""), path: .paths[], versions}]
+    | sort_by(.name) | .[] | [.name, (.versions | join(", ")), .license, .path, .author] | join("\u001f")' <<<"$1")
+}
 
 rule
-echo "4. Fonts (SIL Open Font License 1.1), subset and embedded in the console"
-for f in web/public/licenses/*-OFL.txt; do
-  rule
-  basename "$f" -OFL.txt
-  echo
-  cat "$f"
-done
+echo "3. Web console runtime dependencies (embedded in the binary)"
+print_web_packages "$(pnpm --dir web licenses list --prod --json)"
+
+rule
+echo "4. Build-time packages whose output the console embeds"
+embedded="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' .github/scripts/embedded-build-packages.txt | jq -R . | jq -s .)"
+selected="$(pnpm --dir web licenses list --json |
+  jq --argjson names "$embedded" 'map_values(map(select(.name as $n | $names | index($n)))) | with_entries(select(.value | length > 0))')"
+found="$(jq '[.[][] | .name] | unique | length' <<<"$selected")"
+if [ "$found" -ne "$(jq length <<<"$embedded")" ]; then
+  echo "third-party-notices: found $found of the packages in embedded-build-packages.txt" >&2
+  exit 1
+fi
+print_web_packages "$selected"

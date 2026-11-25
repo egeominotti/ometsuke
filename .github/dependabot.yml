@@ -18,3 +18,7 @@ updates:
     directory: /web
     schedule:
       interval: weekly
+    groups:
+      # The build and test tools move together, in one pull request a week.
+      web-dev:
+        dependency-type: development
