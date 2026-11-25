@@ -148,7 +148,7 @@ export interface components {
             exit_signal: string;
             /**
              * Format: int64
-             * @description The exit code; null unless the process is known to have exited.
+             * @description The exit code; null unless the process is known to have exited. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.
              */
             exit_status: number | null;
             /** @description The exec ID of the image that replaced this one; null unless one did. */
@@ -176,7 +176,7 @@ export interface components {
             exit_signal: string;
             /**
              * Format: int64
-             * @description The exit code of an exit entry; null for every other kind.
+             * @description The exit code of an exit entry; null for every other kind. 0 when a signal ended the process, so read `exit_signal` first.
              */
             exit_status: number | null;
         };

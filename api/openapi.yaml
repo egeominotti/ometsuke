@@ -165,7 +165,7 @@ components:
         started: {type: string, format: date-time, nullable: true, description: 'Null when the start time is unknown. It can be later than the `at` of the entry that recorded the exec, by up to a fraction of a millisecond.'}
         exited: {type: string, format: date-time, nullable: true, description: 'When the process exited or its image was replaced; null while neither is known.'}
         exit_signal: {type: string}
-        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: The exit code; null unless the process is known to have exited.}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code; null unless the process is known to have exited. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.'}
         replaced_by: {type: string, nullable: true, description: The exec ID of the image that replaced this one; null unless one did.}
     Entry:
       type: object
@@ -192,7 +192,7 @@ components:
         action: {type: string, description: 'The kernel action the policy applied; empty for none.'}
         gaps: {type: array, items: {$ref: '#/components/schemas/Gap'}}
         exit_signal: {type: string}
-        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: The exit code of an exit entry; null for every other kind.}
+        exit_status: {type: integer, format: int64, minimum: 0, nullable: true, description: 'The exit code of an exit entry; null for every other kind. 0 when a signal ended the process, so read `exit_signal` first.'}
     ContainerRef:
       type: string
       description: A container ID or its prefix, 12 to 64 hex characters.

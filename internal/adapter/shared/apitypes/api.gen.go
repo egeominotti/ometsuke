@@ -149,7 +149,7 @@ type Entry struct {
 	At         time.Time `json:"at"`
 	ExitSignal string    `json:"exit_signal"`
 
-	// ExitStatus The exit code of an exit entry; null for every other kind.
+	// ExitStatus The exit code of an exit entry; null for every other kind. 0 when a signal ended the process, so read `exit_signal` first.
 	ExitStatus *int64 `json:"exit_status"`
 	Gaps       []Gap  `json:"gaps"`
 
@@ -225,7 +225,7 @@ type Process struct {
 	ExecID     string `json:"exec_id"`
 	ExitSignal string `json:"exit_signal"`
 
-	// ExitStatus The exit code; null unless the process is known to have exited.
+	// ExitStatus The exit code; null unless the process is known to have exited. Tetragon gives 0 for a process a signal ended, so read `exit_signal` first.
 	ExitStatus *int64 `json:"exit_status"`
 
 	// Exited When the process exited or its image was replaced; null while neither is known.
