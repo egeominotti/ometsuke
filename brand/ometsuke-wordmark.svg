@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 361 76" width="361" height="76" role="img" aria-labelledby="t d">
+  <title id="t">Ometsuke</title>
+  <desc id="d">The Ometsuke wordmark in squared custom letterforms.</desc>
+  <rect x="-8" y="-8" width="361" height="76" fill="#151619"/>
+  <g transform="translate(0.0 0.0) scale(1.0000)" fill="none" stroke="#f1ead8" stroke-width="6" stroke-linejoin="miter" stroke-linecap="butt"><path transform="translate(0.0 0)" d="M3 23H29V57H3Z"/><path transform="translate(43.0 0)" d="M3 60V23H45V60M24 23V60"/><path transform="translate(102.0 0)" d="M3 40H29V23H3V57H29"/><path transform="translate(145.0 0)" d="M10 6V57H27M0 23H27"/><path transform="translate(184.0 0)" d="M29 23H3V40H29V57H3"/><path transform="translate(227.0 0)" d="M3 20V57H29V20"/><path transform="translate(270.0 0)" d="M3 2V60M28 21L7 41M13 35L29 60"/><path transform="translate(313.0 0)" d="M3 40H29V23H3V57H29"/></g>
+</svg>
