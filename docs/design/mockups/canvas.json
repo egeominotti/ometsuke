@@ -1,0 +1,60 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-25T06:42:00Z"},
+  "title": "Ometsuke Console",
+  "launch": {"view": "canvas", "page": "screens"},
+  "pages": [
+    {"id": "screens", "name": "Dark"},
+    {"id": "light", "name": "Light"},
+    {"id": "components", "name": "Shell components"}
+  ],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1120, "title": "Overview", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Events.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1000, "title": "Events", "page": "screens", "expand": "fill", "is_interactive": true},
+    "ProcessTree.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 1000, "title": "Process tree", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Decisions.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 1000, "title": "Decisions", "page": "screens", "expand": "fill", "is_interactive": true},
+    "DecisionDetail.dc.html": {"x": 0, "y": 1240, "w": 1440, "h": 1280, "title": "Decision detail", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Graphs.dc.html": {"x": 1520, "y": 1240, "w": 1440, "h": 1000, "title": "Decision graphs", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Policies.dc.html": {"x": 3040, "y": 1240, "w": 1440, "h": 1000, "title": "Policies", "page": "screens", "expand": "fill", "is_interactive": true},
+    "PolicyDetail.dc.html": {"x": 4560, "y": 1240, "w": 1440, "h": 1000, "title": "Policy detail", "page": "screens", "expand": "fill", "is_interactive": true},
+    "ConfirmEnforce.dc.html": {"x": 0, "y": 2640, "w": 1440, "h": 1000, "title": "Confirm enforcement", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Health.dc.html": {"x": 1520, "y": 2640, "w": 1440, "h": 1000, "title": "Health", "page": "screens", "expand": "fill", "is_interactive": true},
+    "AuditLog.dc.html": {"x": 3040, "y": 2640, "w": 1440, "h": 1000, "title": "Audit log", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Settings.dc.html": {"x": 4560, "y": 2640, "w": 1440, "h": 1000, "title": "Settings", "page": "screens", "expand": "fill", "is_interactive": true},
+    "FirstRun.dc.html": {"x": 0, "y": 3760, "w": 1440, "h": 1000, "title": "First run", "page": "screens", "expand": "fill", "is_interactive": true},
+    "MainLight.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1120, "title": "Overview", "page": "light", "expand": "fill", "is_interactive": true},
+    "EventsLight.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1000, "title": "Events", "page": "light", "expand": "fill", "is_interactive": true},
+    "ProcessTreeLight.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 1000, "title": "Process tree", "page": "light", "expand": "fill", "is_interactive": true},
+    "DecisionsLight.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 1000, "title": "Decisions", "page": "light", "expand": "fill", "is_interactive": true},
+    "DecisionDetailLight.dc.html": {"x": 0, "y": 1240, "w": 1440, "h": 1280, "title": "Decision detail", "page": "light", "expand": "fill", "is_interactive": true},
+    "GraphsLight.dc.html": {"x": 1520, "y": 1240, "w": 1440, "h": 1000, "title": "Decision graphs", "page": "light", "expand": "fill", "is_interactive": true},
+    "PoliciesLight.dc.html": {"x": 3040, "y": 1240, "w": 1440, "h": 1000, "title": "Policies", "page": "light", "expand": "fill", "is_interactive": true},
+    "PolicyDetailLight.dc.html": {"x": 4560, "y": 1240, "w": 1440, "h": 1000, "title": "Policy detail", "page": "light", "expand": "fill", "is_interactive": true},
+    "ConfirmEnforceLight.dc.html": {"x": 0, "y": 2640, "w": 1440, "h": 1000, "title": "Confirm enforcement", "page": "light", "expand": "fill", "is_interactive": true},
+    "HealthLight.dc.html": {"x": 1520, "y": 2640, "w": 1440, "h": 1000, "title": "Health", "page": "light", "expand": "fill", "is_interactive": true},
+    "AuditLogLight.dc.html": {"x": 3040, "y": 2640, "w": 1440, "h": 1000, "title": "Audit log", "page": "light", "expand": "fill", "is_interactive": true},
+    "SettingsLight.dc.html": {"x": 4560, "y": 2640, "w": 1440, "h": 1000, "title": "Settings", "page": "light", "expand": "fill", "is_interactive": true},
+    "FirstRunLight.dc.html": {"x": 0, "y": 3760, "w": 1440, "h": 1000, "title": "First run", "page": "light", "expand": "fill", "is_interactive": true},
+    "Topbar.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 48, "title": "Top bar, dark", "page": "components"},
+    "Sidebar.dc.html": {"x": 0, "y": 168, "w": 232, "h": 952, "title": "Sidebar, dark", "page": "components"},
+    "TopbarLight.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 48, "title": "Top bar, light", "page": "components"},
+    "SidebarLight.dc.html": {"x": 1520, "y": 168, "w": 232, "h": 952, "title": "Sidebar, light", "page": "components"}
+  },
+  "order": [
+    "Main.dc.html", "Events.dc.html", "ProcessTree.dc.html", "Decisions.dc.html",
+    "DecisionDetail.dc.html", "Graphs.dc.html", "Policies.dc.html", "PolicyDetail.dc.html",
+    "ConfirmEnforce.dc.html", "Health.dc.html", "AuditLog.dc.html", "Settings.dc.html", "FirstRun.dc.html",
+    "MainLight.dc.html", "EventsLight.dc.html", "ProcessTreeLight.dc.html", "DecisionsLight.dc.html",
+    "DecisionDetailLight.dc.html", "GraphsLight.dc.html", "PoliciesLight.dc.html", "PolicyDetailLight.dc.html",
+    "ConfirmEnforceLight.dc.html", "HealthLight.dc.html", "AuditLogLight.dc.html", "SettingsLight.dc.html", "FirstRunLight.dc.html",
+    "Topbar.dc.html", "Sidebar.dc.html", "TopbarLight.dc.html", "SidebarLight.dc.html"
+  ],
+  "notes": {
+    "title-screens": {"x": 0, "y": -300, "text": "Ometsuke console, dark", "kind": "title1", "maxW": 4000, "page": "screens"},
+    "title-light": {"x": 0, "y": -300, "text": "Ometsuke console, light", "kind": "title1", "maxW": 4000, "page": "light"},
+    "sample-data": {"x": 6080, "y": 0, "w": 320, "text": "Sample data. Hosts, containers, processes and addresses in these screens are invented for the mockup.", "page": "screens", "fill": "blue"}
+  },
+  "designSystems": [
+    {"title": "Ometsuke", "namespace": "ometsuke", "artifact": "https://claude.ai/artifact/1VTnG8X5nDDthiFETJyo7k", "version": "1795591084-b481", "copiedAt": "2026-11-25T09:05:00Z"}
+  ]
+}

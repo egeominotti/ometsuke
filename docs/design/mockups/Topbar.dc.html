@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="box-sizing: border-box; min-height: 48px; padding: 0 16px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 16px; background: #1a1b1e; border-bottom: 1px solid #2a2b30; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 48px; color: #e9e9ec; text-decoration: none">
+<img src="/_blob/ed9324c8e8656dcf4f78001b7873542d" alt="" style="width: 28px; height: 28px">
+<svg role="img" aria-label="ometsuke" viewBox="0 0 345 62" width="100" height="18" fill="none" stroke="#e9e9ec" stroke-width="6" stroke-linejoin="miter"><path d="M3 23H29V57H3Z"></path><path transform="translate(43 0)" d="M3 60V23H45V60M24 23V60"></path><path transform="translate(102 0)" d="M3 40H29V23H3V57H29"></path><path transform="translate(145 0)" d="M10 6V57H27M0 23H27"></path><path transform="translate(184 0)" d="M29 23H3V40H29V57H3"></path><path transform="translate(227 0)" d="M3 20V57H29V20"></path><path transform="translate(270 0)" d="M3 2V60M28 21L7 41M13 35L29 60"></path><path transform="translate(313 0)" d="M3 40H29V23H3V57H29"></path></svg>
+</a>
+<div style="display: flex; flex-direction: column; justify-content: center; padding-left: 16px; border-left: 1px solid #2a2b30">
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a4ab">Host</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 18px">lab-vm-01</span>
+</div>
+<div style="flex-grow: 1"></div>
+<a href="Health.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding-left: 16px; border-left: 1px solid #2a2b30; color: #e9e9ec; text-decoration: none">
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a4ab">Tetragon</span>
+<span style="display: flex; align-items: center; gap: 6px; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 18px"><span style="width: 7px; height: 7px; background: #6fcd83"></span>1.8.0 connected</span>
+</a>
+<a href="Health.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding-left: 16px; border-left: 1px solid #2a2b30; text-decoration: none; color: {{ lostFg }}">
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a4ab">Events lost</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 18px; font-weight: 500">{{ lostLabel }}</span>
+</a>
+<a href="Policies.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding-left: 16px; border-left: 1px solid #2a2b30; color: #e9e9ec; text-decoration: none">
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a4ab">Enforcing</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 18px">1 of 5 policies</span>
+</a>
+<a href="Settings.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding-left: 16px; border-left: 1px solid #2a2b30; color: #e9e9ec; text-decoration: none">
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a4ab">Judgment budget</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 18px">12% of today's cap</span>
+</a>
+<div style="display: flex; align-items: center; padding-left: 16px; border-left: 1px solid #2a2b30">
+<button type="button" style="height: 28px; padding: 0 10px; border-radius: 2px; border: 1px solid #74767e; background: transparent; color: #e9e9ec; font-family: inherit; font-size: 13px; line-height: 20px; cursor: pointer">Operator</button>
+</div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lost":{"editor":"int","default":0,"min":0,"max":999},"$preview":{"width":1440,"height":48}}'>
+class Component extends DCLogic {
+renderVals() {
+const lost = Number(this.props.lost ?? 0);
+return {
+lostLabel: lost === 0 ? '0' : lost + ' in the last minute',
+lostFg: lost === 0 ? '#6fcd83' : '#e27b62'
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="Main" style="box-sizing: border-box; width: 100%; min-height: 320px; padding: 20px 0; display: flex; flex-direction: column; gap: 24px; background: #1a1b1e; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<sc-for list="{{ groups }}" as="group" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 16px 8px">
+<span lang="ja" aria-hidden="true" style="width: 22px; height: 22px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #a3a4ab; color: #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; line-height: 1; font-weight: 500">{{ group.seal }}</span>
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a4ab">{{ group.label }}</span>
+</div>
+<sc-for list="{{ group.items }}" as="item" hint-placeholder-count="3">
+<a href="{{ item.href }}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px 0 48px; text-decoration: none; color: {{ item.fg }}; background: {{ item.bg }}; box-shadow: inset 2px 0 0 {{ item.mark }}; font-weight: {{ item.weight }}">
+<span style="flex-grow: 1">{{ item.label }}</span>
+<sc-if value="{{ item.badge }}" hint-placeholder-val="{{ false }}">
+<span style="min-width: 18px; padding: 0 5px; box-sizing: border-box; border: 1px solid #e9a23b; color: #e9a23b; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 11px; line-height: 16px; font-weight: 500; text-align: center">{{ item.badge }}</span>
+</sc-if>
+</a>
+</sc-for>
+</div>
+</sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","tree","decisions","graphs","policies","health","audit","settings"]},"$preview":{"width":232,"height":952}}'>
+class Component extends DCLogic {
+renderVals() {
+const active = this.props.active ?? 'overview';
+const item = (id, label, href, badge) => ({
+label, href, badge: badge || '',
+fg: id === active ? '#e9e9ec' : '#a3a4ab',
+bg: id === active ? '#222327' : 'transparent',
+mark: id === active ? '#8db9f7' : 'transparent',
+weight: id === active ? 600 : 400
+});
+return { groups: [
+{ seal: '見', label: 'Watch', items: [
+item('overview', 'Overview', 'Main.dc.html'),
+item('events', 'Events', 'Events.dc.html'),
+item('tree', 'Process tree', 'ProcessTree.dc.html')
+] },
+{ seal: '判', label: 'Judge', items: [
+item('decisions', 'Decisions', 'Decisions.dc.html', '2'),
+item('graphs', 'Decision graphs', 'Graphs.dc.html')
+] },
+{ seal: '令', label: 'Enforce', items: [
+item('policies', 'Policies', 'Policies.dc.html')
+] },
+{ seal: '録', label: 'Record', items: [
+item('audit', 'Audit log', 'AuditLog.dc.html')
+] },
+{ seal: '機', label: 'System', items: [
+item('health', 'Health', 'Health.dc.html'),
+item('settings', 'Settings', 'Settings.dc.html')
+] }
+] };
+}
+}
+</script>
+</body>
+</html>

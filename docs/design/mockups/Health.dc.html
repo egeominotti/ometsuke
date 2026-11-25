@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Health</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8db9f7}a:hover{color:#e9e9ec}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #151619; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="Topbar" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #1a1b1e; border-right: 1px solid #2a2b30">
+<dc-import name="Sidebar" active="health" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">機</span>
+<h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Health</h1>
+</div>
+
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Tetragon is connected and keeping up. <span style="color: #e9a23b; font-weight: 600">3 events were lost at 13:41</span>, when the kernel buffer filled for a moment. What you see for that minute is incomplete.</p>
+
+<section aria-label="Where events can be lost" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Where an event can be lost on its way here</h2>
+<div style="background: #1a1b1e; border: 1px solid #2a2b30; overflow-x: auto">
+<div role="table" aria-label="Loss by stage" style="min-width: 820px">
+<sc-for list="{{ stages }}" as="s" hint-placeholder-count="5">
+<div role="row" style="display: grid; grid-template-columns: 28px 220px minmax(0, 1fr) 150px 110px; gap: 0 16px; align-items: center; min-height: 52px; padding: 0 20px; border-bottom: 1px solid #2a2b30">
+<div role="cell" aria-hidden="true" style="align-self: stretch; display: flex; align-items: center; justify-content: center; background: linear-gradient(#8db9f7, #8db9f7) center / 2px 100% no-repeat"><span style="width: 12px; height: 12px; transform: rotate(45deg); background: {{ s.fg }}"></span></div>
+<div role="cell" style="font-weight: 600">{{ s.stage }}</div>
+<div role="cell" style="font-size: 12px; line-height: 16px; color: #a3a4ab">{{ s.what }}</div>
+<div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab">{{ s.load }}</div>
+<div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; font-weight: 500; color: {{ s.fg }}">{{ s.lost }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Kernel" style="flex: 1 1 380px; min-width: 0; padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">What this kernel can do</h2>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab">Linux 6.8.0, arm64, BTF present</span>
+<sc-for list="{{ probes }}" as="p" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline">
+<span aria-hidden="true" style="width: 7px; height: 7px; align-self: center; background: {{ p.fg }}"></span>
+<span style="display: flex; flex-direction: column"><span>{{ p.name }}</span><span style="font-size: 12px; line-height: 16px; color: #a3a4ab">{{ p.note }}</span></span>
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: {{ p.fg }}">{{ p.state }}</span>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Agent" style="flex: 1 1 380px; min-width: 0; padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">The agent</h2>
+<dl style="margin: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 12px">
+<dt style="color: #a3a4ab">Version</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">Tetragon 1.8.0</dd>
+<dt style="color: #a3a4ab">Socket</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere">unix:///var/run/tetragon/tetragon.sock</dd>
+<dt style="color: #a3a4ab">Connected since</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">25 Nov 06:12:40Z</dd>
+<dt style="color: #a3a4ab">Process cache</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">4,212 of 65,536, no evictions</dd>
+<dt style="color: #a3a4ab">Parents not found</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">12 today</dd>
+<dt style="color: #a3a4ab">Ancestors</dt><dd style="margin: 0">On for exec and policy events</dd>
+<dt style="color: #a3a4ab">Policies kept by</dt><dd style="margin: 0">Ometsuke, reloaded after a restart</dd>
+</dl>
+<div style="padding: 12px 14px; background: #2c2412; display: flex; flex-direction: column; gap: 4px">
+<div style="color: #e9a23b; font-weight: 600">Anyone who can open this socket can change kernel policy</div>
+<div>Tetragon does not ask who is calling. Ometsuke listens on 127.0.0.1 only for the same reason.</div>
+</div>
+</section>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const ok = '#6fcd83', warn = '#e9a23b', bad = '#e27b62';
+return {
+stages: [
+{ stage: 'Kernel ring buffer', what: 'Programs in the kernel write here. When it is full the event is dropped.', load: '64 KiB per CPU, 4 CPUs', lost: '3 at 13:41', fg: warn },
+{ stage: 'Agent queue', what: 'Tetragon reads the buffer into its own queue.', load: '65,535 slots', lost: '0', fg: ok },
+{ stage: 'Missing process data', what: 'An event waits briefly for the details of its process, then goes out without them.', load: '12 sent incomplete', lost: '0', fg: ok },
+{ stage: 'Stream to Ometsuke', what: 'Each listener has a queue. A slow listener loses events without slowing the kernel.', load: '10,000 slots, 2% used', lost: '0', fg: ok },
+{ stage: 'Ometsuke ledger', what: 'Written to the local database.', load: '6,180 in 15 minutes', lost: '0', fg: ok }
+],
+probes: [
+{ name: 'Kill a process', note: 'signal helper', state: 'available', fg: ok },
+{ name: 'Refuse a security hook', note: 'fmod_ret on security_ functions', state: 'available', fg: ok },
+{ name: 'Refuse a system call', note: 'override helper', state: 'missing', fg: bad },
+{ name: 'LSM programs', note: 'add bpf to lsm= at boot to enable', state: 'off', fg: warn },
+{ name: 'Many hooks at once', note: 'kprobe multi', state: 'available', fg: ok },
+{ name: 'Large programs', note: 'needed for most filters', state: 'available', fg: ok }
+]
+};
+}
+}
+</script>
+</body>
+</html>

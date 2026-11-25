@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Policy shadow-write-guard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8db9f7}a:hover{color:#e9e9ec}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #151619; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="Topbar" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #1a1b1e; border-right: 1px solid #2a2b30">
+<dc-import name="Sidebar" active="policies" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8db9f7" stroke-width="1" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<a href="Policies.dc.html" style="font-size: 12px; line-height: 16px">Policies</a>
+<h1 style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 22px; line-height: 30px; font-weight: 500; overflow-wrap: anywhere">shadow-write-guard</h1>
+</div>
+<span style="padding: 1px 6px; border: 1px solid #8db9f7; color: #8db9f7; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase">Watching</span>
+<a href="ConfirmEnforce.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 2px; background: #e9a23b; color: #151619; font-weight: 600; text-decoration: none">Switch to enforce</a>
+</div>
+
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Refuses writes to /etc/shadow from anything but passwd and usermod. While it watches, nothing is refused: the kernel only counts what it would have stopped.</p>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<section aria-label="Policy text" style="flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">What was loaded</h2>
+<span style="font-size: 12px; line-height: 16px; color: #a3a4ab">TracingPolicy, 5 hooks, 132 lines</span>
+<button type="button" style="height: 28px; padding: 0 10px; border-radius: 2px; border: 1px solid #74767e; background: #151619; color: #e9e9ec; font-family: inherit; font-size: 13px; line-height: 20px; cursor: pointer">Edit a copy</button>
+</div>
+<pre style="margin: 0; padding: 16px 20px; background: #111113; border: 1px solid #2a2b30; overflow-x: auto; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; color: #e9e9ec"><span style="color: #a3a4ab">apiVersion:</span> cilium.io/v1alpha1
+<span style="color: #a3a4ab">kind:</span> TracingPolicy
+<span style="color: #a3a4ab">metadata:</span>
+  <span style="color: #a3a4ab">name:</span> shadow-write-guard
+<span style="color: #a3a4ab">spec:</span>
+  <span style="color: #a3a4ab">options:</span>
+  - <span style="color: #a3a4ab">name:</span> policy-mode
+    <span style="color: #a3a4ab">value:</span> monitor
+  - <span style="color: #a3a4ab">name:</span> disable-kprobe-multi
+    <span style="color: #a3a4ab">value:</span> "1"
+  <span style="color: #a3a4ab">kprobes:</span>
+  - <span style="color: #a3a4ab">call:</span> security_file_permission
+    <span style="color: #a3a4ab">syscall:</span> false
+    <span style="color: #a3a4ab">args:</span>
+    - { <span style="color: #a3a4ab">index:</span> 0, <span style="color: #a3a4ab">type:</span> file }
+    - { <span style="color: #a3a4ab">index:</span> 1, <span style="color: #a3a4ab">type:</span> int }
+    <span style="color: #a3a4ab">selectors:</span>
+    - <span style="color: #a3a4ab">matchBinaries:</span>
+      - <span style="color: #a3a4ab">operator:</span> In
+        <span style="color: #a3a4ab">values:</span> [/usr/bin/passwd, /usr/sbin/usermod]
+      <span style="color: #a3a4ab">matchActions:</span>
+      - <span style="color: #a3a4ab">action:</span> NoPost
+    - <span style="color: #a3a4ab">matchArgs:</span>
+      - { <span style="color: #a3a4ab">index:</span> 0, <span style="color: #a3a4ab">operator:</span> Equal, <span style="color: #a3a4ab">values:</span> [/etc/shadow] }
+      - { <span style="color: #a3a4ab">index:</span> 1, <span style="color: #a3a4ab">operator:</span> Equal, <span style="color: #a3a4ab">values:</span> ["2"] }
+      <span style="color: #a3a4ab">matchActions:</span>
+      - <span style="color: #a3a4ab">action:</span> Override
+        <span style="color: #a3a4ab">argError:</span> -1
+<span style="color: #a3a4ab">  # 4 more hooks: mmap, two truncate paths, rename</span></pre>
+</section>
+
+<div style="flex: 2 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section aria-label="Proof" style="padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Proof before enforcing</h2>
+<sc-for list="{{ proof }}" as="s" hint-placeholder-count="5">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; box-sizing: border-box; border: 1.5px solid {{ s.fg }}; background: {{ s.fill }}"></span>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-weight: 600">{{ s.step }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #a3a4ab">{{ s.note }}</span>
+</div>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Hooks" style="padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Hooks in the kernel</h2>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab">1.1 MB</span>
+</div>
+<sc-for list="{{ hooks }}" as="h" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 7px; height: 7px; background: #6fcd83"></span>
+<span style="flex-grow: 1; min-width: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; overflow-wrap: anywhere">{{ h.name }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #a3a4ab">{{ h.covers }}</span>
+</div>
+</sc-for>
+</section>
+
+<section aria-label="Would have refused" style="padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">In 7 days of watching it would have refused 3 writes</h2>
+<sc-for list="{{ would }}" as="w" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 12px; align-items: baseline">
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab">{{ w.when }}</span>
+<span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px; overflow-wrap: anywhere">{{ w.proc }}</span>
+</div>
+</sc-for>
+<p style="margin: 0; color: #e9a23b">useradd and chpasswd are legitimate here. In enforce they would start to fail.</p>
+</section>
+</div>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+const done = (step, note) => ({ step, note, fg: '#6fcd83', fill: '#6fcd83' });
+const open = (step, note) => ({ step, note, fg: '#a3a4ab', fill: 'transparent' });
+return {
+proof: [
+done('The text matches the Tetragon 1.8.0 schema', 'Checked on 18 November.'),
+done('It loaded in watch mode', 'State enabled, no error.'),
+done('Every hook attached', '5 of 5. A missing hook would be a gap in coverage.'),
+done('Cases that must match, matched', '4 of 4: write, truncate, mmap, rename.'),
+done('Cases that must not match, did not', '3 of 3: read, passwd, usermod.'),
+open('A person sealed the switch to enforce', 'Not yet.')
+],
+hooks: [
+{ name: 'security_file_permission', covers: 'write' },
+{ name: 'security_mmap_file', covers: 'shared writable map' },
+{ name: 'security_path_truncate', covers: 'truncate' },
+{ name: 'security_file_truncate', covers: 'ftruncate, O_TRUNC' },
+{ name: 'security_inode_rename', covers: 'replace by rename' }
+],
+would: [
+{ when: '22 Nov 09:14', proc: '/usr/sbin/useradd -m deploy2' },
+{ when: '20 Nov 16:40', proc: '/usr/sbin/chpasswd' },
+{ when: '19 Nov 02:07', proc: '/usr/bin/python3 /opt/backup/restore.py' }
+]
+};
+}
+}
+</script>
+</body>
+</html>
