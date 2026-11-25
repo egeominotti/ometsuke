@@ -21,6 +21,9 @@ const (
 	defaultFlushEvery = 100 * time.Millisecond
 	// cancelFlushTimeout bounds the last flush after the context ended.
 	cancelFlushTimeout = 2 * time.Second
+	// lookupWarnEvery is the shortest time between two warnings of a
+	// failed container lookup.
+	lookupWarnEvery = time.Minute
 )
 
 // Config tunes batching. Zero values mean DefaultBatchSize entries and 100 ms.
@@ -39,6 +42,12 @@ type Service struct {
 	log     *slog.Logger
 	settled map[ledger.ContainerID]struct{}
 	stored  atomic.Int64
+
+	// The warnings of failed lookups: when the last was logged and how many
+	// were held back since. Only the run's own goroutine uses them.
+	now    func() time.Time
+	warned time.Time
+	held   int
 }
 
 // New returns a Service. A nil log means slog.Default().
@@ -55,6 +64,7 @@ func New(src port.EventSource, dir port.ContainerDirectory, uow port.UnitOfWork,
 	return &Service{
 		src: src, dir: dir, uow: uow, pub: pub, cfg: cfg, log: log,
 		settled: map[ledger.ContainerID]struct{}{},
+		now:     time.Now,
 	}
 }
 

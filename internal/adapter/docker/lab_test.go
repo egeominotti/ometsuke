@@ -18,10 +18,13 @@ const (
 	labImage = "debian:trixie-slim"
 )
 
-// labDocker runs the docker command and returns its trimmed output.
-func labDocker(t *testing.T, args ...string) (string, error) {
+// labDocker runs the docker command on the daemon at socket, the one the
+// adapter asks, and returns its trimmed output.
+func labDocker(t *testing.T, socket string, args ...string) (string, error) {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput()
+	cmd := exec.Command("docker", args...)
+	cmd.Env = append(os.Environ(), "DOCKER_HOST="+socket)
+	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -34,13 +37,13 @@ func TestLabPrefix(t *testing.T) {
 	if socket == "" {
 		t.Skip("set OMETSUKE_LAB_DOCKER to the lab VM's Docker socket, such as unix:///var/run/docker.sock")
 	}
-	_, _ = labDocker(t, "rm", "-f", labName) // a run that was killed may have left it
-	full, err := labDocker(t, "run", "-d", "--name", labName, labImage, "sleep", "30")
+	_, _ = labDocker(t, socket, "rm", "-f", labName) // a run that was killed may have left it
+	full, err := labDocker(t, socket, "run", "-d", "--name", labName, labImage, "sleep", "30")
 	if err != nil {
 		t.Fatalf("docker run: %v: %s", err, full)
 	}
 	t.Cleanup(func() {
-		if out, err := exec.Command("docker", "rm", "-f", labName).CombinedOutput(); err != nil {
+		if out, err := labDocker(t, socket, "rm", "-f", labName); err != nil {
 			t.Errorf("docker rm -f %s: %v: %s", labName, err, out)
 		}
 	})

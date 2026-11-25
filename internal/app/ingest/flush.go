@@ -79,8 +79,21 @@ func (s *Service) settle(ctx context.Context, batch []ledger.Entry) (found []led
 		case errors.Is(err, errs.ErrNotFound):
 			unknown = append(unknown, id)
 		default:
-			s.log.Warn("container lookup failed", "container", string(id), "err", err)
+			s.warnLookup(id, err)
 		}
 	}
 	return found, unknown
+}
+
+// warnLookup logs a failed lookup unless one was logged less than a minute
+// ago, and counts the failures it held back: a directory that keeps failing
+// fails on every batch.
+func (s *Service) warnLookup(id ledger.ContainerID, err error) {
+	now := s.now()
+	if !s.warned.IsZero() && now.Sub(s.warned) < lookupWarnEvery {
+		s.held++
+		return
+	}
+	s.log.Warn("container lookup failed", "container", string(id), "err", err, "suppressed", s.held)
+	s.warned, s.held = now, 0
 }

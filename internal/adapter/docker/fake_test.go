@@ -28,13 +28,14 @@ const (
 
 // fakeDocker answers /containers/{id}/json from containers, keyed by the ID
 // asked for, and 404 for any other. status, when set, replaces every
-// answer. It fails the test on any method but GET, for every test of this
-// file.
+// answer, and raw, when set, is every answer's body under 200. It fails the
+// test on any method but GET, for every test of this package.
 type fakeDocker struct {
 	t          *testing.T
 	mu         sync.Mutex
 	containers map[string]inspect
 	status     int
+	raw        []byte
 	delay      time.Duration
 	asked      map[string]int
 	methods    []string
@@ -68,10 +69,12 @@ func (f *fakeDocker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	f.asked[id]++
 	c, found := f.containers[id]
-	status, delay := f.status, f.delay
+	status, raw, delay := f.status, f.raw, f.delay
 	f.mu.Unlock()
 	time.Sleep(delay)
 	switch {
+	case raw != nil:
+		_, _ = w.Write(raw)
 	case status != 0:
 		http.Error(w, `{"message":"boom"}`, status)
 	case !found:
@@ -86,6 +89,20 @@ func (f *fakeDocker) times(id string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.asked[id]
+}
+
+// requests counts every request f answered.
+func (f *fakeDocker) requests() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.methods)
+}
+
+// set changes f while it serves.
+func (f *fakeDocker) set(change func(f *fakeDocker)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change(f)
 }
 
 // clock is a time that only moves when the test says.
@@ -122,9 +139,16 @@ func socketDir(t *testing.T) string {
 // clock and its log.
 func serve(t *testing.T, f *fakeDocker) (*Directory, *clock, *bytes.Buffer) {
 	t.Helper()
+	sock := filepath.Join(socketDir(t), "docker.sock")
+	serveAt(t, f, sock)
+	return newDirectory(t, "unix://"+sock)
+}
+
+// serveAt starts f on a Unix socket at sock.
+func serveAt(t *testing.T, f *fakeDocker, sock string) {
+	t.Helper()
 	f.t = t
 	f.asked = map[string]int{}
-	sock := filepath.Join(socketDir(t), "docker.sock")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +157,6 @@ func serve(t *testing.T, f *fakeDocker) (*Directory, *clock, *bytes.Buffer) {
 	srv.Listener = ln
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return newDirectory(t, "unix://"+sock)
 }
 
 func newDirectory(t *testing.T, socket string) (*Directory, *clock, *bytes.Buffer) {
