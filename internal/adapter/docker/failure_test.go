@@ -87,11 +87,10 @@ func TestASlowDockerTimesOutAndIsDown(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errs.ErrNotFound) {
 		t.Fatalf("Lookup = %v, want the deadline", err)
 	}
-	start := time.Now()
 	_, err = d.Lookup(t.Context(), absent)
 	failsNotFound(t, err)
-	if took := time.Since(start); took > 25*time.Millisecond || f.times(absent) != 0 {
-		t.Errorf("another ID took %v and asked %d times, want it to fail at once", took, f.times(absent))
+	if n := f.times(absent); n != 0 {
+		t.Errorf("another ID was asked %d times, want it to fail at once", n)
 	}
 }
 

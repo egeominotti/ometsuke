@@ -66,9 +66,10 @@ func (d *Directory) inspect(ctx context.Context, id ledger.ContainerID) outcome 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	switch {
 	case err != nil:
-		out := fail("read the answer: %w", err)
-		out.unreachable = errors.Is(err, context.DeadlineExceeded)
-		return out
+		// Docker answered with headers, so it is reachable: a body that runs
+		// out of time is this container's failure (a huge inspect answer),
+		// kept for this ID only, never one that puts Docker down for all.
+		return fail("read the answer: %w", err)
 	case len(body) > maxAnswer:
 		return fail("answer too large: more than %d bytes", maxAnswer)
 	}
