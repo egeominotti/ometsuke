@@ -2,6 +2,7 @@ package apitypes
 
 import (
 	"math"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 )
@@ -25,12 +26,17 @@ func FromReport(r healths.Report) Health {
 	for _, row := range r.Agent.Rows {
 		rows = append(rows, AgentRow{Label: row.Label, Value: row.Value, Mono: row.Mono})
 	}
+	var since *time.Time
+	if !r.Agent.ConnectedSince.IsZero() {
+		t := r.Agent.ConnectedSince.UTC()
+		since = &t
+	}
 	return Health{
 		Summary: FromSentence(r.Summary),
 		Stages:  stages,
 		Kernel:  HealthKernel{Line: r.KernelLine, Probes: probes},
 		Agent: HealthAgent{
-			Version: r.Agent.Version, Socket: r.Agent.Socket, ConnectedSince: r.Agent.ConnectedSince.UTC(),
+			Version: r.Agent.Version, Socket: r.Agent.Socket, ConnectedSince: since,
 			Rows: rows, Notice: HealthNotice{Title: r.Agent.NoticeTitle, Text: r.Agent.NoticeText},
 		},
 	}

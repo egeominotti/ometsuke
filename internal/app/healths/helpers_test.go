@@ -94,7 +94,7 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	r.agents.set(health.Connection{State: health.ConnConnected, Socket: socket, Since: t0, Filter: ""}, r.fake.Connect())
 	opts := healths.Options{
 		MetricsURL: "http://127.0.0.1:2112/metrics",
-		Host:       porttest.HostProbe{Is: health.Host{Release: "6.12.118+deb13-amd64", Arch: "x86_64", BTF: true, Known: true}},
+		Host:       porttest.HostProbe{Is: health.Host{Release: "6.12.118+deb13-amd64", Arch: "x86_64", BTF: health.BTFPresent, Known: true}},
 		Interval:   o.interval,
 		Clock:      r.clock.Now,
 	}
@@ -117,6 +117,22 @@ func (r *rig) losses(t *testing.T) []health.LossEvent {
 		t.Fatal(err)
 	}
 	return es
+}
+
+// add stores es as they are.
+func (r *rig) add(t *testing.T, es ...health.LossEvent) {
+	t.Helper()
+	ctx := context.Background()
+	if err := r.store.Do(ctx, func(rp port.Repos) error {
+		for _, e := range es {
+			if err := rp.Loss().Add(ctx, e); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // ring sets the meter's ring buffer to received and lost.

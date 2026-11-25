@@ -63,6 +63,14 @@ describe('health over HTTP', () => {
     expect(new URL((fetch.mock.calls[0]?.[0] as Request).url).pathname).toBe('/api/v1/health')
   })
 
+  it('leaves connectedSince out when the server does, before the first connection', async () => {
+    const { connected_since, ...agent } = report.agent
+    void connected_since
+    const { health } = healthWith(() => json({ ...report, agent }))
+    const view = await health.report()
+    expect('connectedSince' in view.agent).toBe(false)
+  })
+
   it('maps the overview clause', async () => {
     const { health, fetch } = healthWith(() => json({ clause: [{ kind: 'tone', text: 'None were lost.', tone: 'success' }] }))
     expect(await health.overview()).toEqual({ clause: [{ tone: 'success', text: 'None were lost.' }] })

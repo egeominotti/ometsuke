@@ -4,7 +4,11 @@ import type { Instruments } from '@/api/pending/status'
 import { useClient } from '@/api/provider'
 import { printable } from '@/domain/ids'
 
-const EVERY = 30_000
+/**
+ * How often the top bar asks for its instruments: as often as the server samples Tetragon's loss
+ * counters (`DefaultInterval` in internal/app/healths/service.go), so a loss shows within one more.
+ */
+export const INSTRUMENTS_EVERY = 15_000
 
 /** The instruments with every word made printable: the host is a node name from the events, the rest the server's. */
 function printed(i: Instruments): Instruments {
@@ -25,7 +29,7 @@ export function useInstruments(): { instruments: Instruments; loading: boolean }
   const query = useQuery({
     queryKey: ['instruments'],
     queryFn: ({ signal }) => client.status.instruments(signal),
-    refetchInterval: EVERY,
+    refetchInterval: INSTRUMENTS_EVERY,
   })
   const instruments = query.data ?? {}
   const fromNewest = !query.isPending && instruments.host === undefined

@@ -378,8 +378,8 @@ type Health struct {
 
 // HealthAgent defines model for HealthAgent.
 type HealthAgent struct {
-	// ConnectedSince When the last connection opened.
-	ConnectedSince time.Time    `json:"connected_since"`
+	// ConnectedSince When the last connection opened; absent before the first.
+	ConnectedSince *time.Time   `json:"connected_since,omitempty"`
 	Notice         HealthNotice `json:"notice"`
 	Rows           []AgentRow   `json:"rows"`
 	Socket         string       `json:"socket"`

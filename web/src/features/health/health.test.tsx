@@ -84,6 +84,17 @@ describe('Health', () => {
     expect(within(agent).getByText('Tetragon does not ask who is calling. Ometsuke listens on 127.0.0.1 only for the same reason.')).toBeInTheDocument()
   })
 
+  it('leaves out when it connected until it first did', async () => {
+    const client = createFixtureClient()
+    const { connectedSince, ...agent } = HEALTH.agent
+    void connectedSince
+    vi.spyOn(client.health, 'report').mockResolvedValue({ ...HEALTH, agent })
+    await open(client)
+    const terms = [...screen.getByRole('region', { name: 'Agent' }).querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(terms).not.toContain('Connected since')
+    expect(terms.slice(0, 2)).toEqual(['Version', 'Socket'])
+  })
+
   it('formats the counts and times the API sends, in UTC', async () => {
     const client = createFixtureClient()
     const stage = HEALTH.stages[0]!

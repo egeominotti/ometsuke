@@ -18,6 +18,9 @@ var lossCases = []struct {
 	{"LossSinceOfAnEmptyStore", lossSinceOfAnEmptyStore},
 	{"LossAddInsideReadFails", lossAddInsideReadFails},
 	{"LossRollsBack", lossRollsBack},
+	{"LossTotalsByStage", lossTotalsByStage},
+	{"LossPruneDropsTheOlder", lossPruneDropsTheOlder},
+	{"LossPruneInsideReadFails", lossPruneInsideReadFails},
 }
 
 // lossSince reads the events since from in a Read.
@@ -93,5 +96,93 @@ func lossRollsBack(t *testing.T, u port.UnitOfWork) {
 	})
 	if got := lossSince(t, u, time.Time{}); len(got) != 0 {
 		t.Errorf("a failed Do kept %+v", got)
+	}
+}
+
+// lossTotals reads the totals since from in a Read.
+func lossTotals(t *testing.T, u port.UnitOfWork, from time.Time) []health.LossTotal {
+	t.Helper()
+	ctx := context.Background()
+	var ts []health.LossTotal
+	if err := u.Read(ctx, func(r port.Repos) (err error) {
+		ts, err = r.Loss().Totals(ctx, from)
+		return err
+	}); err != nil {
+		t.Fatalf("Totals: %v", err)
+	}
+	return ts
+}
+
+func addLosses(t *testing.T, u port.UnitOfWork, es ...health.LossEvent) {
+	t.Helper()
+	do(t, u, func(ctx context.Context, r port.Repos) error {
+		for _, e := range es {
+			if err := r.Loss().Add(ctx, e); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func lossTotalsByStage(t *testing.T, u port.UnitOfWork) {
+	addLosses(t, u,
+		health.LossEvent{At: lossBase.Add(-time.Second), Stage: health.StageRingBuffer, Lost: 100},
+		health.LossEvent{At: lossBase, Stage: health.StageRingBuffer, Lost: 3},
+		health.LossEvent{At: lossBase.Add(30 * time.Second), Stage: health.StageRingBuffer, Lost: 2},
+		health.LossEvent{At: lossBase.Add(15 * time.Second), Stage: health.StageLedger, Lost: 1},
+	)
+	got := lossTotals(t, u, lossBase)
+	want := []health.LossTotal{
+		{Stage: health.StageRingBuffer, Lost: 5, Last: lossBase.Add(30 * time.Second)},
+		{Stage: health.StageLedger, Lost: 1, Last: lossBase.Add(15 * time.Second)},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("Totals = %+v, want %+v", got, want)
+	}
+	for _, w := range want {
+		found := false
+		for _, g := range got {
+			if g.Stage == w.Stage {
+				found = true
+				if g.Lost != w.Lost || !g.Last.Equal(w.Last) {
+					t.Errorf("total of %s = %+v, want %+v", w.Stage, g, w)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("no total of %s in %+v", w.Stage, got)
+		}
+	}
+	if got := lossTotals(t, u, lossBase.Add(time.Hour)); len(got) != 0 {
+		t.Errorf("Totals after every loss = %+v, want none", got)
+	}
+}
+
+func lossPruneDropsTheOlder(t *testing.T, u port.UnitOfWork) {
+	addLosses(t, u,
+		health.LossEvent{At: lossBase.Add(-time.Hour), Stage: health.StageRingBuffer, Lost: 1},
+		health.LossEvent{At: lossBase.Add(-time.Nanosecond), Stage: health.StageAgentQueue, Lost: 2},
+		health.LossEvent{At: lossBase, Stage: health.StageLedger, Lost: 3},
+	)
+	var n int
+	do(t, u, func(ctx context.Context, r port.Repos) (err error) {
+		n, err = r.Loss().Prune(ctx, lossBase)
+		return err
+	})
+	got := lossSince(t, u, time.Time{})
+	if n != 2 || len(got) != 1 || got[0].Stage != health.StageLedger {
+		t.Fatalf("Prune removed %d and kept %+v, want 2 removed and the loss at the bound kept", n, got)
+	}
+}
+
+func lossPruneInsideReadFails(t *testing.T, u port.UnitOfWork) {
+	addLosses(t, u, health.LossEvent{At: lossBase, Stage: health.StageLedger, Lost: 3})
+	ctx := context.Background()
+	if err := u.Read(ctx, func(r port.Repos) error { _, err := r.Loss().Prune(ctx, lossBase.Add(time.Hour)); return err }); err == nil {
+		t.Fatal("a Prune inside a Read succeeded")
+	}
+	if got := lossSince(t, u, time.Time{}); len(got) != 1 {
+		t.Errorf("the Prune inside a Read was kept: %+v", got)
 	}
 }

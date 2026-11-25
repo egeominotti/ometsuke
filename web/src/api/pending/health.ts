@@ -48,8 +48,8 @@ export interface AgentView {
   version: string
   /** `unix:///var/run/tetragon/tetragon.sock`. */
   socket: string
-  /** An ISO time. */
-  connectedSince: string
+  /** An ISO time; absent before the first connection. */
+  connectedSince?: string
   rows: AgentRow[]
   notice: { title: string; text: string }
 }

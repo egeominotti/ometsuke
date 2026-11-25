@@ -18,7 +18,7 @@ const (
 	queueLost                  // metrics: agent queue lost
 	overflowed                 // metrics: listener queues overflowed
 	rateLimited                // the stream: process events Tetragon's rate limit dropped
-	unmapped                   // the stream: events the ledger could not record
+	refused                    // the stream: process events the ledger could not map
 )
 
 // counterStage is the stage each counter's rise is lost at.
@@ -27,7 +27,7 @@ var counterStage = map[counter]health.Stage{
 	queueLost:   health.StageAgentQueue,
 	overflowed:  health.StageStream,
 	rateLimited: health.StageStream,
-	unmapped:    health.StageLedger,
+	refused:     health.StageLedger,
 }
 
 // baseline is the counters of the last sample of one connection.
@@ -36,35 +36,34 @@ type baseline struct {
 	counts map[counter]uint64
 }
 
-// Run samples the loss counters until ctx ends, and returns ctx's error.
-// It looks at the connection every second, or every Interval when that is
-// shorter: a new connection is sampled at once, which sets its baseline,
-// and then every Interval. A sample that fails is logged and skipped;
-// nothing stops Run but ctx.
+// Run samples the loss counters until ctx ends, and returns ctx's error:
+// at once, then every Interval on a ticker, and at once again when Wake
+// says a connection opened, which sets that connection's baseline and
+// starts the Interval again from it. A sample that fails is logged and
+// skipped; nothing stops Run but ctx.
 func (s *Service) Run(ctx context.Context) error {
-	t := time.NewTicker(min(time.Second, s.o.Interval))
+	t := time.NewTicker(s.o.Interval)
 	defer t.Stop()
-	var last time.Time
+	s.Sample(ctx)
 	for {
-		conn := s.agents.State()
-		now := s.o.Clock()
-		if conn.State == health.ConnConnected && (s.isNew(conn) || now.Sub(last) >= s.o.Interval) {
-			s.Sample(ctx)
-			last = now
-		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-t.C:
+		case <-s.wake:
+			t.Reset(s.o.Interval)
 		}
+		s.Sample(ctx)
 	}
 }
 
-// isNew reports whether conn is not the connection of the baseline.
-func (s *Service) isNew(conn health.Connection) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.base == nil || !s.base.conn.of(conn)
+// Wake tells Run that a connection opened, so that it samples at once; the
+// supervisor calls it from OnConnect. It never blocks.
+func (s *Service) Wake() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
 }
 
 // Sample reads the meter and the connection's counts once, while connected,
@@ -85,6 +84,7 @@ func (s *Service) Sample(ctx context.Context) {
 	s.observe(conn)
 	counts := s.counts(ctx, a)
 	at := s.o.Clock()
+	s.prune(ctx, at)
 
 	s.mu.Lock()
 	base := s.base
@@ -119,11 +119,35 @@ func (s *Service) Sample(ctx context.Context) {
 	s.mu.Unlock()
 }
 
+// prune removes the losses older than Retention, at most once an hour.
+func (s *Service) prune(ctx context.Context, now time.Time) {
+	s.mu.Lock()
+	due := s.pruned.IsZero() || now.Sub(s.pruned) >= pruneEvery
+	if due {
+		s.pruned = now
+	}
+	s.mu.Unlock()
+	if !due {
+		return
+	}
+	var n int
+	err := s.uow.Do(ctx, func(r port.Repos) (err error) {
+		n, err = r.Loss().Prune(ctx, now.Add(-Retention))
+		return err
+	})
+	switch {
+	case err != nil:
+		s.log.Warn("health: could not prune the losses", "err", err)
+	case n > 0:
+		s.log.Info("health: pruned old losses", "removed", n, "older than", Retention)
+	}
+}
+
 // counts reads every counter it can: the connection's always, the meter's
 // when it answers.
 func (s *Service) counts(ctx context.Context, a port.Agent) map[counter]uint64 {
 	st := a.Stream()
-	counts := map[counter]uint64{rateLimited: st.RateLimited, unmapped: st.Unmapped}
+	counts := map[counter]uint64{rateLimited: st.RateLimited, refused: st.Refused}
 	if s.o.Meter == nil {
 		return counts
 	}

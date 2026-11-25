@@ -37,7 +37,8 @@ type ProbeRow struct {
 	Name, Note, State, Tone string
 }
 
-// AgentRows is what is known of the agent.
+// AgentRows is what is known of the agent; ConnectedSince is zero before
+// the first connection.
 type AgentRows struct {
 	Version, Socket         string
 	ConnectedSince          time.Time
@@ -64,9 +65,10 @@ func (s *Service) Report(ctx context.Context) (Report, error) {
 	case health.ConnReplay:
 		return Report{}, errs.NotConfigured(agent.ReplayingTitle, agent.ReplayingDetail)
 	}
-	from, _ := s.observe(conn)
-	if from.IsZero() {
-		from = conn.Since
+	since, once := s.observe(conn)
+	from := since
+	if !once {
+		from = conn.Since // nothing was lost since a connection that never opened
 	}
 	by, all, err := s.losses(ctx, from)
 	if err != nil {
@@ -108,7 +110,7 @@ func (s *Service) Report(ctx context.Context) (Report, error) {
 		Stages:     stages,
 		KernelLine: kernelLine(s.host(ctx)),
 		Probes:     probeRows(info.Probes),
-		Agent:      agentRows(conn, from, info, cache),
+		Agent:      agentRows(conn, since, info, cache),
 	}, nil
 }
 

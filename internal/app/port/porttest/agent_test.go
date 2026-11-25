@@ -106,8 +106,8 @@ func TestAgentFakeAnswersTheInfoItIsGiven(t *testing.T) {
 
 func TestAgentFakeStreamCanBeSet(t *testing.T) {
 	a := porttest.NewAgent()
-	a.SetStream(health.Stream{RateLimited: 7, Unmapped: 2})
-	if got := a.Stream(); got.RateLimited != 7 || got.Unmapped != 2 {
+	a.SetStream(health.Stream{RateLimited: 7, Skipped: 3, Refused: 2})
+	if got := a.Stream(); got.RateLimited != 7 || got.Skipped != 3 || got.Refused != 2 {
 		t.Fatalf("Stream = %+v", got)
 	}
 }

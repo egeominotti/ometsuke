@@ -6,6 +6,11 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/tetragon/tetragontest"
+	"github.com/egeominotti/ometsuke/internal/app/live"
+	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
 )
 
 func TestAlongsideStopsTheSideWithTheMain(t *testing.T) {
@@ -40,4 +45,27 @@ func TestWireHealthRefusesAMetricsURLOffLoopback(t *testing.T) {
 	if _, err := wireHealth(Config{TetragonMetrics: "http://10.0.0.1:2112/metrics"}, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
 		t.Fatal("wireHealth accepted a metrics URL off loopback")
 	}
+}
+
+func TestEachConnectionWakesTheHealthSampler(t *testing.T) {
+	fake := tetragontest.Start(t, tetragontest.Options{Recording: labRecording})
+	src, err := openSource(Config{Tetragon: fake.Addr(), Docker: "off"}, discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	woke := make(chan struct{}, 4)
+	w := src.wire(porttest.NewStore(), live.NewHub(16), discard, func() { woke <- struct{}{} })
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- w.run(ctx) }()
+	select {
+	case <-woke:
+		if st := w.agent.State(); st.State != "connected" {
+			t.Errorf("woken while %s, want connected", st.State)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no wake within 5 s of connecting")
+	}
+	cancel()
+	<-done
 }

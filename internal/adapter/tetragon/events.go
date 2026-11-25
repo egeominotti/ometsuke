@@ -79,8 +79,9 @@ func (c *Client) request() *tetragon.GetEventsRequest {
 }
 
 // entry counts ev and maps it. An event that is not an entry is counted by
-// what it is: dropped process events, a throttle, or unmapped. An entry the
-// domain refuses is unmapped too, and logged without its text.
+// what it is: dropped process events, a throttle, or a type the ledger skips
+// by design. A process event the domain refuses is counted as refused, a
+// loss at the ledger, and logged without its text.
 func (c *Client) entry(ev *tetragon.GetEventsResponse) (ledger.Entry, bool) {
 	c.received.Add(1)
 	e, err := tetragonmap.Entry(ev)
@@ -94,10 +95,10 @@ func (c *Client) entry(ev *tetragon.GetEventsResponse) (ledger.Entry, bool) {
 		case *tetragon.GetEventsResponse_ProcessThrottle:
 			c.throttled.Add(1)
 		default:
-			c.unmapped.Add(1)
+			c.skipped.Add(1)
 		}
 	default:
-		c.unmapped.Add(1)
+		c.refused.Add(1)
 		c.log.Debug("tetragon: the ledger refused an event", "event", eventName(ev), "error", err)
 	}
 	return ledger.Entry{}, false

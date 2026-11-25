@@ -17,7 +17,16 @@ import (
 )
 
 // DefaultInterval is the pause between two samples of the loss counters.
+// The console polls the top bar as often (INSTRUMENTS_EVERY in
+// web/src/app/shell/useInstruments.ts).
 const DefaultInterval = 15 * time.Second
+
+// Retention is how long a loss is kept: older ones are pruned once an hour,
+// so a connection older than that counts only its last 30 days of loss.
+const Retention = 30 * 24 * time.Hour
+
+// pruneEvery is how often the sampler prunes.
+const pruneEvery = time.Hour
 
 // Agents is the connection to the agent, as agent.Supervisor holds it.
 type Agents interface {
@@ -69,6 +78,8 @@ type Service struct {
 	base      *baseline  // the counters of the last sample, nil before any
 	info      cachedInfo // what the agent said of itself, per connection
 	meterDown bool       // the last scrape failed, so its failure was logged
+	pruned    time.Time  // when the losses were last pruned
+	wake      chan struct{}
 }
 
 // connected is a connection by its socket and since when it is connected.
@@ -101,7 +112,7 @@ func New(agents Agents, uow port.UnitOfWork, led Ledger, o Options) *Service {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Service{agents: agents, uow: uow, ledger: led, o: o, log: log}
+	return &Service{agents: agents, uow: uow, ledger: led, o: o, log: log, wake: make(chan struct{}, 1)}
 }
 
 // observe notes conn when it is connected, and returns since when losses
@@ -116,25 +127,25 @@ func (s *Service) observe(conn health.Connection) (from time.Time, connectedOnce
 	return s.last.since, !s.last.since.IsZero()
 }
 
-// losses returns what each stage lost since from, and in all.
+// losses returns what each stage lost since from, and in all: one row per
+// stage from the store, whatever the number of losses.
 func (s *Service) losses(ctx context.Context, from time.Time) (map[health.Stage]lossOf, lossOf, error) {
-	var es []health.LossEvent
+	var ts []health.LossTotal
 	err := s.uow.Read(ctx, func(r port.Repos) (err error) {
-		es, err = r.Loss().Since(ctx, from)
+		ts, err = r.Loss().Totals(ctx, from)
 		return err
 	})
 	if err != nil {
 		return nil, lossOf{}, err
 	}
-	by := map[health.Stage]lossOf{}
+	by := make(map[health.Stage]lossOf, len(ts))
 	var all lossOf
-	for _, e := range es {
-		l := by[e.Stage]
-		l.lost += e.Lost
-		l.at = e.At // oldest first, so the last is the newest
-		by[e.Stage] = l
-		all.lost += e.Lost
-		all.at = e.At
+	for _, t := range ts {
+		by[t.Stage] = lossOf{lost: t.Lost, at: t.Last}
+		all.lost += t.Lost
+		if t.Last.After(all.at) {
+			all.at = t.Last
+		}
 	}
 	return by, all, nil
 }

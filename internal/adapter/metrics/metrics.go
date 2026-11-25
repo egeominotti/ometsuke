@@ -5,6 +5,7 @@
 package metrics
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 
 	dto "github.com/prometheus/client_model/go"
@@ -30,7 +32,7 @@ const (
 	deadline = 3 * time.Second
 	// maxBody is the most of an answer that is read; a whole scrape of the
 	// lab's agent is about 300 kB.
-	maxBody = 16 << 20
+	maxBody = 4 << 20
 	// title is the problem's title when a scrape fails.
 	title = "Tetragon's metrics did not answer"
 )
@@ -73,7 +75,52 @@ func New(rawURL string, client *http.Client) (*Meter, error) {
 		c = &copied
 	}
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	switch t := c.Transport.(type) {
+	case nil:
+		c.Transport = loopbackTransport(&http.Transport{})
+	case *http.Transport:
+		c.Transport = loopbackTransport(t)
+	}
 	return &Meter{url: rawURL, client: c}, nil
+}
+
+// errOffLoopback is the failure of a connection that reached another host.
+var errOffLoopback = errors.New("the connection did not stay on loopback")
+
+// loopbackTransport is base, never through a proxy, whose every connection
+// must reach a loopback address: a name such as localhost is resolved by
+// the system, which a hostile /etc/hosts could point elsewhere. The default
+// dialer refuses such a peer before it connects (loopbackOnly), and every
+// connection, whoever dialled it, is checked again once it is open.
+func loopbackTransport(base *http.Transport) *http.Transport {
+	t := base.Clone()
+	t.Proxy = nil
+	dial := t.DialContext
+	if dial == nil {
+		dial = (&net.Dialer{Timeout: deadline, Control: loopbackOnly}).DialContext
+	}
+	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		if tcp, ok := conn.RemoteAddr().(*net.TCPAddr); !ok || !tcp.IP.IsLoopback() {
+			_ = conn.Close()
+			return nil, errOffLoopback
+		}
+		return conn, nil
+	}
+	return t
+}
+
+// loopbackOnly is a net.Dialer's Control: it refuses to connect to any
+// address but a loopback IP.
+func loopbackOnly(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+		return errOffLoopback
+	}
+	return nil
 }
 
 // Loss scrapes the metrics once, within 3 seconds. Any failure, a status
@@ -106,8 +153,11 @@ func (m *Meter) scrape(ctx context.Context) (map[string]*dto.MetricFamily, error
 	req.Header.Set("Accept", "text/plain;version=0.0.4")
 	resp, err := m.client.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
+		switch {
+		case ctx.Err() != nil:
 			return nil, errors.New("no answer within 3 seconds")
+		case errors.Is(err, errOffLoopback):
+			return nil, errOffLoopback
 		}
 		return nil, errors.New("the connection failed; is Tetragon's metrics-server on?")
 	}
@@ -123,7 +173,7 @@ func (m *Meter) scrape(ctx context.Context) (map[string]*dto.MetricFamily, error
 		return nil, fmt.Errorf("the answer is larger than %d MiB", maxBody>>20)
 	}
 	parser := expfmt.NewTextParser(model.UTF8Validation)
-	families, err := parser.TextToMetricFamilies(strings.NewReader(string(body)))
+	families, err := parser.TextToMetricFamilies(bytes.NewReader(body))
 	if err != nil {
 		return nil, errors.New("the answer is not Prometheus metrics")
 	}

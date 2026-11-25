@@ -31,7 +31,12 @@ type Stream struct {
 	Received    uint64 // every event, entries included
 	RateLimited uint64 // process events Tetragon dropped, as its rate_limit_info events add them up
 	Throttled   uint64 // process_throttle events
-	Unmapped    uint64 // events the ledger does not record, or refused
+	// Skipped counts events of a type the ledger does not record by design
+	// (not a process event, a rate limit or a throttle). They are not lost.
+	Skipped uint64
+	// Refused counts process events the ledger could not map into an entry:
+	// they are lost at the ledger.
+	Refused uint64
 }
 
 // SocketPath returns the path of the agent's address, which must be

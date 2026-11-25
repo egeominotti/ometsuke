@@ -98,7 +98,7 @@ func TestARateLimitEventIsCounted(t *testing.T) {
 	s := tetragontest.Start(t, tetragontest.Options{Recording: lab})
 	st, after := afterRecording(t, s, dial(t, s, tetragon.Dialer{}),
 		`{"rate_limit_info":{"number_of_dropped_process_events":"7"},"time":"2026-11-25T12:30:00Z"}`)
-	if st.RateLimited != 7 || st.Received != 55 || st.Unmapped != 0 || len(after) != 1 {
+	if st.RateLimited != 7 || st.Received != 55 || st.Skipped != 0 || st.Refused != 0 || len(after) != 1 {
 		t.Errorf("Stream = %+v, %d entries after the recording, want 7 rate limited, 55 received and only the marker", st, len(after))
 	}
 }
@@ -108,7 +108,7 @@ func TestAThrottleEventIsCounted(t *testing.T) {
 	st, after := afterRecording(t, s, dial(t, s, tetragon.Dialer{}),
 		`{"process_throttle":{"type":"THROTTLE_START","cgroup":"lab"},"time":"2026-11-25T12:30:00Z"}`,
 		`{"process_throttle":{"type":"THROTTLE_STOP","cgroup":"lab"},"time":"2026-11-25T12:30:01Z"}`)
-	if st.Throttled != 2 || st.Unmapped != 0 || len(after) != 1 {
+	if st.Throttled != 2 || st.Skipped != 0 || st.Refused != 0 || len(after) != 1 {
 		t.Errorf("Stream = %+v, %d entries after the recording, want 2 throttled and only the marker", st, len(after))
 	}
 }
@@ -117,8 +117,8 @@ func TestAnEventTheLedgerDoesNotRecordIsCounted(t *testing.T) {
 	s := tetragontest.Start(t, tetragontest.Options{Recording: lab})
 	st, after := afterRecording(t, s, dial(t, s, tetragon.Dialer{}),
 		`{"test":{"arg0":"1"},"time":"2026-11-25T12:30:00Z"}`)
-	if st.Unmapped != 1 || len(after) != 1 {
-		t.Errorf("Stream = %+v, %d entries after the recording, want 1 unmapped and only the marker", st, len(after))
+	if st.Skipped != 1 || st.Refused != 0 || len(after) != 1 {
+		t.Errorf("Stream = %+v, %d entries after the recording, want 1 skipped, none refused, and only the marker", st, len(after))
 	}
 }
 
@@ -126,8 +126,8 @@ func TestAnEntryTheLedgerRefusesIsCounted(t *testing.T) {
 	s := tetragontest.Start(t, tetragontest.Options{Recording: lab})
 	st, after := afterRecording(t, s, dial(t, s, tetragon.Dialer{}),
 		`{"process_exec":{"process":{"pid":1,"binary":"/bin/true"}},"node_name":"lab","time":"2026-11-25T12:30:00Z"}`)
-	if st.Unmapped != 1 || len(after) != 1 {
-		t.Errorf("Stream = %+v, %d entries after the recording, want 1 unmapped and only the marker", st, len(after))
+	if st.Refused != 1 || st.Skipped != 0 || len(after) != 1 {
+		t.Errorf("Stream = %+v, %d entries after the recording, want 1 refused, none skipped, and only the marker", st, len(after))
 	}
 }
 

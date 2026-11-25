@@ -44,3 +44,38 @@ func (r lossRepo) Since(ctx context.Context, from time.Time) ([]health.LossEvent
 	}
 	return out, nil
 }
+
+func (r lossRepo) Totals(ctx context.Context, from time.Time) ([]health.LossTotal, error) {
+	rows, err := r.tx.QueryContext(ctx, `SELECT stage, SUM(lost), MAX(at) FROM loss_events WHERE at >= ? GROUP BY stage`, nanos(from))
+	if err != nil {
+		return nil, fmt.Errorf("total the losses: %w", err)
+	}
+	defer rows.Close()
+	var out []health.LossTotal
+	for rows.Next() {
+		var (
+			stage    string
+			lost, at int64
+		)
+		if err := rows.Scan(&stage, &lost, &at); err != nil {
+			return nil, fmt.Errorf("read a loss total: %w", err)
+		}
+		out = append(out, health.LossTotal{Stage: health.Stage(stage), Lost: uint64(max(lost, 0)), Last: fromNanos(at)})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("total the losses: %w", err)
+	}
+	return out, nil
+}
+
+func (r lossRepo) Prune(ctx context.Context, before time.Time) (int, error) {
+	res, err := r.tx.ExecContext(ctx, `DELETE FROM loss_events WHERE at < ?`, nanos(before))
+	if err != nil {
+		return 0, fmt.Errorf("prune the losses: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("prune the losses: %w", err)
+	}
+	return int(n), nil
+}

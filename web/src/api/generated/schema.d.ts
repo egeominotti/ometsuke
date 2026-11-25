@@ -296,9 +296,9 @@ export interface components {
             socket: string;
             /**
              * Format: date-time
-             * @description When the last connection opened.
+             * @description When the last connection opened; absent before the first.
              */
-            connected_since: string;
+            connected_since?: string;
             rows: components["schemas"]["AgentRow"][];
             notice: components["schemas"]["HealthNotice"];
         };

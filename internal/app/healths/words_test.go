@@ -141,9 +141,9 @@ func TestOverviewClause(t *testing.T) {
 
 func TestKernelLine(t *testing.T) {
 	for h, want := range map[health.Host]string{
-		{Release: "6.12.118+deb13-amd64", Arch: "x86_64", BTF: true, Known: true}: "Linux 6.12.118+deb13-amd64, amd64, BTF present",
-		{Release: "6.8.0", Arch: "aarch64", Known: true}:                          "Linux 6.8.0, arm64, BTF missing",
-		{Release: "6.8.0", Arch: "riscv64", BTF: true, Known: true}:               "Linux 6.8.0, riscv64, BTF present",
+		{Release: "6.12.118+deb13-amd64", Arch: "x86_64", BTF: health.BTFPresent, Known: true}: "Linux 6.12.118+deb13-amd64, amd64, BTF present",
+		{Release: "6.8.0", Arch: "aarch64", BTF: health.BTFMissing, Known: true}:               "Linux 6.8.0, arm64, BTF missing",
+		{Release: "6.8.0", Arch: "riscv64", BTF: health.BTFUnread, Known: true}:                "Linux 6.8.0, riscv64, BTF was not read",
 		{}: "The kernel was not read on this system",
 	} {
 		if got := kernelLine(h); got != want {

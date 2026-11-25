@@ -153,9 +153,12 @@ func kernelLine(h health.Host) string {
 	case "aarch64":
 		arch = "arm64"
 	}
-	btf := "BTF missing"
-	if h.BTF {
+	btf := "BTF was not read"
+	switch h.BTF {
+	case health.BTFPresent:
 		btf = "BTF present"
+	case health.BTFMissing:
+		btf = "BTF missing"
 	}
 	return fmt.Sprintf("Linux %s, %s, %s", h.Release, arch, btf)
 }

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as base } from '@playwright/test'
 import { type Guard, guardPage } from './guard.ts'
-import { CHECKOUT } from './paths.ts'
+import { CHECKOUT, LAB, METRICS_CAPTURE, REPO } from './paths.ts'
 
 export { expect } from '@playwright/test'
 
@@ -23,6 +23,11 @@ export interface Replay {
   sidecar?: string
   /** The sidecar's content, written beside the recording in place of `sidecar`: the containers by ID. */
   containers?: Record<string, { name: string; image: string }>
+  /**
+   * Read a live agent instead: the fake Tetragon sends `file` (the lab recording by default) on
+   * every stream and serves the lab's metrics, and the binary gets `-tetragon` and `-tetragon-metrics`.
+   */
+  live?: boolean
 }
 
 /** The running console. */
@@ -107,6 +112,41 @@ class Run {
   }
 }
 
+/** The fake Tetragon of a live test: its socket, its metrics, and how to stop it. */
+interface FakeTetragon {
+  socket: string
+  metrics: string
+  stop(): Promise<void>
+}
+
+/** Starts the fake Tetragon on a socket in `dir` (kept short: a socket path has a small limit). */
+async function startFakeTetragon(dir: string, recording: string): Promise<FakeTetragon> {
+  const bin = process.env.OMETSUKE_FAKE_TETRAGON
+  if (bin === undefined) throw new Error('OMETSUKE_FAKE_TETRAGON is not set: run the binary project, whose global setup builds it')
+  const child = spawn(bin, ['-socket', join(dir, 't.sock'), '-recording', recording, '-metrics', METRICS_CAPTURE], {
+    cwd: REPO,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  })
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  const line = await new Promise<string>((resolve, reject) => {
+    let out = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      out += chunk
+      if (out.includes('\n')) resolve(out.split('\n')[0] ?? '')
+    })
+    child.once('exit', () => reject(new Error('the fake Tetragon exited before it answered')))
+  })
+  const { socket, metrics } = JSON.parse(line) as { socket: string; metrics: string }
+  return {
+    socket,
+    metrics,
+    stop: async () => {
+      child.kill('SIGINT')
+      await exited
+    },
+  }
+}
+
 /** The binary of one test: its port, its data directory, and every run's standard error. */
 class Binary {
   port = 0
@@ -183,14 +223,25 @@ export const test = base.extend<{ replay: Replay; console: Console; guard: Guard
       if (replay.containers !== undefined) await writeFile(`${recording}.containers.json`, JSON.stringify(replay.containers))
       else if (replay.sidecar !== undefined) await copyFile(replay.sidecar, `${recording}.containers.json`)
     }
-    const args = ['-data', join(dir, 'data'), '-replay', recording]
-    if (replay.speed !== undefined) args.push('-replay-speed', String(replay.speed))
+    let fake: FakeTetragon | undefined
+    let fakeDir: string | undefined
+    const args = ['-data', join(dir, 'data')]
+    if (replay.live === true) {
+      fakeDir = await mkdtemp('/tmp/omft-')
+      fake = await startFakeTetragon(fakeDir, replay.file ?? LAB)
+      args.push('-tetragon', fake.socket, '-tetragon-metrics', fake.metrics, '-docker', 'off')
+    } else {
+      args.push('-replay', recording)
+      if (replay.speed !== undefined) args.push('-replay-speed', String(replay.speed))
+    }
     const binary = new Binary(bin, args)
     try {
       await binary.first()
       await provide({ base: binary.base, stop: () => binary.stop(), start: () => binary.again(), link: () => binary.link() })
     } finally {
       await binary.stop()
+      await fake?.stop()
+      if (fakeDir !== undefined) await rm(fakeDir, { recursive: true, force: true })
       if (info.status !== info.expectedStatus || binary.late) {
         await info.attach('ometsuke stderr', { body: binary.log, contentType: 'text/plain' })
       }
@@ -210,7 +261,7 @@ export const test = base.extend<{ replay: Replay; console: Console; guard: Guard
     async ({ page, console }, provide) => {
       const guard = await guardPage(page, console.base)
       await provide(guard)
-      guard.check()
+      await guard.check()
     },
     { auto: true },
   ],

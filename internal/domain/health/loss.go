@@ -69,6 +69,14 @@ type LossEvent struct {
 	Lost  uint64 // how many more were lost since the sample before
 }
 
+// LossTotal is what one stage lost over a span, in all, and when it last
+// lost any.
+type LossTotal struct {
+	Stage Stage
+	Lost  uint64
+	Last  time.Time
+}
+
 // Delta returns what was lost between two readings of one stage; a counter
 // that went down (the agent restarted) counts from zero.
 func Delta(before, after uint64) uint64 {

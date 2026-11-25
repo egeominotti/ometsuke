@@ -19,7 +19,7 @@ function toView(h: Wire): HealthView {
     agent: {
       version: h.agent.version,
       socket: h.agent.socket,
-      connectedSince: h.agent.connected_since,
+      ...(h.agent.connected_since === undefined ? {} : { connectedSince: h.agent.connected_since }),
       rows: h.agent.rows.map((r) => ({ label: r.label, value: r.value, mono: r.mono })),
       notice: { title: h.agent.notice.title, text: h.agent.notice.text },
     },

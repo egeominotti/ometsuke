@@ -95,12 +95,12 @@ function Kernel({ kernel }: { kernel: HealthView['kernel'] }) {
   )
 }
 
-/** The agent (Health:62-77): what is known of it, and why its socket matters. */
+/** The agent (Health:62-77): what is known of it, and why its socket matters. Before the first connection there is no time to say since when. */
 function Agent({ agent }: { agent: AgentView }) {
   const rows = [
     { label: 'Version', value: printable(agent.version), mono: true },
     { label: 'Socket', value: printable(agent.socket), mono: true },
-    { label: 'Connected since', value: daySecond(agent.connectedSince), mono: true },
+    ...(agent.connectedSince === undefined ? [] : [{ label: 'Connected since', value: daySecond(agent.connectedSince), mono: true }]),
     ...textRows(agent.rows),
   ]
   return (

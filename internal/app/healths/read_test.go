@@ -228,3 +228,15 @@ func TestEnforcingAndTheDeskComeFromTheirSources(t *testing.T) {
 		t.Errorf("status = %+v", in)
 	}
 }
+
+func TestBeforeTheFirstConnectionThereIsNoConnectedSince(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	r.agents.set(health.Connection{State: health.ConnConnecting, Socket: socket, Since: t0}, nil)
+	rep, err := r.svc.Report(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Agent.ConnectedSince.IsZero() {
+		t.Errorf("ConnectedSince = %v before any connection, want none", rep.Agent.ConnectedSince)
+	}
+}

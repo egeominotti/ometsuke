@@ -15,6 +15,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
+	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/app/view"
@@ -89,9 +90,12 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}()
 
 	hub := live.NewHub(hubBuffer)
-	events := src.wire(store, hub, log)
+	// The sampler takes a new connection's baseline at once; health is set
+	// before the supervisor runs, so the hook always finds it.
+	var health *healths.Service
+	events := src.wire(store, hub, log, func() { health.Wake() })
 	viewer := view.New(store)
-	health, err := wireHealth(cfg, events.agent, store, viewer, log)
+	health, err = wireHealth(cfg, events.agent, store, viewer, log)
 	if err != nil {
 		return err
 	}

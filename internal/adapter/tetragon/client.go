@@ -57,7 +57,7 @@ type Client struct {
 	closed    atomic.Bool
 	closeOnce sync.Once
 
-	received, rateLimited, throttled, unmapped atomic.Uint64
+	received, rateLimited, throttled, skipped, refused atomic.Uint64
 }
 
 var _ port.AgentDialer = Dialer{}
@@ -129,7 +129,8 @@ func (c *Client) Stream() health.Stream {
 		Received:    c.received.Load(),
 		RateLimited: c.rateLimited.Load(),
 		Throttled:   c.throttled.Load(),
-		Unmapped:    c.unmapped.Load(),
+		Skipped:     c.skipped.Load(),
+		Refused:     c.refused.Load(),
 	}
 }
 

@@ -25,7 +25,7 @@ func (Probe) Host(context.Context) health.Host {
 	return health.Host{
 		Release: unix.ByteSliceToString(u.Release[:]),
 		Arch:    unix.ByteSliceToString(u.Machine[:]),
-		BTF:     err == nil,
+		BTF:     BTFOf(err),
 		Known:   true,
 	}
 }

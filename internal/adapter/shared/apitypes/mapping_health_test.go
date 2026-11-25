@@ -42,7 +42,7 @@ func TestAReportMapsFieldByField(t *testing.T) {
 
 func TestAnEmptyReportHasArraysNotNulls(t *testing.T) {
 	got, _ := json.Marshal(apitypes.FromReport(healths.Report{}))
-	want := `{"agent":{"connected_since":"0001-01-01T00:00:00Z","notice":{"text":"","title":""},"rows":[],"socket":"","version":""},"kernel":{"line":"","probes":[]},"stages":[],"summary":[]}`
+	want := `{"agent":{"notice":{"text":"","title":""},"rows":[],"socket":"","version":""},"kernel":{"line":"","probes":[]},"stages":[],"summary":[]}`
 	if string(got) != want {
 		t.Errorf("report = %s, want %s", got, want)
 	}
@@ -69,5 +69,12 @@ func TestAClauseIsAnOverview(t *testing.T) {
 	got, _ := json.Marshal(apitypes.FromClause(nil))
 	if string(got) != `{"clause":[]}` {
 		t.Errorf("empty clause = %s", got)
+	}
+}
+
+func TestConnectedSinceIsLeftOutUntilTheFirstConnection(t *testing.T) {
+	got, _ := json.Marshal(apitypes.FromReport(healths.Report{}).Agent)
+	if string(got) != `{"notice":{"text":"","title":""},"rows":[],"socket":"","version":""}` {
+		t.Errorf("agent = %s", got)
 	}
 }
