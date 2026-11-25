@@ -27,7 +27,7 @@ Every value in a URL is passed through `encodeURIComponent` (exec IDs are base64
 
 ## 2. Colour roles
 
-The mockups carry dark hex values. Translate each to its token; `tokens.json` has both themes.
+Dark values; the light references are the `*Light.dc.html` files (section 3). Translate each mockup value to its token (`tokens.json` has both themes), or to the figure variable of section 3 where no token holds it.
 
 | Mockup value | Token |
 |---|---|
