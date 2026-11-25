@@ -1,9 +1,8 @@
 package disclosure
 
 import (
-	"encoding/json"
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -19,11 +18,12 @@ type Limits struct{ FieldChars, Entries, TotalChars int }
 // Default is the limits a judge and the model receive.
 var Default = Limits{FieldChars: 512, Entries: 40, TotalChars: 24_000}
 
-// cutMark ends a value that was cut to FieldChars.
-const cutMark = "…[cut]"
-
 // flaggedMark follows a line whose text the screen flagged.
 const flaggedMark = " (this entry contains text that addresses a model)"
+
+// headerNote is the note of a header whose host, container or image the
+// screen flagged.
+const headerNote = "the host, container or image contains text that addresses a model"
 
 // closing is the last line of Text.
 const closing = "</ledger_entries>"
@@ -48,11 +48,13 @@ type Line struct {
 }
 
 // Document is what may leave the host about a set of entries: numbered from
-// 1, oldest first. Node, Container and Image are redacted and cut like a
-// line's text. Redactions counts the secrets replaced in what it holds;
-// Dropped counts the entries left out to stay within the limits.
+// 1, oldest first. Node, Container and Image are redacted, cut and screened
+// like a line's text, and HeaderFlagged reports that the screen flagged one
+// of them. Redactions counts the secrets replaced in what it holds; Dropped
+// counts the entries left out to stay within the limits.
 type Document struct {
 	Node, Container, Image string
+	HeaderFlagged          bool
 	Lines                  []Line
 	Redactions, Dropped    int
 }
@@ -60,21 +62,28 @@ type Document struct {
 // NewDocument builds the document of es, the entries of container c on
 // node. It keeps the newest l.Entries entries, oldest first, and drops the
 // oldest of those while Text is longer than l.TotalChars. Each value is
-// redacted, then cut to l.FieldChars; screen, which may be nil, runs on
-// each line's redacted text. The container is named by its name, or by its
-// ID when it has none.
+// capped, redacted, then cut to l.FieldChars; screen, which may be nil,
+// runs on each value's redacted text. The container is named by its name,
+// or by its ID when it has none.
 func NewDocument(node string, c ledger.Container, es []ledger.Entry, l Limits, screen func(string) Screening) Document {
 	l = l.normalized()
+	if screen == nil {
+		screen = func(string) Screening { return Screening{} }
+	}
 	name := c.Name
 	if name == "" {
 		name = string(c.ID)
 	}
 	var d Document
-	var n [3]int
-	d.Node, n[0] = clean(node, l.FieldChars)
-	d.Container, n[1] = clean(name, l.FieldChars)
-	d.Image, n[2] = clean(c.Image, l.FieldChars)
-	d.Redactions = n[0] + n[1] + n[2]
+	for _, f := range []struct {
+		dst *string
+		src string
+	}{{&d.Node, node}, {&d.Container, name}, {&d.Image, c.Image}} {
+		v := clean(f.src, l.FieldChars)
+		*f.dst = v.text
+		d.Redactions += v.redactions
+		d.HeaderFlagged = d.HeaderFlagged || screen(v.redacted).Flagged
+	}
 
 	es = slices.SortedFunc(slices.Values(es), cmpEntries)
 	if over := len(es) - l.Entries; over > 0 {
@@ -83,26 +92,13 @@ func NewDocument(node string, c ledger.Container, es []ledger.Entry, l Limits, s
 	lines := make([]Line, len(es))
 	redactions := make([]int, len(es))
 	for i, e := range es {
-		redacted, n := Redact(lineText(e))
-		redactions[i] = n
-		lines[i] = Line{ID: e.ID, At: e.At, Kind: e.Kind, PID: e.Process.PID, Severity: e.Severity, Text: cut(redacted, l.FieldChars)}
-		if screen != nil {
-			lines[i].Flagged = screen(redacted).Flagged
-		}
+		v := clean(lineText(e), l.FieldChars)
+		redactions[i] = v.redactions
+		lines[i] = Line{ID: e.ID, At: e.At, Kind: e.Kind, PID: e.Process.PID, Severity: e.Severity, Text: v.text,
+			Flagged: screen(v.redacted).Flagged}
 	}
 
-	size := utf8.RuneCountInString(d.header()) + 1 + utf8.RuneCountInString(closing)
-	sizes := make([]int, len(lines))
-	for i := range lines {
-		lines[i].N = i + 1
-		sizes[i] = utf8.RuneCountInString(lines[i].render()) + 1
-		size += sizes[i]
-	}
-	first := 0
-	for first < len(lines) && size > l.TotalChars {
-		size -= sizes[first]
-		first++
-	}
+	first := fit(d.header(), lines, l.TotalChars)
 	d.Dropped += first
 	d.Lines = lines[first:]
 	for i := range d.Lines {
@@ -110,6 +106,31 @@ func NewDocument(node string, c ledger.Container, es []ledger.Entry, l Limits, s
 		d.Redactions += redactions[first+i]
 	}
 	return d
+}
+
+// fit returns how many of the oldest lines to drop for the text of header
+// and the rest, numbered from 1, to hold at most total characters. A
+// line's size depends on its number only through the number's digits, so
+// each count of dropped lines is measured as it would be numbered.
+func fit(header string, lines []Line, total int) int {
+	n := len(lines)
+	base := make([]int, n+1) // base[i]: the lines from i on, without their numbers
+	for i := n - 1; i >= 0; i-- {
+		// Numbered 1, a line has one digit, as many characters as its
+		// newline: its size without the digit, newline included.
+		lines[i].N = 1
+		base[i] = base[i+1] + utf8.RuneCountInString(lines[i].render())
+	}
+	digits := make([]int, n+1) // digits[k]: the digits of the numbers 1 to k
+	for k := 1; k <= n; k++ {
+		digits[k] = digits[k-1] + len(strconv.Itoa(k))
+	}
+	fixed := utf8.RuneCountInString(header) + 1 + utf8.RuneCountInString(closing)
+	first := 0
+	for first < n && fixed+base[first]+digits[n-first] > total {
+		first++
+	}
+	return first
 }
 
 func (l Limits) normalized() Limits {
@@ -146,42 +167,21 @@ func lineText(e ledger.Entry) string {
 	return head + " " + tail
 }
 
-// clean redacts s, cuts it to chars characters, and says how many secrets
-// it replaced.
-func clean(s string, chars int) (string, int) {
-	s, n := Redact(s)
-	return cut(s, chars), n
-}
-
-// cut shortens s to chars characters, the last of them cutMark.
-func cut(s string, chars int) string {
-	if utf8.RuneCountInString(s) <= chars {
-		return s
-	}
-	runes := []rune(s)
-	keep := chars - utf8.RuneCountInString(cutMark)
-	if keep <= 0 {
-		return string(runes[:chars])
-	}
-	return string(runes[:keep]) + cutMark
-}
-
-// quote writes s as a JSON string: an event's text then holds no raw <, >,
-// quote or line break that could close the fence.
-func quote(s string) string {
-	b, err := json.Marshal(s)
-	if err != nil { // a string always marshals
-		panic(err)
-	}
-	return string(b)
-}
-
 func (d Document) header() string {
-	return fmt.Sprintf("<ledger_entries host=%s container=%s image=%s>", quote(d.Node), quote(d.Container), quote(d.Image))
+	h := "<ledger_entries host=" + quote(d.Node) + " container=" + quote(d.Container) + " image=" + quote(d.Image)
+	if d.HeaderFlagged {
+		h += " note=" + quote(headerNote)
+	}
+	return h + ">"
 }
 
 func (l Line) render() string {
-	s := fmt.Sprintf("[%d] %s %s pid %d %s", l.N, l.At.UTC().Format("15:04:05.000Z"), l.Kind, l.PID, quote(l.Text))
+	kind := string(l.Kind)
+	if !l.Kind.Valid() {
+		kind = quote(kind)
+	}
+	s := "[" + strconv.Itoa(l.N) + "] " + l.At.UTC().Format("15:04:05.000Z") + " " + kind +
+		" pid " + strconv.FormatUint(uint64(l.PID), 10) + " " + quote(l.Text)
 	if l.Flagged {
 		s += flaggedMark
 	}

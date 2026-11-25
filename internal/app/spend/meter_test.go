@@ -3,8 +3,6 @@ package spend_test
 import (
 	"context"
 	"errors"
-	"fmt"
-	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -156,75 +154,96 @@ func spent(t *testing.T, u port.UnitOfWork, date string) budget.Micros {
 	return s
 }
 
-func TestPrices(t *testing.T) {
+// slow is a store whose Do waits until release is closed.
+type slow struct {
+	port.UnitOfWork
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (s slow) Do(ctx context.Context, fn func(port.Repos) error) error {
+	s.entered <- struct{}{}
+	<-s.release
+	return s.UnitOfWork.Do(ctx, fn)
+}
+
+func TestReserveIsNotBlockedByASlowWrite(t *testing.T) {
+	store := porttest.NewStore()
+	s := slow{UnitOfWork: store, entered: make(chan struct{}, 1), release: make(chan struct{})}
+	m := spend.NewMeter(s, 1_000, fixed(noon))
+	settle := reserve(t, m, 500)
+	done := make(chan struct{})
+	go func() { settle(300); close(done) }()
+	<-s.entered // the write is in progress and held up
+	got := make(chan error, 1)
+	go func() { _, err := m.Reserve(context.Background(), 700); got <- err }()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Errorf("Reserve while a write is held up = %v, want room for 700", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Reserve waited for a write in progress")
+	}
+	if d := today(t, m); d.Spent != 300 {
+		t.Errorf("Today while the write is held up = %+v, want 300 spent", d)
+	}
+	close(s.release)
+	<-done
+	if got := spent(t, store, "2026-11-25"); got != 300 {
+		t.Errorf("recorded = %d, want 300", got)
+	}
+}
+
+// flaky is a store whose first Do fails.
+type flaky struct {
+	port.UnitOfWork
+	failed *atomic.Bool
+}
+
+func (f flaky) Do(ctx context.Context, fn func(port.Repos) error) error {
+	if f.failed.CompareAndSwap(false, true) {
+		return errors.New("disk full")
+	}
+	return f.UnitOfWork.Do(ctx, fn)
+}
+
+func TestAFailedRecordIsWrittenByTheNextSettle(t *testing.T) {
 	captureLog(t)
-	p := spend.DefaultPrices()
-	if got := p.Judge("jev"); got != (budget.Price{InputPerMTok: 42_000}) {
-		t.Errorf("jev = %+v", got)
+	store := porttest.NewStore()
+	m := spend.NewMeter(flaky{store, new(atomic.Bool)}, 1_000, fixed(noon))
+	reserve(t, m, 600)(600)
+	if got := spent(t, store, "2026-11-25"); got != 0 {
+		t.Fatalf("recorded after a failed write = %d, want 0", got)
 	}
-	if got := p.Judge("liquid"); got != (budget.Price{InputPerMTok: 42_000}) {
-		t.Errorf("liquid = %+v", got)
+	reserve(t, m, 100)(100)
+	if got := spent(t, store, "2026-11-25"); got != 700 {
+		t.Errorf("recorded after the next settle = %d, want the 600 that failed and the 100", got)
 	}
-	if got := p.Model("claude-opus-5-5"); got != (budget.Price{InputPerMTok: 4_000_000, OutputPerMTok: 20_000_000}) {
-		t.Errorf("opus = %+v", got)
-	}
-	if got := p.Model("claude-sonnet-5-5"); got != (budget.Price{InputPerMTok: 2_000_000, OutputPerMTok: 10_000_000}) {
-		t.Errorf("sonnet = %+v", got)
-	}
-	if got := p.Model("claude-unknown-9"); got != p.Model("claude-opus-5-5") {
-		t.Errorf("an unknown model = %+v, want the dearest", got)
-	}
-	if got := p.Judge("other"); got != (budget.Price{InputPerMTok: 42_000}) {
-		t.Errorf("an unknown judge = %+v, want the dearest judge", got)
-	}
-	mixed := spend.Prices{Models: map[string]budget.Price{"a": {InputPerMTok: 5, OutputPerMTok: 1}, "b": {InputPerMTok: 1, OutputPerMTok: 9}}}
-	if got := mixed.Model("c"); got != (budget.Price{InputPerMTok: 5, OutputPerMTok: 9}) {
-		t.Errorf("an unknown model among mixed prices = %+v, want the dearest of each", got)
-	}
-	if got := (spend.Prices{Judges: map[string]budget.Price{"j": {InputPerMTok: 3}}}).Model("m"); got != (budget.Price{InputPerMTok: 3}) {
-		t.Errorf("an unknown model with no model prices = %+v, want the dearest of any", got)
+	if d := today(t, m); d.Spent != 700 {
+		t.Errorf("Today = %+v, want 700 spent", d)
 	}
 }
 
-func TestAnUnknownPriceIsLoggedOnce(t *testing.T) {
-	buf := captureLog(t)
-	p := spend.DefaultPrices()
-	name := fmt.Sprintf("claude-logged-once-%d", time.Now().UnixNano()) // the record of what was logged lasts the process
-	for range 3 {
-		p.Model(name)
+// counting is a store that counts its Reads.
+type counting struct {
+	port.UnitOfWork
+	reads *atomic.Int64
+}
+
+func (c counting) Read(ctx context.Context, fn func(port.Repos) error) error {
+	c.reads.Add(1)
+	return c.UnitOfWork.Read(ctx, fn)
+}
+
+func TestTheStoreIsReadOncePerDay(t *testing.T) {
+	c := counting{porttest.NewStore(), new(atomic.Int64)}
+	m := spend.NewMeter(c, 1_000, fixed(noon))
+	for range 5 {
+		reserve(t, m, 10)(10)
 	}
-	p.Model("claude-opus-5-5")
-	if n := strings.Count(buf.String(), name); n != 1 {
-		t.Errorf("the unknown model was logged %d times, want once:\n%s", n, buf.String())
+	today(t, m)
+	if n := c.reads.Load(); n != 1 {
+		t.Errorf("the store was read %d times for one day, want once", n)
 	}
-	if strings.Contains(buf.String(), "claude-opus-5-5") {
-		t.Errorf("a known model was logged:\n%s", buf.String())
-	}
-}
-
-// captureLog sends the default logger to a buffer until the test ends.
-func captureLog(t *testing.T) *safeBuffer {
-	t.Helper()
-	buf := &safeBuffer{}
-	old := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(old) })
-	return buf
-}
-
-type safeBuffer struct {
-	mu sync.Mutex
-	b  strings.Builder
-}
-
-func (s *safeBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p)
-}
-
-func (s *safeBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
 }

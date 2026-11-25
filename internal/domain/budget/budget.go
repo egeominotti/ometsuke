@@ -5,6 +5,8 @@ package budget
 
 import (
 	"fmt"
+	"math"
+	"math/bits"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -12,6 +14,19 @@ import (
 
 // Micros is an amount in millionths of a US dollar.
 type Micros int64
+
+// Plus is m + o, held at the most and the least Micros holds instead of
+// wrapping around.
+func (m Micros) Plus(o Micros) Micros {
+	sum := m + o
+	switch {
+	case o > 0 && sum < m:
+		return math.MaxInt64
+	case o < 0 && sum > m:
+		return math.MinInt64
+	}
+	return sum
+}
 
 // perMTok is the number of tokens a Price is quoted for.
 const perMTok = 1_000_000
@@ -30,11 +45,24 @@ type Usage struct {
 type Price struct{ InputPerMTok, OutputPerMTok Micros }
 
 // Cost is the price of u, rounded up to one micro so that spending is never
-// undercounted. A negative count counts as none.
+// undercounted. A negative count or price counts as none, so it never
+// lowers the cost; a cost past what Micros holds is math.MaxInt64.
 func (p Price) Cost(u Usage) Micros {
-	in, out := max(u.InputTokens, 0), max(u.OutputTokens, 0)
-	total := in*int64(p.InputPerMTok) + out*int64(p.OutputPerMTok)
-	return Micros((total + perMTok - 1) / perMTok)
+	inHi, inLo := bits.Mul64(uint64(max(u.InputTokens, 0)), uint64(max(p.InputPerMTok, 0)))
+	outHi, outLo := bits.Mul64(uint64(max(u.OutputTokens, 0)), uint64(max(p.OutputPerMTok, 0)))
+	// Each product is below 2^126, so the 128-bit sums cannot overflow.
+	lo, carry := bits.Add64(inLo, outLo, 0)
+	hi := inHi + outHi + carry
+	lo, carry = bits.Add64(lo, perMTok-1, 0)
+	hi += carry
+	if hi >= perMTok { // the quotient would not fit in 64 bits
+		return math.MaxInt64
+	}
+	q, _ := bits.Div64(hi, lo, perMTok)
+	if q > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return Micros(q)
 }
 
 // Estimate is the usage of sending chars characters when the service does
@@ -58,8 +86,10 @@ func (d Day) Reserve(held, cost Micros) error {
 	if cost < 0 || held < 0 {
 		return fmt.Errorf("reserve %d with %d held: %w", cost, held, errs.ErrInvalid)
 	}
-	// Subtract rather than add, so that a large cost cannot overflow.
-	if d.Cap <= 0 || cost > d.Cap-d.Spent-held {
+	// Subtract one amount at a time, each from what is left, so that no
+	// sum of large amounts can wrap around.
+	left := d.Cap - max(d.Spent, 0)
+	if d.Cap <= 0 || left < 0 || held > left || cost > left-held {
 		return fmt.Errorf("%s: %d of %d micros spent, %d held, %d asked: %w",
 			d.Date, d.Spent, d.Cap, held, cost, errs.ErrBudgetExhausted)
 	}
@@ -77,7 +107,14 @@ func (d Day) Percent() int {
 	case d.Cap <= 0:
 		return 100
 	}
-	return int((int64(d.Spent)*100 + int64(d.Cap) - 1) / int64(d.Cap))
+	hi, lo := bits.Mul64(uint64(d.Spent), 100)
+	lo, carry := bits.Add64(lo, uint64(d.Cap)-1, 0)
+	hi += carry
+	if hi >= uint64(d.Cap) { // the quotient would not fit in 64 bits
+		return math.MaxInt
+	}
+	q, _ := bits.Div64(hi, lo, uint64(d.Cap))
+	return int(min(q, math.MaxInt))
 }
 
 // DateOf is the UTC date of t, as a Day's Date.
