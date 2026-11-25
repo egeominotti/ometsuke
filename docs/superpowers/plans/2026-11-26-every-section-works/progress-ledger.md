@@ -82,3 +82,4 @@ Task 7: implemented fe20613 (+ shared regen fd24356, dist 1f49450). Rulings: Sub
 Task 7: review dispatched (opus). Task 8: dispatched in parallel (policy domain).
 Task 7: reviewer ae9b73fb0933ce2cb (opus). Task 8: implementer a075e1898a9826ece, BASE 1f49450. Task 6 fix implementer still finishing its e2e run.
 STOPPED (maintainer: fermati, commit e push). Agents for Tasks 6 (e2e only), 7 review, 8, 12 round 2 stopped before writing; trees clean. RESUME.md updated; copies committed to the plan directory; branches pushed.
+MERGED: every-judge → every-section (32d0be0), main → every-section (5c15459), dist 705da67, main fast-forwarded to 705da67, CI green (45713773932). Resolved: store repos (Loss, Audit, Budget side by side), test-helper rule extended to packages inside a helper tree (faketetragon). STOPPED again at the maintainer's request.

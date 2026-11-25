@@ -9,7 +9,9 @@ Two tracks (maintainer asked for speed):
 - Track B — worktree /Users/kernelvoid/Desktop/ometsuke-judge, branch every-judge (from b6f02ed): 12–15, then merge every-section into every-judge once Task 7 is complete, then 16 → 17 → 18.
 - Tracks reunite (merge every-judge into every-section) before 19.
 
-State at 2026-11-25 23:40 — STOPPED by the maintainer ("fermati, commit e push"); both branches pushed, trees clean, no work lost:
+MERGED 2026-11-25 23:35 at the maintainer's request: every-judge (Tasks 12–15) was merged into every-section (32d0be0), main was merged in (5c15459), the console rebuilt (705da67), and main fast-forwarded to 705da67 — CI on main green (run 45713773932). main, every-section and every-judge's work are now one line; resume from main: branch every-section (= main) in /Users/kernelvoid/Desktop/ometsuke-every; for a parallel Judge track, recreate every-judge from main in /Users/kernelvoid/Desktop/ometsuke-judge (`git -C /Users/kernelvoid/Desktop/ometsuke-judge checkout -B every-judge origin/main`). The "merge every-section into every-judge" step below is done.
+
+State at 2026-11-25 23:40 — STOPPED by the maintainer ("fermati, commit e push"); trees clean, no work lost:
 - Complete: 1, 2, 3, 4, 5, 13, 14, 15.
 - Task 6 (health): fix round 1 committed 6186f03 + dist 1a9351f. Only its own final e2e run was interrupted. Resume: run the gates (go test -race ./..., pnpm --dir web e2e, pnpm visual) and a scoped re-review of 6186f03 against the Task 6 fix-round findings in the ledger, then "Task 6: complete".
 - Task 7 (audit): implemented fe20613 (+ fd24356, dist 1f49450). Its review was stopped before reporting. Resume: dispatch the review again (opus) with review-task7.diff and the probes listed in the ledger entry.
