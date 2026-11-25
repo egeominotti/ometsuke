@@ -1,6 +1,6 @@
 # Ometsuke: product requirements
 
-**Status:** draft for the maintainer's review. Nothing here is built. Sections marked *proposed* are the author's suggestions and need a yes or a change before work starts.
+**Status:** draft for the maintainer's review. The ledger core is built: recorded events replayed into the ledger, queryable over the HTTP API and streamed live. The rest is not built. Sections marked *proposed* are the author's suggestions and need a yes or a change before work starts.
 
 ## 1. The problem
 

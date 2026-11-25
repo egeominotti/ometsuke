@@ -6,7 +6,7 @@
 
 A web UI for [Tetragon](https://github.com/cilium/tetragon) and eBPF runtime security, with AI-assisted triage.
 
-**Status:** early design stage. There is no code yet.
+**Status:** the ledger core runs on recorded events: it replays a recording of Tetragon events into a SQLite ledger and serves it on a loopback HTTP API with a live stream. The rest (the web console, the decision graph with its judge and LLM, the live Tetragon connection) is planned and not built yet.
 
 The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tokugawa shogunate.
 

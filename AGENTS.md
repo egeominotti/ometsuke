@@ -14,6 +14,7 @@ Decided:
 - The facts in `docs/research/`, within the limits each file states.
 - **Backend language: Go.** It uses Tetragon's own gRPC client, ships as a single binary next to the agent, and calls jev and the LLM as plain HTTP APIs. The LLM is called only at specific graph nodes with a closed question, so no agent framework is needed.
 - **Everything is an API.** Each external service (Tetragon, jev, the LLM, Docker) sits behind a Go interface, and the web UI is only a client of Ometsuke's own HTTP API. Development on macOS runs against a fake Tetragon that replays recorded events; the Linux VM is for real tests.
+- **Storage and live updates:** SQLite holds the ledger, and Server-Sent Events carry new entries to live viewers. Both are built in the ledger core.
 
 - **Frontend:** React, TypeScript and Vite, built to static files embedded in the Go binary. React Flow for the process tree and the decision graph, Tailwind with shadcn/ui, TanStack Query plus `EventSource` for data, TanStack Table with virtualisation for the event list, CodeMirror for the policy editor (its schema-validation plugin is still to be verified).
 - **Design bar: enterprise grade and fully custom.** The UI must read as a professional security console with its own identity. No generic dashboard patterns: no rounded cards, no pills, no row of big-number tiles, no neon glow, no stock icon set.
@@ -23,9 +24,9 @@ Decided:
 Proposed, **not yet approved by the maintainer**. Do not build on these as if settled; ask first:
 
 - **First prototype scope:** one Linux host, live events with a process tree, one decision subgraph (exec inside containers), no automatic enforcement.
-- **Rest of the stack:** SQLite, Server-Sent Events, gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
+- **Rest of the stack:** gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
 
-The written design is in `docs/product-requirements.md`, `docs/architecture/` and `docs/decision-graph.md`. All three are drafts. The maintainer must approve them before any product code is scaffolded.
+The written design is in `docs/product-requirements.md`, `docs/architecture/` and `docs/decision-graph.md`. All three are drafts. The implementation plans in `docs/superpowers/plans/` are approved and being carried out.
 
 ## Hard rules
 
@@ -42,6 +43,12 @@ The written design is in `docs/product-requirements.md`, `docs/architecture/` an
 | Path | Contents |
 |---|---|
 | `README.md` | Public description and status |
+| `cmd/` | The `ometsuke` binary's entry point |
+| `internal/` | The Go code in clean-architecture layers: `domain/`, `app/` (use cases, ports and their fakes), `adapter/` (replay, SQLite, HTTP API), `bootstrap/` (wiring) and `archtest/` (the architecture tests) |
+| `api/` | `openapi.yaml`, the single source of the wire format, and the generator's configuration |
+| `e2e/` | End-to-end tests that build the binary and drive it from outside |
+| `testdata/` | Recorded Tetragon events the replay and the tests use |
+| `.github/` | GitHub Actions workflows (checks and releases) and Dependabot |
 | `brand/` | Logo (`ometsuke-mark.svg`, `ometsuke-icon.svg`, `ometsuke-lockup.svg`, `ometsuke-wordmark.svg`), the 24 custom icons in `brand/icons/`, and the scripts that generate both |
 | `docs/` | Product requirements, architecture and the decision graph (drafts awaiting review); start at `docs/README.md` |
 | `docs/design/` | The design language and its tokens, copied from the design system |
