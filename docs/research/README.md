@@ -32,6 +32,7 @@ Add `--branch <tag>` to study a release instead of `main`. Put the checkout outs
 | [tetragon-tracing-policy.md](tetragon-tracing-policy.md) | The TracingPolicy language: hooks, selectors, actions, enforcement, modes, validation |
 | [tetragon-operations.md](tetragon-operations.md) | Installation, requirements, the gRPC server, the `tetra` CLI, configuration, metrics, threat model |
 | [ebpf-fundamentals.md](ebpf-fundamentals.md) | eBPF execution model, attach points, blocking, data path, pitfalls, and how Tetragon's BPF code is organised |
+| [decision-models.md](decision-models.md) | The two judges Ometsuke must support, jev and Liquid AI d1-ultra: what is known from web sources and what is unverified |
 
 ## Consequences for Ometsuke
 

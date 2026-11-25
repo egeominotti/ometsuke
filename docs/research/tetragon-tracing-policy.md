@@ -73,6 +73,7 @@ Source: Tetragon `main` at `262aef5`. `pkg/selectors`, `pkg/bpf`, `pkg/k8s` and 
 - `matchBinaries` matches the interpreter for shebang scripts.
 - **`matchBinaries` never matches a process whose binary is unknown**, whatever the operator (`match_binaries` in `bpf/process/types/basic.h`). A selector using `NotIn` to mean "everyone except these" therefore lets an unidentified process through. To fail closed, put an allow selector first (`In` plus `NoPost`) and a blocking selector with no `matchBinaries` after it.
 - `matchReturnArgs` and `matchReturnActions` need `return: true`.
+- **A `dentry` argument's path stops at its mount point** (`path_from_dentry` in the BPF code, as read at the `v1.8.0` tag). A match on `/etc/shadow` through a `dentry` argument assumes `/etc` is on the root filesystem; `file` and `path` arguments resolve the full path.
 
 **Policy options** (`spec.options`, `pkg/sensors/tracing/options.go`): `policy-mode` (`enforce` or `monitor`) and `disable-kprobe-multi` are the two that matter when writing enforcement policies.
 
