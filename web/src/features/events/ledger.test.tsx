@@ -177,11 +177,11 @@ describe('the ledger', () => {
     expect(screen.queryByText(EMPTY)).toBeNull()
   })
 
-  it('never counts fewer entries in the window than it shows', async () => {
+  it('never claims more rows of the window than it holds', async () => {
     const base = createFixtureClient()
     const density = () => base.ledger.density().then((d) => ({ ...d, total: 3 }))
     await renderAt('/events', { ...base, ledger: { ...base.ledger, density } })
-    expect(await screen.findByText('16 of 16 entries in the last 15 minutes.')).toBeInTheDocument()
+    expect(await screen.findByText('16 entries shown; 3 in the window.')).toBeInTheDocument()
   })
 
   it('does not claim a row count while older pages remain', async () => {

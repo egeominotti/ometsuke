@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveStatus } from '@/api/client'
 import type { components } from '@/api/generated/schema'
+import { useContainers } from '@/api/hooks/useContainers'
 import { useDensity } from '@/api/hooks/useDensity'
 import { type Ledger as LedgerState, type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
 import { useClient } from '@/api/provider'
@@ -13,9 +14,11 @@ import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
 import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
+import { InlineRetry } from '@/components/TextButton'
 import { windowWords } from '@/domain/density'
-import { count } from '@/domain/ids'
-import { type FilterName, Filters } from './Filters'
+import { findContainer, printable, shortContainerId } from '@/domain/ids'
+import { type ContainerFilter, type FilterName, Filters } from './Filters'
+import { footerWords } from './footerWords'
 import { Ledger } from './Ledger'
 import { SelectedEntry } from './SelectedEntry'
 
@@ -31,18 +34,15 @@ function liveWords(live: LiveStatus, held: boolean, waiting: number): string {
   return `live, ${String(live.perMinute)} a minute`
 }
 
-/** "16 of 6,180 entries in the last 15 minutes." once the window is known, else "16 entries." */
-function Footer({ ledger }: { ledger: LedgerState }) {
+/** "16 of 6,180 entries in the last 15 minutes." once the window is known, else "16 entries." (footerWords). */
+function Footer({ ledger, container }: { ledger: LedgerState; container?: ContainerFilter }) {
   const density = useDensity()
   const client = useClient()
-  const shown = count(ledger.rows.length)
-  let words = `${shown} entries.`
-  if (density.status === 'ready') {
-    const span = windowWords(density.data, client.now())
-    // Live rows arrive before the counts are read again; the total never reads below the rows shown.
-    const total = Math.max(density.data.total, ledger.rows.length)
-    words = `${shown} of ${count(total)} entries ${span.charAt(0).toLowerCase()}${span.slice(1)}.`
-  }
+  const words = footerWords({
+    shown: ledger.rows.length,
+    window: density.status === 'ready' ? { total: density.data.total, span: windowWords(density.data, client.now()) } : undefined,
+    container: container === undefined ? undefined : container.name === '' ? container.id : container.name,
+  })
   return (
     <div
       aria-busy={density.status === 'loading' ? true : undefined}
@@ -58,9 +58,7 @@ function Footer({ ledger }: { ledger: LedgerState }) {
           <span role="alert" className="text-danger">
             {ledger.message}
           </span>
-          <button type="button" onClick={() => ledger.retry()} className="cursor-pointer border-0 bg-transparent p-0 text-link underline [font:inherit]">
-            Try again
-          </button>
+          <InlineRetry onRetry={() => ledger.retry()} />
         </>
       )}
     </div>
@@ -73,6 +71,15 @@ function useSeenPolicies(rows: S['Entry'][]): string[] {
   const added = rows.map((e) => e.policy).filter((p, i, all) => p !== '' && !seen.includes(p) && all.indexOf(p) === i)
   if (added.length > 0) setSeen([...seen, ...added])
   return added.length > 0 ? [...seen, ...added] : seen
+}
+
+/** The container an address filters on, by name and short ID once the API lists it, else as the address wrote it. */
+function useContainerFilter(address: string | undefined): ContainerFilter | undefined {
+  const containers = useContainers()
+  if (address === undefined) return undefined
+  const known = containers.status === 'ready' ? findContainer(containers.data, address) : undefined
+  if (known === undefined) return { name: '', id: printable(address) }
+  return { name: printable(known.name), id: shortContainerId(known.id) }
 }
 
 /** Events (Events:25-125): the ledger, its filters and live stream, and the selected entry. */
@@ -92,6 +99,7 @@ export function EventsPage() {
   )
   const ledger = useLedger(filters)
   const policies = useSeenPolicies(ledger.rows)
+  const shownContainer = useContainerFilter(container)
 
   const write = useCallback(
     (name: FilterName | 'entry', value: string | undefined) =>
@@ -129,7 +137,7 @@ export function EventsPage() {
           {ledger.held ? 'Resume the stream' : 'Hold the stream'}
         </Button>
       </PageHeader>
-      <Filters kind={kind} policy={policy} severity={severity} policies={policies} onChange={write} />
+      <Filters kind={kind} policy={policy} severity={severity} container={shownContainer} policies={policies} onChange={write} />
       <div className="flex flex-wrap items-start gap-[16px]">
         {ledger.status === 'ready' && ledger.rows.length > 0 ? (
           <Panel as="section" aria-label="Ledger" className={LEDGER}>
@@ -142,7 +150,7 @@ export function EventsPage() {
               // every render. useLedger's methods are closures that do not use `this`.
               // eslint-disable-next-line @typescript-eslint/unbound-method
               loadOlder={ledger.loadOlder}
-              footer={<Footer ledger={ledger} />}
+              footer={<Footer ledger={ledger} container={shownContainer} />}
             />
           </Panel>
         ) : (

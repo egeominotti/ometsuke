@@ -58,6 +58,14 @@ test('an entry opens its lineage', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/events\\?container=${CHECKOUT_CONTAINER}`))
   await expect(ledgerRows(page)).toHaveCount(10)
   await expect(page.getByRole('gridcell', { name: '51377', exact: true })).toHaveCount(0)
+  // The filter is visible, and the footer names it; clearing it shows every entry again.
+  const filter = page.getByRole('group', { name: 'Container' })
+  await expect(filter).toHaveText('Containercheckout-api 9c41d07be2a1Clear')
+  await expect(page.getByText(/^10 entries of container checkout-api(, of \d+ entries .*| shown; \d+ in the window)\.$/)).toBeVisible()
+  await filter.getByRole('button', { name: 'Clear' }).click()
+  await expect(page).not.toHaveURL(/container=/)
+  await expect(filter).toHaveCount(0)
+  await expect(ledgerRows(page)).toHaveCount(11)
 })
 
 test('the tree opens the first container', async ({ page }) => {

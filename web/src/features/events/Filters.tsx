@@ -4,6 +4,7 @@ import { usePending } from '@/api/hooks/usePending'
 import { Field, InputWell, Select, TextInput } from '@/components/Field'
 import { FilterIcon } from '@/components/icons/generated'
 import { Panel } from '@/components/Panel'
+import { TextButton } from '@/components/TextButton'
 import { printable } from '@/domain/ids'
 
 type Kind = components['schemas']['Kind']
@@ -32,12 +33,21 @@ const SEVERITIES = [
 
 const UNAVAILABLE = 'Not available yet: it arrives with the live Tetragon connection'
 
-export type FilterName = 'kind' | 'policy' | 'severity'
+export type FilterName = 'kind' | 'policy' | 'severity' | 'container'
+
+/** The container the address filters on, as shown: its name (printable, empty when it has none) and ID. */
+export interface ContainerFilter {
+  name: string
+  /** The short ID of a listed container, or the address's value (printable) when the API lists none. */
+  id: string
+}
 
 export interface FiltersProps {
   kind?: string
   policy?: string
   severity?: string
+  /** The container the address filters on; no mockup draws it, so without one the bar is the mockup's. */
+  container?: ContainerFilter
   /** The policy names seen in the entries loaded so far. */
   policies: string[]
   onChange: (name: FilterName, value: string | undefined) => void
@@ -51,7 +61,7 @@ const withCurrent = (choices: string[], current: string | undefined): string[] =
  * The filter bar (Events:32-52). The address holds the filters; each option is its own value, as
  * in the mockup, and the first one of a list writes no parameter.
  */
-export function Filters({ kind, policy, severity, policies, onChange }: FiltersProps) {
+export function Filters({ kind, policy, severity, container, policies, onChange }: FiltersProps) {
   const expression = usePending(['agent', 'filter'], (c) => c.agent.filter())
   const ready = expression.status === 'ready'
   const pick = (name: FilterName, every: string) => (event: ChangeEvent<HTMLSelectElement>) =>
@@ -104,6 +114,29 @@ export function Filters({ kind, policy, severity, policies, onChange }: FiltersP
           ))}
         </Select>
       </Field>
+      {container !== undefined && <ContainerChip container={container} onClear={() => onChange('container', undefined)} />}
     </Panel>
+  )
+}
+
+/**
+ * The container filter, which the tree's "Its entries in the ledger" sets: no mockup draws it, so
+ * it takes the bar's own language, a `label` over the value as the selected entry prints a
+ * container (Events:106), and a "Clear" that drops it from the address.
+ */
+function ContainerChip({ container, onClear }: { container: ContainerFilter; onClear: () => void }) {
+  return (
+    <div role="group" aria-labelledby="ev-container" className="flex min-w-0 flex-[1_1_150px] flex-col gap-[4px]">
+      <span id="ev-container" className="text-label text-ink-muted uppercase">
+        Container
+      </span>
+      <div className="flex h-[32px] min-w-0 items-center gap-[12px]">
+        <span className="min-w-0 truncate">
+          {container.name !== '' && `${container.name} `}
+          <span className="font-mono text-[12px] text-ink-muted">{container.id}</span>
+        </span>
+        <TextButton onClick={onClear}>Clear</TextButton>
+      </div>
+    </div>
   )
 }
