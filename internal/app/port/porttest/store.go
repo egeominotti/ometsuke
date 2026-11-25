@@ -1,6 +1,7 @@
 package porttest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -105,6 +106,19 @@ func (r entryRepo) List(_ context.Context, q ledger.Query) (ledger.Page, error) 
 	return ledger.Page{Entries: page, Next: &next}, nil
 }
 
+// Density counts the stored entries inside w with ledger.DensityWindow.Index
+// and ledger.Density.Add.
+func (r entryRepo) Density(_ context.Context, w ledger.DensityWindow) (ledger.Density, error) {
+	if w.Step <= 0 || w.Buckets <= 0 {
+		return ledger.Density{}, fmt.Errorf("density window %+v: %w", w, errs.ErrInvalid)
+	}
+	d := ledger.NewDensity(w)
+	for _, e := range r.d.entries {
+		d.Add(e.At, e.Severity, 1)
+	}
+	return d, nil
+}
+
 func newestFirst(a, b ledger.Entry) int {
 	if c := b.At.Compare(a.At); c != 0 {
 		return c
@@ -170,4 +184,34 @@ func (r containerRepo) Get(_ context.Context, id ledger.ContainerID) (ledger.Con
 		return ledger.Container{}, fmt.Errorf("container %q: %w", id, errs.ErrNotFound)
 	}
 	return c, nil
+}
+
+// List returns the containers named by a stored container or a process,
+// named ones first by name, then the unnamed by ID.
+func (r containerRepo) List(_ context.Context) ([]ledger.Container, error) {
+	found := map[ledger.ContainerID]ledger.Container{}
+	for _, p := range r.d.processes {
+		if p.Container != "" {
+			found[p.Container] = ledger.Container{ID: p.Container}
+		}
+	}
+	for id, c := range r.d.containers {
+		if id != "" {
+			found[id] = c
+		}
+	}
+	out := slices.Collect(maps.Values(found))
+	slices.SortFunc(out, func(a, b ledger.Container) int {
+		if (a.Name == "") != (b.Name == "") {
+			if a.Name == "" {
+				return 1
+			}
+			return -1
+		}
+		if c := cmp.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
+	})
+	return out, nil
 }

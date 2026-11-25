@@ -29,6 +29,9 @@ type EntryRepository interface {
 	// List expects a normalized query and returns its page, newest first by
 	// (At, ID).
 	List(ctx context.Context, q ledger.Query) (ledger.Page, error)
+	// Density counts the entries with w.From <= At < w.Until per bucket and
+	// severity. A window without a step or buckets is errs.ErrInvalid.
+	Density(ctx context.Context, w ledger.DensityWindow) (ledger.Density, error)
 }
 
 // ProcessRepository stores processes keyed by exec ID.
@@ -49,4 +52,8 @@ type ContainerRepository interface {
 	Put(ctx context.Context, c ledger.Container) error
 	// Get returns the container with the given ID, or errs.ErrNotFound.
 	Get(ctx context.Context, id ledger.ContainerID) (ledger.Container, error)
+	// List returns every non-empty container ID carried by a stored process
+	// or a stored container, with the name and image when known: the named
+	// ones first by name, then the unnamed by ID.
+	List(ctx context.Context) ([]ledger.Container, error)
 }

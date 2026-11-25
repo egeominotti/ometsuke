@@ -34,3 +34,33 @@ func (r containerRepo) Get(ctx context.Context, id ledger.ContainerID) (ledger.C
 	}
 	return c, nil
 }
+
+// List joins the container IDs of processes and of stored containers with
+// their descriptions: named ones first by name, then the unnamed by ID.
+func (r containerRepo) List(ctx context.Context) ([]ledger.Container, error) {
+	rows, err := r.tx.QueryContext(ctx, `
+SELECT ids.id, COALESCE(c.name, ''), COALESCE(c.image, '')
+FROM (SELECT container_id AS id FROM processes WHERE container_id <> ''
+      UNION
+      SELECT id FROM containers WHERE id <> '') AS ids
+LEFT JOIN containers c ON c.id = ids.id
+ORDER BY COALESCE(c.name, '') = '', c.name, ids.id`)
+	if err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+	defer rows.Close()
+	var out []ledger.Container
+	for rows.Next() {
+		var id string
+		var c ledger.Container
+		if err := rows.Scan(&id, &c.Name, &c.Image); err != nil {
+			return nil, fmt.Errorf("list containers: %w", err)
+		}
+		c.ID = ledger.ContainerID(id)
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list containers: %w", err)
+	}
+	return out, nil
+}

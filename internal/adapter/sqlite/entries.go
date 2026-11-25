@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -94,6 +95,35 @@ func (r entryRepo) List(ctx context.Context, q ledger.Query) (ledger.Page, error
 		page.Next = &next
 	}
 	return page, nil
+}
+
+// Density counts the entries of the window in one grouped query: the bucket of
+// a row is its offset from w.From divided by the step, both in nanoseconds.
+func (r entryRepo) Density(ctx context.Context, w ledger.DensityWindow) (ledger.Density, error) {
+	if w.Step <= 0 || w.Buckets <= 0 {
+		return ledger.Density{}, fmt.Errorf("density window %+v: %w", w, errs.ErrInvalid)
+	}
+	from := nanos(w.From)
+	rows, err := r.tx.QueryContext(ctx,
+		`SELECT (at - ?) / ?, severity, COUNT(*) FROM entries WHERE at >= ? AND at < ? GROUP BY 1, 2`,
+		from, int64(w.Step), from, nanos(w.Until))
+	if err != nil {
+		return ledger.Density{}, fmt.Errorf("density: %w", err)
+	}
+	defer rows.Close()
+	d := ledger.NewDensity(w)
+	for rows.Next() {
+		var bucket, severity int64
+		var n int
+		if err := rows.Scan(&bucket, &severity, &n); err != nil {
+			return ledger.Density{}, fmt.Errorf("density: %w", err)
+		}
+		d.Add(w.From.Add(time.Duration(bucket)*w.Step), ledger.Severity(severity), n)
+	}
+	if err := rows.Err(); err != nil {
+		return ledger.Density{}, fmt.Errorf("density: %w", err)
+	}
+	return d, nil
 }
 
 // listFilter turns the query's filters into a WHERE clause and its arguments.
