@@ -9,6 +9,7 @@ const NAME = 'shadow-write-guard'
 const REASON = 'Seven days of watching; useradd and chpasswd were added to the allowed binaries.'
 const NO_REASON = 'Give a reason: it is kept in the audit log.'
 const WRONG_NAME = `Type ${NAME} exactly to confirm.`
+const RECORDING = 'Recording the seal. It is kept even if you leave this page.'
 
 /** Opens the sealed switch for shadow-write-guard and waits until it is drawn. */
 async function openSwitch(client: ConsoleClient = createFixtureClient()) {
@@ -128,7 +129,12 @@ describe('the sealed switch to enforce', () => {
     await userEvent.type(reason(), REASON)
     await userEvent.type(typed(), NAME)
     await userEvent.click(sealButton())
-    expect(screen.getByText('Recording the seal…')).toHaveAttribute('role', 'status')
+    // Visible beside the buttons while it flies, and leaving is offered as leaving, not as keeping watch.
+    const status = screen.getByText(RECORDING)
+    expect(status).toHaveAttribute('role', 'status')
+    expect(status).not.toHaveClass('sr-only')
+    expect(screen.getByRole('link', { name: 'Back to the policy' })).toHaveAttribute('href', `/policies/${NAME}`)
+    expect(screen.queryByRole('link', { name: 'Keep watching' })).toBeNull()
     expect(sealButton()).toHaveAttribute('aria-disabled', 'true')
     expect(sealButton()).not.toBeDisabled()
     expect(sealButton()).toHaveFocus()
@@ -138,7 +144,7 @@ describe('the sealed switch to enforce', () => {
     await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
   })
 
-  it('stays where the person went when a slow switch is recorded after they left', async () => {
+  it('leaves on Escape while the switch flies, and stays where the person went once it is recorded', async () => {
     const client = createFixtureClient()
     const pending = deferred()
     vi.spyOn(client.policies, 'switchToEnforce').mockReturnValue(pending.promise)
@@ -146,7 +152,7 @@ describe('the sealed switch to enforce', () => {
     await userEvent.type(reason(), REASON)
     await userEvent.type(typed(), NAME)
     await userEvent.click(sealButton())
-    await userEvent.click(screen.getByRole('link', { name: 'Keep watching' }))
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(rendered.location().pathname).toBe(`/policies/${NAME}`))
     await act(async () => {
       pending.resolve()
@@ -168,6 +174,22 @@ describe('the sealed switch to enforce', () => {
     expect(reason()).not.toHaveAttribute('aria-invalid')
     expect(typed()).not.toHaveAttribute('aria-invalid')
     expect(sealButton()).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('offers no seal when the API says the policy may not be switched, and says why', async () => {
+    const client = createFixtureClient()
+    const preview = await client.policies.enforcePreview(NAME)
+    const whyNot = 'It is not in the kernel: load it in watch mode first.'
+    vi.spyOn(client.policies, 'enforcePreview').mockResolvedValue({ ...preview, canEnforce: false, whyNot })
+    const enforce = vi.spyOn(client.policies, 'switchToEnforce')
+    await openSwitch(client)
+    const dialog = screen.getByRole('dialog', { name: `Switch ${NAME} to enforce` })
+    expect(within(dialog).getByText(whyNot)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/^From the moment you seal this/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Seal and enforce' })).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(within(dialog).getByRole('link', { name: 'Back to the policy' })).toHaveAttribute('href', `/policies/${NAME}`)
+    expect(enforce).not.toHaveBeenCalled()
   })
 
   it('says a policy that does not exist was not found, and offers no seal', async () => {

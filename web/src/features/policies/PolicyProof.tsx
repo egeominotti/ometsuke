@@ -43,6 +43,8 @@ function Hooks({ hooks, memory }: { hooks: PolicyView['hooks']; memory: string }
           <li key={index} className="flex items-center gap-[10px]">
             <span aria-hidden="true" className={`size-[7px] ${fillTone(hook.tone)}`} />
             <span className="min-w-0 grow font-mono text-code wrap-anywhere">{printable(hook.name)}</span>
+            {/* The square shows whether the hook is in the kernel; this says it. */}
+            <span className="sr-only">{hook.attached ? 'attached' : 'not attached'}</span>
             <span className="text-caption text-ink-muted">{printable(hook.covers)}</span>
           </li>
         ))}

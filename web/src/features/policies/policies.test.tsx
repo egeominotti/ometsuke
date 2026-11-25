@@ -165,6 +165,18 @@ describe('one policy', () => {
     expect(within(hooks).getByText('security_file_truncate')).toBeInTheDocument()
     expect(within(hooks).getByText('ftruncate, O_TRUNC')).toBeInTheDocument()
     expect(within(hooks).getByText('1.1 MB')).toBeInTheDocument()
+    // The square shows whether a hook is attached; a hidden word says it.
+    expect(within(hooks).getAllByRole('listitem').map((item) => item.textContent)).toContain('security_file_permissionattachedwrite')
+  })
+
+  it('says a hook that is not attached in words, not only by its colour', async () => {
+    const client = createFixtureClient()
+    const [first, ...rest] = SHADOW_POLICY.hooks
+    vi.spyOn(client.policies, 'policy').mockResolvedValue({ ...SHADOW_POLICY, hooks: [{ ...first!, attached: false, tone: 'danger' }, ...rest] })
+    await openPolicy(client)
+    const item = within(screen.getByRole('region', { name: 'Hooks' })).getAllByRole('listitem')[0] as HTMLElement
+    expect(within(item).getByText('not attached')).toHaveClass('sr-only')
+    expect(item.querySelector('[aria-hidden="true"]')).toHaveClass('bg-danger')
   })
 
   it('lists what it would have refused, by the day and minute without the zone', async () => {
@@ -176,13 +188,41 @@ describe('one policy', () => {
     expect(within(would).getByText('useradd and chpasswd are legitimate here. In enforce they would start to fail.')).toHaveClass('text-warning')
   })
 
-  it('offers the switch to enforce only while it watches', async () => {
-    for (const standing of ['enforcing', 'unproven', 'not loaded', 'partly attached', 'retired']) {
+  it('offers the switch to enforce when the API says it may be sealed', async () => {
+    await openPolicy()
+    expect(screen.getByRole('link', { name: 'Switch to enforce' })).toHaveAttribute('href', '/policies/shadow-write-guard/enforce')
+    expect(screen.queryByText(/cannot be switched/)).toBeNull()
+  })
+
+  it('offers no switch, and says why, when the API says it may not be sealed', async () => {
+    for (const [standing, whyNot] of [
+      ['enforcing', 'It already enforces.'],
+      ['not loaded', 'It is not in the kernel: load it in watch mode first.'],
+      ['watching', 'It has no actions to enforce.'],
+    ] as const) {
+      const client = createFixtureClient()
+      vi.spyOn(client.policies, 'policy').mockResolvedValue({ ...SHADOW_POLICY, standing, canEnforce: false, whyNot })
+      await openPolicy(client)
+      expect(screen.queryByRole('link', { name: 'Switch to enforce' })).toBeNull()
+      expect(screen.getByText(whyNot)).toBeInTheDocument()
+      expect(screen.getByText(standing)).toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('draws an enforcing policy as a solid block and any other as an outline', async () => {
+    for (const [standing, paths, faces] of [
+      ['enforcing', 3, 'enforcing'],
+      ['watching', 1, 'watching'],
+      ['partly attached', 1, 'partial'],
+    ] as const) {
       const client = createFixtureClient()
       vi.spyOn(client.policies, 'policy').mockResolvedValue({ ...SHADOW_POLICY, standing })
       await openPolicy(client)
-      expect(screen.queryByRole('link', { name: 'Switch to enforce' })).toBeNull()
-      expect(screen.getByText(standing)).toBeInTheDocument()
+      const block = screen.getByRole('heading', { level: 1 }).closest('div')?.parentElement?.querySelector('svg')
+      expect(block).toHaveAttribute('data-standing', faces)
+      expect(block?.querySelectorAll('path')).toHaveLength(paths)
+      if (standing === 'enforcing') for (const path of block?.querySelectorAll('path') ?? []) expect(path.getAttribute('class')).toMatch(/fill-/)
       cleanup()
     }
   })

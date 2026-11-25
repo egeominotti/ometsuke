@@ -61,6 +61,8 @@ export interface ProofStep {
 export interface PolicyHook {
   name: string
   covers: string
+  /** Whether the hook is in the kernel; the tone draws it, this word says it. */
+  attached: boolean
   tone: Tone
 }
 
@@ -84,6 +86,13 @@ export interface PolicyView {
   memory: string
   hooks: PolicyHook[]
   would: WouldHave
+  /**
+   * Whether a person may seal the switch to enforce now. The API decides it, from the standing and
+   * the proof without its last step (the seal itself); the interface only follows it.
+   */
+  canEnforce: boolean
+  /** Why it may not, when `canEnforce` is false. */
+  whyNot?: string
 }
 
 /** What switching a policy to enforce will do, for the person who seals it (ConfirmEnforce:23-74). */
@@ -96,6 +105,10 @@ export interface EnforceView {
   facts: { label: string; value: string }[]
   /** Who the seal is recorded as. */
   sealedAs: string
+  /** Whether a person may seal the switch now; the API decides it, as for `PolicyView`. */
+  canEnforce: boolean
+  /** Why it may not, when `canEnforce` is false: then it is the page's sentence and nothing is sealed. */
+  whyNot?: string
 }
 
 // Tracing policies and their state in the kernel. Fed by the policies plan.

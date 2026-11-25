@@ -40,14 +40,15 @@ function Policy({ view }: { view: PolicyView }) {
         <Tag tone={look.tone} filled={look.filled} size="head">
           {printable(view.standing)}
         </Tag>
-        {/* Only a watching policy may be switched, and only through the sealed switch (AGENTS.md hard rules 3, 4). */}
-        {view.standing === 'watching' && (
+        {/* The API says whether the policy may be switched; only the sealed switch does it (AGENTS.md hard rules 3, 4). */}
+        {view.canEnforce && (
           <ButtonLink variant="primary" href={`${policyPath(view.name)}/enforce`}>
             Switch to enforce
           </ButtonLink>
         )}
       </Header>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">{printable(view.description)}</p>
+      {!view.canEnforce && view.whyNot !== undefined && <p className="m-0 max-w-[78ch] text-ink-muted">{printable(view.whyNot)}</p>}
       <div className="flex flex-wrap items-start gap-[16px]">
         <PolicyText text={view.text} meta={view.meta} />
         <PolicyProof view={view} />

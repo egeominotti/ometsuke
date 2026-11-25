@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { NotAvailable, NotAvailableInline } from './NotAvailable'
 import { NotYetProvider, useNotYet } from './NotYet'
+import { RECORDING, SealStatus } from './SealStatus'
 import { StatePanel } from './StatePanel'
 
 const HEADINGS = {
@@ -112,5 +113,21 @@ describe('useNotYet', () => {
     render(<Trigger />)
     fireEvent.click(screen.getByRole('button'))
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('SealStatus', () => {
+  it('keeps an empty live region out of the flow while idle, and says the seal is kept while it flies', () => {
+    const { rerender } = render(<SealStatus busy={false} />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveClass('sr-only')
+    expect(status).toBeEmptyDOMElement()
+    rerender(<SealStatus busy />)
+    expect(screen.getByRole('status')).toBe(status)
+    expect(status).toHaveTextContent(RECORDING)
+    expect(status).not.toHaveClass('sr-only')
+    rerender(<SealStatus busy={false} failure="Ometsuke did not answer. Try again." />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
+    expect(status).toBeEmptyDOMElement()
   })
 })

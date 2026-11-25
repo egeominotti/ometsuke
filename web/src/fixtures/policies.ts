@@ -116,7 +116,7 @@ const SHADOW_TEXT = [
 ].join('\n')
 
 const done = (step: string, note: string) => ({ step, note, done: true })
-const hook = (name: string, covers: string) => ({ name, covers, tone: 'success' as const })
+const hook = (name: string, covers: string) => ({ name, covers, attached: true, tone: 'success' as const })
 
 /** The policy shadow-write-guard (PolicyDetail:25-146), word for word. */
 export const SHADOW_POLICY: PolicyView = {
@@ -151,6 +151,7 @@ export const SHADOW_POLICY: PolicyView = {
     ],
     warning: 'useradd and chpasswd are legitimate here. In enforce they would start to fail.',
   },
+  canEnforce: true,
 }
 
 /** What sealing shadow-write-guard to enforce does (ConfirmEnforce:26-72), word for word. */
@@ -172,6 +173,7 @@ export const SHADOW_ENFORCE: EnforceView = {
     { label: 'To undo', value: 'Return it to watching, at any time' },
   ],
   sealedAs: 'Operator',
+  canEnforce: true,
 }
 
 const notFound = () => Promise.reject(new ProblemError({ title: 'Not found', status: 404 }))

@@ -1,0 +1,160 @@
+import { Fragment, type ReactNode, useId, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { requireReason, useSeal } from '@/api/hooks/useSeal'
+import type { EnforceView } from '@/api/pending/policies'
+import { useClient } from '@/api/provider'
+import { Button, ButtonLink } from '@/components/Button'
+import { Field, TextArea, TextInput } from '@/components/Field'
+import { Notice } from '@/components/Notice'
+import { PolicyBlock } from '@/components/PolicyBlock'
+import { SealAlert, SealStatus } from '@/components/SealStatus'
+import { printable } from '@/domain/ids'
+
+const REASON_ID = 'ce-reason'
+const NAME_ID = 'ce-name'
+
+/** The frame of the dialog and its head: what is switched and the page's sentence (ConfirmEnforce:25-32). */
+function Dialog({ name, sentence, busy = false, children }: { name: string; sentence: string; busy?: boolean; children: ReactNode }) {
+  const titleId = useId()
+  return (
+    <div
+      role="dialog"
+      aria-labelledby={titleId}
+      aria-busy={busy ? true : undefined}
+      className="box-border flex w-full max-w-[680px] flex-col gap-[20px] border border-border-strong bg-surface p-[32px] shadow-overlay"
+    >
+      <div className="flex items-start gap-[16px]">
+        <PolicyBlock standing="enforcing" size={44} className="shrink-0" />
+        <div className="flex min-w-0 grow flex-col gap-[4px]">
+          <h1 id={titleId} className="m-0 text-title">
+            Switch <span className="font-mono font-medium">{name}</span> to enforce
+          </h1>
+          <p className="m-0 text-ink-muted">{sentence}</p>
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Warning({ warning }: { warning: NonNullable<EnforceView['warning']> }) {
+  return (
+    <Notice roomy title={printable(warning.title)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-[16px] gap-y-[4px] font-mono text-code">
+        {warning.rows.map((row, index) => (
+          <Fragment key={index}>
+            <span>{printable(row.command)}</span>
+            <span className="text-ink-muted">{printable(row.seen)}</span>
+          </Fragment>
+        ))}
+      </div>
+      <div>{printable(warning.advice)}</div>
+    </Notice>
+  )
+}
+
+function Facts({ facts }: { facts: EnforceView['facts'] }) {
+  return (
+    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-[24px] gap-y-[12px]">
+      {facts.map((fact, index) => (
+        <div key={index} className="flex flex-col gap-[2px]">
+          <dt className="text-label text-ink-muted uppercase">{printable(fact.label)}</dt>
+          <dd className="m-0">{printable(fact.value)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** The API says this policy may not be switched now: its reason is the sentence, and nothing is sealed. */
+export function RefusedSwitch({ view, back }: { view: EnforceView; back: string }) {
+  return (
+    <Dialog name={printable(view.name)} sentence={printable(view.whyNot ?? 'This policy cannot be switched to enforce now.')}>
+      <Facts facts={view.facts} />
+      <div className="flex flex-wrap items-center gap-[12px]">
+        <ButtonLink variant="outline" size={36} href={back}>
+          Back to the policy
+        </ButtonLink>
+      </div>
+    </Dialog>
+  )
+}
+
+/**
+ * The sealed switch (ConfirmEnforce:25-73). Nothing here switches a policy until a person presses
+ * "Seal and enforce" with a reason and the policy's name typed exactly (AGENTS.md hard rule 3): no
+ * form, so no key submits it, and no default fills either field.
+ */
+export function SealedSwitch({ view, back }: { view: EnforceView; back: string }) {
+  const client = useClient()
+  const navigate = useNavigate()
+  const reasonField = useRef<HTMLTextAreaElement>(null)
+  const nameField = useRef<HTMLInputElement>(null)
+  const [reason, setReason] = useState('')
+  const [typed, setTyped] = useState('')
+  const sealing = useSeal<'reason' | 'name'>({ invalidate: ['pending', 'policies'] })
+  const busy = sealing.busy
+  const reasonProblem = sealing.problemOf('reason')
+  const nameProblem = sealing.problemOf('name')
+  const name = printable(view.name)
+
+  const seal = () =>
+    sealing.run(
+      [
+        requireReason(reason, reasonField),
+        // Exactly: no trimming, no case folding. A name with hidden characters cannot be typed, so it cannot be switched.
+        { kind: 'name', ok: typed === view.name, message: `Type ${name} exactly to confirm.`, field: nameField },
+      ],
+      () => client.policies.switchToEnforce(view.name, reason.trim()),
+      () => void navigate('/audit'),
+    )
+
+  return (
+    <Dialog name={name} sentence={printable(view.effect)} busy={busy}>
+      {view.warning !== undefined && <Warning warning={view.warning} />}
+      <Facts facts={view.facts} />
+      <Field label="Reason, kept in the audit log" htmlFor={REASON_ID}>
+        <TextArea
+          ref={reasonField}
+          id={REASON_ID}
+          rows={2}
+          value={reason}
+          aria-invalid={reasonProblem !== undefined ? true : undefined}
+          aria-describedby={reasonProblem !== undefined ? `${REASON_ID}-problem` : undefined}
+          onChange={(event) => setReason(event.target.value)}
+        />
+        {reasonProblem !== undefined && <SealAlert id={`${REASON_ID}-problem`} message={reasonProblem.message} />}
+      </Field>
+      <Field label="Type the policy name to confirm" htmlFor={NAME_ID}>
+        <TextInput
+          ref={nameField}
+          id={NAME_ID}
+          mono
+          className="w-full"
+          placeholder={name}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={typed}
+          aria-invalid={nameProblem !== undefined ? true : undefined}
+          aria-describedby={nameProblem !== undefined ? `${NAME_ID}-problem` : undefined}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        {nameProblem !== undefined && <SealAlert id={`${NAME_ID}-problem`} message={nameProblem.message} />}
+      </Field>
+      {/* While the switch is recorded the button keeps the focus but does nothing (aria-disabled, not disabled). */}
+      <div className="flex flex-wrap items-center gap-[12px]">
+        <Button variant="primary" seal="可" aria-disabled={busy ? true : undefined} onClick={seal}>
+          Seal and enforce
+        </Button>
+        {/* Leaving while the seal is on its way does not take it back, so the link no longer offers to keep watching. */}
+        <ButtonLink variant="outline" size={36} href={back}>
+          {busy ? 'Back to the policy' : 'Keep watching'}
+        </ButtonLink>
+        <span className="grow" />
+        <span className="text-caption text-ink-muted">{`Sealed as ${printable(view.sealedAs)}`}</span>
+      </div>
+      <SealStatus busy={busy} failure={sealing.problemOf('failure')?.message} />
+    </Dialog>
+  )
+}

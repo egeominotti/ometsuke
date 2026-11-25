@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { messageOf } from '@/api/hooks/loadable'
+import { requireReason, useSeal } from '@/api/hooks/useSeal'
 import type { CaseView } from '@/api/pending/desk'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -8,16 +8,12 @@ import { Button } from '@/components/Button'
 import { Field, TextArea } from '@/components/Field'
 import { Panel } from '@/components/Panel'
 import { Seal } from '@/components/Seal'
+import { SealAlert, SealStatus } from '@/components/SealStatus'
 import { printable } from '@/domain/ids'
 
-const NO_REASON = 'Give a reason: it is kept in the audit log.'
-const RECORDING = 'Recording the seal…'
 const PROBLEM_ID = 'case-reason-problem'
 
 type Verdict = 'approved' | 'rejected'
-
-/** Why the seal was not recorded: no reason was given, or the API did not record it. */
-type Problem = { kind: 'reason' | 'failure'; message: string }
 
 /**
  * Your seal (DecisionDetail:141-158): the person's decision on the case, with the reason the audit
@@ -29,38 +25,16 @@ export function CaseSeal({ view }: { view: CaseView }) {
   const navigate = useNavigate()
   const field = useRef<HTMLTextAreaElement>(null)
   const [reason, setReason] = useState(view.seal.reasonDraft)
-  const [problem, setProblem] = useState<Problem | undefined>(undefined)
-  const [busy, setBusy] = useState(false)
-  // A seal recorded after the person left the case must not take them to the audit log.
-  const here = useRef(true)
-  useEffect(() => {
-    here.current = true
-    return () => {
-      here.current = false
-    }
-  }, [])
+  const sealing = useSeal<'reason'>({ invalidate: ['pending', 'desk'] })
+  const busy = sealing.busy
+  const reasonProblem = sealing.problemOf('reason')
 
-  const seal = (verdict: Verdict) => {
-    if (busy) return
-    const given = reason.trim()
-    if (given === '') {
-      setProblem({ kind: 'reason', message: NO_REASON })
-      field.current?.focus()
-      return
-    }
-    setBusy(true)
-    setProblem(undefined)
-    client.desk.seal(view.id, verdict, given).then(
-      () => {
-        if (here.current) void navigate('/audit')
-      },
-      (error: unknown) => {
-        if (!here.current) return
-        setProblem({ kind: 'failure', message: messageOf(error) })
-        setBusy(false)
-      },
+  const seal = (verdict: Verdict) =>
+    sealing.run(
+      [requireReason(reason, field)],
+      () => client.desk.seal(view.id, verdict, reason.trim()),
+      () => void navigate('/audit'),
     )
-  }
 
   return (
     <Panel as="section" ticks aria-label="Your seal" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-[2_1_360px] flex-col gap-[14px] p-[20px]">
@@ -77,15 +51,11 @@ export function CaseSeal({ view }: { view: CaseView }) {
           id="case-reason"
           rows={3}
           value={reason}
-          aria-invalid={problem?.kind === 'reason' ? true : undefined}
-          aria-describedby={problem?.kind === 'reason' ? PROBLEM_ID : undefined}
+          aria-invalid={reasonProblem !== undefined ? true : undefined}
+          aria-describedby={reasonProblem !== undefined ? PROBLEM_ID : undefined}
           onChange={(event) => setReason(event.target.value)}
         />
-        {problem !== undefined && (
-          <p id={PROBLEM_ID} role="alert" className="m-0 text-danger">
-            {problem.message}
-          </p>
-        )}
+        {reasonProblem !== undefined && <SealAlert id={PROBLEM_ID} message={reasonProblem.message} />}
       </Field>
       {/* While the seal is recorded the buttons keep the focus but do nothing (aria-disabled, not disabled). */}
       <div className="flex flex-wrap gap-[8px]">
@@ -96,10 +66,7 @@ export function CaseSeal({ view }: { view: CaseView }) {
           Reject
         </Button>
       </div>
-      {/* Out of the flow (absolute) and empty while idle, so the panel looks as the mockup draws it. */}
-      <p role="status" className="sr-only">
-        {busy ? RECORDING : ''}
-      </p>
+      <SealStatus busy={busy} failure={sealing.problemOf('failure')?.message} />
       <AppLink href={view.seal.lineageTo} className="text-[13px] leading-5">
         Look at the lineage before deciding
       </AppLink>

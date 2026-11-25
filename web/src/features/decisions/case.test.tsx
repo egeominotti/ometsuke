@@ -121,7 +121,7 @@ describe('one case', () => {
     const rendered = await openCase(client)
     const approve = screen.getByRole('button', { name: 'Approve and isolate' })
     await userEvent.click(approve)
-    expect(screen.getByText('Recording the seal…')).toHaveAttribute('role', 'status')
+    expect(screen.getByText('Recording the seal. It is kept even if you leave this page.')).toHaveAttribute('role', 'status')
     for (const name of ['Approve and isolate', 'Reject']) {
       const button = screen.getByRole('button', { name })
       expect(button).toHaveAttribute('aria-disabled', 'true')
