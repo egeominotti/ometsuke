@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -94,10 +95,17 @@ func handler(fsys fs.FS) http.Handler {
 			return
 		}
 		p := r.URL.Path
+		// Only an absolute path is a target: an opaque one (http:\host/x)
+		// or the asterisk form would otherwise be echoed into the redirect.
+		if r.URL.Opaque != "" || !strings.HasPrefix(p, "/") {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
 		if clean := cleanPath(p); clean != p {
-			u := *r.URL
-			u.Path, u.RawPath = clean, ""
-			http.Redirect(w, r, u.RequestURI(), http.StatusMovedPermanently)
+			// Built from the clean path and the query alone, as ServeMux
+			// does, so nothing else of the request reaches the Location.
+			to := (&url.URL{Path: clean, RawQuery: r.URL.RawQuery}).RequestURI()
+			http.Redirect(w, r, to, http.StatusMovedPermanently)
 			return
 		}
 		name := strings.TrimPrefix(p, "/")
@@ -137,12 +145,10 @@ func topDirs(files map[string]*file) map[string]bool {
 	return dirs
 }
 
-// cleanPath is p with dot segments and repeated slashes removed, keeping a
-// trailing slash, as http.ServeMux cleans the paths it routes.
+// cleanPath is p, an absolute path, with dot segments and repeated slashes
+// removed, keeping a trailing slash, as http.ServeMux cleans the paths it
+// routes. The result starts with exactly one slash.
 func cleanPath(p string) string {
-	if p == "" || p[0] != '/' {
-		p = "/" + p
-	}
 	clean := path.Clean(p)
 	if strings.HasSuffix(p, "/") && clean != "/" {
 		clean += "/"

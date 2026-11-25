@@ -8,11 +8,12 @@ import (
 // The security headers every response carries, the API's as well as the
 // console's. The policy allows only this origin's own files: no inline
 // script or style (index.html has neither; React sets its computed positions
-// through the CSSOM, which style-src does not govern), no plug-ins, no
-// <base>, and no framing. The console has no feature that needs a device or
-// a sensor, so the permissions policy denies them all.
+// through the CSSOM, which style-src does not govern), no data: images (the
+// build has none: Vite inlines nothing, assetsInlineLimit is 0), no
+// plug-ins, no <base>, and no framing. The console has no feature that needs
+// a device or a sensor, so the permissions policy denies them all.
 const (
-	contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+	contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; " +
 		"font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 	permissionsPolicy = "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), " +
 		"magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), " +

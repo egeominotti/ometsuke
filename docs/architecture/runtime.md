@@ -31,6 +31,7 @@ How the parts behave while running. Back to the [overview](README.md).
 ## 5. Security model
 
 - **Reach.** Loopback only. Tetragon's socket has no authentication, so anything that can reach Ometsuke's API could change kernel policy through it.
+- **The console** is embedded in the binary and served on the API's loopback listener, behind the same Host check, with a strict Content-Security-Policy on every response. It is sent uncompressed on purpose: on loopback, compression costs CPU and saves nothing. Revisit this if Ometsuke is ever served beyond loopback, behind a proxy.
 - **Event text is hostile.** It is escaped in the UI, screened before reaching any model, and fenced as data in every prompt.
 - **Models cannot act.** No port gives a judge or the model a path to Tetragon, Docker or the audit log.
 - **Agents cannot act.** The MCP interface is off by default, loopback only, and has no sealing tool. An agent's proposals are drafts and recommendations, recorded with its name, that a person must seal. Tetragon's socket is never exposed to agents.

@@ -53,6 +53,22 @@ func TestEmbeddedBuild(t *testing.T) {
 	if scripts != 1 || styles != 1 {
 		t.Errorf("index.html names %d scripts and %d stylesheets under /assets/, want 1 and 1", scripts, styles)
 	}
+	// All of assets/ is served as immutable, which is only safe for a name
+	// that changes with the content: every file there carries Vite's hash.
+	hashed := regexp.MustCompile(`-[A-Za-z0-9_-]{8}\.[a-z0-9]+$`)
+	assets, err := fs.ReadDir(sub, "assets")
+	if err != nil || len(assets) == 0 {
+		t.Fatalf("the build has no assets: %v", err)
+	}
+	err = fs.WalkDir(sub, "assets", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && !hashed.MatchString(name) {
+			t.Errorf("%s is served as immutable but its name carries no content hash", name)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"theme-boot.js", "licenses/jost-OFL.txt", "licenses/ibm-plex-sans-OFL.txt", "licenses/ibm-plex-mono-OFL.txt", "licenses/noto-sans-jp-OFL.txt"} {
 		if _, err := fs.Stat(sub, name); err != nil {
 			t.Errorf("the build lacks %s", name)
@@ -60,8 +76,9 @@ func TestEmbeddedBuild(t *testing.T) {
 	}
 }
 
-func TestEmbeddedBuildHasNoFixtures(t *testing.T) {
-	banned := []string{"Case 0142", "shadow-write-guard", "lab-vm-01", "__board"}
+// refuse fails for every embedded file that contains one of words.
+func refuse(t *testing.T, why string, words ...string) {
+	t.Helper()
 	err := fs.WalkDir(dist, "dist", func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -70,9 +87,9 @@ func TestEmbeddedBuildHasNoFixtures(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, word := range banned {
+		for _, word := range words {
 			if strings.Contains(string(data), word) {
-				t.Errorf("%s contains the fixture word %q", name, word)
+				t.Errorf("%s contains %q: %s", name, word, why)
 			}
 		}
 		return nil
@@ -80,6 +97,16 @@ func TestEmbeddedBuildHasNoFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestEmbeddedBuildHasNoFixtures(t *testing.T) {
+	refuse(t, "a fixture word", "Case 0142", "shadow-write-guard", "lab-vm-01", "__board")
+}
+
+// The policy's img-src and font-src are 'self' only, so an inlined data:
+// image or font would be refused in the browser.
+func TestEmbeddedBuildInlinesNoData(t *testing.T) {
+	refuse(t, "the content security policy refuses data: URLs", "url(data:", "url(\"data:", "url('data:", `"data:image`, "`data:image")
 }
 
 func TestHandlerServesTheEmbeddedBuild(t *testing.T) {

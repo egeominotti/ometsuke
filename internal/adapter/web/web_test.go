@@ -105,6 +105,9 @@ func TestUncleanPathsRedirectToTheCleanOne(t *testing.T) {
 		"/./events":              "/events",
 		"/events//":              "/events/",
 		"/a/../b?x=1":            "/b?x=1",
+		"//evil.example":         "/evil.example",
+		"//evil.example/x?y=1":   "/evil.example/x?y=1",
+		`/./\evil.example/x`:     "/%5Cevil.example/x",
 	} {
 		res := serve(t, handler(build), http.MethodGet, target)
 		if res.StatusCode != http.StatusMovedPermanently {
@@ -113,6 +116,21 @@ func TestUncleanPathsRedirectToTheCleanOne(t *testing.T) {
 		}
 		if got := res.Header.Get("Location"); got != want {
 			t.Errorf("GET %s Location = %q, want %q", target, got, want)
+		}
+	}
+}
+
+// A request target that is not an absolute path, such as the opaque form
+// http:\evil.example/x (which a redirect would echo as /\evil.example/x,
+// read by browsers as //evil.example/x) or the asterisk form, is refused.
+func TestTargetsThatAreNotAPathAreRefused(t *testing.T) {
+	for _, target := range []string{`http:\evil.example/x`, "http:evil.example", "*"} {
+		res := serve(t, handler(build), http.MethodGet, target)
+		if res.StatusCode != http.StatusBadRequest {
+			t.Errorf("GET %s = %d, want 400", target, res.StatusCode)
+		}
+		if loc := res.Header.Get("Location"); loc != "" {
+			t.Errorf("GET %s redirected to %q", target, loc)
 		}
 	}
 }
