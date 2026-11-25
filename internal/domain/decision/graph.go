@@ -192,8 +192,14 @@ func exactPin(p JudgePin) bool {
 	if strings.TrimSpace(p.Name) == "" || strings.TrimSpace(p.Version) == "" {
 		return false
 	}
+	// A pin with spaces around it is not an exact name either; the alias
+	// test ignores case, so jev-LATEST moves as jev-latest does.
+	if p.Version != strings.TrimSpace(p.Version) {
+		return false
+	}
+	v := strings.ToLower(p.Version)
 	for _, alias := range []string{"latest", "preview"} {
-		if p.Version == alias || strings.HasSuffix(p.Version, "-"+alias) {
+		if v == alias || strings.HasSuffix(v, "-"+alias) {
 			return false
 		}
 	}

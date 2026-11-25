@@ -125,6 +125,10 @@ func TestNewGraphPin(t *testing.T) {
 		{Name: "jev", Version: "jev-latest"},
 		{Name: "jev", Version: "jev-1.14.0-preview"},
 		{Name: "jev", Version: "latest"},
+		{Name: "jev", Version: "jev-LATEST"},
+		{Name: "jev", Version: "jev-1.14.0-Preview"},
+		{Name: "jev", Version: "jev-latest "},
+		{Name: "jev", Version: " jev-1.14.0"},
 		{Name: "jev", Version: ""},
 		{Name: "", Version: "jev-1.14.0"},
 	} {
