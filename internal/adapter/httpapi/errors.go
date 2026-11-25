@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
@@ -95,9 +96,19 @@ func (s *server) writeProblem(w http.ResponseWriter, r *http.Request, p apitypes
 }
 
 // badRequest answers a request the generated code could not bind, such as a
-// limit that is not a number, as an invalid request.
+// limit that is not a number, as an invalid request. A body encoding/json
+// could not decode is answered in words, as exactBody answers one.
 func (s *server) badRequest(w http.ResponseWriter, r *http.Request, err error) {
-	s.writeError(w, r, fmt.Errorf("%w: %w", err, errs.ErrInvalid))
+	_, syntax := errors.AsType[*json.SyntaxError](err)
+	typeErr, typed := errors.AsType[*json.UnmarshalTypeError](err)
+	switch {
+	case syntax || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) || typed && typeErr.Field == "":
+		s.writeError(w, r, errs.Invalid(invalidTitle, "The body must be one JSON object."))
+	case typed:
+		s.writeError(w, r, errs.Invalid(invalidTitle, wrongProperty))
+	default:
+		s.writeError(w, r, fmt.Errorf("%w: %w", err, errs.ErrInvalid))
+	}
 }
 
 // startWriter records whether the response has started, so an error that

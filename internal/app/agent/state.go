@@ -39,14 +39,24 @@ func (s *Supervisor) Agent() (port.Agent, error) {
 	return nil, errs.Unavailable(unavailableTitle, "Ometsuke is connecting to "+s.conn.Socket)
 }
 
-// enter sets the state to st for socket, with problem, from now.
+// enter sets the state to st for socket, with problem, from now, or from
+// when it entered it, while the state and the socket stay the same. Once
+// Connect has handed a connection, what Run was doing is moot: the state
+// is Connect's until Run takes it.
 func (s *Supervisor) enter(st health.ConnState, socket, problem string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.conn = health.Connection{State: st, Socket: socket, Problem: problem, Filter: s.o.Filter}
-	if st != health.ConnNone {
-		s.conn.Since = s.clock()
+	if s.pending != nil {
+		return
 	}
+	since := s.conn.Since
+	if s.conn.State != st || s.conn.Socket != socket {
+		since = time.Time{}
+		if st != health.ConnNone {
+			since = s.clock()
+		}
+	}
+	s.conn = health.Connection{State: st, Socket: socket, Since: since, Problem: problem, Filter: s.o.Filter}
 }
 
 // connected records a as the live connection to socket since since.
@@ -86,6 +96,7 @@ func (s *Supervisor) hand(a port.Agent, socket string) error {
 		_ = s.pending.agent.Close()
 	}
 	s.pending = &offer{agent: a, socket: socket}
+	s.conn = health.Connection{State: health.ConnConnecting, Socket: socket, Since: s.clock(), Filter: s.o.Filter}
 	if s.wake != nil {
 		s.wake()
 	}

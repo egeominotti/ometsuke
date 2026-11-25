@@ -2,10 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -18,13 +19,14 @@ func withBody(ctx context.Context, body []byte) context.Context {
 }
 
 // exactBody is the strict middleware that holds a request body to its
-// schema's property names, as the contract says (section 1: unknown
-// properties are refused). The generated binding uses encoding/json, which
-// ignores a property it does not know and matches names in any case; this
-// decodes the body guarded kept once more, into a new value of the
-// operation's body type, with names matched exactly and an unknown one, or
-// one given twice, refused as errs.ErrInvalid. An operation without a body
-// passes untouched.
+// schema, as the contract says (section 1): the body is one JSON object,
+// never null; it names only the schema's properties, each once and in its
+// exact spelling; and it names every property the schema requires. The
+// generated binding uses encoding/json, which takes null, ignores a
+// property it does not know and matches names in any case, so this decodes
+// the body guarded kept once more, into a new value of the operation's body
+// type, with encoding/json/v2. A refusal is an errs.Invalid in words. An
+// operation without a body passes untouched.
 func exactBody(next func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error), _ string) func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		field := reflect.ValueOf(request)
@@ -33,11 +35,51 @@ func exactBody(next func(ctx context.Context, w http.ResponseWriter, r *http.Req
 		}
 		body, kept := ctx.Value(bodyKey{}).([]byte)
 		if field.IsValid() && field.Kind() == reflect.Pointer && kept {
-			fresh := reflect.New(field.Type().Elem()).Interface()
-			if err := json.Unmarshal(body, fresh, json.RejectUnknownMembers(true)); err != nil {
-				return nil, fmt.Errorf("the body does not match the operation's schema: %w", errs.ErrInvalid)
+			if err := checkBody(body, field.Type().Elem()); err != nil {
+				return nil, err
 			}
 		}
 		return next(ctx, w, r, request)
 	}
 }
+
+// checkBody refuses body unless it is one object of type t's schema.
+func checkBody(body []byte, t reflect.Type) error {
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(body, &members); err != nil || members == nil {
+		return errs.Invalid(invalidTitle, "The body must be one JSON object.")
+	}
+	if err := json.Unmarshal(body, reflect.New(t).Interface(), json.RejectUnknownMembers(true)); err != nil {
+		return errs.Invalid(invalidTitle, wrongProperty)
+	}
+	for _, name := range required(t) {
+		if _, ok := members[name]; !ok {
+			return errs.Invalid(invalidTitle, name+" is required.")
+		}
+	}
+	return nil
+}
+
+// required lists the JSON names of t's required properties: the generated
+// types give an optional property omitempty, and a required one none.
+func required(t reflect.Type) []string {
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+	var out []string
+	for f := range t.Fields() {
+		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "" || name == "-" || strings.Contains(opts, "omitempty") {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
+const (
+	// invalidTitle heads a refused request (contract section 1).
+	invalidTitle = "Invalid request"
+	// wrongProperty says why a body that is an object does not fit.
+	wrongProperty = "The body names a property the operation does not take, names one twice, or gives one a value of the wrong type."
+)

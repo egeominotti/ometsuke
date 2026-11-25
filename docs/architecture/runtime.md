@@ -48,6 +48,8 @@ How the parts behave while running. Back to the [overview](README.md).
 |---|---|
 | Tetragon restarts, or its socket is missing | The agent supervisor (`internal/app/agent`) says `reconnecting` with why, and dials again after 1 s, doubling to 30 s, back to 1 s once a connection has lasted a minute; the ledger is kept, the new stream is read by a new `ingest`, and an entry stored already is not stored again. Tetragon resends nothing, so the restart's own few seconds are missing (measured on the lab VM: `CANCELED` or `UNAVAILABLE` on the stream, then the socket is absent until the agent is back). `policies.Reconcile` loads Ometsuke's copies again and records it |
 | Tetragon refuses the event filter | Ometsuke stops with the refusal and what to correct (`-tetragon-filter`): asking again would be refused again |
+| A first-run Connect while `-tetragon-filter` holds a filter Tetragon refuses | Connect answers 204 (the socket answered), then the stream is refused and Ometsuke exits 1 with the filter sentence |
+| The store fails (a full disk) | Ometsuke stops with the store's error and exit 1, as a replay does; it never shows `reconnecting` for it. A failed last flush on shutdown is kept as the exit error too |
 | The account may not open the socket | Connect answers 502 with what to do: add the account to the socket's group, or run Ometsuke as root |
 | Ometsuke falls behind the stream | Tetragon drops events for this listener; the loss shows in the top bar and on the health screen |
 | Judge unreachable or budget spent | The judged step answers uncertain; the case goes to a person |

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -37,7 +36,7 @@ func (s *server) ConnectAgent(ctx context.Context, req apitypes.ConnectAgentRequ
 // run's. It changes nothing.
 func (s *server) CheckSession(_ context.Context, req apitypes.CheckSessionRequestObject) (apitypes.CheckSessionResponseObject, error) {
 	if req.Body != nil && len(*req.Body) != 0 {
-		return nil, fmt.Errorf("the body must be an empty object: %w", errs.ErrInvalid)
+		return nil, errs.Invalid(invalidTitle, "The body must be an empty object, {}.")
 	}
 	return apitypes.CheckSession204Response{}, nil
 }

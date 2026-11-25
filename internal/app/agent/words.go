@@ -18,5 +18,7 @@ const (
 	socketShape       = "Give unix:// followed by an absolute path, such as unix:///var/run/tetragon/tetragon.sock."
 	unavailableTitle  = "Tetragon did not answer"
 	streamEnded       = "the event stream ended"
+	streamBroke       = "the event stream broke"
+	dialFailed        = "Tetragon did not answer"
 	stopping          = "Ometsuke is stopping"
 )

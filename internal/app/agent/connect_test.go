@@ -171,3 +171,77 @@ func getSocket(store port.UnitOfWork) (string, error) {
 	})
 	return v, err
 }
+
+func TestConnectingToTheConnectedSocketChangesNothing(t *testing.T) {
+	d := &porttest.Dialer{Agent: porttest.NewAgent()}
+	r := start(t, d, nil, newClock(), agent.Options{Sleep: newSleeper().Sleep})
+	eventually(t, "none", r.in(health.ConnNone))
+	if err := r.Connect(context.Background(), socket); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "connected", r.in(health.ConnConnected))
+	live := d.Last()
+	if err := r.Connect(context.Background(), socket); err != nil {
+		t.Fatalf("Connect again: %v", err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if d.Dials() != 1 || r.State().State != health.ConnConnected {
+		t.Errorf("dials %d, state %+v; want the connection kept", d.Dials(), r.State())
+	}
+	if _, err := live.Info(context.Background()); err != nil {
+		t.Errorf("the connection was closed: %v", err)
+	}
+}
+
+func TestConnectTakesOverADialInProgress(t *testing.T) {
+	hung := &hanging{entered: make(chan struct{}, 1)}
+	fast := &porttest.Dialer{Agent: porttest.NewAgent()}
+	r := start(t, bySocketGated{socket: hung, other: fast}, nil, newClock(), agent.Options{Socket: "", Sleep: newSleeper().Sleep})
+	// A saved socket that hangs: Run dials it at start.
+	if err := r.store.Do(context.Background(), func(rp port.Repos) error {
+		return rp.Settings().Put(context.Background(), agent.SocketSetting, socket)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r.stop()
+	<-r.done
+	r.done <- nil
+	next := start(t, bySocketGated{socket: hung, other: fast}, r.store, newClock(), agent.Options{Sleep: newSleeper().Sleep})
+	<-hung.entered
+	if err := next.Connect(context.Background(), other); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	if got := next.State(); got.Socket != other || got.Problem != "" {
+		t.Errorf("right after Connect the state is %+v, want the new socket without a problem", got)
+	}
+	eventually(t, "connected to the new socket", func() bool { return next.in(health.ConnConnected)() && next.State().Socket == other })
+	if !hung.cancelled() {
+		t.Error("the dial in progress was not cancelled")
+	}
+}
+
+// hanging is a dialer whose dial waits for its context, then fails with
+// its error.
+type hanging struct {
+	entered chan struct{}
+	mu      sync.Mutex
+	gone    bool
+}
+
+func (h *hanging) Dial(ctx context.Context, _ string) (port.Agent, error) {
+	select {
+	case h.entered <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	h.mu.Lock()
+	h.gone = true
+	h.mu.Unlock()
+	return nil, errs.Unavailable("Tetragon did not answer", "GetVersion did not answer")
+}
+
+func (h *hanging) cancelled() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.gone
+}

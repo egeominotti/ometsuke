@@ -115,6 +115,29 @@ func TestConnectAgentRefusesABodyThatIsNotItsSchema(t *testing.T) {
 	}
 }
 
+func TestABodyRefusalSaysWhatIsWrongInWords(t *testing.T) {
+	for _, tc := range []struct{ path, body, detail string }{
+		{"/api/v1/agent/connect", `null`, "The body must be one JSON object."},
+		{"/api/v1/session", `null`, "The body must be one JSON object."},
+		{"/api/v1/agent/connect", `{}`, "socket is required."},
+		{"/api/v1/agent/connect", `{"socket":"unix:///s","x":1}`, "The body names a property the operation does not take, names one twice, or gives one a value of the wrong type."},
+		{"/api/v1/agent/connect", `{"socket":7}`, "The body names a property the operation does not take, names one twice, or gives one a value of the wrong type."},
+		{"/api/v1/session", `{"x":1}`, "The body must be an empty object, {}."},
+		{"/api/v1/agent/connect", `[]`, "The body must be one JSON object."},
+		{"/api/v1/agent/connect", `{`, "The body must be one JSON object."},
+	} {
+		a := &apptest.AgentControl{}
+		rec := post(agentServer(a), tc.path, tc.body)
+		p := problemOf(t, rec)
+		if rec.Code != http.StatusBadRequest || p.Title != "Invalid request" || p.Detail == nil || *p.Detail != tc.detail {
+			t.Errorf("%s %s: %d %+v, want 400 %q", tc.path, tc.body, rec.Code, p.Detail, tc.detail)
+		}
+		if len(a.Sockets()) != 0 {
+			t.Errorf("%s %s reached Connect", tc.path, tc.body)
+		}
+	}
+}
+
 func TestConnectAgentIsAPost(t *testing.T) {
 	rec := httptest.NewRecorder()
 	agentServer(&apptest.AgentControl{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, origin+"/api/v1/agent/connect", nil))

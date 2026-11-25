@@ -247,8 +247,8 @@ func TestIngestFlushesOnTimer(t *testing.T) {
 func TestIngestReturnsSourceError(t *testing.T) {
 	r, es := newRig(100), trio(t)
 	err := r.service(porttest.FailingSource(errBoom, es[0])).Run(context.Background())
-	if !errors.Is(err, errBoom) {
-		t.Fatalf("Run = %v, want errBoom", err)
+	if !errors.Is(err, errBoom) || !errors.Is(err, ingest.ErrSource) || errors.Is(err, ingest.ErrStore) {
+		t.Fatalf("Run = %v, want errBoom marked as the source's", err)
 	}
 	if got := r.list(t); len(got) != 1 {
 		t.Errorf("List = %d entries, want 1", len(got))

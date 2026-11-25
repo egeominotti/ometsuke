@@ -13,8 +13,9 @@ import (
 // and hands the connection to Run, which closes the one it had. It is
 // refused with errs.ErrConflict while replaying or while -tetragon set the
 // socket, and with errs.ErrInvalid for anything but unix:// and an absolute
-// path. The dialer's error is returned unchanged, so the console shows what
-// is wrong, and the state is then what it was. Connect calls run one at a
+// path. The socket of the live connection is already connected: nothing
+// changes. The dialer's error is returned unchanged, so the console shows
+// what is wrong, and the state is then what it was. Connect calls run one at a
 // time: a second waits for the first, or gives up when ctx ends.
 func (s *Supervisor) Connect(ctx context.Context, socket string) error {
 	switch {
@@ -32,6 +33,9 @@ func (s *Supervisor) Connect(ctx context.Context, socket string) error {
 		return ctx.Err()
 	}
 	defer func() { <-s.connecting }()
+	if s.connectedTo(socket) {
+		return nil
+	}
 
 	restore := s.connectingFromNone(socket)
 	a, err := s.dialer.Dial(ctx, socket)
@@ -46,6 +50,14 @@ func (s *Supervisor) Connect(ctx context.Context, socket string) error {
 	}
 	s.log.Info("agent: connect asked for", "socket", socket)
 	return s.hand(a, socket)
+}
+
+// connectedTo reports whether the agent at socket is the live connection,
+// with no other handed: connecting to it again changes nothing.
+func (s *Supervisor) connectedTo(socket string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.conn.State == health.ConnConnected && s.conn.Socket == socket && s.live != nil && s.pending == nil
 }
 
 // connectingFromNone shows the first dial of Connect as connecting when

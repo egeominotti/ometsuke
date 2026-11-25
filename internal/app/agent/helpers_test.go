@@ -121,18 +121,34 @@ type running struct {
 // start runs a supervisor on store (a new one when nil) until the test ends.
 func start(t *testing.T, d port.AgentDialer, store port.UnitOfWork, clk *clock, o agent.Options) *running {
 	t.Helper()
+	return startFlushing(t, d, store, clk, o, 5*time.Millisecond)
+}
+
+// startFlushing is start with ingest flushing every flush.
+func startFlushing(t *testing.T, d port.AgentDialer, store port.UnitOfWork, clk *clock, o agent.Options, flush time.Duration) *running {
+	t.Helper()
 	if store == nil {
 		store = porttest.NewStore()
 	}
 	r := &running{store: store, done: make(chan error, 1), streams: make(chan struct{}, 64)}
 	run := func(ctx context.Context, a port.Agent) error {
 		defer func() { r.streams <- struct{}{} }()
-		return ingest.New(a, &porttest.Containers{}, store, &porttest.Recorder{}, ingest.Config{FlushEvery: 5 * time.Millisecond}, quiet).Run(ctx)
+		return ingest.New(a, &porttest.Containers{}, store, &porttest.Recorder{}, ingest.Config{FlushEvery: flush}, quiet).Run(ctx)
 	}
-	r.Supervisor = agent.New(d, store, run, clk.Now, o, quiet)
+	read := &firstRead{UnitOfWork: store, done: make(chan struct{})}
+	r.Supervisor = agent.New(d, read, run, clk.Now, o, quiet)
 	ctx, cancel := context.WithCancel(context.Background())
 	r.stop = cancel
 	go func() { r.done <- r.Run(ctx) }()
+	if o.Socket == "" && !o.Replaying {
+		// Run reads the saved socket first; a Connect before that read
+		// would race with it.
+		select {
+		case <-read.done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("Run did not read the saved socket within 5 s")
+		}
+	}
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -174,4 +190,16 @@ func stored(t *testing.T, store port.UnitOfWork) int {
 // in reports whether the supervisor's state is want.
 func (r *running) in(want health.ConnState) func() bool {
 	return func() bool { return r.State().State == want }
+}
+
+// firstRead is a store that says when the supervisor first reads it.
+type firstRead struct {
+	port.UnitOfWork
+	once sync.Once
+	done chan struct{}
+}
+
+func (f *firstRead) Read(ctx context.Context, fn func(port.Repos) error) error {
+	defer f.once.Do(func() { close(f.done) })
+	return f.UnitOfWork.Read(ctx, fn)
 }

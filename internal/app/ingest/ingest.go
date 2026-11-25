@@ -4,7 +4,6 @@ package ingest
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -104,7 +103,7 @@ func (s *Service) Run(ctx context.Context) error {
 				return s.flushOrFinish(ctx, items, batch, nil)
 			}
 			if it.err != nil {
-				return s.flushOrFinish(ctx, items, batch, fmt.Errorf("ingest: read events: %w", it.err))
+				return s.flushOrFinish(ctx, items, batch, sourceFailed(it.err))
 			}
 			batch = append(batch, it.entry)
 			if len(batch) < s.cfg.BatchSize {

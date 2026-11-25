@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
@@ -89,10 +90,13 @@ func New(d port.AgentDialer, uow port.UnitOfWork, run Runner, clock func() time.
 
 // Run keeps the agent connected until ctx ends, and returns ctx's error;
 // a dial that fails or a stream that ends, with an error or without, is
-// tried again, never returned. Only a stream that fails with an
-// errs.ErrInvalid, as one Tetragon refuses (a filter it cannot compile),
-// stops it with that error: asking again would be refused again. Without a
-// socket it waits for Connect. While replaying it only waits for ctx.
+// tried again, never returned. Two failures stop it with their error,
+// because trying again cannot mend them: the store failing
+// (ingest.ErrStore), also in the last flush after ctx ended or when a
+// Connect replaced the connection, and a stream the agent refused
+// (ingest.ErrSource with errs.ErrInvalid: a filter it cannot compile).
+// Without a socket it waits for Connect. While replaying it only waits for
+// ctx.
 func (s *Supervisor) Run(ctx context.Context) error {
 	defer s.stop()
 	if s.o.Replaying {
@@ -119,14 +123,17 @@ func (s *Supervisor) Run(ctx context.Context) error {
 				s.enter(health.ConnConnecting, socket, "")
 			}
 			var err error
-			if a, err = s.dialer.Dial(ctx, socket); err != nil {
+			if a, err = s.dial(ctx, socket); err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
+				}
+				if s.offered() {
+					continue
 				}
 				lost = true
 				wait := pauseAfter(failures)
 				failures++
-				s.enter(health.ConnReconnecting, socket, detail(err))
+				s.enter(health.ConnReconnecting, socket, dialProblem(err))
 				s.log.Warn("agent: could not connect; trying again", "socket", socket, "err", err, "after", wait)
 				if err := s.pause(ctx, wait); err != nil {
 					return err
@@ -138,20 +145,19 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		s.connected(a, socket, since)
 		s.log.Info("agent: connected", "socket", socket)
 		err := s.serve(ctx, a)
+		if fatal := s.fatal(socket, err); fatal != nil {
+			return fatal
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if s.offered() {
 			continue
 		}
-		if errors.Is(err, errs.ErrInvalid) {
-			s.enter(health.ConnReconnecting, socket, detail(err))
-			return fmt.Errorf("stopped reading Tetragon at %s: %w", socket, err)
-		}
 		lost = true
 		problem := streamEnded
 		if err != nil {
-			problem = detail(err)
+			problem = streamBroke
 		}
 		s.enter(health.ConnReconnecting, socket, problem)
 		s.log.Warn("agent: the event stream ended; reconnecting", "socket", socket, "err", err)
@@ -165,6 +171,33 @@ func (s *Supervisor) Run(ctx context.Context) error {
 			return err
 		}
 	}
+}
+
+// fatal is the error that stops Run, or nil when err is one to dial
+// again after: a store failure as it is, and a stream the agent refused
+// with the socket it was read from.
+func (s *Supervisor) fatal(socket string, err error) error {
+	switch {
+	case errors.Is(err, ingest.ErrStore):
+		return err
+	case errors.Is(err, ingest.ErrSource) && errors.Is(err, errs.ErrInvalid):
+		return fmt.Errorf("stopped reading Tetragon at %s: %w", socket, err)
+	}
+	return nil
+}
+
+// dial dials socket; a Connect that hands a connection meanwhile cancels
+// it, and Run takes the handed one.
+func (s *Supervisor) dial(ctx context.Context, socket string) (port.Agent, error) {
+	dctx, cancel := s.wakeable(ctx)
+	defer cancel()
+	a, err := s.dialer.Dial(dctx, socket)
+	if err == nil && dctx.Err() != nil && ctx.Err() == nil {
+		// The dial won the race with a Connect: the handed connection wins.
+		_ = a.Close()
+		return nil, dctx.Err()
+	}
+	return a, err
 }
 
 // serve runs OnConnect and the stream on a, and closes a when the stream
@@ -238,12 +271,15 @@ func pauseAfter(failures int) time.Duration {
 	return min(firstPause<<failures, maxPause)
 }
 
-// detail is what an error says is wrong: its detail when it carries words.
-func detail(err error) string {
+// dialProblem is what a failed dial says is wrong: the dialer's own words
+// (port.AgentDialer words its failures: a missing socket, one nobody
+// listens on, one the account may not open), else that the agent did not
+// answer. Raw error text is logged, never shown.
+func dialProblem(err error) string {
 	if _, d, ok := errs.Words(err); ok && d != "" {
 		return d
 	}
-	return err.Error()
+	return dialFailed
 }
 
 // sleep waits for d or until ctx ends.

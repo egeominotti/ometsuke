@@ -3,7 +3,6 @@ package ingest
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -40,7 +39,7 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("ingest: store batch: %w", err)
+		return storeFailed(err)
 	}
 	for _, c := range found {
 		s.settled[c.ID] = struct{}{}
