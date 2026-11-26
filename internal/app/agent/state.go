@@ -83,15 +83,10 @@ type offer struct {
 }
 
 // hand gives Run the connection Connect opened, replacing one it has not
-// taken yet, and wakes Run from its pause or its stream. Once Run has
-// stopped nobody would take it, so it is closed and refused.
-func (s *Supervisor) hand(a port.Agent, socket string) error {
+// taken yet, and wakes Run from its pause or its stream. The caller holds handoff.
+func (s *Supervisor) hand(a port.Agent, socket string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stopped {
-		_ = a.Close()
-		return errs.Unavailable(unavailableTitle, stopping)
-	}
 	if s.pending != nil {
 		_ = s.pending.agent.Close()
 	}
@@ -100,7 +95,6 @@ func (s *Supervisor) hand(a port.Agent, socket string) error {
 	if s.wake != nil {
 		s.wake()
 	}
-	return nil
 }
 
 // take returns the connection Connect handed, if any.
@@ -127,9 +121,11 @@ func (s *Supervisor) wakeable(ctx context.Context) (context.Context, context.Can
 
 // stop marks Run as stopped and closes a connection nobody will take.
 func (s *Supervisor) stop() {
+	s.handoff.Lock()
+	defer s.handoff.Unlock()
+	s.stopped = true
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stopped = true
 	s.wake = nil
 	if s.pending != nil {
 		_ = s.pending.agent.Close()

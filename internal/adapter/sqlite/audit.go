@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"iter"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -22,7 +23,7 @@ func (l auditLog) Append(ctx context.Context, r audit.Record) (audit.Record, err
 	}
 	err := l.tx.QueryRowContext(ctx, `INSERT INTO audit (at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		nanos(r.At), string(r.Actor.Kind), r.Actor.Name, string(r.Verdict), string(r.Action),
+		r.At.UnixNano(), string(r.Actor.Kind), r.Actor.Name, string(r.Verdict), string(r.Action),
 		r.Subject, r.Detail, r.Reason, string(r.Source)).Scan(&r.ID)
 	if err != nil {
 		return audit.Record{}, fmt.Errorf("append to the audit log: %w", err)
@@ -84,7 +85,7 @@ func scanRecord(rows *sql.Rows) (audit.Record, error) {
 	if err := rows.Scan(&r.ID, &at, &kind, &r.Actor.Name, &verdict, &action, &r.Subject, &r.Detail, &r.Reason, &source); err != nil {
 		return audit.Record{}, fmt.Errorf("read an audit record: %w", err)
 	}
-	r.At = fromNanos(at)
+	r.At = time.Unix(0, at).UTC()
 	r.Actor.Kind, r.Verdict, r.Action, r.Source = audit.ActorKind(kind), audit.Verdict(verdict), audit.Action(action), audit.ReasonSource(source)
 	return r, nil
 }

@@ -46,13 +46,28 @@ func (s *Supervisor) Connect(ctx context.Context, socket string) error {
 		restore()
 		return err
 	}
-	if err := s.uow.Do(ctx, func(r port.Repos) error { return s.keep(ctx, r, socket) }); err != nil {
+	if err := s.keepAndHand(ctx, a, socket); err != nil {
 		_ = a.Close()
 		restore()
-		return fmt.Errorf("keep the socket: %w", err)
+		return err
 	}
 	s.log.Info("agent: connect asked for", "socket", socket)
-	return s.hand(a, socket)
+	return nil
+}
+
+// keepAndHand serializes acceptance of a dialled connection with shutdown.
+// State and Agent remain available while the database commits.
+func (s *Supervisor) keepAndHand(ctx context.Context, a port.Agent, socket string) error {
+	s.handoff.Lock()
+	defer s.handoff.Unlock()
+	if s.stopped {
+		return errs.Unavailable(unavailableTitle, stopping)
+	}
+	if err := s.uow.Do(ctx, func(r port.Repos) error { return s.keep(ctx, r, socket) }); err != nil {
+		return fmt.Errorf("keep the socket: %w", err)
+	}
+	s.hand(a, socket)
+	return nil
 }
 
 // keep saves socket for the next start and records the connect, in one

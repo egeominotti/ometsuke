@@ -56,23 +56,53 @@ type Seal struct {
 // both trimmed, is DraftAccepted, any other is DraftEdited, and without a
 // draft it is Written. The reason is kept trimmed.
 func NewSeal(by Actor, at time.Time, v Verdict, reason, draft string) (Seal, error) {
-	if by.Kind != KindOperator || strings.TrimSpace(by.Name) == "" {
-		return Seal{}, fmt.Errorf("%w: only an operator can seal, not %s %q", errs.ErrSealRequired, by.Kind, by.Name)
-	}
 	reason = strings.TrimSpace(reason)
-	if reason == "" {
-		return Seal{}, fmt.Errorf("%w: write why you seal it", errs.ErrSealRequired)
+	s := Seal{By: by, At: at, Verdict: v, Reason: reason, Source: source(reason, strings.TrimSpace(draft))}
+	if err := s.Check(); err != nil {
+		return Seal{}, err
 	}
-	if v != Approved && v != Rejected {
-		return Seal{}, errs.Invalid("A seal approves or rejects", fmt.Sprintf("The verdict %q is neither approved nor rejected.", v))
+	return s, nil
+}
+
+// Check validates a seal when it crosses a boundary with exported fields.
+// The constructor derives the provenance from the operator's draft.
+func (s Seal) Check() error {
+	if s.By.Kind != KindOperator || strings.TrimSpace(s.By.Name) == "" {
+		return fmt.Errorf("%w: only an operator can seal, not %s %q", errs.ErrSealRequired, s.By.Kind, s.By.Name)
 	}
-	if at.IsZero() {
-		return Seal{}, errs.Invalid("A seal needs its time", "The seal was given no time.")
+	trimmed := strings.TrimSpace(s.Reason)
+	if trimmed == "" {
+		return fmt.Errorf("%w: write why you seal it", errs.ErrSealRequired)
 	}
-	if n := utf8.RuneCountInString(reason); n > MaxReason {
-		return Seal{}, errs.Invalid("The reason is too long", fmt.Sprintf("A reason holds at most %d characters; this one has %d.", MaxReason, n))
+	if s.Verdict != Approved && s.Verdict != Rejected {
+		return errs.Invalid("A seal approves or rejects", fmt.Sprintf("The verdict %q is neither approved nor rejected.", s.Verdict))
 	}
-	return Seal{By: by, At: at, Verdict: v, Reason: reason, Source: source(reason, strings.TrimSpace(draft))}, nil
+	if s.At.IsZero() {
+		return errs.Invalid("A seal needs its time", "The seal was given no time.")
+	}
+	if err := checkTime(s.At); err != nil {
+		return err
+	}
+	if n := utf8.RuneCountInString(s.Reason); n > MaxReason {
+		return errs.Invalid("The reason is too long", fmt.Sprintf("A reason holds at most %d characters; this one has %d.", MaxReason, n))
+	}
+	if s.Reason != trimmed {
+		return fmt.Errorf("%w: the seal's reason has surrounding whitespace", errs.ErrInvalid)
+	}
+	switch s.Source {
+	case Written, DraftAccepted, DraftEdited:
+		return nil
+	default:
+		return fmt.Errorf("%w: the seal needs an operator's reason source", errs.ErrInvalid)
+	}
+}
+
+// Audit timestamps are stored as signed Unix nanoseconds.
+func checkTime(at time.Time) error {
+	if !at.Equal(time.Unix(0, at.UnixNano())) {
+		return fmt.Errorf("%w: the audit time is outside the Unix nanosecond range", errs.ErrInvalid)
+	}
+	return nil
 }
 
 // source is where reason came from, given the draft Ometsuke offered; both

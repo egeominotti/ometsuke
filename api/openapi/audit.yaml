@@ -21,10 +21,10 @@ paths:
       summary: Every record of the audit log, oldest first, as JSON lines.
       description: >-
         One `AuditRecord` per line, oldest first by time and then by `id`,
-        streamed from one read of the log. IDs rise and are never used twice,
-        so a gap means a record was removed outside Ometsuke. An empty log is
-        an empty body. A transfer that ends without its last line ended with
-        a failure and is not the whole log.
+        streamed from one read of the log. IDs follow insertion order, which
+        can differ from timestamp order. An empty log is an empty body.
+        Clients must read to a successful end of the HTTP transfer before
+        treating the export as complete.
       responses:
         '200':
           description: The records.

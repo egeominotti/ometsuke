@@ -64,13 +64,14 @@ type Supervisor struct {
 	log    *slog.Logger
 	// connecting holds a token while a Connect dials: one at a time.
 	connecting chan struct{}
+	handoff    sync.Mutex // serializes committing and handing a dialled connection with stop
+	stopped    bool       // guarded by handoff
 
 	mu      sync.Mutex
 	conn    health.Connection
 	live    port.Agent         // the connection while connected
 	pending *offer             // what Connect opened and Run has not taken
 	wake    context.CancelFunc // ends Run's pause or stream for a pending offer
-	stopped bool               // Run has returned
 }
 
 // New returns a Supervisor that dials with d, keeps the socket in uow's

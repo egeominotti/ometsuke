@@ -172,6 +172,30 @@ func getSocket(store port.UnitOfWork) (string, error) {
 	return v, err
 }
 
+func TestConnectFinishingAfterShutdownRecordsNothing(t *testing.T) {
+	d := &gated{Dialer: &porttest.Dialer{Agent: porttest.NewAgent()}, entered: make(chan struct{}, 1), release: make(chan struct{})}
+	r := start(t, d, nil, newClock(), agent.Options{Operator: "ada"})
+	result := make(chan error, 1)
+	go func() { result <- r.Connect(context.Background(), socket) }()
+	<-d.entered
+	r.stop()
+	<-r.done
+	r.done <- nil
+	close(d.release)
+	if err := <-result; !errors.Is(err, errs.ErrUnavailable) {
+		t.Fatalf("Connect after shutdown = %v, want unavailable", err)
+	}
+	if socket, err := getSocket(r.store); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("saved socket after refusal = %q, %v", socket, err)
+	}
+	if got := records(t, r.store); len(got) != 0 {
+		t.Errorf("audit after refusal = %+v", got)
+	}
+	if _, err := d.Last().Info(context.Background()); !errors.Is(err, errs.ErrUnavailable) {
+		t.Errorf("the refused connection is still open: %v", err)
+	}
+}
+
 func TestConnectingToTheConnectedSocketChangesNothing(t *testing.T) {
 	d := &porttest.Dialer{Agent: porttest.NewAgent()}
 	r := start(t, d, nil, newClock(), agent.Options{Sleep: newSleeper().Sleep})

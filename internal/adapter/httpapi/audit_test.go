@@ -89,7 +89,9 @@ func TestAnExportThatFailsBeforeALineIsAProblem(t *testing.T) {
 // TestAnExportThatFailsPartWayIsCutOff: the client must not take the lines
 // it got for the whole log.
 func TestAnExportThatFailsPartWayIsCutOff(t *testing.T) {
-	srv := httptest.NewServer(auditServer(&apptest.Audit{Lines: `{"id":1}` + "\n", ExportErr: errors.New("disk I/O error")}))
+	// Enough lines to reach the network before the simulated read error.
+	lines := strings.Repeat(`{"id":1}`+"\n", 4096)
+	srv := httptest.NewServer(auditServer(&apptest.Audit{Lines: lines, ExportErr: errors.New("disk I/O error")}))
 	defer srv.Close()
 	srv.Config.ErrorLog = nil
 	req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/audit/export", nil)
@@ -99,11 +101,12 @@ func TestAnExportThatFailsPartWayIsCutOff(t *testing.T) {
 	req.Host = "127.0.0.1:7070"
 	resp, err := srv.Client().Do(req)
 	if err != nil {
-		return // cut off before the headers: also not a whole log
+		t.Fatalf("the first lines did not reach the client: %v", err)
 	}
 	defer resp.Body.Close()
-	if _, err := io.ReadAll(resp.Body); err == nil {
-		t.Errorf("the export that failed part way read as complete (%d)", resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	if len(body) == 0 || !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("read %d bytes, %v; want a partial transfer followed by unexpected EOF", len(body), err)
 	}
 }
 

@@ -92,31 +92,36 @@ func ByOmetsuke(at time.Time, a Action, subject, detail, reason string) Record {
 	}
 }
 
-// Check refuses, with errs.ErrInvalid, a record the log cannot keep: one
-// without a time, an actor, an action or a reason's source; an approval or
-// a rejection that is not an operator's, with a reason, and from a person's
-// source; and a machine verdict that is not Ometsuke's. So a Seal written
-// as a literal, past NewSeal, still cannot put an agent's seal in the log.
+// Check verifies the actor, verdict and reason provenance for this action
+// before either store appends the record.
 func (r Record) Check() error {
-	switch {
-	case r.At.IsZero():
-		return fmt.Errorf("%w: an audit record without a time", errs.ErrInvalid)
-	case r.Actor.Name == "" || r.Action == "" || r.Source == "":
-		return fmt.Errorf("%w: an audit record without an actor, an action or a source", errs.ErrInvalid)
+	if !r.Action.accepts(r.Verdict) {
+		return fmt.Errorf("%w: cannot record %q with verdict %q", errs.ErrInvalid, r.Action, r.Verdict)
 	}
-	switch r.Verdict {
-	case Approved, Rejected:
-		if r.Actor.Kind != KindOperator || strings.TrimSpace(r.Reason) == "" || r.Source == FromMachine {
-			return fmt.Errorf("%w: a seal recorded for %s %q, source %q, without the operator's reason", errs.ErrInvalid, r.Actor.Kind, r.Actor.Name, r.Source)
+	if r.Verdict == Machine {
+		if r.Actor != Ometsuke() || r.Source != FromMachine {
+			return fmt.Errorf("%w: a machine act must be attributed to Ometsuke", errs.ErrInvalid)
 		}
-	case Machine:
-		if r.Actor.Kind != KindOmetsuke || r.Source != FromMachine {
-			return fmt.Errorf("%w: a machine act recorded for %s %q", errs.ErrInvalid, r.Actor.Kind, r.Actor.Name)
-		}
-	default:
-		return fmt.Errorf("%w: an audit record with the verdict %q", errs.ErrInvalid, r.Verdict)
+		return checkTime(r.At)
+	}
+
+	s := Seal{By: r.Actor, At: r.At, Verdict: r.Verdict, Reason: r.Reason, Source: r.Source}
+	if err := s.Check(); err != nil {
+		return fmt.Errorf("%w: invalid audit seal: %v", errs.ErrInvalid, err)
 	}
 	return nil
+}
+
+func (a Action) accepts(v Verdict) bool {
+	switch a {
+	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch:
+		return v == Approved
+	case ActCaseSeal:
+		return v == Approved || v == Rejected
+	case ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen:
+		return v == Machine
+	}
+	return false
 }
 
 // CaseDetail is the Detail of a case-open record: the graph and its

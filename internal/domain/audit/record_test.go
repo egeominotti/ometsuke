@@ -2,6 +2,7 @@ package audit_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,6 +73,8 @@ func TestCheckRefusesAnIncompleteRecord(t *testing.T) {
 		t.Fatalf("Check of ByOmetsuke = %v", err)
 	}
 	for name, change := range map[string]func(*audit.Record){
+		"before the nanosecond range":          func(r *audit.Record) { r.At = time.Date(1600, 1, 1, 0, 0, 0, 0, time.UTC) },
+		"after the nanosecond range":           func(r *audit.Record) { r.At = time.Date(3000, 1, 1, 0, 0, 0, 0, time.UTC) },
 		"no time":                              func(r *audit.Record) { r.At = time.Time{} },
 		"no actor":                             func(r *audit.Record) { r.Actor = audit.Actor{} },
 		"no name":                              func(r *audit.Record) { r.Actor.Name = "" },
@@ -100,14 +103,51 @@ func TestCheckRefusesASealThatIsNotAnOperators(t *testing.T) {
 		t.Fatalf("Check of a seal = %v", err)
 	}
 	for name, forged := range map[string]audit.Seal{
-		"an agent's":    {By: audit.Agent("claude"), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.Written},
-		"Ometsuke's":    {By: audit.Ometsuke(), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.Written},
-		"without why":   {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Rejected, Reason: " ", Source: audit.Written},
-		"by machine":    {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.FromMachine},
-		"the zero seal": {},
+		"an agent's":       {By: audit.Agent("claude"), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.Written},
+		"Ometsuke's":       {By: audit.Ometsuke(), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.Written},
+		"without why":      {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Rejected, Reason: " ", Source: audit.Written},
+		"blank name":       {By: audit.Operator(" "), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.Written},
+		"oversized reason": {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Approved, Reason: strings.Repeat("é", 2001), Source: audit.Written},
+		"untrimmed reason": {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Approved, Reason: " x ", Source: audit.Written},
+		"unknown source":   {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: "unknown"},
+		"by machine":       {By: audit.Operator("ada"), At: sealAt, Verdict: audit.Approved, Reason: "x", Source: audit.FromMachine},
+		"the zero seal":    {},
 	} {
 		if err := audit.Sealed(forged, audit.ActPolicyEnforce, "p", "").Check(); !errors.Is(err, errs.ErrInvalid) {
 			t.Errorf("%s: Check = %v, want errs.ErrInvalid", name, err)
+		}
+	}
+}
+
+func TestOnlyTheSpecifiedVerdictsCanRecordAnAction(t *testing.T) {
+	for _, tc := range []struct {
+		action                      audit.Action
+		approved, rejected, machine bool
+	}{
+		{audit.ActConnect, false, false, true},
+		{audit.ActPolicyLoad, true, false, false},
+		{audit.ActPolicyEnforce, true, false, false},
+		{audit.ActPolicyWatch, true, false, false},
+		{audit.ActPolicyRefused, false, false, true},
+		{audit.ActPolicyReload, false, false, true},
+		{audit.ActPolicyReset, false, false, true},
+		{audit.ActCaseOpen, false, false, true},
+		{audit.ActCaseSeal, true, true, false},
+		{"unknown", false, false, false},
+	} {
+		for v, valid := range map[audit.Verdict]bool{audit.Approved: tc.approved, audit.Rejected: tc.rejected, audit.Machine: tc.machine} {
+			r := audit.ByOmetsuke(sealAt, tc.action, "subject", "", "a reason")
+			if v != audit.Machine {
+				s, err := audit.NewSeal(audit.Operator("ada"), sealAt, v, "a reason", "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				r = audit.Sealed(s, tc.action, "subject", "")
+			}
+			err := r.Check()
+			if valid && err != nil || !valid && !errors.Is(err, errs.ErrInvalid) {
+				t.Errorf("Check of %s/%s = %v, valid %v", tc.action, v, err, valid)
+			}
 		}
 	}
 }

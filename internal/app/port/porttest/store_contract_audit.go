@@ -18,6 +18,7 @@ var auditCases = []struct {
 }{
 	{"AuditNewestFirstWithRisingIDs", auditNewestFirst},
 	{"AuditAllOldestFirst", auditAllOldestFirst},
+	{"AuditTimeAtUnixEpoch", auditTimeAtUnixEpoch},
 	{"AuditAllStopsWhenAsked", auditAllStops},
 	{"AuditNewestRefusesNonPositiveLimit", auditNewestRefusesLimit},
 	{"AuditRollsBack", auditRollsBack},
@@ -105,6 +106,16 @@ func auditNewestFirst(t *testing.T, u port.UnitOfWork) {
 	if got := newest(t, u, 2); len(got) != 2 || got[0].ID != added[2].ID || got[1].ID != added[1].ID {
 		t.Errorf("Newest(2) = %+v", got)
 	}
+}
+
+func auditTimeAtUnixEpoch(t *testing.T, u port.UnitOfWork) {
+	r := audit.ByOmetsuke(time.Unix(0, 0).UTC(), audit.ActConnect, "unix:///s", "", "Asked for by ada")
+	want := appendAll(t, u, []audit.Record{r})[0]
+	got := newest(t, u, 1)
+	if len(got) != 1 {
+		t.Fatalf("Newest = %+v, want the record at the Unix epoch", got)
+	}
+	sameRecord(t, "Unix epoch", got[0], want)
 }
 
 func auditAllOldestFirst(t *testing.T, u port.UnitOfWork) {
