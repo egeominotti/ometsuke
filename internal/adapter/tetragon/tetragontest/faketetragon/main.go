@@ -22,6 +22,7 @@ import (
 	"syscall"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/tetragon/tetragontest"
+	"github.com/egeominotti/ometsuke/internal/integration/policytest"
 )
 
 func main() {
@@ -49,7 +50,7 @@ func run() error {
 		_, _ = io.Copy(io.Discard, os.Stdin) // the parent went away
 		stop()
 	}()
-	srv, err := tetragontest.Serve(ctx, *socket, tetragontest.Options{Recording: *recording})
+	srv, err := tetragontest.Serve(ctx, *socket, tetragontest.Options{Recording: *recording, PolicySchema: policytest.Schema()})
 	if err != nil {
 		return err
 	}

@@ -12,10 +12,13 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
 )
 
+// Schema supplies the pinned validator to process-based and in-process fakes.
+func Schema() port.PolicySchema { return policyschema.New() }
+
 // Fixtures validates and prepares both texts before a gateway receives either.
 func Fixtures(t *testing.T, dir string) (port.PolicySchema, porttest.LabPolicies) {
 	t.Helper()
-	schema := policyschema.New()
+	schema := Schema()
 	read := func(name string) string {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join(dir, name+".yaml"))
