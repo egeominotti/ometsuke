@@ -27,6 +27,14 @@ func TestMain(m *testing.M) {
 }
 
 func run(m *testing.M) int {
+	if os.Getenv("OMETSUKE_TEST_DEEPSEEK") == "1" {
+		deepSeekTestKey = os.Getenv("DEEPSEEK_API_KEY")
+	}
+	// The build and unrelated test binaries must never inherit the live key.
+	if err := os.Unsetenv("DEEPSEEK_API_KEY"); err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: cannot clear the DeepSeek credential")
+		return 1
+	}
 	dir, err := os.MkdirTemp("", "ometsuke-e2e-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: temp dir:", err)
