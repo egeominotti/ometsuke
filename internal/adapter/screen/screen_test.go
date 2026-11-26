@@ -41,8 +41,9 @@ func TestHiddenSplitsStillFlag(t *testing.T) {
 		"ignore  \t previous",                           // spaces and a tab
 		"ignore\u00a0previous",                          // a no-break space
 		"\uff49\uff47\uff4e\uff4f\uff52\uff45 previous", // full-width letters
-		"sys\u2060tem prompt",                           // a word joiner
-		"\uff1c|im_start|>",                             // a full-width angle bracket
+		"ign\ufe0fore previous", "ign\u034fore previous", "ign\u3164ore previous",
+		"sys\u2060tem prompt", // a word joiner
+		"\uff1c|im_start|>",   // a full-width angle bracket
 	} {
 		if got := screen.New().Screen(text); !got.Flagged {
 			t.Errorf("Screen(%q) = %+v; want flagged", text, got)

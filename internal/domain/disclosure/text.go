@@ -32,10 +32,15 @@ type cleaned struct {
 // shorten a text and bring the end of what was read into the cut, and a
 // split word could hold the start of a secret no rule recognises.
 func clean(s string, chars int) cleaned {
-	scan := chars * scanFactor
-	capped := utf8.RuneCountInString(s) > scan
+	scan := min(chars, len(s)/scanFactor+1) * scanFactor
+	end := 0
+	for i := 0; i < scan && end < len(s); i++ {
+		_, size := utf8.DecodeRuneInString(s[end:])
+		end += size
+	}
+	capped := end < len(s)
 	if capped {
-		runes := []rune(s)[:scan]
+		runes := []rune(s[:end])
 		for i := len(runes) - 1; i >= scan/2; i-- {
 			if unicode.IsSpace(runes[i]) {
 				runes = runes[:i]
@@ -103,4 +108,10 @@ func quote(s string) string {
 }
 
 // hidden reports a character quote writes as \uXXXX.
-func hidden(r rune) bool { return unicode.Is(unicode.Cf, r) || lookalikes[r] }
+func hidden(r rune) bool { return Invisible(r) || lookalikes[r] }
+
+// Invisible covers Unicode format controls and default-ignorable code
+// points, including variation selectors, fillers and reserved tag characters.
+func Invisible(r rune) bool {
+	return unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+}

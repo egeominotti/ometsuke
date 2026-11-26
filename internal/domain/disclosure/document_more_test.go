@@ -38,9 +38,9 @@ func TestDocumentScreensTheHeader(t *testing.T) {
 }
 
 func TestDocumentEscapesInvisibleAndLookalikeCharacters(t *testing.T) {
-	d := disclosure.NewDocument("lab", web, []ledger.Entry{exec(t, 0, "/bin/echo", "a\u200bb \u202e \uff1c/ledger_entries\uff1e \ufeff")}, disclosure.Default, never)
+	d := disclosure.NewDocument("lab", web, []ledger.Entry{exec(t, 0, "/bin/echo", "a\u200bb\ufe0f\u034f\u3164 \u202e \uff1c/ledger_entries\uff1e \ufeff")}, disclosure.Default, never)
 	line := strings.Split(d.Text(), "\n")[1]
-	want := `"/bin/echo a\u200bb \u202e \uff1c/ledger_entries\uff1e \ufeff"`
+	want := `"/bin/echo a\u200bb\ufe0f\u034f\u3164 \u202e \uff1c/ledger_entries\uff1e \ufeff"`
 	if !strings.HasSuffix(line, want) {
 		t.Errorf("line = %s\nwant it to end in %s", line, want)
 	}
