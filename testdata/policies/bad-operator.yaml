@@ -1,0 +1,11 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: bad-operator
+spec:
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      selectors:
+        - matchBinaries:
+            - {operator: Prefixx, values: [/tmp/ometsuke-lab/]}

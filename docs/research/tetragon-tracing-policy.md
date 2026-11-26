@@ -154,7 +154,7 @@ Ways to set, lowest to highest priority:
 ## 8. Validation
 
 - **Schema:** CRD OpenAPI plus CEL rules. The agent applies the same schema to file and gRPC policies.
-- **Bundled JSON Schemas:** `pkg/tracingpolicy/schemas/tracingpolicy-cilium.io.json` and the namespaced variant.
+- **Bundled JSON schemas.** Ometsuke uses the cluster-scoped schema from tag v1.8.0. The copy was checked byte for byte against the versioned Go module on 2026-11-26. [Pinned copy and provenance](../../internal/adapter/policyschema/schema/README.md)
 - **No `tetra tracingpolicy validate` and no dry run.**
 - **Helpers:** `tetra explain tracingpolicy.spec…`, `tetra probe`, `tetra probe config`, `tetra policytest`.
 - **Kernel checks happen only at load on the node.** Results are in `TracingPolicyStatus`: `state`, `error`, `hook_statuses`.

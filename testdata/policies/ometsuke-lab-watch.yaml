@@ -1,0 +1,18 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-lab-watch
+spec:
+  options:
+    - {name: policy-mode, value: monitor}
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - {index: 0, type: sock}
+      tags: ['severity:low', ometsuke-lab]
+      selectors:
+        - matchBinaries:
+            - {operator: Prefix, values: [/tmp/ometsuke-lab/]}
+          matchActions:
+            - {action: Post}

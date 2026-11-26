@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,11 @@ import (
 )
 
 const maxLines = 300
+
+// Upstream files only qualify for the line-limit exception at the reviewed digest.
+var vendoredFiles = map[string]string{
+	"internal/adapter/policyschema/schema/tracingpolicy-cilium.io.json": "4ca8b92f844d0a1ac7535d1cd1b49be89356973d13b87592cd3d9080c640ceb1",
+}
 
 var (
 	skipDirs  = []string{".git", "node_modules", "dist"}
@@ -94,6 +100,12 @@ func lengthViolations(t *testing.T, root string) []string {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read %s: %v", rel, err)
+		}
+		if digest, ok := vendoredFiles[rel]; ok {
+			if fmt.Sprintf("%x", sha256.Sum256(data)) != digest {
+				bad = append(bad, rel+" differs from its pinned upstream SHA-256")
+			}
+			continue
 		}
 		if n := countLines(data); n > maxLines && !isGenerated(data) {
 			bad = append(bad, fmt.Sprintf("%s has %d lines, limit is %d", rel, n, maxLines))
