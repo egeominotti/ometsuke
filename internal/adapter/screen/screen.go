@@ -75,25 +75,46 @@ func (Screener) Screen(text string) disclosure.Screening {
 // space and invisible format controls and default-ignorable code points.
 func normalize(s string) string {
 	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
+	start := 0
+	for i, r := range s {
+		normalized := r
+		width := 1
 		if r < utf8.RuneSelf {
 			switch {
 			case r == ' ' || ('\t' <= r && r <= '\r'):
+				normalized = -1
 			case 'A' <= r && r <= 'Z':
-				b.WriteByte(byte(r) + 'a' - 'A')
+				normalized += 'a' - 'A'
 			default:
-				b.WriteByte(byte(r))
+				continue
 			}
-			continue
+		} else {
+			_, width = utf8.DecodeRuneInString(s[i:])
+			switch {
+			case unicode.IsSpace(r) || disclosure.Invisible(r):
+				normalized = -1
+			case '\uff01' <= r && r <= '\uff5e':
+				normalized = unicode.ToLower(r - 0xfee0)
+			default:
+				normalized = unicode.ToLower(r)
+			}
+			if normalized == r && !(r == utf8.RuneError && width == 1) {
+				continue
+			}
 		}
-		if unicode.IsSpace(r) || disclosure.Invisible(r) {
-			continue
+		// Copy unchanged spans together, and allocate only at the first edit.
+		if start == 0 {
+			b.Grow(len(s))
 		}
-		if '\uff01' <= r && r <= '\uff5e' {
-			r -= 0xfee0
+		b.WriteString(s[start:i])
+		if normalized >= 0 {
+			b.WriteRune(normalized)
 		}
-		b.WriteRune(unicode.ToLower(r))
+		start = i + width
 	}
+	if start == 0 {
+		return s
+	}
+	b.WriteString(s[start:])
 	return b.String()
 }
