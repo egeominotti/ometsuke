@@ -79,11 +79,11 @@ func TestServiceURLRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.TypesafeURL != "http://127.0.0.1:9" || cfg.LiquidURL != "https://liquid.example" || cfg.AnthropicURL != "http://localhost:8080/v1" {
-		t.Errorf("urls: %q %q %q", cfg.TypesafeURL, cfg.LiquidURL, cfg.AnthropicURL)
+	if cfg.TypesafeURL != "http://127.0.0.1:9" || cfg.LiquidURL != "https://liquid.example" || cfg.LLM.BaseURL != "http://localhost:8080/v1" {
+		t.Errorf("urls: %q %q %q", cfg.TypesafeURL, cfg.LiquidURL, cfg.LLM.BaseURL)
 	}
-	if cfg, err := parse(nil, nil); err != nil || cfg.AnthropicURL != "" {
-		t.Errorf("ANTHROPIC_BASE_URL default = %q, %v; want empty, the SDK's own", cfg.AnthropicURL, err)
+	if cfg, err := parse(nil, nil); err != nil || cfg.LLM.BaseURL != "https://api.anthropic.com" {
+		t.Errorf("default language model URL = %q, %v", cfg.LLM.BaseURL, err)
 	}
 	if _, err := parse(nil, map[string]string{"ANTHROPIC_BASE_URL": "https://user:" + fakeKey + "@example.com"}); err == nil || strings.Contains(err.Error(), fakeKey) {
 		t.Errorf("err = %v, want a refusal that does not show the value", err)
@@ -113,7 +113,7 @@ func TestBudgetRules(t *testing.T) {
 	}
 	refused(t, nil, map[string]string{"OMETSUKE_BUDGET_WHEN_OUT": "stop"}, "OMETSUKE_BUDGET_WHEN_OUT", "person", "record")
 	refused(t, nil, map[string]string{"OMETSUKE_LLM_MODEL": "  "}, "OMETSUKE_LLM_MODEL")
-	if cfg, err := parse(nil, map[string]string{"OMETSUKE_LLM_MODEL": "claude-sonnet-5"}); err != nil || cfg.LLMModel != "claude-sonnet-5" {
+	if cfg, err := parse(nil, map[string]string{"OMETSUKE_LLM_MODEL": "claude-sonnet-5"}); err != nil || cfg.LLM.Model != "claude-sonnet-5" {
 		t.Errorf("model: %+v, %v", cfg, err)
 	}
 }
@@ -137,7 +137,7 @@ func TestJudgeRules(t *testing.T) {
 		}
 	}
 	cfg, err := parse(nil, map[string]string{"TYPESAFE_API_KEY": "t", "ANTHROPIC_API_KEY": "a"})
-	if err != nil || cfg.TypesafeKey.Source() != "the environment (TYPESAFE_API_KEY)" || cfg.AnthropicKey.Reveal() != "a" || cfg.LiquidKey.Set() {
+	if err != nil || cfg.TypesafeKey.Source() != "the environment (TYPESAFE_API_KEY)" || cfg.LLM.Key.Reveal() != "a" || cfg.LiquidKey.Set() {
 		t.Errorf("keys: %+v, %v", cfg, err)
 	}
 }
@@ -232,7 +232,7 @@ func TestCredentialsRefuseSpacesAndControlCharacters(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY in "+confPath) || strings.Contains(err.Error(), fakeKey) {
 		t.Errorf("a key with a space in the file: %v", err)
 	}
-	if cfg, err := parse(nil, map[string]string{"ANTHROPIC_API_KEY": "sk-ant_FAKE.0123+/="}); err != nil || !cfg.AnthropicKey.Set() {
+	if cfg, err := parse(nil, map[string]string{"ANTHROPIC_API_KEY": "sk-ant_FAKE.0123+/="}); err != nil || !cfg.LLM.Key.Set() {
 		t.Errorf("a key of printable characters: %v", err)
 	}
 }

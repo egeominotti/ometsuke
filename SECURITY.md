@@ -9,7 +9,7 @@ Report it privately, never in a public issue, pull request or discussion:
 
 Say which version you tested (`ometsuke -version`), what an attacker needs (local user, a crafted event, a page in the operator's browser), what they gain, and how to reproduce it. A recording that triggers the problem helps; remove any secrets from it first.
 
-The maintainer acknowledges the report, agrees a disclosure date with you, and publishes the advisory with the fix in a new 0.0.x release, crediting you unless you ask not to be.
+The maintainer acknowledges the report, agrees a disclosure date with you, and publishes the advisory with the fix in a patch release, crediting you unless you ask not to be.
 
 ## Supported versions
 
@@ -17,24 +17,29 @@ Ometsuke is pre-1.0. Only the latest release receives security fixes; there are 
 
 | Version | Supported |
 |---|---|
-| 0.0.2 | Yes |
-| 0.0.1 | No: upgrade to 0.0.2 |
+| 0.1.0 | Yes |
+| 0.0.x | Upgrade to 0.1.0 |
 
 ## Security model in brief
 
 The full model is in [docs/architecture/runtime.md](docs/architecture/runtime.md), section 5.
 
-- **Loopback only, no authentication.** Ometsuke listens on a loopback address and refuses any other at start; a request whose `Host` is not a loopback address or `localhost` is refused with 403, which also defeats DNS rebinding. Anyone who can reach the port is trusted, as with Tetragon's own gRPC API. Never expose it through a proxy, a tunnel or a port forward.
-- **Requests that change something.** Every method but GET, HEAD and OPTIONS must carry an `Origin` equal to the console's own loopback origin, this run's mutation token in `Ometsuke-Token`, and one JSON body of at most 1 MiB; anything else is refused (403, 415 or 413) before it reaches a handler, and a request without `Origin`, as curl sends it, is refused too. The token is drawn at every start, kept only in memory, compared in constant time, and leaves the process in one place only: the link Ometsuke prints once to its standard error when it starts, `Open the console: http://<listen>/#k=<token>`. No page, answer or log line carries it. The console reads it from the link's fragment (which a browser never sends to a server), removes it from the address bar, checks with Ometsuke that it is this run's token (`POST /api/v1/session`, which changes nothing), and only then keeps it in the browser's session and local storage for this origin. A link with any other token is refused and replaces nothing, so a page that opens a link of its own cannot take the place of a token that works. What that means:
+- **Loopback only.** Ometsuke refuses non-loopback listeners and rejects foreign `Host` headers with 403. There is no sign-in. Local processes that can reach the listener can read its data. Keep the listener and its data private to trusted accounts.
+- **Tetragon socket access is privileged.** An account that can open the socket can change kernel policy through Tetragon's unauthenticated API. Limit access to the socket's group. [Operations guide](docs/operations.md) · [Tetragon operations research](docs/research/tetragon-operations.md)
+- **Requests that change something.** On the console API, the mutation guard applies to every HTTP method except GET, HEAD and OPTIONS. The separate read-only MCP endpoint accepts loopback POST requests without the console token and rejects foreign origins. A guarded request must carry an `Origin` equal to the console's own loopback origin, this run's mutation token in `Ometsuke-Token`, and one JSON body of at most 1 MiB. The guard returns 403 for a missing or invalid origin or token, 415 for another content type and 413 for an oversized body. The token is drawn at every start, kept only in memory, compared in constant time, and leaves the process in one place only: the link Ometsuke prints once to its standard error when it starts, `Open the console: http://<listen>/#k=<token>`. No page, answer or log line carries it. The console reads it from the link's fragment (which a browser never sends to a server), removes it from the address bar, checks with Ometsuke that it is this run's token (`POST /api/v1/session`, which changes nothing), and only then keeps it in the browser's session and local storage for this origin. A link with any other token is refused and replaces nothing, so a page that opens a link of its own cannot take the place of a token that works. What that means:
   - A page on another origin cannot change anything: it can neither send the console's `Origin` nor read the token.
   - An agent limited to the MCP interface has no path to a change: the MCP tools only read, and the token is never given to them.
   - Any process that can read Ometsuke's own output (the terminal, a log file, the journal it is started under) or the browser's profile can act as the operator. There is no sign-in. Keep Ometsuke's standard error where only you can read it, and run it on a host where you trust the local accounts.
-- **No automatic enforcement.** Nothing kills a process, blocks an operation or switches a policy to enforce without a person's seal. Judges, language models and agents have no path to Tetragon, Docker or the audit log.
-- **Event text is attacker-controlled.** Command lines, paths and names are shown as text only, with invisible and control characters made visible, and are never followed as instructions.
+- **Human approval.** An operator seals each policy load or mode change. A case seal records a decision. It has no process or container side effect. The only automatic policy load restores a previously managed copy in monitor mode. [Runtime](docs/architecture/runtime.md)
+- **Read-only MCP.** The nine tools are disabled by default. When enabled, they use the same loopback listener and refuse a foreign `Origin`. They receive no mutation token and expose no operations that can change policies or seal cases.
+- **Event text is attacker-controlled.** A process can put crafted command lines, paths and names in the ledger and influence observed facts. That text cannot change a graph definition, write a seal or submit a policy through the event pipeline. The UI renders it as text and makes invisible and control characters visible. Provider requests carry a bounded, redacted, numbered evidence document. Model answers can cite only that document's entries.
+- **Provider keys.** Credentials come from the environment or an owner-only `0600` configuration file. Settings displays the source. Keep real secrets out of monitored arguments and paths. The redaction rules cover known patterns. [Evidence and disclosure](docs/decision-graph.md)
 - **Headers.** Every response carries a strict Content-Security-Policy (own origin only, no inline script or style, no framing), `nosniff`, `no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device.
-- **Data at rest.** A missing data directory is created `0700` (an existing one is left as it is); the database files are `0600`; one instance at a time may use a data directory.
+- **Data at rest.** Ometsuke creates a missing data directory with mode `0700` and keeps database files at `0600`. One instance at a time may use a data directory. The audit repository is append-only in normal operation. An account that can write the database file can alter the log.
 - **Supply chain.** Every GitHub Action is pinned to a commit SHA; CI runs `govulncheck` and `pnpm audit`; releases carry SBOMs, third-party notices and SHA-256 checksums, and build-provenance attestations only while the repository is public (GitHub attests private repositories only on Enterprise Cloud; the release notes say which). See the README, "Verifying a release".
 
 ## Out of scope
 
 An attacker with root on the monitored host can forge events and stop the agent; Ometsuke cannot defend against that and says so where it matters. Findings that need the operator to expose the port beyond loopback are out of scope.
+
+Model endpoint credentials belong in the process environment or its private configuration file. Custom endpoints use HTTPS or loopback HTTP. The configurable transport refuses redirects. The legacy Anthropic endpoint override retains its original credential behavior. Settings names the selected endpoint and credential source. [Model configuration](docs/language-models.md)

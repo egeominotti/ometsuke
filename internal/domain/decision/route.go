@@ -8,6 +8,8 @@ type Judgment struct {
 	Probability float64
 	Pin         JudgePin
 	Why         string
+	// EvidenceEntries is the number of numbered rows in the screened document.
+	EvidenceEntries int `json:",omitempty"`
 }
 
 // Hop is one step on a route and the answer it gave. Judgment is set on
@@ -19,6 +21,11 @@ type Hop struct {
 	Ask      string
 	Answer   Answer
 	Judgment *Judgment
+	// Preserve the visited revision, even if its YAML is later replaced.
+	Rule       string     `json:",omitempty"`
+	Says       string     `json:",omitempty"`
+	Scope      Scope      `json:",omitempty"`
+	Thresholds Thresholds `json:",omitzero"`
 }
 
 // Route is the hops an entry took through a graph, in order. An action

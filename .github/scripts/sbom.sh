@@ -25,12 +25,30 @@ trap 'rm -rf "$bin"' EXIT
 # the tool for the target instead.
 GOBIN="$bin" go install "$cyclonedx_gomod"
 
+# The classifier skips the standard library and recognizes only the MCP
+# SDK's documentation license in its mixed code and documentation notice.
+# Keep the upstream declarations as evidence, including their scope.
+goroot="$(go env GOROOT)"
+go_licence="$goroot/LICENSE"
+[ -f "$go_licence" ] || go_licence="$goroot/../LICENSE"
+mcp_module=github.com/modelcontextprotocol/go-sdk
+mcp_dir="$(go list -m -f '{{.Dir}}' "$mcp_module")"
+
 for target in "${targets[@]}"; do
   os="${target%/*}"
   arch="${target#*/}"
   GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 "$bin/cyclonedx-gomod" app \
     -json -licenses -std -main cmd/ometsuke \
-    -output "$out/ometsuke_${tag}_${os}_${arch}.go.cdx.json" .
+    -output "$bin/go.cdx.json" .
+  jq --rawfile toolchain "$go_licence" --rawfile mcp "$mcp_dir/LICENSE" --arg module "$mcp_module" '
+    def notice($name; $text): [{license: {name: $name, text: {content: $text}}}];
+    .components |= map(
+      if .name == "std" then
+        .evidence.licenses = notice("Go standard library license"; $toolchain)
+      elif .name == $module then
+        .evidence.licenses = notice("MCP Go SDK code and documentation license notice"; $mcp)
+      else . end)
+  ' "$bin/go.cdx.json" >"$out/ometsuke_${tag}_${os}_${arch}.go.cdx.json"
   # cyclonedx-gomod reads the version from git; on a release it must be the tag.
   if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
     got="$(jq -r '.metadata.component.version' "$out/ometsuke_${tag}_${os}_${arch}.go.cdx.json")"

@@ -3,10 +3,9 @@ package systemone
 import (
 	"context"
 	"fmt"
-	"net"
-	"net/url"
 	"strings"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
@@ -38,23 +37,12 @@ func NewJudge(name, baseURL, path, keyName string, key func() string) (Judge, er
 
 // Endpoint joins baseURL and path after checking baseURL as NewJudge says.
 func Endpoint(baseURL, path string) (string, error) {
-	u, err := url.Parse(baseURL)
-	ok := err == nil && u.User == nil && u.Host != "" && u.Hostname() != "" &&
-		u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" &&
-		(u.Scheme == "https" || u.Scheme == "http" && loopback(u.Hostname()))
+	u, ok := serviceurl.Base(baseURL)
 	if !ok {
 		return "", errs.Invalid("The judge's address is refused",
 			"Use an https URL, or http on a loopback host, without a user, a query or a fragment")
 	}
-	return strings.TrimSuffix(u.String(), "/") + path, nil
-}
-
-func loopback(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return u + path, nil
 }
 
 // Name returns the judge's name.

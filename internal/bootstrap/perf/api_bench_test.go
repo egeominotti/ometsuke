@@ -22,6 +22,8 @@ func BenchmarkAPI(b *testing.B) {
 	for _, c := range []struct{ name, target string }{
 		{"listEntries", "/api/v1/entries"},
 		{"listEntries-500", "/api/v1/entries?limit=500"},
+		{"listEntries-high", "/api/v1/entries?min_severity=high"},
+		{"listEntries-kprobe", "/api/v1/entries?kind=kprobe"},
 		{"listEntries-container", "/api/v1/entries?container=" + labContainer},
 		{"getEntry", "/api/v1/entries/" + entry},
 		{"getContainerTree", "/api/v1/containers/" + labContainer + "/tree"},

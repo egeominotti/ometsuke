@@ -56,7 +56,7 @@ describe('Settings', () => {
     expect(screen.getByText('12% used')).toHaveClass('font-mono')
   })
 
-  it('keeps the choice for a spent budget and says "Not available yet" when it is changed', async () => {
+  it('shows the startup budget policy as read-only', async () => {
     await open()
     const select = screen.getByLabelText<HTMLSelectElement>('When the budget runs out')
     expect(select.value).toBe('Stop judging and bring uncertain events to a person')
@@ -66,7 +66,7 @@ describe('Settings', () => {
     ])
     await userEvent.selectOptions(select, 'Stop judging and only record')
     expect(select.value).toBe('Stop judging and bring uncertain events to a person')
-    expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
+    expect(select).toBeDisabled()
   })
 
   it.each([
@@ -113,7 +113,7 @@ describe('Settings', () => {
     expect(redact).toBeChecked()
     await userEvent.click(redact)
     expect(redact).toBeChecked()
-    expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
+    expect(redact).toBeDisabled()
   })
 
   it('prints hostile or unknown words as text', async () => {

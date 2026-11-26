@@ -44,6 +44,27 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AnswerPartTone.
+const (
+	AnswerPartToneLive    AnswerPartTone = "live"
+	AnswerPartToneMuted   AnswerPartTone = "muted"
+	AnswerPartToneWarning AnswerPartTone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the AnswerPartTone enum.
+func (e AnswerPartTone) Valid() bool {
+	switch e {
+	case AnswerPartToneLive:
+		return true
+	case AnswerPartToneMuted:
+		return true
+	case AnswerPartToneWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditVerdict.
 const (
 	AuditVerdictApproved AuditVerdict = "approved"
@@ -86,6 +107,24 @@ func (e Gap) Valid() bool {
 	case GapReadError:
 		return true
 	case GapTruncated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HumanVerdict.
+const (
+	HumanVerdictApproved HumanVerdict = "approved"
+	HumanVerdictRejected HumanVerdict = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the HumanVerdict enum.
+func (e HumanVerdict) Valid() bool {
+	switch e {
+	case HumanVerdictApproved:
+		return true
+	case HumanVerdictRejected:
 		return true
 	default:
 		return false
@@ -233,6 +272,36 @@ func (e SentencePartKind) Valid() bool {
 	}
 }
 
+// Defines values for SettingsTone.
+const (
+	SettingsToneDanger  SettingsTone = "danger"
+	SettingsToneInfo    SettingsTone = "info"
+	SettingsToneLive    SettingsTone = "live"
+	SettingsToneMuted   SettingsTone = "muted"
+	SettingsToneSuccess SettingsTone = "success"
+	SettingsToneWarning SettingsTone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the SettingsTone enum.
+func (e SettingsTone) Valid() bool {
+	switch e {
+	case SettingsToneDanger:
+		return true
+	case SettingsToneInfo:
+		return true
+	case SettingsToneLive:
+		return true
+	case SettingsToneMuted:
+		return true
+	case SettingsToneSuccess:
+		return true
+	case SettingsToneWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Severity.
 const (
 	SeverityCritical Severity = "critical"
@@ -318,6 +387,9 @@ type AgentRow struct {
 // AgentState defines model for AgentState.
 type AgentState string
 
+// AnswerPartTone defines model for AnswerPartTone.
+type AnswerPartTone string
+
 // Audit defines model for Audit.
 type Audit struct {
 	Rows []AuditRow `json:"rows"`
@@ -350,6 +422,95 @@ type AuditRow struct {
 // AuditVerdict A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
 type AuditVerdict string
 
+// BudgetChoice defines model for BudgetChoice.
+type BudgetChoice struct {
+	Label    string `json:"label"`
+	Selected bool   `json:"selected"`
+}
+
+// Case defines model for Case.
+type Case struct {
+	Ask CaseAsk `json:"ask"`
+
+	// Backing A reading of the top bar, as printed, and the tone of the colour that carries it.
+	Backing         Reading        `json:"backing"`
+	CanSeal         bool           `json:"can_seal"`
+	Command         string         `json:"command"`
+	Confidence      CaseConfidence `json:"confidence"`
+	Container       string         `json:"container"`
+	Evidence        []EvidenceRow  `json:"evidence"`
+	EvidenceNote    string         `json:"evidence_note"`
+	Explanation     Sentence       `json:"explanation"`
+	ExplanationNote string         `json:"explanation_note"`
+	Graph           CaseLink       `json:"graph"`
+	Host            string         `json:"host"`
+	ID              string         `json:"id"`
+	Label           string         `json:"label"`
+	OpenedAt        time.Time      `json:"opened_at"`
+	Seal            CaseSealView   `json:"seal"`
+	Sealed          *RecordedSeal  `json:"sealed,omitempty"`
+	Severity        string         `json:"severity"`
+	Status          string         `json:"status"`
+	Steps           []CaseStep     `json:"steps"`
+	Title           string         `json:"title"`
+}
+
+// CaseAnswer defines model for CaseAnswer.
+type CaseAnswer struct {
+	Answer   Sentence `json:"answer"`
+	Question string   `json:"question"`
+}
+
+// CaseAsk defines model for CaseAsk.
+type CaseAsk struct {
+	Answers []CaseAnswer `json:"answers"`
+	Draft   string       `json:"draft"`
+	Note    string       `json:"note"`
+}
+
+// CaseConfidence defines model for CaseConfidence.
+type CaseConfidence struct {
+	Note  string  `json:"note"`
+	Value float64 `json:"value"`
+}
+
+// CaseLink defines model for CaseLink.
+type CaseLink struct {
+	Label string `json:"label"`
+	To    string `json:"to"`
+}
+
+// CaseQuestion defines model for CaseQuestion.
+type CaseQuestion struct {
+	Question string `json:"question"`
+}
+
+// CaseSealRequest defines model for CaseSealRequest.
+type CaseSealRequest struct {
+	Reason  string       `json:"reason"`
+	Verdict HumanVerdict `json:"verdict"`
+}
+
+// CaseSealView defines model for CaseSealView.
+type CaseSealView struct {
+	ApproveLabel string `json:"approve_label"`
+	LineageTo    string `json:"lineage_to"`
+	Note         string `json:"note"`
+	ReasonDraft  string `json:"reason_draft"`
+}
+
+// CaseStep defines model for CaseStep.
+type CaseStep struct {
+	Answer      *string  `json:"answer,omitempty"`
+	High        *float64 `json:"high,omitempty"`
+	Kind        string   `json:"kind"`
+	Low         *float64 `json:"low,omitempty"`
+	Note        string   `json:"note"`
+	Probability *float64 `json:"probability,omitempty"`
+	Question    string   `json:"question"`
+	Target      *string  `json:"target,omitempty"`
+}
+
 // Container defines model for Container.
 type Container struct {
 	// ID As Tetragon reports it: the first 31 characters of the container ID.
@@ -365,6 +526,13 @@ type ContainerList struct {
 
 // ContainerRef A container ID or its prefix, 12 to 64 hex characters.
 type ContainerRef = string
+
+// Decisions defines model for Decisions.
+type Decisions struct {
+	Sealed  []SealedCase  `json:"sealed"`
+	Summary Sentence      `json:"summary"`
+	Waiting []WaitingCase `json:"waiting"`
+}
 
 // Density defines model for Density.
 type Density struct {
@@ -384,6 +552,33 @@ type DensityBucket struct {
 	Low      int       `json:"low"`
 	Medium   int       `json:"medium"`
 	Start    time.Time `json:"start"`
+}
+
+// DeskCase defines model for DeskCase.
+type DeskCase struct {
+	At        time.Time `json:"at"`
+	Command   string    `json:"command"`
+	Container string    `json:"container"`
+	Hops      []DeskHop `json:"hops"`
+	ID        string    `json:"id"`
+	Primary   bool      `json:"primary"`
+	Severity  string    `json:"severity"`
+	Title     string    `json:"title"`
+	To        string    `json:"to"`
+}
+
+// DeskHop defines model for DeskHop.
+type DeskHop struct {
+	Action    *bool   `json:"action,omitempty"`
+	Text      string  `json:"text"`
+	Uncertain *bool   `json:"uncertain,omitempty"`
+	Value     *string `json:"value,omitempty"`
+}
+
+// DeskOverview defines model for DeskOverview.
+type DeskOverview struct {
+	Cases  []DeskCase `json:"cases"`
+	Clause Sentence   `json:"clause"`
 }
 
 // Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited`, `process.exit_status` and `process.replaced_by` are always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal` and its code in `exit_status`, and the process's end is read from the `process` of `getEntry`.
@@ -433,6 +628,14 @@ type EntryDetail struct {
 	Process Process `json:"process"`
 }
 
+// EntryInsight defines model for EntryInsight.
+type EntryInsight struct {
+	AskTo       *string   `json:"ask_to,omitempty"`
+	CaseTo      *string   `json:"case_to,omitempty"`
+	Explanation *Sentence `json:"explanation,omitempty"`
+	Title       *string   `json:"title,omitempty"`
+}
+
 // EntryPage defines model for EntryPage.
 type EntryPage struct {
 	Entries []Entry `json:"entries"`
@@ -441,8 +644,103 @@ type EntryPage struct {
 	Next *string `json:"next"`
 }
 
+// EvidenceRow defines model for EvidenceRow.
+type EvidenceRow struct {
+	At       *time.Time `json:"at,omitempty"`
+	Kind     *string    `json:"kind,omitempty"`
+	N        int        `json:"n"`
+	PID      *int       `json:"pid,omitempty"`
+	Severity *string    `json:"severity,omitempty"`
+	Text     string     `json:"text"`
+}
+
 // Gap Information that was missing when an entry was recorded.
 type Gap string
+
+// GraphAnswerPart defines model for GraphAnswerPart.
+type GraphAnswerPart struct {
+	Label string         `json:"label"`
+	Tone  AnswerPartTone `json:"tone"`
+	Value int            `json:"value"`
+}
+
+// GraphAnswers defines model for GraphAnswers.
+type GraphAnswers struct {
+	BarLabel string            `json:"bar_label"`
+	Note     string            `json:"note"`
+	Parts    []GraphAnswerPart `json:"parts"`
+	Reached  string            `json:"reached"`
+	Title    string            `json:"title"`
+}
+
+// GraphExit defines model for GraphExit.
+type GraphExit struct {
+	Then string `json:"then"`
+	When string `json:"when"`
+}
+
+// GraphQuestion defines model for GraphQuestion.
+type GraphQuestion struct {
+	Between     string   `json:"between"`
+	High        string   `json:"high"`
+	Judge       string   `json:"judge"`
+	JudgeNote   string   `json:"judge_note"`
+	Judges      []string `json:"judges"`
+	Low         string   `json:"low"`
+	Proposition string   `json:"proposition"`
+	Title       string   `json:"title"`
+}
+
+// GraphReplay defines model for GraphReplay.
+type GraphReplay struct {
+	Closed int    `json:"closed"`
+	Graph  string `json:"graph"`
+
+	// Isolate Routes proposing container isolation.
+	Isolate int `json:"isolate"`
+
+	// Kill Routes proposing process termination.
+	Kill int `json:"kill"`
+
+	// Review Routes proposing human review.
+	Review   int `json:"review"`
+	Revision int `json:"revision"`
+	Sampled  int `json:"sampled"`
+
+	// Skipped Entries outside the graph's entry rule.
+	Skipped int `json:"skipped"`
+
+	// Unavailable Routes requiring an unavailable recorded judgment.
+	Unavailable int `json:"unavailable"`
+}
+
+// GraphStep defines model for GraphStep.
+type GraphStep struct {
+	Action   bool        `json:"action"`
+	Exits    []GraphExit `json:"exits"`
+	Kind     string      `json:"kind"`
+	Onward   string      `json:"onward"`
+	Question string      `json:"question"`
+	Rule     string      `json:"rule"`
+	Selected bool        `json:"selected"`
+}
+
+// GraphTab defines model for GraphTab.
+type GraphTab struct {
+	Name     string `json:"name"`
+	Note     string `json:"note"`
+	Selected bool   `json:"selected"`
+	To       string `json:"to"`
+}
+
+// Graphs defines model for Graphs.
+type Graphs struct {
+	Answers  GraphAnswers  `json:"answers"`
+	Graphs   []GraphTab    `json:"graphs"`
+	Intro    string        `json:"intro"`
+	Question GraphQuestion `json:"question"`
+	Steps    []GraphStep   `json:"steps"`
+}
 
 // Health defines model for Health.
 type Health struct {
@@ -496,6 +794,29 @@ type HealthStage struct {
 
 	// What What happens to an event at this stage.
 	What string `json:"what"`
+}
+
+// HumanVerdict defines model for HumanVerdict.
+type HumanVerdict string
+
+// InsightFact defines model for InsightFact.
+type InsightFact struct {
+	Label string `json:"label"`
+
+	// Tone The colour role of a reading, a row or a part of a sentence.
+	Tone  *Tone  `json:"tone,omitempty"`
+	Value string `json:"value"`
+}
+
+// JudgmentSettings defines model for JudgmentSettings.
+type JudgmentSettings struct {
+	BudgetPercent int            `json:"budget_percent"`
+	Cut           string         `json:"cut"`
+	High          string         `json:"high"`
+	Low           string         `json:"low"`
+	Note          string         `json:"note"`
+	WhenOut       []BudgetChoice `json:"when_out"`
+	WhenOutNote   string         `json:"when_out_note"`
 }
 
 // KernelProbe defines model for KernelProbe.
@@ -722,6 +1043,13 @@ type Process struct {
 	UID     int64      `json:"uid"`
 }
 
+// ProcessInsight defines model for ProcessInsight.
+type ProcessInsight struct {
+	CaseLabel *string        `json:"case_label,omitempty"`
+	CaseTo    *string        `json:"case_to,omitempty"`
+	Facts     *[]InsightFact `json:"facts,omitempty"`
+}
+
 // ProcessTree defines model for ProcessTree.
 type ProcessTree struct {
 	Roots []TreeNode `json:"roots"`
@@ -740,6 +1068,25 @@ type Reading struct {
 
 // ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
 type ReasonSource string
+
+// RecordedSeal defines model for RecordedSeal.
+type RecordedSeal struct {
+	At      time.Time    `json:"at"`
+	By      string       `json:"by"`
+	Reason  string       `json:"reason"`
+	Verdict HumanVerdict `json:"verdict"`
+}
+
+// SealedCase defines model for SealedCase.
+type SealedCase struct {
+	Action  string       `json:"action"`
+	At      time.Time    `json:"at"`
+	By      string       `json:"by"`
+	ID      string       `json:"id"`
+	Reason  string       `json:"reason"`
+	Title   string       `json:"title"`
+	Verdict HumanVerdict `json:"verdict"`
+}
 
 // Sentence defines model for Sentence.
 type Sentence = []SentencePart
@@ -771,6 +1118,47 @@ type SentencePartKind string
 
 // SessionCheck An empty object.
 type SessionCheck = map[string]any
+
+// Settings defines model for Settings.
+type Settings struct {
+	Access    SettingsAccess   `json:"access"`
+	Judgment  JudgmentSettings `json:"judgment"`
+	Links     []SettingsLink   `json:"links"`
+	LinksNote string           `json:"links_note"`
+}
+
+// SettingsAccess defines model for SettingsAccess.
+type SettingsAccess struct {
+	Redact SettingsRedact      `json:"redact"`
+	Rows   []SettingsAccessRow `json:"rows"`
+}
+
+// SettingsAccessRow defines model for SettingsAccessRow.
+type SettingsAccessRow struct {
+	Label string `json:"label"`
+	Mono  *bool  `json:"mono,omitempty"`
+	Value string `json:"value"`
+}
+
+// SettingsLink defines model for SettingsLink.
+type SettingsLink struct {
+	// Address Endpoint and key source where configured.
+	Address string       `json:"address"`
+	Name    string       `json:"name"`
+	Role    string       `json:"role"`
+	State   string       `json:"state"`
+	Tone    SettingsTone `json:"tone"`
+}
+
+// SettingsRedact defines model for SettingsRedact.
+type SettingsRedact struct {
+	Checked bool   `json:"checked"`
+	Label   string `json:"label"`
+	Note    string `json:"note"`
+}
+
+// SettingsTone defines model for SettingsTone.
+type SettingsTone string
 
 // Severity How serious an entry is, lowest first.
 type Severity string
@@ -814,6 +1202,20 @@ type TreeNode struct {
 	Process Process `json:"process"`
 }
 
+// WaitingCase defines model for WaitingCase.
+type WaitingCase struct {
+	Action     string    `json:"action"`
+	At         time.Time `json:"at"`
+	Command    string    `json:"command"`
+	Confidence float64   `json:"confidence"`
+	ID         string    `json:"id"`
+	Label      string    `json:"label"`
+	Severity   string    `json:"severity"`
+	Title      string    `json:"title"`
+	To         string    `json:"to"`
+	Uncertain  bool      `json:"uncertain"`
+}
+
 // BadRequest defines model for BadRequest.
 type BadRequest = Problem
 
@@ -840,8 +1242,9 @@ type Unavailable = Problem
 
 // GetDensityParams defines parameters for GetDensity.
 type GetDensityParams struct {
-	WindowSeconds *int `form:"window_seconds,omitempty" json:"window_seconds,omitempty"`
-	Buckets       *int `form:"buckets,omitempty" json:"buckets,omitempty"`
+	Realtime      *bool `form:"realtime,omitempty" json:"realtime,omitempty"`
+	WindowSeconds *int  `form:"window_seconds,omitempty" json:"window_seconds,omitempty"`
+	Buckets       *int  `form:"buckets,omitempty" json:"buckets,omitempty"`
 }
 
 // ListEntriesParams defines parameters for ListEntries.
@@ -865,8 +1268,24 @@ type ListEntriesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetGraphsParams defines parameters for GetGraphs.
+type GetGraphsParams struct {
+	Graph *string `form:"graph,omitempty" json:"graph,omitempty"`
+}
+
+// GetProcessInsightParams defines parameters for GetProcessInsight.
+type GetProcessInsightParams struct {
+	ExecID string `form:"exec_id" json:"exec_id"`
+}
+
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
+
+// AskCaseJSONRequestBody defines body for AskCase for application/json ContentType.
+type AskCaseJSONRequestBody = CaseQuestion
+
+// SealCaseJSONRequestBody defines body for SealCase for application/json ContentType.
+type SealCaseJSONRequestBody = CaseSealRequest
 
 // LoadPolicyJSONRequestBody defines body for LoadPolicy for application/json ContentType.
 type LoadPolicyJSONRequestBody = PolicyLoad
@@ -903,6 +1322,21 @@ type ServerInterface interface {
 	// GetContainerTree Get the process tree of a container.
 	// (GET /api/v1/containers/{id}/tree)
 	GetContainerTree(w http.ResponseWriter, r *http.Request, id ContainerRef)
+	// ListDecisions Waiting and recently sealed cases.
+	// (GET /api/v1/decisions)
+	ListDecisions(w http.ResponseWriter, r *http.Request)
+	// GetDeskOverview Newest cases waiting for a seal.
+	// (GET /api/v1/decisions/overview)
+	GetDeskOverview(w http.ResponseWriter, r *http.Request)
+	// GetCase Route, evidence, explanation and seal for one case.
+	// (GET /api/v1/decisions/{id})
+	GetCase(w http.ResponseWriter, r *http.Request, id string)
+	// AskCase Ask the configured language model about the numbered evidence.
+	// (POST /api/v1/decisions/{id}/questions)
+	AskCase(w http.ResponseWriter, r *http.Request, id string)
+	// SealCase Record a human decision about a case.
+	// (POST /api/v1/decisions/{id}/seal)
+	SealCase(w http.ResponseWriter, r *http.Request, id string)
 	// GetDensity Count entries per time bucket and severity.
 	// (GET /api/v1/density)
 	GetDensity(w http.ResponseWriter, r *http.Request, params GetDensityParams)
@@ -912,12 +1346,24 @@ type ServerInterface interface {
 	// GetEntry Get one entry with its process, container and lineage.
 	// (GET /api/v1/entries/{id})
 	GetEntry(w http.ResponseWriter, r *http.Request, id string)
+	// GetEntryInsight The reading attached to one entry.
+	// (GET /api/v1/entries/{id}/insight)
+	GetEntryInsight(w http.ResponseWriter, r *http.Request, id string)
+	// GetGraphs The selected decision graph and recent answers.
+	// (GET /api/v1/graphs)
+	GetGraphs(w http.ResponseWriter, r *http.Request, params GetGraphsParams)
+	// ReplayGraph Preview this graph on the newest 200 local ledger entries using recorded judgments.
+	// (GET /api/v1/graphs/{name}/replay)
+	ReplayGraph(w http.ResponseWriter, r *http.Request, name string)
 	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// GetHealthOverview Health's clause of the overview's sentence.
 	// (GET /api/v1/health/overview)
 	GetHealthOverview(w http.ResponseWriter, r *http.Request)
+	// GetProcessInsight Cases related to one process.
+	// (GET /api/v1/insights/process)
+	GetProcessInsight(w http.ResponseWriter, r *http.Request, params GetProcessInsightParams)
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(w http.ResponseWriter, r *http.Request)
@@ -945,6 +1391,9 @@ type ServerInterface interface {
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(w http.ResponseWriter, r *http.Request)
+	// GetSettings Read the configuration in force, including where each credential came from.
+	// (GET /api/v1/settings)
+	GetSettings(w http.ResponseWriter, r *http.Request)
 	// GetStatus The top bar's readings.
 	// (GET /api/v1/status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
@@ -1055,6 +1504,112 @@ func (siw *ServerInterfaceWrapper) GetContainerTree(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListDecisions operation middleware
+func (siw *ServerInterfaceWrapper) ListDecisions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDecisions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeskOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetDeskOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeskOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCase operation middleware
+func (siw *ServerInterfaceWrapper) GetCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCase(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskCase operation middleware
+func (siw *ServerInterfaceWrapper) AskCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskCase(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SealCase operation middleware
+func (siw *ServerInterfaceWrapper) SealCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SealCase(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDensity operation middleware
 func (siw *ServerInterfaceWrapper) GetDensity(w http.ResponseWriter, r *http.Request) {
 
@@ -1063,6 +1618,19 @@ func (siw *ServerInterfaceWrapper) GetDensity(w http.ResponseWriter, r *http.Req
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetDensityParams
+
+	// ------------- Optional query parameter "realtime" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "realtime", r.URL.Query(), &params.Realtime, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "realtime"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "realtime", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "window_seconds" -------------
 
@@ -1225,6 +1793,91 @@ func (siw *ServerInterfaceWrapper) GetEntry(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetEntryInsight operation middleware
+func (siw *ServerInterfaceWrapper) GetEntryInsight(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEntryInsight(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGraphs operation middleware
+func (siw *ServerInterfaceWrapper) GetGraphs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGraphsParams
+
+	// ------------- Optional query parameter "graph" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "graph", r.URL.Query(), &params.Graph, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "graph"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "graph", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGraphs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplayGraph operation middleware
+func (siw *ServerInterfaceWrapper) ReplayGraph(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplayGraph(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -1244,6 +1897,39 @@ func (siw *ServerInterfaceWrapper) GetHealthOverview(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealthOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProcessInsight operation middleware
+func (siw *ServerInterfaceWrapper) GetProcessInsight(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProcessInsightParams
+
+	// ------------- Required query parameter "exec_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "exec_id", r.URL.Query(), &params.ExecID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exec_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exec_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProcessInsight(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1427,6 +2113,20 @@ func (siw *ServerInterfaceWrapper) CheckSession(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -1565,6 +2265,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions", wrapper.ListDecisions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/overview", wrapper.GetDeskOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}", wrapper.GetCase)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/decisions/{id}/seal", wrapper.SealCase)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/decisions/{id}/questions", wrapper.AskCase)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries/{id}/insight", wrapper.GetEntryInsight)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/insights/process", wrapper.GetProcessInsight)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs", wrapper.GetGraphs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/replay", wrapper.ReplayGraph)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/overview", wrapper.GetHealthOverview)
@@ -1582,6 +2291,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/validate", wrapper.ValidatePolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/load", wrapper.LoadPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/session", wrapper.CheckSession)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings", wrapper.GetSettings)
 
 	return m
 }
@@ -1895,6 +2605,350 @@ func (response GetContainerTree404ApplicationProblemPlusJSONResponse) VisitGetCo
 	return err
 }
 
+type ListDecisionsRequestObject struct {
+}
+
+type ListDecisionsResponseObject interface {
+	VisitListDecisionsResponse(w http.ResponseWriter) error
+}
+
+type ListDecisions200JSONResponse Decisions
+
+func (response ListDecisions200JSONResponse) VisitListDecisionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeskOverviewRequestObject struct {
+}
+
+type GetDeskOverviewResponseObject interface {
+	VisitGetDeskOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetDeskOverview200JSONResponse DeskOverview
+
+func (response GetDeskOverview200JSONResponse) VisitGetDeskOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCaseRequestObject struct {
+	ID string `json:"id"`
+}
+
+type GetCaseResponseObject interface {
+	VisitGetCaseResponse(w http.ResponseWriter) error
+}
+
+type GetCase200JSONResponse Case
+
+func (response GetCase200JSONResponse) VisitGetCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCase400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCase400ApplicationProblemPlusJSONResponse) VisitGetCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCase404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCase404ApplicationProblemPlusJSONResponse) VisitGetCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCaseRequestObject struct {
+	ID   string `json:"id"`
+	Body *AskCaseJSONRequestBody
+}
+
+type AskCaseResponseObject interface {
+	VisitAskCaseResponse(w http.ResponseWriter) error
+}
+
+type AskCase200JSONResponse CaseAnswer
+
+func (response AskCase200JSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase400ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase403ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase404ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase409ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase413ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase415ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCase503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response AskCase503ApplicationProblemPlusJSONResponse) VisitAskCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealCaseRequestObject struct {
+	ID   string `json:"id"`
+	Body *SealCaseJSONRequestBody
+}
+
+type SealCaseResponseObject interface {
+	VisitSealCaseResponse(w http.ResponseWriter) error
+}
+
+type SealCase204Response struct {
+}
+
+func (response SealCase204Response) VisitSealCaseResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SealCase400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SealCase400ApplicationProblemPlusJSONResponse) VisitSealCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealCase403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SealCase403ApplicationProblemPlusJSONResponse) VisitSealCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealCase404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SealCase404ApplicationProblemPlusJSONResponse) VisitSealCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealCase409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SealCase409ApplicationProblemPlusJSONResponse) VisitSealCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealCase413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response SealCase413ApplicationProblemPlusJSONResponse) VisitSealCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealCase415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response SealCase415ApplicationProblemPlusJSONResponse) VisitSealCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDensityRequestObject struct {
 	Params GetDensityParams
 }
@@ -2009,6 +3063,136 @@ func (response GetEntry404ApplicationProblemPlusJSONResponse) VisitGetEntryRespo
 	return err
 }
 
+type GetEntryInsightRequestObject struct {
+	ID string `json:"id"`
+}
+
+type GetEntryInsightResponseObject interface {
+	VisitGetEntryInsightResponse(w http.ResponseWriter) error
+}
+
+type GetEntryInsight200JSONResponse EntryInsight
+
+func (response GetEntryInsight200JSONResponse) VisitGetEntryInsightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEntryInsight400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetEntryInsight400ApplicationProblemPlusJSONResponse) VisitGetEntryInsightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEntryInsight404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEntryInsight404ApplicationProblemPlusJSONResponse) VisitGetEntryInsightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGraphsRequestObject struct {
+	Params GetGraphsParams
+}
+
+type GetGraphsResponseObject interface {
+	VisitGetGraphsResponse(w http.ResponseWriter) error
+}
+
+type GetGraphs200JSONResponse Graphs
+
+func (response GetGraphs200JSONResponse) VisitGetGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGraphs404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetGraphs404ApplicationProblemPlusJSONResponse) VisitGetGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayGraphRequestObject struct {
+	Name string `json:"name"`
+}
+
+type ReplayGraphResponseObject interface {
+	VisitReplayGraphResponse(w http.ResponseWriter) error
+}
+
+type ReplayGraph200JSONResponse GraphReplay
+
+func (response ReplayGraph200JSONResponse) VisitReplayGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayGraph404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayGraph404ApplicationProblemPlusJSONResponse) VisitReplayGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -2079,6 +3263,44 @@ func (response GetHealthOverview200JSONResponse) VisitGetHealthOverviewResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProcessInsightRequestObject struct {
+	Params GetProcessInsightParams
+}
+
+type GetProcessInsightResponseObject interface {
+	VisitGetProcessInsightResponse(w http.ResponseWriter) error
+}
+
+type GetProcessInsight200JSONResponse ProcessInsight
+
+func (response GetProcessInsight200JSONResponse) VisitGetProcessInsightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProcessInsight400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetProcessInsight400ApplicationProblemPlusJSONResponse) VisitGetProcessInsightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2951,6 +4173,27 @@ func (response CheckSession415ApplicationProblemPlusJSONResponse) VisitCheckSess
 	return err
 }
 
+type GetSettingsRequestObject struct {
+}
+
+type GetSettingsResponseObject interface {
+	VisitGetSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetSettings200JSONResponse Settings
+
+func (response GetSettings200JSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatusRequestObject struct {
 }
 
@@ -2992,6 +4235,21 @@ type StrictServerInterface interface {
 	// GetContainerTree Get the process tree of a container.
 	// (GET /api/v1/containers/{id}/tree)
 	GetContainerTree(ctx context.Context, request GetContainerTreeRequestObject) (GetContainerTreeResponseObject, error)
+	// ListDecisions Waiting and recently sealed cases.
+	// (GET /api/v1/decisions)
+	ListDecisions(ctx context.Context, request ListDecisionsRequestObject) (ListDecisionsResponseObject, error)
+	// GetDeskOverview Newest cases waiting for a seal.
+	// (GET /api/v1/decisions/overview)
+	GetDeskOverview(ctx context.Context, request GetDeskOverviewRequestObject) (GetDeskOverviewResponseObject, error)
+	// GetCase Route, evidence, explanation and seal for one case.
+	// (GET /api/v1/decisions/{id})
+	GetCase(ctx context.Context, request GetCaseRequestObject) (GetCaseResponseObject, error)
+	// AskCase Ask the configured language model about the numbered evidence.
+	// (POST /api/v1/decisions/{id}/questions)
+	AskCase(ctx context.Context, request AskCaseRequestObject) (AskCaseResponseObject, error)
+	// SealCase Record a human decision about a case.
+	// (POST /api/v1/decisions/{id}/seal)
+	SealCase(ctx context.Context, request SealCaseRequestObject) (SealCaseResponseObject, error)
 	// GetDensity Count entries per time bucket and severity.
 	// (GET /api/v1/density)
 	GetDensity(ctx context.Context, request GetDensityRequestObject) (GetDensityResponseObject, error)
@@ -3001,12 +4259,24 @@ type StrictServerInterface interface {
 	// GetEntry Get one entry with its process, container and lineage.
 	// (GET /api/v1/entries/{id})
 	GetEntry(ctx context.Context, request GetEntryRequestObject) (GetEntryResponseObject, error)
+	// GetEntryInsight The reading attached to one entry.
+	// (GET /api/v1/entries/{id}/insight)
+	GetEntryInsight(ctx context.Context, request GetEntryInsightRequestObject) (GetEntryInsightResponseObject, error)
+	// GetGraphs The selected decision graph and recent answers.
+	// (GET /api/v1/graphs)
+	GetGraphs(ctx context.Context, request GetGraphsRequestObject) (GetGraphsResponseObject, error)
+	// ReplayGraph Preview this graph on the newest 200 local ledger entries using recorded judgments.
+	// (GET /api/v1/graphs/{name}/replay)
+	ReplayGraph(ctx context.Context, request ReplayGraphRequestObject) (ReplayGraphResponseObject, error)
 	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	// GetHealthOverview Health's clause of the overview's sentence.
 	// (GET /api/v1/health/overview)
 	GetHealthOverview(ctx context.Context, request GetHealthOverviewRequestObject) (GetHealthOverviewResponseObject, error)
+	// GetProcessInsight Cases related to one process.
+	// (GET /api/v1/insights/process)
+	GetProcessInsight(ctx context.Context, request GetProcessInsightRequestObject) (GetProcessInsightResponseObject, error)
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(ctx context.Context, request ListPoliciesRequestObject) (ListPoliciesResponseObject, error)
@@ -3034,6 +4304,9 @@ type StrictServerInterface interface {
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(ctx context.Context, request CheckSessionRequestObject) (CheckSessionResponseObject, error)
+	// GetSettings Read the configuration in force, including where each credential came from.
+	// (GET /api/v1/settings)
+	GetSettings(ctx context.Context, request GetSettingsRequestObject) (GetSettingsResponseObject, error)
 	// GetStatus The top bar's readings.
 	// (GET /api/v1/status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
@@ -3234,6 +4507,146 @@ func (sh *strictHandler) GetContainerTree(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListDecisions operation middleware
+func (sh *strictHandler) ListDecisions(w http.ResponseWriter, r *http.Request) {
+	var request ListDecisionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDecisions(ctx, request.(ListDecisionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDecisions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDecisionsResponseObject); ok {
+		if err := validResponse.VisitListDecisionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDeskOverview operation middleware
+func (sh *strictHandler) GetDeskOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetDeskOverviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDeskOverview(ctx, request.(GetDeskOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeskOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeskOverviewResponseObject); ok {
+		if err := validResponse.VisitGetDeskOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCase operation middleware
+func (sh *strictHandler) GetCase(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetCaseRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCase(ctx, request.(GetCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCaseResponseObject); ok {
+		if err := validResponse.VisitGetCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskCase operation middleware
+func (sh *strictHandler) AskCase(w http.ResponseWriter, r *http.Request, id string) {
+	var request AskCaseRequestObject
+
+	request.ID = id
+
+	var body AskCaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskCase(ctx, request.(AskCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskCaseResponseObject); ok {
+		if err := validResponse.VisitAskCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SealCase operation middleware
+func (sh *strictHandler) SealCase(w http.ResponseWriter, r *http.Request, id string) {
+	var request SealCaseRequestObject
+
+	request.ID = id
+
+	var body SealCaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SealCase(ctx, request.(SealCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SealCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SealCaseResponseObject); ok {
+		if err := validResponse.VisitSealCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDensity operation middleware
 func (sh *strictHandler) GetDensity(w http.ResponseWriter, r *http.Request, params GetDensityParams) {
 	var request GetDensityRequestObject
@@ -3312,6 +4725,84 @@ func (sh *strictHandler) GetEntry(w http.ResponseWriter, r *http.Request, id str
 	}
 }
 
+// GetEntryInsight operation middleware
+func (sh *strictHandler) GetEntryInsight(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetEntryInsightRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEntryInsight(ctx, request.(GetEntryInsightRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEntryInsight")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEntryInsightResponseObject); ok {
+		if err := validResponse.VisitGetEntryInsightResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGraphs operation middleware
+func (sh *strictHandler) GetGraphs(w http.ResponseWriter, r *http.Request, params GetGraphsParams) {
+	var request GetGraphsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGraphs(ctx, request.(GetGraphsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGraphs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGraphsResponseObject); ok {
+		if err := validResponse.VisitGetGraphsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplayGraph operation middleware
+func (sh *strictHandler) ReplayGraph(w http.ResponseWriter, r *http.Request, name string) {
+	var request ReplayGraphRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplayGraph(ctx, request.(ReplayGraphRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplayGraph")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplayGraphResponseObject); ok {
+		if err := validResponse.VisitReplayGraphResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -3353,6 +4844,32 @@ func (sh *strictHandler) GetHealthOverview(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthOverviewResponseObject); ok {
 		if err := validResponse.VisitGetHealthOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProcessInsight operation middleware
+func (sh *strictHandler) GetProcessInsight(w http.ResponseWriter, r *http.Request, params GetProcessInsightParams) {
+	var request GetProcessInsightRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProcessInsight(ctx, request.(GetProcessInsightRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProcessInsight")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProcessInsightResponseObject); ok {
+		if err := validResponse.VisitGetProcessInsightResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3612,6 +5129,30 @@ func (sh *strictHandler) CheckSession(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CheckSessionResponseObject); ok {
 		if err := validResponse.VisitCheckSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSettings operation middleware
+func (sh *strictHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSettings(ctx, request.(GetSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSettingsResponseObject); ok {
+		if err := validResponse.VisitGetSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

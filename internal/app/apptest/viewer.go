@@ -70,6 +70,11 @@ func (v *Viewer) Density(_ context.Context, window time.Duration, buckets int) (
 	return v.DensityResult, v.Err
 }
 
+// DensityNow returns the configured counts for a current window.
+func (v *Viewer) DensityNow(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error) {
+	return v.Density(ctx, window, buckets)
+}
+
 // LastDensity returns the window and bucket count Density was last called with.
 func (v *Viewer) LastDensity() (time.Duration, int) {
 	v.mu.Lock()

@@ -27,17 +27,30 @@ func (s *Service) Containers(ctx context.Context) ([]ledger.Container, error) {
 // errs.ErrInvalid. The newest entry and the counts are read in one unit of
 // work.
 func (s *Service) Density(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error) {
+	return s.density(ctx, window, buckets, false)
+}
+
+// DensityNow follows the server clock, allowing older entries to age out during quiet periods.
+func (s *Service) DensityNow(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error) {
+	return s.density(ctx, window, buckets, true)
+}
+
+func (s *Service) density(ctx context.Context, window time.Duration, buckets int, realtime bool) (ledger.Density, error) {
 	var d ledger.Density
 	err := s.uow.Read(ctx, func(r port.Repos) error {
-		newest := s.now()
-		page, err := r.Entries().List(ctx, ledger.Query{Limit: 1})
-		if err != nil {
-			return err
+		end := s.now()
+		newWindow := ledger.NewLiveDensityWindow
+		if !realtime {
+			newWindow = ledger.NewDensityWindow
+			page, err := r.Entries().List(ctx, ledger.Query{Limit: 1})
+			if err != nil {
+				return err
+			}
+			if len(page.Entries) > 0 {
+				end = page.Entries[0].At
+			}
 		}
-		if len(page.Entries) > 0 {
-			newest = page.Entries[0].At
-		}
-		w, err := ledger.NewDensityWindow(newest, window, buckets)
+		w, err := newWindow(end, window, buckets)
 		if err != nil {
 			return err
 		}

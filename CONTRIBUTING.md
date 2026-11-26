@@ -16,4 +16,20 @@ The essentials:
 
 Before opening a pull request, run what CI runs (AGENTS.md, "Commands") and add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md). Code, comments, documents and commit messages are in English.
 
+## Lab verification
+
+Run verification on the Debian `ometsuke-lab` Proxmox guest through Tailscale. Transfer the exact revision there before running the checks. CI uses fakes and loopback stubs for external systems. The real Tetragon checks run only when their lab environment is supplied. [Lab report](docs/research/lab-validation-v0.1.0.md)
+
+On the lab guest, with Tetragon's metrics enabled and permission to use the Unix sockets, run the monitor-only checks with:
+
+```sh
+env -u OMETSUKE_LAB_ALLOW_ENFORCE -u OMETSUKE_LAB_RESTART \
+  OMETSUKE_LAB_TETRAGON=unix:///var/run/tetragon/tetragon.sock \
+  OMETSUKE_LAB_TETRAGON_METRICS=http://localhost:2112/metrics \
+  OMETSUKE_LAB_DOCKER=unix:///var/run/docker.sock \
+  go test -race -count=1 -run Lab ./internal/adapter/... ./e2e
+```
+
+An enforcement test requires the maintainer's explicit approval in the session. A live provider test also requires approval before sending an evidence document or spending against a key. Record the revision, commands, results and skipped cases in the lab report. [Operations guide](docs/operations.md)
+
 Report security problems privately, as [SECURITY.md](SECURITY.md) says. By contributing you agree that your contribution is licensed under the [Apache License, Version 2.0](LICENSE).

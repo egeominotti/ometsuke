@@ -3,11 +3,13 @@
 openapi: 3.0.3
 info:
   title: Ometsuke API
-  version: 0.0.2
+  version: 0.1.0
   description: |
-    Read access to the Ometsuke ledger: the Tetragon events it recorded, the
-    processes behind them and the containers they ran in. This document is the
-    single source of the wire format for the web console and for agents.
+    Ometsuke records kernel events, evaluates decision graphs and presents the
+    evidence for operator review. The console reads the ledger, cases,
+    graphs, policies, health, audit history and settings through this API.
+    Operators can connect a local agent, ask about a case and seal decisions
+    or policy changes. This document defines the console HTTP wire format.
 
     Conventions: every property name is snake_case; every array is present and
     sent as `[]` when empty, never `null`. Event text (binaries, arguments,
@@ -123,6 +125,136 @@ paths:
           content:
             application/x-ndjson:
               schema: {type: string, description: One `AuditRecord` as JSON per line.}
+  /api/v1/decisions:
+    get:
+      operationId: listDecisions
+      summary: Waiting and recently sealed cases.
+      responses:
+        '200':
+          description: Waiting and recently sealed cases.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Decisions'}
+  /api/v1/decisions/overview:
+    get:
+      operationId: getDeskOverview
+      summary: Newest cases waiting for a seal.
+      responses:
+        '200':
+          description: Newest cases waiting for a seal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskOverview'}
+  /api/v1/decisions/{id}:
+    get:
+      operationId: getCase
+      summary: Route, evidence, explanation and seal for one case.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Route, evidence, explanation and seal for one case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Case'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/decisions/{id}/seal:
+    post:
+      operationId: sealCase
+      summary: Record a human decision about a case.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CaseSealRequest'}
+      responses:
+        '204': {description: The decision was recorded.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/decisions/{id}/questions:
+    post:
+      operationId: askCase
+      summary: Ask the configured language model about the numbered evidence.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CaseQuestion'}
+      responses:
+        '200':
+          description: Ask the configured language model about the numbered evidence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaseAnswer'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/entries/{id}/insight:
+    get:
+      operationId: getEntryInsight
+      summary: The reading attached to one entry.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The reading attached to one entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntryInsight'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/insights/process:
+    get:
+      operationId: getProcessInsight
+      summary: Cases related to one process.
+      parameters:
+        - {name: exec_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Cases related to one process.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProcessInsight'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/graphs:
+    get:
+      operationId: getGraphs
+      summary: The selected decision graph and recent answers.
+      parameters:
+        - {name: graph, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The selected decision graph and recent answers.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Graphs'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/graphs/{name}/replay:
+    get:
+      operationId: replayGraph
+      summary: Preview this graph on the newest 200 local ledger entries using recorded judgments.
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Mutually exclusive outcomes for the sampled entries. No cases or actions are created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphReplay'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/status:
     get:
       operationId: getStatus
@@ -223,8 +355,9 @@ paths:
       operationId: getDensity
       summary: Count entries per time bucket and severity.
       description: >-
-        The window ends at the end of the bucket that holds the newest entry, so a replayed recording shows its own last minutes; with an empty ledger it ends now. `window_seconds` must be a whole multiple of `buckets`.
+        The window ends at the end of the bucket that holds the newest entry, so a replayed recording shows its own last minutes; with an empty ledger it ends now. `window_seconds` must be a whole multiple of `buckets`. With `realtime=true` the current server time anchors the window, including idle periods.
       parameters:
+        - {name: realtime, in: query, schema: {type: boolean, default: false}}
         - {name: window_seconds, in: query, schema: {type: integer, minimum: 60, maximum: 86400}}
         - {name: buckets, in: query, schema: {type: integer, minimum: 1, maximum: 120}}
       responses:
@@ -396,6 +529,16 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/settings:
+    get:
+      operationId: getSettings
+      summary: Read the configuration in force, including where each credential came from.
+      responses:
+        '200':
+          description: Connections, judgment defaults, access and retention.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Settings'}
 components:
   schemas:
     AgentState:
@@ -463,6 +606,263 @@ components:
         detail: {type: string, description: 'What the words need besides: the act refused, a count, a graph and revision, a proposal.'}
         reason: {type: string}
         reason_source: {$ref: '#/components/schemas/ReasonSource'}
+    DeskHop:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+        value: {type: string}
+        uncertain: {type: boolean}
+        action: {type: boolean}
+    DeskCase:
+      type: object
+      required: [id, to, severity, at, container, title, command, hops, primary]
+      properties:
+        id: {type: string}
+        to: {type: string}
+        severity: {type: string}
+        at: {type: string, format: date-time}
+        container: {type: string}
+        title: {type: string}
+        command: {type: string}
+        hops: {type: array, items: {$ref: '#/components/schemas/DeskHop'}}
+        primary: {type: boolean}
+    DeskOverview:
+      type: object
+      required: [clause, cases]
+      properties:
+        clause: {$ref: '#/components/schemas/Sentence'}
+        cases: {type: array, items: {$ref: '#/components/schemas/DeskCase'}}
+    WaitingCase:
+      type: object
+      required: [id, label, to, at, severity, title, command, action, confidence, uncertain]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        to: {type: string}
+        at: {type: string, format: date-time}
+        severity: {type: string}
+        title: {type: string}
+        command: {type: string}
+        action: {type: string}
+        confidence: {type: number, format: double}
+        uncertain: {type: boolean}
+    SealedCase:
+      type: object
+      required: [id, verdict, at, title, reason, action, by]
+      properties:
+        id: {type: string}
+        verdict: {$ref: '#/components/schemas/HumanVerdict'}
+        at: {type: string, format: date-time}
+        title: {type: string}
+        reason: {type: string}
+        action: {type: string}
+        by: {type: string}
+    Decisions:
+      type: object
+      required: [summary, waiting, sealed]
+      properties:
+        summary: {$ref: '#/components/schemas/Sentence'}
+        waiting: {type: array, items: {$ref: '#/components/schemas/WaitingCase'}}
+        sealed: {type: array, items: {$ref: '#/components/schemas/SealedCase'}}
+    CaseStep:
+      type: object
+      required: [kind, question, note]
+      properties:
+        kind: {type: string}
+        question: {type: string}
+        note: {type: string}
+        answer: {type: string}
+        probability: {type: number, format: double}
+        low: {type: number, format: double}
+        high: {type: number, format: double}
+        target: {type: string}
+    EvidenceRow:
+      type: object
+      required: [n, text]
+      properties:
+        n: {type: integer}
+        at: {type: string, format: date-time}
+        kind: {type: string}
+        text: {type: string}
+        pid: {type: integer}
+        severity: {type: string}
+    CaseAnswer:
+      type: object
+      required: [question, answer]
+      properties:
+        question: {type: string}
+        answer: {$ref: '#/components/schemas/Sentence'}
+    CaseAsk:
+      type: object
+      required: [draft, answers, note]
+      properties:
+        draft: {type: string}
+        answers: {type: array, items: {$ref: '#/components/schemas/CaseAnswer'}}
+        note: {type: string}
+    CaseSealView:
+      type: object
+      required: [note, reason_draft, approve_label, lineage_to]
+      properties:
+        note: {type: string}
+        reason_draft: {type: string}
+        approve_label: {type: string}
+        lineage_to: {type: string}
+    RecordedSeal:
+      type: object
+      required: [verdict, by, at, reason]
+      properties:
+        verdict: {$ref: '#/components/schemas/HumanVerdict'}
+        by: {type: string}
+        at: {type: string, format: date-time}
+        reason: {type: string}
+    CaseConfidence:
+      type: object
+      required: [value, note]
+      properties:
+        value: {type: number, format: double}
+        note: {type: string}
+    CaseLink:
+      type: object
+      required: [label, to]
+      properties:
+        label: {type: string}
+        to: {type: string}
+    Case:
+      type: object
+      required: [id, label, status, severity, opened_at, container, host, title, command, explanation, explanation_note, confidence, graph, steps, backing, evidence, evidence_note, ask, seal, can_seal]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        status: {type: string}
+        severity: {type: string}
+        opened_at: {type: string, format: date-time}
+        container: {type: string}
+        host: {type: string}
+        title: {type: string}
+        command: {type: string}
+        explanation: {$ref: '#/components/schemas/Sentence'}
+        explanation_note: {type: string}
+        confidence: {$ref: '#/components/schemas/CaseConfidence'}
+        graph: {$ref: '#/components/schemas/CaseLink'}
+        steps: {type: array, items: {$ref: '#/components/schemas/CaseStep'}}
+        backing: {$ref: '#/components/schemas/Reading'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/EvidenceRow'}}
+        evidence_note: {type: string}
+        ask: {$ref: '#/components/schemas/CaseAsk'}
+        seal: {$ref: '#/components/schemas/CaseSealView'}
+        can_seal: {type: boolean}
+        sealed: {$ref: '#/components/schemas/RecordedSeal'}
+    EntryInsight:
+      type: object
+      properties:
+        title: {type: string}
+        explanation: {$ref: '#/components/schemas/Sentence'}
+        ask_to: {type: string}
+        case_to: {type: string}
+    InsightFact:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string}
+        value: {type: string}
+        tone: {$ref: '#/components/schemas/Tone'}
+    ProcessInsight:
+      type: object
+      properties:
+        case_label: {type: string}
+        case_to: {type: string}
+        facts: {type: array, items: {$ref: '#/components/schemas/InsightFact'}}
+    CaseQuestion:
+      type: object
+      additionalProperties: false
+      required: [question]
+      properties:
+        question: {type: string}
+    CaseSealRequest:
+      type: object
+      additionalProperties: false
+      required: [verdict, reason]
+      properties:
+        verdict: {$ref: '#/components/schemas/HumanVerdict'}
+        reason: {type: string}
+    HumanVerdict: {type: string, enum: [approved, rejected]}
+    GraphTab:
+      type: object
+      required: [name, note, selected, to]
+      properties:
+        name: {type: string}
+        note: {type: string}
+        selected: {type: boolean}
+        to: {type: string}
+    GraphExit:
+      type: object
+      required: [when, then]
+      properties:
+        when: {type: string}
+        then: {type: string}
+    GraphStep:
+      type: object
+      required: [kind, question, rule, onward, exits, selected, action]
+      properties:
+        kind: {type: string}
+        question: {type: string}
+        rule: {type: string}
+        onward: {type: string}
+        exits: {type: array, items: {$ref: '#/components/schemas/GraphExit'}}
+        selected: {type: boolean}
+        action: {type: boolean}
+    GraphQuestion:
+      type: object
+      required: [title, judge_note, proposition, judges, judge, low, high, between]
+      properties:
+        title: {type: string}
+        judge_note: {type: string}
+        proposition: {type: string}
+        judges: {type: array, items: {type: string}}
+        judge: {type: string}
+        low: {type: string}
+        high: {type: string}
+        between: {type: string}
+    GraphAnswerPart:
+      type: object
+      required: [label, value, tone]
+      properties:
+        label: {type: string}
+        value: {type: integer}
+        tone: {$ref: '#/components/schemas/AnswerPartTone'}
+    GraphAnswers:
+      type: object
+      required: [title, reached, bar_label, parts, note]
+      properties:
+        title: {type: string}
+        reached: {type: string}
+        bar_label: {type: string}
+        parts: {type: array, items: {$ref: '#/components/schemas/GraphAnswerPart'}}
+        note: {type: string}
+    Graphs:
+      type: object
+      required: [graphs, intro, steps, question, answers]
+      properties:
+        graphs: {type: array, items: {$ref: '#/components/schemas/GraphTab'}}
+        intro: {type: string}
+        steps: {type: array, items: {$ref: '#/components/schemas/GraphStep'}}
+        question: {$ref: '#/components/schemas/GraphQuestion'}
+        answers: {$ref: '#/components/schemas/GraphAnswers'}
+    AnswerPartTone: {type: string, enum: [muted, warning, live]}
+    GraphReplay:
+      type: object
+      required: [graph, revision, sampled, skipped, closed, review, isolate, kill, unavailable]
+      properties:
+        graph: {type: string}
+        revision: {type: integer}
+        sampled: {type: integer, minimum: 0, maximum: 200}
+        skipped: {type: integer, minimum: 0, description: Entries outside the graph's entry rule.}
+        closed: {type: integer, minimum: 0}
+        review: {type: integer, minimum: 0, description: Routes proposing human review.}
+        isolate: {type: integer, minimum: 0, description: Routes proposing container isolation.}
+        kill: {type: integer, minimum: 0, description: Routes proposing process termination.}
+        unavailable: {type: integer, minimum: 0, description: Routes requiring an unavailable recorded judgment.}
     Status:
       type: object
       properties:
@@ -858,6 +1258,63 @@ components:
       type: object
       additionalProperties: false
       description: An empty object.
+    SettingsTone:
+      type: string
+      enum: [danger, warning, info, live, success, muted]
+    SettingsLink:
+      type: object
+      required: [name, role, address, state, tone]
+      properties:
+        name: {type: string}
+        role: {type: string}
+        address: {type: string, description: Endpoint and key source where configured.}
+        state: {type: string}
+        tone: {$ref: '#/components/schemas/SettingsTone'}
+    BudgetChoice:
+      type: object
+      required: [label, selected]
+      properties:
+        label: {type: string}
+        selected: {type: boolean}
+    JudgmentSettings:
+      type: object
+      required: [low, high, cut, note, budget_percent, when_out, when_out_note]
+      properties:
+        low: {type: string}
+        high: {type: string}
+        cut: {type: string}
+        note: {type: string}
+        budget_percent: {type: integer, minimum: 0}
+        when_out: {type: array, items: {$ref: '#/components/schemas/BudgetChoice'}}
+        when_out_note: {type: string}
+    SettingsAccessRow:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string}
+        value: {type: string}
+        mono: {type: boolean}
+    SettingsRedact:
+      type: object
+      required: [checked, label, note]
+      properties:
+        checked: {type: boolean}
+        label: {type: string}
+        note: {type: string}
+    SettingsAccess:
+      type: object
+      required: [rows, redact]
+      properties:
+        rows: {type: array, items: {$ref: '#/components/schemas/SettingsAccessRow'}}
+        redact: {$ref: '#/components/schemas/SettingsRedact'}
+    Settings:
+      type: object
+      required: [links, links_note, judgment, access]
+      properties:
+        links: {type: array, items: {$ref: '#/components/schemas/SettingsLink'}}
+        links_note: {type: string}
+        judgment: {$ref: '#/components/schemas/JudgmentSettings'}
+        access: {$ref: '#/components/schemas/SettingsAccess'}
   responses:
     BadRequest:
       description: The request is invalid.

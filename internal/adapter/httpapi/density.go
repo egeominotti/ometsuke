@@ -43,7 +43,11 @@ func (s *server) GetDensity(ctx context.Context, req apitypes.GetDensityRequestO
 	if p := req.Params.Buckets; p != nil {
 		buckets = *p
 	}
-	d, err := s.viewer.Density(ctx, window, buckets)
+	read := s.viewer.Density
+	if req.Params.Realtime != nil && *req.Params.Realtime {
+		read = s.viewer.DensityNow
+	}
+	d, err := read(ctx, window, buckets)
 	if err != nil {
 		return nil, err
 	}

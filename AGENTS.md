@@ -2,9 +2,9 @@
 
 ## What this is
 
-Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon) (eBPF runtime security). What sets it apart is AI-assisted triage: calibrated probabilities from jev (TypeSafe) and an explicit decision graph that shows why each action was proposed.
+Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon) (eBPF runtime security). It combines the runtime ledger with a versioned decision graph, optional probabilities from a configured judge, and cases that show their route and evidence.
 
-**Status (v0.0.2): the ledger core and the web console exist and run on recorded events: replay, then SQLite, then an HTTP API with a live stream, and the console embedded in the binary. Overview, Events and Process tree are live on the real API; Decisions, the case, Decision graphs, Policies, Health, Audit log and Settings are built from the mockups on provisional interfaces (`web/src/api/pending/`) and show "Not available yet" in the released binary. The decision graph, the judge and the LLM, the MCP interface and the live Tetragon connection are planned and not built.**
+**Status (v0.1.0): all console sections use the runtime API.** The binary runs beside Tetragon or on a recording, serves the ledger and case desk, validates and manages policies under seals, reports health and settings, and can expose read-only MCP tools. Provider-dependent features report when their source or key is missing. "Not available yet" remains on deferred controls such as replay comparison, graph editing, "Last 15 minutes" and Settings writes. Carrying out a sealed case action, investigated steps and agent proposals remain deferred. [Plan decisions](docs/superpowers/plans/2026-11-26-every-section-works/README.md)
 
 ## What is decided and what is not
 
@@ -12,9 +12,10 @@ Decided:
 
 - The name, and the logo in `brand/`.
 - The facts in `docs/research/`, within the limits each file states.
-- **Backend language: Go.** It uses Tetragon's own gRPC client, ships as a single binary next to the agent, and calls jev and the LLM as plain HTTP APIs. The LLM is called only at specific graph nodes with a closed question, so no agent framework is needed.
+- **Backend language: Go.** The binary connects to Tetragon over Unix gRPC and serves the embedded console. The judges use HTTP and language models use the selected HTTP protocol. Existing Anthropic configuration also supports its Go SDK. Models answer evidence questions and have no action tools. [Verified interfaces](docs/superpowers/plans/2026-11-26-every-section-works/external-apis.md)
 - **Everything is an API.** Each external service (Tetragon, jev, the LLM, Docker) sits behind a Go interface, and the web UI is only a client of Ometsuke's own HTTP API. Development on macOS runs against a fake Tetragon that replays recorded events; the Linux VM is for real tests.
-- **Storage and live updates:** SQLite holds the ledger, and Server-Sent Events carry new entries to live viewers. Both are built in the ledger core.
+- **Storage and live updates.** SQLite holds the ledger, audit, policy copies, case data and provider spending. Server-Sent Events carry new entries to live viewers.
+- **Runtime decisions.** The built-in graph is a versioned YAML file with bounded CEL predicates. Cases record a person's decision and leave any execution to the operator. Mode changes require a seal and proof of the current managed load. The MCP interface is read-only and off by default. [Runtime](docs/architecture/runtime.md)
 
 - **Frontend:** React, TypeScript and Vite in `web/`, built into `internal/adapter/web/dist`, which is committed and embedded in the Go binary, so building the binary needs no Node. Tailwind without its preflight, TanStack Query plus `EventSource` for data, TanStack Table with virtualisation for the event list, `radix-ui` for the one menu (written in the shadcn manner and owned here; shadcn's CLI is not used). The process tree is drawn as indented rows, as the mockups draw it; React Flow arrives with graph editing and CodeMirror with policy editing (its schema-validation plugin is still to be verified).
 - **Radix overlays must be non-modal or otherwise CSP-safe.** The Content-Security-Policy allows no inline style, and a modal Radix overlay locks the page's scroll by injecting a `<style>` element, which the browser refuses. Use `modal={false}` (as `web/src/components/Menu.tsx` does), or prove another overlay injects no `<style>` before using it.
@@ -25,10 +26,9 @@ Decided:
 
 Proposed, **not yet approved by the maintainer**. Do not build on these as if settled; ask first:
 
-- **First prototype scope:** one Linux host, live events with a process tree, one decision subgraph (exec inside containers), no automatic enforcement.
-- **Rest of the stack:** gRPC to Tetragon over its Unix socket, decision graph in YAML with CEL predicates.
+- Future product scope and choices still marked **maintainer** in the implementation plan remain subject to review. The prototype ships a single-host flow and one embedded graph. Threshold tuning and future graph coverage require evidence from replay.
 
-The written design is in `docs/product-requirements.md`, `docs/architecture/` and `docs/decision-graph.md`. All three are drafts. The implementation plans in `docs/superpowers/plans/` are approved and being carried out.
+The product targets are in `docs/product-requirements.md`. `docs/architecture/` and `docs/decision-graph.md` describe the implemented system and mark its deferred parts. The approved implementation history is in `docs/superpowers/plans/`.
 
 ## Hard rules
 
@@ -46,17 +46,18 @@ The written design is in `docs/product-requirements.md`, `docs/architecture/` an
 |---|---|
 | `README.md`, `CHANGELOG.md`, `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` | Public description, status and screenshots; changes per version; how to report a vulnerability; how to contribute; Apache-2.0 |
 | `cmd/` | The `ometsuke` binary's entry point |
-| `internal/` | The Go code in clean-architecture layers: `domain/`, `app/` (use cases, ports and their fakes), `adapter/` (replay, SQLite, HTTP API, web), `bootstrap/` (wiring) and `archtest/` (the architecture tests) |
+| `internal/` | Clean architecture: `domain/`, `app/` (ledger, agent, health, policies, audits, decisions, cases, budget and settings), `adapter/` (live or replay sources, storage, providers, HTTP, MCP and web), `bootstrap/` and `archtest/` |
+| `graphs/` | Embedded, versioned graph definitions used by the evaluator |
 | `internal/adapter/web/` | Serves the console from `dist/`, the committed build of `web/`, embedded with `go:embed` |
-| `web/` | The web console: `src/` (`api`, `domain`, `theme`, `components`, `features`, `app`, `fixtures`), `scripts/` (the generators), `visual/` (the identity check against the mockups), `e2e/` (Playwright on the built binary) |
+| `web/` | The web console. `src/api/pending/` holds the view-model interfaces used by live areas, with its original directory name retained. `visual/` checks the mockups and `e2e/` runs Playwright on the built binary |
 | `api/` | `openapi/`, the single source of the wire format (`index.yaml` and one file per area), `openapi.yaml`, the bundle generated from it that the generators read, and the generator's configuration |
 | `e2e/` | End-to-end tests that build the binary and drive it from outside |
 | `testdata/` | Recorded Tetragon events the replay and the tests use |
 | `.github/` | GitHub Actions workflows (checks and releases), the release's SBOM and notice scripts in `scripts/`, and Dependabot |
 | `brand/` | Logo (`ometsuke-mark.svg`, `ometsuke-icon.svg`, `ometsuke-lockup.svg`, `ometsuke-wordmark.svg`), the 24 custom icons in `brand/icons/`, and the scripts that generate both |
-| `docs/` | Product requirements, architecture and the decision graph (drafts awaiting review); start at `docs/README.md`. `docs/screenshots/` holds the README's screenshots |
+| `docs/` | Product requirements, architecture, the decision graph and the operations guide at `docs/operations.md`. Start at `docs/README.md` |
 | `docs/design/` | The design language and its tokens, copied from the design system |
-| `docs/superpowers/plans/` | The implementation plans: a roadmap of seven, and the detailed plan for the one in progress |
+| `docs/superpowers/plans/` | The seven-plan roadmap and implementation history, including the integrated v0.1.0 plan |
 | `docs/research/` | Study notes on Tetragon, eBPF and the decision models; start at `docs/research/README.md` |
 | `.agents/skills/` | Project skills, one folder per skill with a `SKILL.md` |
 
@@ -77,7 +78,7 @@ This file is the single source of instructions for every agent. `CLAUDE.md` and 
 The maintainer asked for a solid clean architecture, DRY code, and files of at most 300 lines. `docs/architecture/` is the reference; these are the rules that apply to every change:
 
 - **No file written by hand longer than 300 lines**, code and documents alike. Split by responsibility before it grows past that. Generated files are the only exception, and are split wherever the generator allows. `internal/archtest` and ESLint's `max-lines` enforce it.
-- **Dependencies point inward:** domain → nothing but the standard library; application → domain; adapters → application and domain, never another adapter (shared helpers live under `internal/adapter/shared/`). `internal/archtest` enforces it.
+- **Dependencies point inward.** Domain packages use the standard library and other domain packages. Application packages may also use other application packages. Adapters may use the application, domain and external libraries. Code shared by adapters lives under `internal/adapter/shared/`. `internal/archtest` enforces these boundaries.
 - **Business rules live in the domain.** Use cases coordinate, handlers translate, the UI displays. None of them re-implements a rule.
 - **One source of truth per concept**, listed in `docs/architecture/quality.md`. Generate from it, never copy it. Never edit generated files by hand.
 - **Every external system is behind a port** in `internal/app/port`, with one shared fake in `porttest` and a contract suite that the fake and the real adapter both pass.
@@ -108,7 +109,11 @@ Go, from the repository root:
 - `go test -race ./...`: everything, the end-to-end tests of the built binary in `e2e/` and the long tests (such as the WAL bound) included.
 - `go test -short ./...`: the same without the end-to-end and the long tests.
 - `go generate ./...`: bundle `api/openapi/` into `api/openapi.yaml`, then regenerate the API types from it; never edit the generated files by hand.
-- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`: run the console on a recording at `127.0.0.1:7070`; it prints `Open the console: http://127.0.0.1:7070/#k=<token>` once to standard error, the only link with which the console can change things. Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-tetragon` / `OMETSUKE_TETRAGON` (the live agent's `unix://` socket) or `-replay` / `OMETSUKE_REPLAY`, not both (with neither, Ometsuke connects to the socket the first run screen kept, or opens on the first run screen), `-tetragon-filter` / `OMETSUKE_TETRAGON_FILTER`, `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-version`; `ometsuke -h` lists the rest. The listen address must be loopback.
+- `go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl` runs the console on a recording. The link printed to standard error carries this run's mutation token.
+- Flags and environment: `-listen` / `OMETSUKE_LISTEN`, `-data` / `OMETSUKE_DATA`, `-tetragon` / `OMETSUKE_TETRAGON`, `-replay` / `OMETSUKE_REPLAY`, `-replay-speed` / `OMETSUKE_REPLAY_SPEED`, `-tetragon-filter` / `OMETSUKE_TETRAGON_FILTER`, `-tetragon-metrics` / `OMETSUKE_TETRAGON_METRICS`, `-docker` / `OMETSUKE_DOCKER`, `-policies` / `OMETSUKE_POLICIES`, `-graphs` / `OMETSUKE_GRAPHS`, `-operator` / `OMETSUKE_OPERATOR`, `-config` / `OMETSUKE_CONFIG`, `-mcp` / `OMETSUKE_MCP`, and `-version`. [Configuration table](README.md#configuration)
+- Providers and spending: `OMETSUKE_JUDGE`, `TYPESAFE_API_KEY`, `LIQUID_API_KEY`, `ANTHROPIC_API_KEY`, their `TYPESAFE_BASE_URL`, `LIQUID_BASE_URL` and `ANTHROPIC_BASE_URL` overrides, plus the protocol, endpoint, model, format and dedicated credential in [language model configuration](docs/language-models.md), `OMETSUKE_BUDGET_USD` and `OMETSUKE_BUDGET_WHEN_OUT`. Read credentials from the environment or a `0600` file.
+- `ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp` bridges a stdio client to a running instance started with `-mcp`.
+- For the monitor-only lab command, Tailscale access, gating and cleanup, see [CONTRIBUTING.md](CONTRIBUTING.md#lab-verification) and the [lab report](docs/research/lab-validation-v0.1.0.md).
 
 The console, in `web/` (Node 26 and the pnpm that `packageManager` names; `pnpm --dir web <script>` from the root):
 
@@ -139,5 +144,5 @@ A release is built by `.github/workflows/release.yml` only when the maintainer p
 
 Ometsuke uses a judge and an LLM, with separate jobs. Neither can act: every action needs a person's approval.
 
-- **Judge (a decision model):** puts a probability on a question the decision graph asks. Two must be supported behind one Go interface: **jev** (TypeSafe) and **d1-ultra** (Liquid AI). Neither returns prose, and neither is an LLM. Pin the judge and its version per graph revision: thresholds are only valid for the judge and version they were tuned on, so switching means replaying recorded events and comparing answers first. What is known about both, and what is still unverified, is in `docs/research/decision-models.md`; their API references have been read, and neither has yet been called with a key.
-- **LLM:** helps a person understand. It explains an entry or a case in plain words with references to the ledger entries it used, investigates the uncertain branches of the graph, and answers the operator's questions about a case. It sits behind one Go interface (a closed question in, a structured answer out), so the provider is a configuration choice; the first version wires up a single LLM and does not build a set of provider adapters.
+- **Judge.** The jev and Liquid adapters share `port.Judge`. A graph pins a provider and exact model. Stub and fake tests cover the request, response, time limits and budget. The real-service evidence and remaining questions are in [decision model research](docs/research/decision-models.md) and the [lab report](docs/research/lab-validation-v0.1.0.md).
+- **Language model.** `port.Explainer` accepts Anthropic Messages, OpenAI Chat Completions and Responses, Gemini generateContent and Ollama chat. It explains cases and selected entries, and answers questions from numbered evidence. Application tests cover cancellation, recovery and citation checks. Loopback stubs cover each protocol. The investigated graph step is deferred. [Decision graph](docs/decision-graph.md) · [Verified provider interfaces](docs/superpowers/plans/2026-11-26-every-section-works/external-apis.md)

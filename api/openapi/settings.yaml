@@ -1,0 +1,70 @@
+paths:
+  /api/v1/settings:
+    get:
+      operationId: getSettings
+      summary: Read the configuration in force, including where each credential came from.
+      responses:
+        '200':
+          description: Connections, judgment defaults, access and retention.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Settings'}
+components:
+  schemas:
+    SettingsTone:
+      type: string
+      enum: [danger, warning, info, live, success, muted]
+    SettingsLink:
+      type: object
+      required: [name, role, address, state, tone]
+      properties:
+        name: {type: string}
+        role: {type: string}
+        address: {type: string, description: Endpoint and key source where configured.}
+        state: {type: string}
+        tone: {$ref: '#/components/schemas/SettingsTone'}
+    BudgetChoice:
+      type: object
+      required: [label, selected]
+      properties:
+        label: {type: string}
+        selected: {type: boolean}
+    JudgmentSettings:
+      type: object
+      required: [low, high, cut, note, budget_percent, when_out, when_out_note]
+      properties:
+        low: {type: string}
+        high: {type: string}
+        cut: {type: string}
+        note: {type: string}
+        budget_percent: {type: integer, minimum: 0}
+        when_out: {type: array, items: {$ref: '#/components/schemas/BudgetChoice'}}
+        when_out_note: {type: string}
+    SettingsAccessRow:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string}
+        value: {type: string}
+        mono: {type: boolean}
+    SettingsRedact:
+      type: object
+      required: [checked, label, note]
+      properties:
+        checked: {type: boolean}
+        label: {type: string}
+        note: {type: string}
+    SettingsAccess:
+      type: object
+      required: [rows, redact]
+      properties:
+        rows: {type: array, items: {$ref: '#/components/schemas/SettingsAccessRow'}}
+        redact: {$ref: '#/components/schemas/SettingsRedact'}
+    Settings:
+      type: object
+      required: [links, links_note, judgment, access]
+      properties:
+        links: {type: array, items: {$ref: '#/components/schemas/SettingsLink'}}
+        links_note: {type: string}
+        judgment: {$ref: '#/components/schemas/JudgmentSettings'}
+        access: {$ref: '#/components/schemas/SettingsAccess'}

@@ -3,6 +3,9 @@ package tetragontest
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 
 	api "github.com/cilium/tetragon/api/v1/tetragon"
 	"google.golang.org/grpc/codes"
@@ -115,4 +118,38 @@ func (v service) ConfigureTracingPolicy(ctx context.Context, r *api.ConfigureTra
 		return nil, wirePolicyError(r.GetName(), err)
 	}
 	return &api.ConfigureTracingPolicyResponse{}, nil
+}
+
+// preloadPolicies reads regular YAML fixtures in directory order. Every
+// fixture is validated before the fake's socket is opened.
+func (s *Server) preloadPolicies(ctx context.Context, o Options) error {
+	if o.PoliciesDir == "" {
+		return nil
+	}
+	if o.PolicySchema == nil {
+		return errors.New("preloading policies requires a policy schema")
+	}
+	files, err := os.ReadDir(o.PoliciesDir)
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		ext := filepath.Ext(f.Name())
+		if !f.Type().IsRegular() || (ext != ".yaml" && ext != ".yml") {
+			continue
+		}
+		path := filepath.Join(o.PoliciesDir, f.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		text, err := o.PolicySchema.InWatch(string(data))
+		if err == nil {
+			err = s.policies.AddPolicy(ctx, text)
+		}
+		if err != nil {
+			return fmt.Errorf("preload %s: %w", path, err)
+		}
+	}
+	return nil
 }

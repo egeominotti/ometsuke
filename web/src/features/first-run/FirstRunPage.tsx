@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { NotAvailableError, ProblemError } from '@/api/client'
 import { messageOf } from '@/api/hooks/loadable'
 import { useArrival, useNewest } from '@/api/hooks/useNewest'
@@ -34,7 +34,7 @@ function refusalOf(error: unknown): string {
  * The socket form (FirstRun:33-40). The page never submits: `connect` is asked instead, and the
  * button is busy until it answers. The field is described by its hint and by a refusal.
  */
-function ConnectForm() {
+function ConnectForm({ onConnected }: { onConnected: () => void }) {
   const client = useClient()
   const [socket, setSocket] = useState(SOCKET)
   const [refusal, setRefusal] = useState<string | undefined>(undefined)
@@ -49,6 +49,7 @@ function ConnectForm() {
     setPending(true)
     client.agent
       .connect(socket)
+      .then(onConnected)
       .catch((error: unknown) => {
         setRefusal(refusalOf(error))
       })
@@ -102,6 +103,9 @@ function ConnectForm() {
  */
 export function FirstRunPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const guide = params.get('guide') === 'replay'
+  const [connected, setConnected] = useState(false)
   const newest = useNewest()
   useArrival(useCallback(() => void navigate('/', { replace: true }), [navigate]))
   if (newest.status === 'ready' && newest.data !== null) return <Navigate to="/" replace />
@@ -112,7 +116,7 @@ export function FirstRunPage() {
         <div className="grow" />
         <span className="flex items-center gap-[6px] font-mono text-[13px] leading-[18px] text-warning">
           <span className="size-[7px] bg-warning" />
-          no agent connected
+          {connected ? 'waiting for the first event' : 'no agent connected'}
         </span>
       </header>
       <main id="page" tabIndex={-1} className="mx-auto box-border flex w-full max-w-[1120px] grow flex-wrap items-center gap-[48px] px-[24px] py-[48px]">
@@ -125,7 +129,17 @@ export function FirstRunPage() {
               is enforced until you seal it.
             </p>
           </div>
-          <ConnectForm />
+          <ConnectForm onConnected={() => setConnected(true)} />
+          {connected && <p role="status" className="m-0 text-caption text-success">Connected. Overview opens when the first event arrives.</p>}
+          {guide ? (
+            <section aria-label="Replay guide" className="flex flex-col items-start gap-[10px]">
+              <h2 className="m-0 text-subtitle">Try the recorded ledger</h2>
+              <p className="m-0">In a terminal on the machine running Ometsuke, start a temporary console with 11 example events.</p>
+              <code className="border border-border bg-surface px-[12px] py-[8px] font-mono">ometsuke demo</code>
+              <p className="m-0 text-caption text-ink-muted">Open the link it prints. Start with Events, then select a process to see its history. Press Ctrl-C in the terminal to close the demo.</p>
+              <AppLink href="/first-run">Back to connection requirements</AppLink>
+            </section>
+          ) : (
           <div className="flex flex-col gap-[10px]">
             <h2 className="m-0 text-subtitle">What has to be true first</h2>
             {FIRST.map((condition) => (
@@ -136,10 +150,11 @@ export function FirstRunPage() {
             ))}
             <p className="m-0 text-caption text-ink-muted">
               {'On a Mac there is no kernel for Tetragon to watch. '}
-              <AppLink href="/settings">Replay a recorded ledger instead</AppLink>
+              <AppLink href="/first-run?guide=replay">Replay a recorded ledger instead</AppLink>
               {', or run both inside a Linux machine.'}
             </p>
           </div>
+          )}
         </div>
       </main>
     </div>

@@ -20,8 +20,13 @@ import (
 // field of its area; an operation whose field is nil answers
 // errs.NotConfigured("Not built yet", …).
 type Deps struct {
-	Viewer app.Viewer
-	Feed   app.Feed
+	// MCP serves the optional read-only agent tools on the loopback listener.
+	MCP      http.Handler
+	Desk     app.Desk
+	Graphs   app.Graphs
+	Settings app.Settings
+	Viewer   app.Viewer
+	Feed     app.Feed
 	// Agent is the connection to Tetragon: getAgent and connectAgent.
 	Agent app.AgentControl
 	// Health is how the connection to Tetragon is doing: getStatus,
@@ -45,6 +50,9 @@ type Deps struct {
 
 // server implements the generated strict server interface and the stream.
 type server struct {
+	desk     app.Desk
+	graphs   app.Graphs
+	settings app.Settings
 	viewer   app.Viewer
 	feed     app.Feed
 	agent    app.AgentControl
@@ -73,7 +81,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, policies: d.Policies, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
+	s := &server{policies: d.Policies, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{
@@ -88,7 +96,7 @@ func New(d Deps) http.Handler {
 	// Without a method in the pattern, so that the handler, not the mux's
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
-	return secured(s.loopbackOnly(s.guarded(routed(mux, console))))
+	return secured(s.loopbackOnly(s.mcpRoute(d.MCP, s.guarded(routed(mux, console)))))
 }
 
 // ListEntries answers listEntries. Errors go to the strict server's error

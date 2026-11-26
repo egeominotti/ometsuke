@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import type { ChangeEvent } from 'react'
+import { NotAvailableError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { usePending } from '@/api/hooks/usePending'
+import { messageOf } from '@/api/hooks/loadable'
+import { useClient } from '@/api/provider'
 import { Field, InputWell, Select, TextInput } from '@/components/Field'
 import { FilterIcon } from '@/components/icons/generated'
 import { Panel } from '@/components/Panel'
@@ -31,7 +34,7 @@ const SEVERITIES = [
   { label: 'Critical only', param: 'critical' },
 ] as const
 
-const UNAVAILABLE = 'Not available yet: it arrives with the live Tetragon connection'
+const FILTER_REFRESH_MS = 5_000
 
 export type FilterName = 'kind' | 'policy' | 'severity' | 'container'
 
@@ -62,14 +65,18 @@ const withCurrent = (choices: string[], current: string | undefined): string[] =
  * in the mockup, and the first one of a list writes no parameter.
  */
 export function Filters({ kind, policy, severity, container, policies, onChange }: FiltersProps) {
-  const expression = usePending(['agent', 'filter'], (c) => c.agent.filter())
-  const ready = expression.status === 'ready'
+  const client = useClient()
+  const filter = useQuery({ queryKey: ['agent', 'filter'], queryFn: () => client.agent.filter(), refetchInterval: FILTER_REFRESH_MS })
+  const filterText = filter.isSuccess ? printable(filter.data) : ''
+  const filterHint = filter.isError
+    ? printable(filter.error instanceof NotAvailableError ? filter.error.why.heading : messageOf(filter.error))
+    : filter.isPending ? 'Reading the Tetragon filter' : 'No Tetragon filter configured'
   const pick = (name: FilterName, every: string) => (event: ChangeEvent<HTMLSelectElement>) =>
     onChange(name, event.target.value === every ? undefined : event.target.value)
   const level = SEVERITIES.find((s) => s.param === severity) ?? SEVERITIES[0]
 
   return (
-    <Panel aria-busy={expression.status === 'loading' ? true : undefined} className="flex flex-wrap items-end gap-[12px] px-[16px] py-[12px]">
+    <Panel aria-busy={filter.isPending ? true : undefined} className="flex flex-wrap items-end gap-[12px] px-[16px] py-[12px]">
       <Field label="Filter, evaluated inside Tetragon" htmlFor="ev-filter" className="min-w-0 flex-[3_1_320px]">
         <InputWell icon={<FilterIcon size={16} />}>
           <TextInput
@@ -77,9 +84,9 @@ export function Filters({ kind, policy, severity, container, policies, onChange 
             bare
             mono
             readOnly
-            disabled={!ready}
-            value={ready ? expression.data : ''}
-            placeholder={expression.status === 'error' ? expression.message : ready ? undefined : UNAVAILABLE}
+            disabled={!filter.isSuccess}
+            value={filterText}
+            placeholder={filterText === '' ? filterHint : undefined}
           />
         </InputWell>
       </Field>

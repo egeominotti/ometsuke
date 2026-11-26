@@ -6,13 +6,15 @@ import { type Loadable, toLoadable } from './loadable'
 const EVERY = 30_000
 
 /** The counts behind the density strip, read again every 30 seconds. */
-export function useDensity(): Loadable<components['schemas']['Density']> {
+export const liveDensityKey = ['density', 'live'] as const
+
+export function useDensity(windowSeconds?: number, realtime = false): Loadable<components['schemas']['Density']> {
   const client = useClient()
   return toLoadable(
     useQuery({
-      queryKey: ['density'],
-      queryFn: ({ signal }) => client.ledger.density(signal),
-      refetchInterval: EVERY,
+      queryKey: realtime ? liveDensityKey : ['density', windowSeconds],
+      queryFn: ({ signal }) => client.ledger.density(signal, windowSeconds, realtime),
+      refetchInterval: realtime ? 2000 : EVERY,
     }),
   )
 }

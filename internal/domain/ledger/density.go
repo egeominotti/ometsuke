@@ -31,6 +31,16 @@ type DensityWindow struct {
 // MaxDensityBuckets, and window/buckets must be a whole number of seconds;
 // anything else is errs.ErrInvalid.
 func NewDensityWindow(newest time.Time, window time.Duration, buckets int) (DensityWindow, error) {
+	return densityWindow(newest, window, buckets, true)
+}
+
+// NewLiveDensityWindow ends exactly at now so future timestamps cannot enter
+// the count and the oldest part of the trailing window stays visible.
+func NewLiveDensityWindow(now time.Time, window time.Duration, buckets int) (DensityWindow, error) {
+	return densityWindow(now, window, buckets, false)
+}
+
+func densityWindow(end time.Time, window time.Duration, buckets int, alignToBucket bool) (DensityWindow, error) {
 	if window == 0 {
 		window = DefaultDensityWindow
 	}
@@ -47,7 +57,10 @@ func NewDensityWindow(newest time.Time, window time.Duration, buckets int) (Dens
 	if window%time.Duration(buckets) != 0 || step%time.Second != 0 {
 		return DensityWindow{}, fmt.Errorf("window %s in %d buckets is not a whole number of seconds: %w", window, buckets, errs.ErrInvalid)
 	}
-	until := newest.UTC().Truncate(step).Add(step)
+	until := end.UTC()
+	if alignToBucket {
+		until = until.Truncate(step).Add(step)
+	}
 	return DensityWindow{From: until.Add(-window), Until: until, Step: step, Buckets: buckets}, nil
 }
 

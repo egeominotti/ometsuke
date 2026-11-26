@@ -67,8 +67,9 @@ paths:
         The window ends at the end of the bucket that holds the newest entry,
         so a replayed recording shows its own last minutes; with an empty
         ledger it ends now. `window_seconds` must be a whole multiple of
-        `buckets`.
+        `buckets`. With `realtime=true` the current server time anchors the window, including idle periods.
       parameters:
+        - {name: realtime, in: query, schema: {type: boolean, default: false}}
         - {name: window_seconds, in: query, schema: {type: integer, minimum: 60, maximum: 86400}}
         - {name: buckets, in: query, schema: {type: integer, minimum: 1, maximum: 120}}
       responses:

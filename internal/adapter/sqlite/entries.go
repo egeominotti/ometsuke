@@ -132,6 +132,14 @@ func (r entryRepo) Density(ctx context.Context, w ledger.DensityWindow) (ledger.
 func listFilter(q ledger.Query) (string, []any) {
 	var conds []string
 	var args []any
+	if !q.From.IsZero() {
+		conds = append(conds, "at >= ?")
+		args = append(args, nanos(q.From))
+	}
+	if !q.Until.IsZero() {
+		conds = append(conds, "at < ?")
+		args = append(args, nanos(q.Until))
+	}
 	if len(q.Kinds) > 0 {
 		marks := strings.TrimSuffix(strings.Repeat("?, ", len(q.Kinds)), ", ")
 		conds = append(conds, "kind IN ("+marks+")")
@@ -146,6 +154,10 @@ func listFilter(q ledger.Query) (string, []any) {
 	if q.Container != "" {
 		conds = append(conds, "container_id = ?")
 		args = append(args, string(q.Container))
+	}
+	if q.Process != "" {
+		conds = append(conds, "proc_exec_id = ?")
+		args = append(args, string(q.Process))
 	}
 	if q.Policy != "" {
 		conds = append(conds, "policy = ?")

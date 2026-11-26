@@ -1,5 +1,5 @@
+import { useNavigate } from 'react-router'
 import { Button } from '@/components/Button'
-import { useNotYet } from '@/components/NotYet'
 import { printable } from '@/domain/ids'
 import { yamlSegments } from '@/domain/yaml'
 
@@ -28,15 +28,14 @@ function runs(text: string): Run[] {
 }
 
 /** What was loaded (PolicyDetail:38-73): the policy's text as the kernel has it, never edited here. */
-export function PolicyText({ text, meta }: { text: string; meta: string }) {
-  const notYet = useNotYet()
+export function PolicyText({ name, text, meta }: { name: string; text: string; meta: string }) {
+  const navigate = useNavigate()
   return (
     <section aria-label="Policy text" className="flex min-w-0 flex-[3_1_480px] flex-col gap-[12px]">
       <div className="flex flex-wrap items-baseline gap-[12px]">
         <h2 className="m-0 grow text-subtitle">What was loaded</h2>
         <span className="text-caption text-ink-muted">{printable(meta)}</span>
-        {/* Editing a copy needs the policy editor, which has no source yet (reference section 5). */}
-        <Button variant="outline" size={28} onClick={notYet}>
+        <Button variant="outline" size={28} disabled={text === ''} onClick={() => void navigate('/policies/load?copy=' + encodeURIComponent(name))}>
           Edit a copy
         </Button>
       </div>

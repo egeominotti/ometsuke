@@ -24,10 +24,10 @@ func TestConfigFileSetsASecretWithItsSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.AnthropicKey.Reveal() != "k1" {
-		t.Errorf("key = %q, want k1", cfg.AnthropicKey.Reveal())
+	if cfg.LLM.Key.Reveal() != "k1" {
+		t.Errorf("key = %q, want k1", cfg.LLM.Key.Reveal())
 	}
-	if got, want := cfg.AnthropicKey.Source(), "the config file "+confPath; got != want {
+	if got, want := cfg.LLM.Key.Source(), "the config file "+confPath; got != want {
 		t.Errorf("Source = %q, want %q", got, want)
 	}
 	if cfg.ConfigFile != confPath {
@@ -40,8 +40,8 @@ func TestTheEnvironmentBeatsTheConfigFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.AnthropicKey.Reveal() != "k2" || cfg.AnthropicKey.Source() != "the environment (ANTHROPIC_API_KEY)" {
-		t.Errorf("key %q from %q, want k2 from the environment", cfg.AnthropicKey.Reveal(), cfg.AnthropicKey.Source())
+	if cfg.LLM.Key.Reveal() != "k2" || cfg.LLM.Key.Source() != "the environment (ANTHROPIC_API_KEY)" {
+		t.Errorf("key %q from %q, want k2 from the environment", cfg.LLM.Key.Reveal(), cfg.LLM.Key.Source())
 	}
 }
 
@@ -124,8 +124,8 @@ func TestConfigFileValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Operator != "quoted op" || cfg.LLMModel != "m'x" || cfg.TetragonFilter != "$HOME" || cfg.Docker != "off" {
-		t.Errorf("values: operator %q, model %q, filter %q, docker %q", cfg.Operator, cfg.LLMModel, cfg.TetragonFilter, cfg.Docker)
+	if cfg.Operator != "quoted op" || cfg.LLM.Model != "m'x" || cfg.TetragonFilter != "$HOME" || cfg.Docker != "off" {
+		t.Errorf("values: operator %q, model %q, filter %q, docker %q", cfg.Operator, cfg.LLM.Model, cfg.TetragonFilter, cfg.Docker)
 	}
 }
 

@@ -43,6 +43,7 @@ func TestReadsDoNotWaitForAWrite(t *testing.T) {
 		"Tree":       func() error { _, err := v.Tree(ctx, cid); return err },
 		"Containers": func() error { _, err := v.Containers(ctx); return err },
 		"Density":    func() error { _, err := v.Density(ctx, 0, 0); return err },
+		"DensityNow": func() error { _, err := v.DensityNow(ctx, 0, 0); return err },
 	} {
 		got := make(chan error, 1)
 		go func() { got <- read() }()

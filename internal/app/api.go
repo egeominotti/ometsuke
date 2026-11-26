@@ -8,16 +8,20 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/audits"
+	"github.com/egeominotti/ometsuke/internal/app/cases"
+	"github.com/egeominotti/ometsuke/internal/app/decide"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/app/policies"
+	"github.com/egeominotti/ometsuke/internal/app/settings"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
-// Viewer answers the ledger's read questions.
-type Viewer interface {
+// LedgerReader reads entries and process trees.
+type LedgerReader interface {
 	// Entries returns the page of entries the query selects.
 	Entries(ctx context.Context, q ledger.Query) (ledger.Page, error)
 	// Entry returns one entry with its process, container and lineage, or
@@ -26,6 +30,11 @@ type Viewer interface {
 	// Tree returns the process forest of a container, at most
 	// ledger.TreeLimit processes.
 	Tree(ctx context.Context, id ledger.ContainerID) (ledger.Tree, error)
+}
+
+// Viewer answers the ledger's read questions.
+type Viewer interface {
+	LedgerReader
 	// Containers returns the containers the ledger has seen: the named ones
 	// first by name, then the unnamed by ID.
 	Containers(ctx context.Context) ([]ledger.Container, error)
@@ -34,6 +43,8 @@ type Viewer interface {
 	// now when the ledger is empty. A zero window or bucket count means the
 	// default; an unusable one is errs.ErrInvalid.
 	Density(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error)
+	// DensityNow counts the current window even when the ledger is idle.
+	DensityNow(ctx context.Context, window time.Duration, buckets int) (ledger.Density, error)
 }
 
 // Feed hands out live subscriptions to new entries.
@@ -53,36 +64,78 @@ type AgentControl interface {
 	Connect(ctx context.Context, socket string) error
 }
 
-// Health answers how the connection to Tetragon is doing.
-type Health interface {
+// HealthReader reads the health report.
+type HealthReader interface {
 	// Report returns the Health screen: errs.NotConfigured without an agent
 	// and while replaying.
 	Report(ctx context.Context) (healths.Report, error)
+}
+
+// Health answers how the connection to Tetragon is doing.
+type Health interface {
+	HealthReader
 	// Status returns the top bar's readings; it never fails.
 	Status(ctx context.Context) healths.Instruments
 	// Overview returns Health's clause of the overview's sentence.
 	Overview(ctx context.Context) healths.Clause
 }
 
-// Audit reads the audit log; nothing here writes to it.
-type Audit interface {
+// AuditReader reads a bounded page of audit rows.
+type AuditReader interface {
 	// Rows returns 1 to audits.MaxRows rows, newest first; listAudit asks
 	// for audits.MaxRows. Another limit is errs.ErrInvalid.
 	Rows(ctx context.Context, limit int) ([]audits.Row, error)
+}
+
+// Audit reads the audit log; nothing here writes to it.
+type Audit interface {
+	AuditReader
 	// Export writes every record to w, oldest first, one JSON object per
 	// line.
 	Export(ctx context.Context, w io.Writer) error
 }
 
+// PolicyReader reads the policy catalog and validates text locally.
+type PolicyReader interface {
+	View(context.Context) (policies.ListView, error)
+	Validate(text string) (string, []policy.Problem)
+}
+
 // Policies presents the policy catalog and records changes sealed by the operator.
 type Policies interface {
-	View(context.Context) (policies.ListView, error)
+	PolicyReader
 	Overview(context.Context) (policies.Overview, error)
 	Policy(ctx context.Context, name string) (policies.PolicyView, error)
 	EnforcePreview(ctx context.Context, name string) (policies.EnforceView, error)
-	Validate(text string) (string, []policy.Problem)
 	Operator() string
 	Load(ctx context.Context, text, reason string) (string, error)
 	Enforce(ctx context.Context, name, reason, confirm string) error
 	Watch(ctx context.Context, name, reason, confirm string) error
+}
+
+// CaseReader reads a case or the current decisions list.
+type CaseReader interface {
+	List(context.Context) (cases.Decisions, error)
+	Case(context.Context, int) (cases.Detail, error)
+}
+
+// Desk reads decision cases and records operator questions and seals.
+type Desk interface {
+	CaseReader
+	Overview(context.Context) (cases.Overview, error)
+	Seal(context.Context, int, audit.Verdict, string) error
+	Ask(context.Context, int, string) (cases.Answer, error)
+	EntryInsight(context.Context, ledger.EntryID) (cases.EntryView, error)
+	ProcessInsight(context.Context, ledger.ExecID) (cases.ProcessView, error)
+}
+
+// Graphs reads a loaded graph revision and its recent evaluations.
+type Graphs interface {
+	View(context.Context, string) (decide.GraphView, error)
+	Replay(context.Context, string) (decide.Replay, error)
+}
+
+// Settings reads the configuration in force and the sources of credentials.
+type Settings interface {
+	View(context.Context) settings.View
 }

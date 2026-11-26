@@ -1,6 +1,7 @@
 import type { LiveStatus } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { containerKeysFor } from '@/api/hooks/useContainerFreshness'
+import { liveDensityKey } from '@/api/hooks/useDensity'
 import { useContainers } from '@/api/hooks/useContainers'
 import { type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
 import { useStaleOn } from '@/api/hooks/useStaleOn'
@@ -70,11 +71,15 @@ function Row({ entry, containers }: { entry: S['Entry']; containers: S['Containe
 }
 
 /** Latest entries (Main:128-149): the six newest rows of the ledger, live, with a link to all of them. */
-export function LatestEntries() {
+export function LatestEntries({ realtime = false }: { realtime?: boolean }) {
   const containers = useContainers()
   const listed = containers.status === 'ready' ? containers.data : undefined
   // A live entry of a container not listed yet reads the containers again, so its name comes.
-  const learn = useStaleOn((entry) => containerKeysFor(entry, listed))
+  const learn = useStaleOn((entry) => {
+    const keys = containerKeysFor(entry, listed)
+    if (realtime) keys.push(liveDensityKey)
+    return keys
+  })
   const ledger = useLedger(ALL, { limit: LATEST, onEntry: learn })
   // Without names the column falls back to the short ID; it waits for them, not for ever.
   const named = listed ?? []

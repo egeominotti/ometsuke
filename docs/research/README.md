@@ -1,5 +1,7 @@
 # Research notes: Tetragon and eBPF
 
+The [v0.1.0 lab report](lab-validation-v0.1.0.md) records the host, access paths and direct observations from the integrated console.
+
 Study notes taken before designing Ometsuke. They record what Tetragon and eBPF actually do, with the source of each claim, so design decisions rest on facts rather than memory.
 
 ## Provenance

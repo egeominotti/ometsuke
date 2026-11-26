@@ -23,6 +23,10 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"AddIgnoresDuplicates", addIgnoresDuplicates},
 		{"ListNewestFirstAndPaginates", listPaginates},
 		{"ListFilters", listFilters},
+		{"ExplanationRoundTrip", explanationRoundTrip},
+		{"GraphReadings", graphReadings},
+		{"RecordedProbability", recordedProbability},
+		{"CaseLifecycle", caseLifecycle}, {"EvaluationTotals", evaluationTotals},
 		{"GetMissingIsNotFound", getMissingIsNotFound},
 		{"ListRejectsNonPositiveLimit", listRejectsNonPositiveLimit},
 		{"DoRefusesADoneContext", doRefusesADoneContext},
@@ -37,6 +41,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"RollbackOnError", rollbackOnError},
 		{"PolicyCopiesRoundTrip", policyCopiesRoundTrip},
 		{"DensityCountsBySeverity", densityCountsBySeverity},
+		{"DensityTrailingBoundaries", densityTrailingBoundaries},
 		{"DensityOfEmptyStore", densityOfEmptyStore},
 		{"DensityRejectsEmptyWindow", densityRejectsEmptyWindow},
 		{"ContainersList", containersList},
@@ -159,6 +164,7 @@ func listFilters(t *testing.T, u port.UnitOfWork) {
 		{"kinds", ledger.Query{Kinds: []ledger.Kind{ledger.KindExec, ledger.KindExit}}, []ledger.Entry{exec, exit}},
 		{"severity", ledger.Query{MinSeverity: ledger.SeverityMedium}, []ledger.Entry{hi, med}},
 		{"container", ledger.Query{Container: "c2"}, []ledger.Entry{med, exit}},
+		{"time window", ledger.Query{From: hi.At, Until: exit.At}, []ledger.Entry{hi, med}},
 		{"policy", ledger.Query{Policy: "p1"}, []ledger.Entry{hi}},
 	} {
 		got := list(t, u, c.q).Entries

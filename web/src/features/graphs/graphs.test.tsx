@@ -15,7 +15,7 @@ const PROPOSITION =
   'The binary that was executed had been fetched from a network address by the same process tree in the previous 60 seconds.'
 
 function withView(client: ConsoleClient, view: () => Promise<GraphsView>): ConsoleClient {
-  return { ...client, graphs: { view } }
+  return { ...client, graphs: { ...client.graphs, view } }
 }
 
 async function open(client: ConsoleClient = createFixtureClient()) {
@@ -23,12 +23,11 @@ async function open(client: ConsoleClient = createFixtureClient()) {
   await screen.findByText(INTRO)
 }
 
-const tabs = () => within(screen.getByRole('group', { name: 'Graphs' })).getAllByRole('button')
+const tabs = () => within(screen.getByRole('group', { name: 'Graphs' })).getAllByRole('link')
 const graph = () => screen.getByRole('region', { name: 'Graph exec-in-container' })
 const steps = () => [...graph().children] as HTMLElement[]
 const question = () => screen.getByRole('region', { name: 'Selected question' })
 const answers = () => screen.getByRole('region', { name: 'How this question answered' })
-const announced = () => screen.getByRole('status', { name: '' })
 
 describe('the Decision graphs screen', () => {
   it('names the page and says what the graph is for (Graphs:27, :40)', async () => {
@@ -53,11 +52,12 @@ describe('the Decision graphs screen', () => {
     expect(within(third).getByText('revision 3, draft, not in use')).toHaveClass('text-ink-muted')
   })
 
-  it('says that another graph cannot be read yet', async () => {
+  it('opens the addressed graph and marks the new tab as current', async () => {
     await open()
-    await userEvent.click(tabs()[1] as HTMLElement)
-    expect(announced()).toHaveTextContent('Not available yet')
-    expect(tabs()[0]).toHaveAttribute('aria-current', 'true')
+    const link = tabs()[1] as HTMLElement
+    expect(link).toHaveAttribute('href', '/graphs?graph=sensitive-file-write')
+    await userEvent.click(link)
+    expect(await screen.findByRole('link', { current: true })).toHaveTextContent('sensitive-file-write')
   })
 
   it('draws the five steps in order, the second selected and the fifth the action (Graphs:42-56)', async () => {
@@ -100,14 +100,11 @@ describe('the Decision graphs screen', () => {
     expect(within(question()).getByText('Uncertain: hand the entries to an investigation')).toHaveClass('text-warning')
   })
 
-  it('keeps the pinned judge and says that choosing another is not available yet', async () => {
+  it('keeps the pinned judge and thresholds visibly read-only', async () => {
     await open()
-    const judge = within(question()).getByRole('combobox', { name: 'Judge' })
-    expect(judge).toHaveValue('jev 1.13.0')
-    expect(within(judge).getAllByRole('option').map((o) => o.textContent)).toEqual(['jev 1.13.0', 'Liquid AI d1-ultra'])
-    await userEvent.selectOptions(judge, 'Liquid AI d1-ultra')
-    expect(judge).toHaveValue('jev 1.13.0')
-    expect(announced()).toHaveTextContent('Not available yet')
+    expect(within(question()).getByRole('combobox', { name: 'Judge' })).toBeDisabled()
+    expect(within(question()).getByText(/pinned/)).toBeVisible()
+    expect(within(question()).getByRole('textbox', { name: 'No, at or below' })).toHaveAttribute('title', 'Read-only threshold')
   })
 
   it('shows how the question answered, the bar named by its parts (Graphs:88-100)', async () => {
@@ -121,10 +118,12 @@ describe('the Decision graphs screen', () => {
     expect(within(answers()).getByText(/^People later rejected 1 of the 11\./)).toHaveClass('text-caption')
   })
 
-  it('says that replaying recorded events is not available yet', async () => {
+  it('opens the local replay and identifies its sample and missing judgments', async () => {
     await open()
     await userEvent.click(screen.getByRole('button', { name: 'Replay 200 recorded events' }))
-    expect(announced()).toHaveTextContent('Not available yet')
+    const result = await screen.findByRole('region', { name: 'Replay results' })
+    expect(within(result).getByText(/ledger entries/i)).toBeVisible()
+    expect(within(result).getByText('Judgment unavailable')).toBeVisible()
   })
 
   it('says what it reads while the graphs are on their way', async () => {
@@ -148,7 +147,7 @@ describe('the Decision graphs screen', () => {
   it('shows hostile text as text and names a judge the list does not hold', async () => {
     const view: GraphsView = {
       ...GRAPHS_VIEW,
-      graphs: [{ name: '<img src=x>', note: 'a‮b', selected: true }],
+      graphs: [{ name: '<img src=x>', to: '/graphs', note: 'a‮b', selected: true }],
       steps: [{ ...(GRAPHS_VIEW.steps[0] as GraphsView['steps'][number]), question: '<script>a</script>', rule: 'x\ny' }],
       question: { ...GRAPHS_VIEW.question, proposition: 'p​q', judge: 'constructor', judges: ['jev 1.13.0'] },
     }

@@ -80,6 +80,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Waiting and recently sealed cases. */
+        get: operations["listDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decisions/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest cases waiting for a seal. */
+        get: operations["getDeskOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Route, evidence, explanation and seal for one case. */
+        get: operations["getCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decisions/{id}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a human decision about a case. */
+        post: operations["sealCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decisions/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the configured language model about the numbered evidence. */
+        post: operations["askCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/entries/{id}/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reading attached to one entry. */
+        get: operations["getEntryInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cases related to one process. */
+        get: operations["getProcessInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/graphs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The selected decision graph and recent answers. */
+        get: operations["getGraphs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/graphs/{name}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview this graph on the newest 200 local ledger entries using recorded judgments. */
+        get: operations["replayGraph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/status": {
         parameters: {
             query?: never;
@@ -223,7 +376,7 @@ export interface paths {
         };
         /**
          * Count entries per time bucket and severity.
-         * @description The window ends at the end of the bucket that holds the newest entry, so a replayed recording shows its own last minutes; with an empty ledger it ends now. `window_seconds` must be a whole multiple of `buckets`.
+         * @description The window ends at the end of the bucket that holds the newest entry, so a replayed recording shows its own last minutes; with an empty ledger it ends now. `window_seconds` must be a whole multiple of `buckets`. With `realtime=true` the current server time anchors the window, including idle periods.
          */
         get: operations["getDensity"];
         put?: never;
@@ -380,6 +533,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the configuration in force, including where each credential came from. */
+        get: operations["getSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -451,6 +621,225 @@ export interface components {
             detail: string;
             reason: string;
             reason_source: components["schemas"]["ReasonSource"];
+        };
+        DeskHop: {
+            text: string;
+            value?: string;
+            uncertain?: boolean;
+            action?: boolean;
+        };
+        DeskCase: {
+            id: string;
+            to: string;
+            severity: string;
+            /** Format: date-time */
+            at: string;
+            container: string;
+            title: string;
+            command: string;
+            hops: components["schemas"]["DeskHop"][];
+            primary: boolean;
+        };
+        DeskOverview: {
+            clause: components["schemas"]["Sentence"];
+            cases: components["schemas"]["DeskCase"][];
+        };
+        WaitingCase: {
+            id: string;
+            label: string;
+            to: string;
+            /** Format: date-time */
+            at: string;
+            severity: string;
+            title: string;
+            command: string;
+            action: string;
+            /** Format: double */
+            confidence: number;
+            uncertain: boolean;
+        };
+        SealedCase: {
+            id: string;
+            verdict: components["schemas"]["HumanVerdict"];
+            /** Format: date-time */
+            at: string;
+            title: string;
+            reason: string;
+            action: string;
+            by: string;
+        };
+        Decisions: {
+            summary: components["schemas"]["Sentence"];
+            waiting: components["schemas"]["WaitingCase"][];
+            sealed: components["schemas"]["SealedCase"][];
+        };
+        CaseStep: {
+            kind: string;
+            question: string;
+            note: string;
+            answer?: string;
+            /** Format: double */
+            probability?: number;
+            /** Format: double */
+            low?: number;
+            /** Format: double */
+            high?: number;
+            target?: string;
+        };
+        EvidenceRow: {
+            n: number;
+            /** Format: date-time */
+            at?: string;
+            kind?: string;
+            text: string;
+            pid?: number;
+            severity?: string;
+        };
+        CaseAnswer: {
+            question: string;
+            answer: components["schemas"]["Sentence"];
+        };
+        CaseAsk: {
+            draft: string;
+            answers: components["schemas"]["CaseAnswer"][];
+            note: string;
+        };
+        CaseSealView: {
+            note: string;
+            reason_draft: string;
+            approve_label: string;
+            lineage_to: string;
+        };
+        RecordedSeal: {
+            verdict: components["schemas"]["HumanVerdict"];
+            by: string;
+            /** Format: date-time */
+            at: string;
+            reason: string;
+        };
+        CaseConfidence: {
+            /** Format: double */
+            value: number;
+            note: string;
+        };
+        CaseLink: {
+            label: string;
+            to: string;
+        };
+        Case: {
+            id: string;
+            label: string;
+            status: string;
+            severity: string;
+            /** Format: date-time */
+            opened_at: string;
+            container: string;
+            host: string;
+            title: string;
+            command: string;
+            explanation: components["schemas"]["Sentence"];
+            explanation_note: string;
+            confidence: components["schemas"]["CaseConfidence"];
+            graph: components["schemas"]["CaseLink"];
+            steps: components["schemas"]["CaseStep"][];
+            backing: components["schemas"]["Reading"];
+            evidence: components["schemas"]["EvidenceRow"][];
+            evidence_note: string;
+            ask: components["schemas"]["CaseAsk"];
+            seal: components["schemas"]["CaseSealView"];
+            can_seal: boolean;
+            sealed?: components["schemas"]["RecordedSeal"];
+        };
+        EntryInsight: {
+            title?: string;
+            explanation?: components["schemas"]["Sentence"];
+            ask_to?: string;
+            case_to?: string;
+        };
+        InsightFact: {
+            label: string;
+            value: string;
+            tone?: components["schemas"]["Tone"];
+        };
+        ProcessInsight: {
+            case_label?: string;
+            case_to?: string;
+            facts?: components["schemas"]["InsightFact"][];
+        };
+        CaseQuestion: {
+            question: string;
+        };
+        CaseSealRequest: {
+            verdict: components["schemas"]["HumanVerdict"];
+            reason: string;
+        };
+        /** @enum {string} */
+        HumanVerdict: "approved" | "rejected";
+        GraphTab: {
+            name: string;
+            note: string;
+            selected: boolean;
+            to: string;
+        };
+        GraphExit: {
+            when: string;
+            then: string;
+        };
+        GraphStep: {
+            kind: string;
+            question: string;
+            rule: string;
+            onward: string;
+            exits: components["schemas"]["GraphExit"][];
+            selected: boolean;
+            action: boolean;
+        };
+        GraphQuestion: {
+            title: string;
+            judge_note: string;
+            proposition: string;
+            judges: string[];
+            judge: string;
+            low: string;
+            high: string;
+            between: string;
+        };
+        GraphAnswerPart: {
+            label: string;
+            value: number;
+            tone: components["schemas"]["AnswerPartTone"];
+        };
+        GraphAnswers: {
+            title: string;
+            reached: string;
+            bar_label: string;
+            parts: components["schemas"]["GraphAnswerPart"][];
+            note: string;
+        };
+        Graphs: {
+            graphs: components["schemas"]["GraphTab"][];
+            intro: string;
+            steps: components["schemas"]["GraphStep"][];
+            question: components["schemas"]["GraphQuestion"];
+            answers: components["schemas"]["GraphAnswers"];
+        };
+        /** @enum {string} */
+        AnswerPartTone: "muted" | "warning" | "live";
+        GraphReplay: {
+            graph: string;
+            revision: number;
+            sampled: number;
+            /** @description Entries outside the graph's entry rule. */
+            skipped: number;
+            closed: number;
+            /** @description Routes proposing human review. */
+            review: number;
+            /** @description Routes proposing container isolation. */
+            isolate: number;
+            /** @description Routes proposing process termination. */
+            kill: number;
+            /** @description Routes requiring an unavailable recorded judgment. */
+            unavailable: number;
         };
         Status: {
             host?: string;
@@ -817,6 +1206,49 @@ export interface components {
         };
         /** @description An empty object. */
         SessionCheck: Record<string, never>;
+        /** @enum {string} */
+        SettingsTone: "danger" | "warning" | "info" | "live" | "success" | "muted";
+        SettingsLink: {
+            name: string;
+            role: string;
+            /** @description Endpoint and key source where configured. */
+            address: string;
+            state: string;
+            tone: components["schemas"]["SettingsTone"];
+        };
+        BudgetChoice: {
+            label: string;
+            selected: boolean;
+        };
+        JudgmentSettings: {
+            low: string;
+            high: string;
+            cut: string;
+            note: string;
+            budget_percent: number;
+            when_out: components["schemas"]["BudgetChoice"][];
+            when_out_note: string;
+        };
+        SettingsAccessRow: {
+            label: string;
+            value: string;
+            mono?: boolean;
+        };
+        SettingsRedact: {
+            checked: boolean;
+            label: string;
+            note: string;
+        };
+        SettingsAccess: {
+            rows: components["schemas"]["SettingsAccessRow"][];
+            redact: components["schemas"]["SettingsRedact"];
+        };
+        Settings: {
+            links: components["schemas"]["SettingsLink"][];
+            links_note: string;
+            judgment: components["schemas"]["JudgmentSettings"];
+            access: components["schemas"]["SettingsAccess"];
+        };
     };
     responses: {
         /** @description The request is invalid. */
@@ -989,6 +1421,226 @@ export interface operations {
             };
         };
     };
+    listDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Waiting and recently sealed cases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decisions"];
+                };
+            };
+        };
+    };
+    getDeskOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest cases waiting for a seal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskOverview"];
+                };
+            };
+        };
+    };
+    getCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route, evidence, explanation and seal for one case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sealCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseSealRequest"];
+            };
+        };
+        responses: {
+            /** @description The decision was recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+        };
+    };
+    askCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseQuestion"];
+            };
+        };
+        responses: {
+            /** @description Ask the configured language model about the numbered evidence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseAnswer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    getEntryInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reading attached to one entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryInsight"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getProcessInsight: {
+        parameters: {
+            query: {
+                exec_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cases related to one process. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessInsight"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    getGraphs: {
+        parameters: {
+            query?: {
+                graph?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The selected decision graph and recent answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graphs"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replayGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mutually exclusive outcomes for the sampled entries. No cases or actions are created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphReplay"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     getStatus: {
         parameters: {
             query?: never;
@@ -1156,6 +1808,7 @@ export interface operations {
     getDensity: {
         parameters: {
             query?: {
+                realtime?: boolean;
                 window_seconds?: number;
                 buckets?: number;
             };
@@ -1420,6 +2073,26 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections, judgment defaults, access and retention. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
         };
     };
 }

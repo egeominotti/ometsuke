@@ -125,7 +125,6 @@ func (s sources) resolveServices(cfg *Config) error {
 	}{
 		{&cfg.TypesafeKey, "TYPESAFE_API_KEY"},
 		{&cfg.LiquidKey, "LIQUID_API_KEY"},
-		{&cfg.AnthropicKey, "ANTHROPIC_API_KEY"},
 	} {
 		secret, err := s.secret(k.key)
 		if err != nil {
@@ -157,7 +156,6 @@ func (s sources) resolveServices(cfg *Config) error {
 	}{
 		{&cfg.TypesafeURL, "TYPESAFE_BASE_URL", defaultTypesafe},
 		{&cfg.LiquidURL, "LIQUID_BASE_URL", defaultLiquid},
-		{&cfg.AnthropicURL, "ANTHROPIC_BASE_URL", ""},
 	} {
 		v, name := s.str("", u.key, u.def)
 		if v != "" && !isServiceURL(v) {
@@ -165,11 +163,11 @@ func (s sources) resolveServices(cfg *Config) error {
 		}
 		*u.dst = v
 	}
-	model, name := s.str("", "OMETSUKE_LLM_MODEL", defaultLLMModel)
-	if strings.TrimSpace(model) == "" || strings.ContainsFunc(model, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return fmt.Errorf("%s must be a model name, not blank", name)
+	model, err := s.resolveModel()
+	if err != nil {
+		return err
 	}
-	cfg.LLMModel = model
+	cfg.LLM = model
 	budget, name := s.str("", "OMETSUKE_BUDGET_USD", defaultBudget)
 	micros, ok := parseBudget(budget)
 	if !ok {
@@ -210,7 +208,7 @@ func isServiceURL(v string) bool {
 // (not even a bare "?") or fragment.
 func plainURL(v string) (*url.URL, bool) {
 	u, err := url.Parse(v)
-	if err != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+	if err != nil || u.User != nil || u.Hostname() == "" || u.RawQuery != "" || u.ForceQuery || strings.ContainsRune(v, '#') {
 		return nil, false
 	}
 	return u, true

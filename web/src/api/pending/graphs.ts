@@ -1,8 +1,11 @@
+import type { components } from '../generated/schema'
+
 // Decision graphs. Fed by the decisions plan; editing a graph is requirement J-9, so nothing here
 // changes one. Every word is the graph file's or the judge's: a screen prints it through printable().
 
 /** One graph of the tabs (Graphs:31-38): its name, a note on its revision and use, and whether it is the one shown. */
 export interface GraphTab {
+  to: string
   name: string
   note: string
   selected: boolean
@@ -75,6 +78,9 @@ export interface GraphsView {
   answers: AnswersView
 }
 
+export type GraphReplay = components['schemas']['GraphReplay']
+
 export interface GraphsApi {
-  view(): Promise<GraphsView>
+  replay(graph: string): Promise<GraphReplay>
+  view(graph?: string): Promise<GraphsView>
 }

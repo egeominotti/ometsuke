@@ -18,6 +18,14 @@ const GRID = 'grid grid-cols-[22px_116px_16px_56px_minmax(0,1fr)_60px] gap-x-[12
 const SMALL_MONO = 'font-mono text-code-sm'
 
 function Row({ entry }: { entry: EvidenceRow }) {
+  if (entry.at === undefined || entry.kind === undefined || entry.pid === undefined || entry.severity === undefined) {
+    return (
+      <div role="row" className={`${GRID} min-h-[32px] items-center px-[16px]`}>
+        <div role="cell"><RefMark n={entry.n} /></div>
+        <div role="cell" aria-colspan={5} className="col-span-5 text-ink-muted">{printable(entry.text)}</div>
+      </div>
+    )
+  }
   return (
     <div role="row" className={`${GRID} min-h-[32px] items-center px-[16px]`}>
       <div role="cell">

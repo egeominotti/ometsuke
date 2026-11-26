@@ -107,7 +107,8 @@ test('the browser enforces the policy', async ({ page, guard }) => {
   await expect(page.getByRole('main')).toBeVisible()
 })
 
-test('every route loads from the binary alone, without an error', async ({ page }) => {
+test('every route loads from the binary alone, without an error', async ({ page, guard }) => {
+  guard.allow(/status of 404 .*\/api\/v1\/decisions\/9999\)$/)
   const asked = new Set<string>()
   page.on('request', (r) => asked.add(new URL(r.url()).pathname))
   for (const path of ROUTES) await open(page, path)

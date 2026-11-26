@@ -1,0 +1,52 @@
+// Package cases explains a graph's proposals and records operator decisions.
+package cases
+
+import (
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/app/spend"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+type Options struct {
+	Explainer port.Explainer
+	Screener  port.Screener
+	Meter     *spend.Meter
+	Prices    spend.Prices
+}
+
+type Service struct {
+	uow      port.UnitOfWork
+	clock    func() time.Time
+	operator string
+	log      *slog.Logger
+	o        Options
+
+	mu          sync.Mutex
+	running     bool
+	recovered   chan struct{} // closed after the worker has recovered interrupted drafts
+	restore     bool
+	wake        chan struct{}
+	queue       []int
+	writing     map[int]chan struct{}
+	insight     chan ledger.EntryID
+	insightBusy bool
+}
+
+func New(uow port.UnitOfWork, clock func() time.Time, operator string, log *slog.Logger, options ...Options) *Service {
+	if log == nil {
+		log = slog.Default()
+	}
+	if clock == nil {
+		clock = time.Now
+	}
+	var o Options
+	if len(options) > 0 {
+		o = options[0]
+	}
+	return &Service{uow: uow, clock: clock, operator: operator, log: log, o: o,
+		recovered: make(chan struct{}), wake: make(chan struct{}, 1), writing: make(map[int]chan struct{}), insight: make(chan ledger.EntryID, 1)}
+}

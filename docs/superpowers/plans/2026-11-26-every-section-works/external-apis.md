@@ -94,7 +94,7 @@ Source: the `claude-api` skill's reference for Go, cached 2026-11-03 (model tabl
 - **Structured output:** forced `tool_choice` (`any`, `tool`) returns 400 on `claude-opus-5-5` and `claude-sonnet-5-5`, so "structured output via tool use" is not available as the brief worded it. Use JSON output, `output_config.format` with a JSON Schema: every object `additionalProperties: false`, no numeric or length constraints, no recursion. It cannot be combined with citations.
 - **Refusals:** a response can be HTTP 200 with `stop_reason: "refusal"` and `stop_details.category` (for instance `cyber`); the output then may not match the schema. Attack command lines are exactly what can trigger it. The reference says to enable the server-side fallback by default: beta `server-side-fallback-2026-07-01` with `fallbacks: "default"` on `client.Beta.Messages.New` (Go: `anthropic.BetaFallbacksParamOfDefault()`). Task 17 enables it and treats a refusal that still comes back as "the model declined".
 - **Errors:** one `*anthropic.Error` with `StatusCode`; branch with `errors.As`. The SDK retries 408, 409, 429 and 5xx twice by default.
-- **Not verified:** the exact Go names of the `OutputConfig` format types and of the beta parameters at v2.15.0. Task 17's first step reads them in the SDK's source at that tag; it does not guess them.
+- **Verified in v2.15.0 source and against the local HTTP stub on Linux:** `BetaOutputConfigParam`, `BetaOutputConfigEffortMedium`, `BetaJSONOutputFormatParam`, `AnthropicBetaServerSideFallback2026_07_01` and `BetaStopReasonRefusal`. At this tag `option.WithAPIKey` sets a bearer header. The adapter explicitly sends only `x-api-key`, disables environment defaults and refuses redirects. The live service still needs an authorized paid check.
 
 ## 6. MCP Go SDK v1.8.0
 
@@ -109,7 +109,7 @@ func NewStreamableHTTPHandler(getServer func(*http.Request) *Server, opts *Strea
 ```
 
 - `Tool{Name, Title, Description, InputSchema, OutputSchema, Annotations *ToolAnnotations}`; `ToolAnnotations{ReadOnlyHint bool, DestructiveHint *bool, IdempotentHint bool, OpenWorldHint *bool, Title}`; `CallToolResult{Content []Content, StructuredContent any, IsError bool}`; `&mcp.TextContent{Text}`.
-- `StreamableHTTPOptions{Stateless, JSONResponse, Logger, EventStore, SessionTimeout, DisableLocalhostProtection, CrossOriginProtection (deprecated: wrap the handler), MaxRequestBodyBytes, PropagateRequestCancellation}`. By default the handler answers 403 to a request that arrives on a loopback address with a `Host` that is not loopback.
+- `StreamableHTTPOptions{Stateless, JSONResponse, Logger, EventStore, SessionTimeout, DisableLocalhostProtection, CrossOriginProtection (deprecated: wrap the handler), MaxRequestBodyBytes}`. By default the handler answers 403 to a request that arrives on a loopback address with a `Host` that is not loopback.
 - `Transport{Connect(ctx) (Connection, error)}`; `Connection{Read(ctx) (jsonrpc.Message, error); Write(ctx, jsonrpc.Message) error; Close() error; SessionID() string}`; `StreamableClientTransport{Endpoint, HTTPClient, MaxRetries, DisableStandaloneSSE, …}`; `NewInMemoryTransports()`, `NewClient`, `Client.Connect`, `ClientSession.ListTools`, `ClientSession.CallTool` for tests.
 - Protocol versions served by v1.7.0 and later: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05.
 

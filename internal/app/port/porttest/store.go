@@ -11,6 +11,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
+	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
@@ -18,18 +19,25 @@ import (
 
 // data is the whole state of the fake store.
 type data struct {
-	entries    map[ledger.EntryID]ledger.Entry
-	processes  map[ledger.ExecID]ledger.Process
-	containers map[ledger.ContainerID]ledger.Container
-	settings   map[string]string
-	loss       []health.LossEvent
-	audit      []audit.Record // in the order appended, so by rising ID
-	policies   map[string]policy.Copy
-	budget     map[string]budget.Micros
+	explanations explanationData
+	cases        map[int]casework.Case
+	evals        map[evaluationKey]port.Evaluation
+	judgments    []port.JudgmentRow
+	drops        map[string]int
+	entries      map[ledger.EntryID]ledger.Entry
+	processes    map[ledger.ExecID]ledger.Process
+	containers   map[ledger.ContainerID]ledger.Container
+	settings     map[string]string
+	loss         []health.LossEvent
+	audit        []audit.Record // in the order appended, so by rising ID
+	budget       map[string]budget.Micros
+	policies     map[string]policy.Copy
 }
 
 func (d data) clone() data {
 	return data{
+		explanations: d.explanations.clone(),
+		cases:        maps.Clone(d.cases), evals: maps.Clone(d.evals), judgments: slices.Clip(d.judgments), drops: maps.Clone(d.drops),
 		entries:    maps.Clone(d.entries),
 		processes:  maps.Clone(d.processes),
 		containers: maps.Clone(d.containers),
@@ -60,6 +68,8 @@ type store struct {
 func NewStore() port.UnitOfWork {
 	s := &store{writer: make(chan struct{}, 1)}
 	s.committed.Store(&data{
+		explanations: newExplanationData(),
+		cases:        map[int]casework.Case{}, evals: map[evaluationKey]port.Evaluation{}, drops: map[string]int{},
 		entries:    map[ledger.EntryID]ledger.Entry{},
 		processes:  map[ledger.ExecID]ledger.Process{},
 		containers: map[ledger.ContainerID]ledger.Container{},
@@ -111,4 +121,8 @@ func (r repos) Loss() port.LossRepository            { return lossRepo(r) }
 func (r repos) Audit() port.AuditLog                 { return auditLog(r) }
 func (r repos) Budget() port.BudgetRepository        { return budgetRepo(r) }
 
-func (r repos) Policies() port.PolicyRepository { return policyRepo(r) }
+func (r repos) Policies() port.PolicyRepository        { return policyRepo(r) }
+func (r repos) Cases() port.CaseRepository             { return caseRepo(r) }
+func (r repos) Evaluations() port.EvaluationRepository { return evaluationRepo(r) }
+
+func (r repos) Explanations() port.ExplanationRepository { return explanationRepo(r) }

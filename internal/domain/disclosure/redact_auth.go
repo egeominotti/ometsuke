@@ -7,7 +7,7 @@ import (
 
 // authHeader is the start of an Authorization or Proxy-Authorization
 // header, written NAME: value or NAME=value.
-var authHeader = regexp.MustCompile(`(?i)(?:proxy-)?authorization[ \t]*[:=][ \t]*`)
+var authHeader = regexp.MustCompile(`(?i)(?:(?:proxy-)?authorization|cookie)[ \t]*[:=][ \t]*`)
 
 // schemes are the authentication schemes, in lower case, whose name is
 // kept: those of the IANA registry and the common vendor ones.
@@ -19,74 +19,47 @@ var schemes = map[string]bool{
 	"hmac": true, "key": true, "sharedkey": true, "splunk": true,
 }
 
-// authorization redacts an Authorization header's credentials: what
-// follows a known scheme, the words of a list joined by commas (Digest's
-// username="u", realm="r", …) included. A first word that is not a known
-// scheme may be the credential itself, so it is redacted together with
-// the word after it.
-type authorization struct{}
-
-func (authorization) apply(text string) (string, int) {
-	var b strings.Builder
-	last, n := 0, 0
-	for _, loc := range authHeader.FindAllStringIndex(text, -1) {
-		if loc[0] < last {
-			continue
+// redactHeader covers a whole quoted argument or, without a rendering
+// delimiter around the header, the rest of its line. A known authorization
+// scheme is safe to retain, even for Digest's multi-part credentials.
+func redactHeader(e *edits, a argument) (int, bool) {
+	v := e.source[a.lo:a.hi]
+	m := authHeader.FindStringIndex(v)
+	if m == nil {
+		return a.end, false
+	}
+	end := a.hi
+	if a.start == a.lo {
+		end = len(e.source)
+		if i := strings.IndexAny(e.source[a.lo:], "\r\n"); i >= 0 {
+			end = a.lo + i
 		}
-		start := loc[1]
-		first := tokenEnd(text, start)
-		if first == start {
-			continue
-		}
-		end := first
-		if next := nextToken(text, first); next >= 0 {
-			if schemes[strings.ToLower(text[start:first])] {
-				start = next
+	}
+	start := a.lo + m[1]
+	for start < end && horizontal(e.source[start]) {
+		start++
+	}
+	if start > end {
+		return a.end, false
+	}
+	cookie := strings.HasPrefix(strings.ToLower(v[m[0]:]), "cookie")
+	if !cookie {
+		rest := e.source[start:end]
+		i := strings.IndexAny(rest, " \t")
+		if i > 0 && schemes[strings.ToLower(rest[:i])] {
+			start += i
+			for start < end && horizontal(e.source[start]) {
+				start++
 			}
-			end = tokenEnd(text, next)
-		} else if schemes[strings.ToLower(text[start:first])] {
-			continue // a scheme alone carries no credential
+		} else if schemes[strings.ToLower(rest)] {
+			start = end
 		}
-		for text[end-1] == ',' {
-			next := nextToken(text, end)
-			if next < 0 {
-				break
-			}
-			end = tokenEnd(text, next)
-		}
-		if text[start:end] == Redacted {
-			continue
-		}
-		b.WriteString(text[last:start])
-		b.WriteString(Redacted)
-		last = end
-		n++
 	}
-	if n == 0 {
-		return text, 0
+	// A credential assignment may itself contain header-shaped text.
+	// Cover its value from the start, including all header parameters.
+	if offset, ok := assignmentValue(v[:m[0]]); ok {
+		start = a.lo + offset
 	}
-	b.WriteString(text[last:])
-	return b.String(), n
-}
-
-// tokenEnd is the end of the run of characters other than white space
-// that starts at i.
-func tokenEnd(text string, i int) int {
-	if j := strings.IndexAny(text[i:], " \t\r\n\v\f"); j >= 0 {
-		return i + j
-	}
-	return len(text)
-}
-
-// nextToken is the start of the word after the spaces or tabs at i, or -1
-// when the line ends first.
-func nextToken(text string, i int) int {
-	j := i
-	for j < len(text) && (text[j] == ' ' || text[j] == '\t') {
-		j++
-	}
-	if j == i || j == len(text) || strings.ContainsRune("\r\n\v\f", rune(text[j])) {
-		return -1
-	}
-	return j
+	e.replace(start, end)
+	return max(a.end, end), true
 }

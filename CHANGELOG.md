@@ -4,18 +4,70 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-26
+
+The seven prototype plans are complete, following the version convention for 0.1.0. [Roadmap](docs/superpowers/plans/README.md) · [Lab evidence and remaining checks](docs/research/lab-validation-v0.1.0.md)
+
 ### Added
 
-- The live Tetragon agent: `-tetragon unix:///…` connects at start; with neither `-tetragon` nor `-replay`, the first run screen connects to a socket and Ometsuke keeps it for the next start. A broken stream or a restarted agent never stops Ometsuke: it says it is reconnecting and dials again with a backoff of 1 s doubling to 30 s, and keeps the ledger. Operations `getAgent` and `connectAgent`.
-- `checkSession`: the console keeps the token of a link only once Ometsuke says it is this run's, so a link with another token, opened by any page, replaces nothing.
+- Overview offers 1, 5, 15, 30 and 60 minutes of recorded data and a real-time view of the current minute. Events shows the active Tetragon filter or why there is no live filter.
+- A user-local installer works from source and extracted release archives. The first-run guide opens a private example with `ometsuke demo`.
+- Live Unix gRPC, first-run connection and reconnect, with Docker enrichment and sampled event loss by stage. [Tetragon operations research](docs/research/tetragon-operations.md)
+- Versioned decision graphs with bounded CEL, provider and version pins, the embedded `exec-in-container` revision and optional jev or Liquid AI adapters. A read-only preview walks the newest 200 local ledger entries at most and reports missing judgments separately.
+- Cases with numbered evidence, configurable explanations and answers over Anthropic Messages, OpenAI Chat Completions and Responses, Gemini and Ollama, entry insights and operator seals. Sealing records a decision and its reason provenance.
+- Guided policy setup for file opens or TCP connections by exact path or directory. Each draft shows its YAML and schema result before an operator can seal its load.
+- Policy schema validation, monitor-mode loading, live status, sealed mode changes and restore of absent managed copies in monitor mode. An operator can edit a kept policy as a new draft, validate its new name and seal its load in watch mode. [Policy research](docs/research/tetragon-tracing-policy.md)
+- An append-only application audit with NDJSON export. Settings shows the running configuration and credential sources.
+- Configuration from flags, environment and an owner-only `KEY=VALUE` file, with provider and daily budget settings.
+- The `/mcp` Streamable HTTP endpoint, off by default, with nine read-only tools and the `ometsuke mcp-stdio` bridge.
+- A 129-entry synthetic replay fixture preserves the event sequence and process relationships from a monitored lab scenario. Its end-to-end test opens a case using a loopback judge. [Recording provenance](testdata/recordings/README.md#scenario-download-runjsonl)
+
+New OpenAPI operations:
+
+- `checkSession` checks the console's run token at `POST /api/v1/session`.
+- `getAgent` reads connection state.
+- `connectAgent` connects to and saves a local agent socket.
+- `getStatus` reads the console's instruments.
+- `getHealth` reads the health report.
+- `getHealthOverview` reads the overview's health clause.
+- `listAudit` reads recent audit rows.
+- `exportAudit` streams the audit in NDJSON.
+- `listPolicies` reads the policy catalog.
+- `getPoliciesOverview` reads the overview's policy clause.
+- `getPolicy` reads one policy and its proof.
+- `getEnforcePreview` reads the effect and evidence for switching mode.
+- `validatePolicy` checks policy text locally.
+- `loadPolicy` records a seal and loads a policy in watch mode.
+- `enforcePolicy` applies an explicitly sealed switch to enforce.
+- `watchPolicy` applies an explicitly sealed return to watch.
+- `listDecisions` reads the case desk.
+- `getDeskOverview` reads the overview's desk clause.
+- `getCase` reads the route, evidence and explanation of one case.
+- `sealCase` records an operator's decision.
+- `askCase` asks about a case's evidence.
+- `getEntryInsight` reads an entry's case link or insight.
+- `getProcessInsight` reads a process's newest linked case.
+- `getGraphs` reads graph revisions and measurements.
+- `replayGraph` previews one loaded revision using local evidence and matching recorded judgments.
+- `getSettings` reads the running settings.
 
 ### Changed
 
+- The console connects every section to the runtime API. Operations needing an unavailable source return a `not_configured` problem and the console explains what to set.
+- `Problem.code` gives callers a stable classification, including `not_configured`, `conflict`, `seal_required`, `budget_exhausted` and the request-guard refusals.
 - A request body may name only the properties of its schema, in their exact spelling (400 otherwise).
+- The existing database migrates in place. A binary from an older release refuses a database at a newer schema version. Copy the data directory before upgrading if you may roll back.
 
 ### Fixed
 
 - Process tree: an arrow key moves the selection in the same frame on a slower machine too. The step waited for the address to change, which the router renders in slices, so a tree of 2,000 processes showed it a frame or two late.
+
+### Security
+
+- Mutations require the console's per-run token, a same-origin request and a schema-matching JSON body. The one-time link delivers the token in its fragment, and `checkSession` validates it before the console stores it.
+- A configured provider receives bounded, redacted and numbered evidence. References outside the supplied document are discarded. Model output cannot apply a policy or a case action.
+- Credentials are read from the environment or a regular `0600` file. Settings exposes provenance. The read-only MCP endpoint stays behind the Host check, refuses foreign origins and receives no token.
+- Mode changes use the checked text and the current managed policy identity. Reconnect restores only absent copies in monitor mode. Direct Tetragon socket access remains privileged. [Security policy](SECURITY.md) · [Runtime](docs/architecture/runtime.md)
 
 ## [0.0.2] - 2026-11-25
 
@@ -81,6 +133,7 @@ The ledger core.
 - End-to-end tests that build the binary and check it from outside.
 - CI on every push and pull request, and release archives for linux/amd64, linux/arm64 and darwin/arm64 with `checksums.txt`.
 
-[Unreleased]: https://github.com/egeominotti/ometsuke/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/egeominotti/ometsuke/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/egeominotti/ometsuke/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/egeominotti/ometsuke/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/egeominotti/ometsuke/releases/tag/v0.0.1

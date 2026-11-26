@@ -33,6 +33,14 @@ const evidence = () => screen.getByRole('table', { name: 'Evidence' })
 const reason = () => screen.getByRole('textbox', { name: 'Reason, kept in the audit log' })
 
 describe('one case', () => {
+  it('keeps a missing entry numbered and shows only its recorded absence', async () => {
+    const client = createFixtureClient()
+    client.desk = { ...client.desk, case: () => Promise.resolve({ ...CASE_0142, evidence: [{ n: 5, text: '(no longer in the ledger)' }] }) }
+    await renderAt('/decisions/0142', client)
+    const row = (await screen.findByText('(no longer in the ledger)')).closest('[role="row"]') as HTMLElement
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['5', '(no longer in the ledger)'])
+  })
+
   it('names the case, its status and where it belongs', async () => {
     await openCase()
     expect(screen.getByRole('heading', { level: 1, name: 'Case 0142' })).toBeInTheDocument()

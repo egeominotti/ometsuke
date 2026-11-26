@@ -1,5 +1,7 @@
 # TracingPolicy language and enforcement
 
+The [November integration run](lab-validation-v0.1.0.md) loaded both fixtures and observed the hook state and held-back action counter on a real kernel. Its restart exercise restored the kept fixture to monitor mode. The guided file-open and TCP presets also passed real positive and negative controls for exact-path and directory matching.
+
 Source: Tetragon `main` at `262aef5`. `pkg/selectors`, `pkg/bpf`, `pkg/k8s` and `pkg/crdutils` were not read; claims depending on them are marked *(inferred)*. "CRD" means `install/kubernetes/tetragon/crds-yaml/cilium.io_tracingpolicies.yaml`.
 
 ## 1. Structure

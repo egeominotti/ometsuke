@@ -42,7 +42,8 @@ const ROUTES = ['/', '/events', `/tree/${CHECKOUT_CONTAINER}`, TREE, '/decisions
 
 test.describe('on the checkout story', () => {
   for (const path of ROUTES) {
-    test(`${path} is accessible`, async ({ page }, info) => {
+    test(`${path} is accessible`, async ({ page, guard }, info) => {
+      if (path === '/decisions/9999') guard.allow(/status of 404 .*\/api\/v1\/decisions\/9999\)$/)
       await replayed(page, 11)
       expect(await audit(page, info, path)).toEqual([])
     })

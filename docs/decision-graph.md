@@ -1,14 +1,14 @@
 # Ometsuke: the decision graph
 
-**Status:** draft for the maintainer's review. The file format of section 3 is read by `internal/adapter/graphfile` and its expressions are compiled by `internal/adapter/cel`; the first graph, [`graphs/exec-in-container.yaml`](../graphs/exec-in-container.yaml), is embedded in the `graphs` package. Entries are not walked through it yet, and the `investigated` step is not built (J-7).
+**Status (v0.1.0).** The evaluator walks matching live and replayed entries. The binary embeds revision 1 of `exec-in-container`. An optional judge supplies probabilities and an optional language model explains opened cases and answers questions about their evidence. The investigated step, graph editor and replay comparison remain deferred. [Shipped graph](../graphs/exec-in-container.yaml)
 
-A decision graph turns an event into either "record and close" or a proposed action. It is a file, kept under version control, that a person can read. The graph decides the route; the judge and the language model only answer the questions it puts to them.
+A decision graph records a closed evaluation or opens a case with a proposed action. The graph declares its branches and the judge supplies a probability to a judged step. The case service calls the language model after a case opens or when the operator asks a question.
 
 ## 1. Why a graph and not an agent
 
 - **It can be read.** Every case shows the route it took and the answer at each step.
 - **It is cheap.** Most events leave at a step that only reads the event. A judgment is asked for only when the cheap steps cannot decide.
-- **It is hard to steer.** Text from the process being watched can move one probability. It cannot rewrite the route.
+- **It is constrained.** Process text can influence observations and judgments. Graph definitions and the available branches come from the operator's versioned files.
 - **It can be tested.** Recorded events are replayed through a revision to check that a change does not break cases already understood.
 
 ## 2. Kinds of step
@@ -17,9 +17,9 @@ A decision graph turns an event into either "record and close" or a proposed act
 |---|---|---|
 | `read` | A CEL expression over the event and its process | yes, no |
 | `judged` | The judge: a probability compared with two thresholds | yes, no, uncertain |
-| `investigated` | The language model, given an open question and a bounded set of entries | a finding, then a `judged` or `read` step |
+| `investigated` (deferred) | Proposed language-model investigation of a bounded evidence set | A finding for a following step |
 | `check` | A CEL expression that also reads the confidence of the route so far | yes, no |
-| `action` | Nothing answers. It proposes an action and waits for a seal | approved, rejected |
+| `action` | Opens a case for a proposed action | Ends the graph route. Approval or rejection is recorded on the case |
 
 ## 3. The file
 
@@ -100,8 +100,8 @@ The graph must have no cycle, every step must be reachable from `start`, and an 
 ## 4. Rules
 
 - **A graph revision pins its judge and version.** Thresholds mean nothing for another judge or another version. Changing either makes a new revision.
-- **Route confidence** is the product of the probabilities of the judged steps on the route. Keep routes short: five steps at 0.9 leave 0.59.
-- **Uncertain is a real exit.** Between `no_at` and `yes_at` the graph does not guess. It investigates or goes to a person.
+- **Route confidence** multiplies the judged probabilities of the exits taken. A `no` exit contributes `1 - p`. A `yes` or `uncertain` exit contributes `p`. A missing judgment contributes zero. Five `yes` exits at 0.9 leave about 0.59.
+- **Uncertain is a real exit.** Between `no_at` and `yes_at`, or when the selected provider cannot answer, the graph takes its declared uncertain exit. When the budget is spent, `record` can close the evaluation instead.
 - **Every graph has a way out for the unfamiliar.** An event that fits no branch is recorded, or brought to a person, never dropped.
 - **An `action` step never runs by itself.** It opens a case.
 - **Evidence is bounded.** Each judged step says which entries go with the question and how many. The judge's context window sets the ceiling.
@@ -128,13 +128,13 @@ The bounds, because the facts are attacker-controlled:
 
 Tetragon compiles the same expression language for its own event filters ([research/tetragon-api.md](research/tetragon-api.md)), which is why CEL was chosen.
 
-## 6. Replay
+## 6. Replay and disclosure
 
-Recorded events are kept as files. Replaying them through a graph revision gives, for each event, the route and the answers. This is used to:
+Replaying a recording uses the same evaluator as a live source. The case desk shows the route, answers and evidence for opened cases. Replaying a file with provider keys set can make external calls. Leave the keys unset for a local run.
 
-- check a new revision against cases whose right answer is known;
-- compare two judges on the same events before switching;
-- tune `no_at` and `yes_at` from what the judge actually returned.
+Provider requests receive bounded, redacted, numbered evidence with event text fenced as data. The model's citations are checked against the entries it received, then mapped back to the case's stable evidence numbers. The judge and model share the same daily spending meter.
+
+Comparing judges or graph revisions over a recording and tuning thresholds from the comparison remain future work.
 
 ## 7. From graph to kernel
 

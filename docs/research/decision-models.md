@@ -1,5 +1,7 @@
 # Decision models: jev and d1-ultra
 
+The [November integration run](lab-validation-v0.1.0.md) exercised both judge protocols locally and produced a case without a configured judge on real kernel events. The two hosted judges have not been used for an inference or calibration experiment. Separate language-model tests exercised DeepSeek and a local Qwen model.
+
 Ometsuke asks a "judge" for a probability at some nodes of its decision graph. Two judges must be supported: jev (TypeSafe) and Liquid AI's decision models (d1-ultra and its successors). Both are decision models: they score a question against supplied evidence and return probabilities, not prose. Neither is an LLM.
 
 **Provenance.** The sections marked *verified* were read in the vendors' own documentation on 2026-11-25 (the plan's `external-apis.md`, sections 3 and 4), and the jev API reference was read again on 2026-11-25 for `GET /v1/models`. The rest comes from web searches on 2026-11-25; vendor claims are marked as claims. **Neither service has been called by Ometsuke yet:** the real tests (`internal/adapter/judge/*/real_test.go`) exist and are skipped until the maintainer runs them with a key.
@@ -54,6 +56,8 @@ Sources: <https://www.liquid.ai/blog/d1-ultra> (15 October 2026) and <https://do
 - **Limits:** a 32,768-token context window, as resellers report it.
 - **Weights:** not published, so it cannot run on the host. Entries sent to it leave the machine, as with jev.
 - **Claim (Liquid AI, unverified):** outperforms Jev 1.14 on all tasks of its own 112-evaluation suite and leads a third-party decision index.
+
+Language models used for cited explanations have a separate port and configuration. [Language-model protocols](../language-models.md)
 
 ## Consequences for Ometsuke
 

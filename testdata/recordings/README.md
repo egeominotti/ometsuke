@@ -22,3 +22,11 @@ Recorded on the lab VM `ometsuke-lab` with the `tmp-binary-connect` policy loade
 The sidecar names the container `lab-scenario`, image `debian:trixie-slim`; its full ID is `79468db89ca1f24eedc282e9a74ba9342ccc977f9f6a867393ba020b956195d1`.
 
 Reviewed before committing: no line carries `environment_variables` (Tetragon exports them only with `--enable-process-environment-variables`, off by default, `pkg/option/flags.go` at v1.8.0), and no argument, working directory or path holds a token, key or password. The host name, the user name `ometsuke`, the LAN address 192.168.8.197 and the Docker bridge address 172.17.0.2 are lab values and are kept; 1.1.1.1 is the public resolver the scenario connected to. The kprobe `sock_arg.cookie` values are kernel addresses of that VM's boot.
+
+## hostile-case.jsonl
+
+A hand-written, three-entry fixture for local display and disclosure tests. Its container, policy and argument strings contain inert markup and direction controls. The token is an invented test value. No command in the recording was run.
+
+## scenario-download-run.jsonl
+
+This synthetic replay preserves the event kinds, order and process relationships of the lab scenario `1-docker-exec-download-run.jsonl`. The transformation read all 129 records on the guest, including 50 execs, 73 exits and six probes. It generated new timestamps, process identifiers, container identifiers and host labels. A fixed vocabulary represents the copy, the executed file and the observed connection. Other command lines, environment data, network addresses and kernel arguments were discarded on the guest. The sidecar names the test container `web-frontend`.

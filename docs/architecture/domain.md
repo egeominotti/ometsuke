@@ -1,11 +1,11 @@
 # Architecture: domain
 
-Pure Go, standard library only. Constructors validate; zero values are not valid entities. Every type below has its rules next to it. Back to the [overview](README.md).
+Domain packages use Go's standard library and other domain packages. Constructors and methods enforce the invariants near their types. [Architecture overview](README.md)
 
 ## ledger
 
 - **Entry:** one event: time, node, kind, process reference, hook or tracepoint, arguments, policy, what the kernel did, and the gaps it arrived with.
-- **Gap:** what is missing from an entry: truncated arguments, parent not found, read from procfs at startup, process unknown. Derived once, in the mapper, from Tetragon's flags.
+- **Gap.** Records truncated arguments, missing parents, startup process data or unknown processes. The shared mapper translates Tetragon's flags. [Tetragon event formats](../research/tetragon-events.md)
 - **Severity:** assigned by one domain function from the policy's tags (`severity:<level>`) and the kernel's action. Nothing else decides severity: the API sends it, the UI only displays it.
 - **Process and Lineage:** keyed by exec ID, never by PID. Lineage is built from parent exec IDs and tolerates gaps: a missing parent ends the line, it does not fail it.
 - **Container:** ID, name, image. Name and image may be unknown.
@@ -13,41 +13,29 @@ Pure Go, standard library only. Constructors validate; zero values are not valid
 ## decision
 
 - **Thresholds:** `0 ≤ No < Yes ≤ 1`, checked at construction. `Verdict(p)` returns yes, no or uncertain, and is the only place that comparison is made.
-- **Graph:** built by `NewGraph`, which rejects unknown step references, cycles, a judged step without thresholds, an action step with exits other than approved and rejected, and a graph without an exit for the unfamiliar. Graph files and replay both go through it.
-- **Route:** the steps taken and the answer at each. `Confidence()` is the product of judged probabilities.
-- **Walk:** the traversal algorithm, as a domain service over an `Oracle` that answers one step at a time. Live evaluation and replay share it.
-
-```go
-// Oracle answers a single step. The application implements it with the judge, the expression engine and the explainer.
-type Oracle interface {
-    Read(ctx context.Context, s ReadStep, f Facts) (bool, error)
-    Judge(ctx context.Context, s JudgedStep, f Facts) (Judgment, error)
-    Investigate(ctx context.Context, s InvestigatedStep, f Facts) (Finding, error)
-}
-
-func Walk(ctx context.Context, g Graph, f Facts, o Oracle) (Route, Outcome, error)
-```
+- **Graph.** `NewGraph` checks required fields, reachability, acyclicity, valid exits and the exact provider pin for judged steps. `close` ends evaluation. An action step ends in a proposal.
+- **Route.** `Confidence` multiplies the probabilities of the exits taken on judged hops. An unjudged hop contributes zero, a `no` uses `1 - p`, and `yes` and `uncertain` use `p`.
+- **Walk.** `Walk` evaluates one route over `Oracle.Read` and `Oracle.Judge`. The same traversal handles live and replayed entries. A provider explanation runs after a case is opened.
 
 The graph's file format and its rules are in [../decision-graph.md](../decision-graph.md).
 
 ## casework
 
-- **Case:** opened only by an action step's outcome. States: open, sealed approved, sealed rejected. No other transitions.
-- **Seal:** operator, time, verdict, reason. The reason may not be empty. `Case.Seal(s)` returns the audit record it produces.
-- **Explanation:** text plus references. `NewExplanation` rejects a reference to an entry that is not part of the case. Text from a model that cites nothing is accepted only as an answer to a question, and is labelled so.
+- **Case.** An action outcome opens a case in `waiting`. `Case.SealWith` accepts one operator decision, moves the case to `sealed` and returns the audit record.
+- **Explanation.** `NewExplanation` checks the title, claim count, claim lengths and each reference against the number of supplied entries. `Backed` counts claims with at least one citation. The application maps those references to the case's evidence order before storing them.
 
 ## policy
 
-- **Mode:** watch, enforce, watch-only. **Standing:** mirrors Tetragon's states, including partly attached and load error.
-- **Proof:** the steps that must hold before enforcing: schema valid, loaded, every hook attached or deliberately ignored, matching cases matched, non-matching did not.
-- **ModeChange:** built from a policy, a target mode, a seal and the name typed to confirm. It is refused if the name differs, or if switching to enforce while the proof is incomplete. It returns the audit record.
+- **Mode and standing.** `Policy.Standing` reports the observed mode and load or hook state. The modes are `watch`, `watch-only` and `enforce`. [Tetragon policy modes and status](../research/tetragon-tracing-policy.md)
+- **Proof.** `Policy.Proof` exposes schema, load, attached hooks, matches and the standing seal. `SameLoad` binds the observed policy to the checked text, current session, namespace, domain and policy ID. `CanEnforce` requires a verified watch-mode load, all hooks attached and an enforcing action. A lack of matches is shown in the preview.
+- **Changes.** `NewLoad` validates schema problems and approval. `NewModeChange` checks the typed name, destination, proof and operator seal. The application records the change and the observed outcome.
 
 ## audit, disclosure, budget
 
-- **audit.Record:** actor, time, action, target, verdict, reason. Produced by domain methods, never assembled by a use case.
-- **audit.Actor:** an operator, an agent, or Ometsuke itself. Only an operator can produce a seal; a seal built for any other actor is refused at construction, so no interface can let an agent approve anything.
-- **disclosure:** the redaction rules and the function that applies them. Anything sent to a judge or a model passes through it.
-- **budget:** a daily cap and what has been spent. `Reserve(cost)` fails when the cap would be passed.
+- **Audit.** `NewSeal`, `Sealed`, `ByOmetsuke` and `Record.Check` define actor, verdict and reason provenance. An operator's reason is classified as written, draft accepted or draft edited.
+- **Disclosure.** `Redact` and `NewDocument` bound, redact, screen and number event evidence. Each event-derived value is fenced as data before a provider request.
+- **Budget.** `Day.Reserve` checks the UTC daily cap against recorded spending and outstanding reservations. `Price.Cost` turns usage into microdollars.
+- **Health.** `Delta` interprets a falling counter as a reset. `AddLossCounts` caps aggregates at the largest integer the browser can represent precisely.
 
 ## errors
 

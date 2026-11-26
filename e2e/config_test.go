@@ -83,10 +83,12 @@ func TestBinaryShowsNoValueOfAPositionalSetting(t *testing.T) {
 }
 
 func TestBinaryServesFromAConfigFile(t *testing.T) {
+	modelStub(t, localDraft)
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	dir := t.TempDir()
 	conf := filepath.Join(dir, "ometsuke.env")
 	body := "# test configuration\nOMETSUKE_REPLAY=\"" + fixture(t) + "\"\nOMETSUKE_DATA=" + filepath.Join(dir, "data") +
-		"\nANTHROPIC_API_KEY=" + fakeKey + "\n"
+		"\nANTHROPIC_API_KEY=" + fakeKey + "\nANTHROPIC_BASE_URL=http://127.0.0.1:1\n"
 	if err := os.WriteFile(conf, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}

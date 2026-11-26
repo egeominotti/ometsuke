@@ -92,8 +92,8 @@ function Counts({ density, clauses }: { density: Density; clauses: [Sentence, Se
 }
 
 /** The watch (Main:31-51): what the kernel reported in the window, as a sentence and as a strip. */
-export function Watch() {
-  const density = useDensity()
+export function Watch({ windowSeconds, realtime }: { windowSeconds?: number; realtime?: boolean }) {
+  const density = useDensity(windowSeconds, realtime)
   const policies = usePoliciesOverview()
   const health = usePending(['health', 'overview'], (c) => c.health.overview())
   const desk = useDeskOverview()

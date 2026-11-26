@@ -114,12 +114,12 @@ export type CaseStep = StepBase & ({ answer: string } | { probability: number; l
 export interface EvidenceRow {
   n: number
   /** When it happened, ISO. */
-  at: string
-  kind: string
+  at?: string
+  kind?: string
   /** The command line or the call, as the ledger prints it. */
   text: string
-  pid: number
-  severity: string
+  pid?: number
+  severity?: string
 }
 
 /** A question put to the language model about a case, and its answer. */

@@ -14,8 +14,8 @@ import (
 // wireHealth builds Health over the agent's connection, the store and the
 // ledger: Tetragon's metrics when -tetragon-metrics names them, and this
 // system's kernel.
-func wireHealth(cfg Config, agents healths.Agents, store port.UnitOfWork, led healths.Ledger, enforcing func(context.Context) (string, bool), log *slog.Logger) (*healths.Service, error) {
-	o := healths.Options{MetricsURL: cfg.TetragonMetrics, Host: hostinfo.Probe{}, Enforcing: enforcing, Log: log}
+func wireHealth(cfg Config, agents healths.Agents, store port.UnitOfWork, led healths.Ledger, enforcing func(context.Context) (string, bool), log *slog.Logger, desk func(context.Context) (string, int, bool)) (*healths.Service, error) {
+	o := healths.Options{Enforcing: enforcing, Desk: desk, MetricsURL: cfg.TetragonMetrics, Host: hostinfo.Probe{}, Log: log}
 	if cfg.TetragonMetrics != "" {
 		m, err := metrics.New(cfg.TetragonMetrics, nil)
 		if err != nil {

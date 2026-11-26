@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LiveStatus, StreamHandlers } from '@/api/client'
+import { createHttpAgent } from '@/api/http/agent'
 import type { AgentApi } from '@/api/pending/agent'
 import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
@@ -82,8 +83,20 @@ describe('the filters', () => {
     const client = { ...createFixtureClient(), agent: createUnavailable<AgentApi>('agent', NOT_CONNECTED) }
     await renderAt('/events', client)
     const field = screen.getByLabelText(FILTER)
-    await waitFor(() => expect(field).toBeDisabled())
-    expect(field).toHaveAttribute('placeholder', 'Not available yet: it arrives with the live Tetragon connection')
+    await waitFor(() => expect(field).toHaveAttribute('placeholder', 'Not connected to Tetragon'))
+    expect(field).toBeDisabled()
+    expect(field).toHaveValue('')
+  })
+
+  it.each([
+    ['replay', 'This instance replays a recording'],
+    ['connected', 'No Tetragon filter configured'],
+  ])('describes the filter when the agent is %s and the expression is empty', async (state, placeholder) => {
+    const fetch = () => Promise.resolve(Response.json({ state, socket: '', filter: '' }))
+    const client = { ...createFixtureClient(), agent: createHttpAgent({ fetch }) }
+    await renderAt('/events', client)
+    const field = screen.getByLabelText(FILTER)
+    await waitFor(() => expect(field).toHaveAttribute('placeholder', placeholder))
     expect(field).toHaveValue('')
   })
 

@@ -49,7 +49,7 @@ type Options struct {
 	RefuseFilter string
 	// PolicySchema reads policy text for the in-memory policy calls.
 	PolicySchema port.PolicySchema
-	// PoliciesDir is reserved for preloading policies in process-based tests.
+	// PoliciesDir contains optional YAML fixtures to preload in watch mode.
 	PoliciesDir string
 }
 
@@ -88,6 +88,9 @@ func Serve(ctx context.Context, socket string, o Options) (*Server, error) {
 	}
 	s.policies = porttest.NewAgent()
 	s.policies.SetPolicySchema(o.PolicySchema)
+	if err := s.preloadPolicies(ctx, o); err != nil {
+		return nil, err
+	}
 	s.holds = make(map[string]<-chan struct{})
 	var err error
 	if s.info = o.Info; s.info == nil {

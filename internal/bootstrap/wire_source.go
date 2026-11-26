@@ -51,6 +51,8 @@ type wired struct {
 	// finished is called when run ends without an error, which only a
 	// replay does.
 	finished func()
+	// dockerAvailable is captured once, when the directory adapter is selected.
+	dockerAvailable bool
 }
 
 // wire builds what reads src into store and publishes to pub. connected,
@@ -71,7 +73,7 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 	// the next connection opens. Tetragon resends nothing on a new stream,
 	// and an entry stored already is not stored again (EntryRepository.Add).
 	// The connections share one container directory, and so its cache.
-	containers := containerDirectory(src.cfg, log)
+	containers, dockerAvailable := containerDirectory(src.cfg, log)
 	run := func(ctx context.Context, a port.Agent) error {
 		return ingest.New(a, containers, store, pub, ingest.Config{}, log).Run(ctx)
 	}
@@ -84,27 +86,32 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 			return fmt.Errorf("Tetragon refused the event filter (-tetragon-filter); correct it and start Ometsuke again: %w", err)
 		}
 		return err
-	}, finished: func() {}}
+	}, finished: func() {}, dockerAvailable: dockerAvailable}
 }
 
 // containerDirectory names the live agent's containers: Docker does, when
 // -docker names a socket that exists; otherwise none is named, and one log
 // line says why.
-func containerDirectory(cfg Config, log *slog.Logger) port.ContainerDirectory {
+func containerDirectory(cfg Config, log *slog.Logger) (port.ContainerDirectory, bool) {
 	if cfg.Docker == "" || cfg.Docker == "off" {
 		log.Info("container names are off", "why", "-docker is off")
-		return noContainers{}
+		return noContainers{}, false
 	}
 	path := strings.TrimPrefix(cfg.Docker, "unix://")
-	if _, err := os.Stat(path); err != nil {
+	info, err := os.Stat(path)
+	if err != nil {
 		why := fmt.Sprintf("the Docker socket at %s cannot be read: %v", path, err)
 		if errors.Is(err, fs.ErrNotExist) {
 			why = "no Docker socket at " + path + "; start Docker, or set -docker off"
 		}
 		log.Info("container names are off", "why", why)
-		return noContainers{}
+		return noContainers{}, false
 	}
-	return docker.New(cfg.Docker, log)
+	if info.Mode()&os.ModeSocket == 0 {
+		log.Info("container names are off", "why", "not a Docker socket at "+path)
+		return noContainers{}, false
+	}
+	return docker.New(cfg.Docker, log), true
 }
 
 // noContainers is the container directory of the live agent without

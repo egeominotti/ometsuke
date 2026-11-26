@@ -1,0 +1,131 @@
+paths:
+  /api/v1/decisions:
+    get:
+      operationId: listDecisions
+      summary: Waiting and recently sealed cases.
+      responses:
+        '200':
+          description: Waiting and recently sealed cases.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Decisions'}
+  /api/v1/decisions/overview:
+    get:
+      operationId: getDeskOverview
+      summary: Newest cases waiting for a seal.
+      responses:
+        '200':
+          description: Newest cases waiting for a seal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeskOverview'}
+  /api/v1/decisions/{id}:
+    get:
+      operationId: getCase
+      summary: Route, evidence, explanation and seal for one case.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Route, evidence, explanation and seal for one case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Case'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/decisions/{id}/seal:
+    post:
+      operationId: sealCase
+      summary: Record a human decision about a case.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CaseSealRequest'}
+      responses:
+        '204': {description: The decision was recorded.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/decisions/{id}/questions:
+    post:
+      operationId: askCase
+      summary: Ask the configured language model about the numbered evidence.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CaseQuestion'}
+      responses:
+        '200':
+          description: Ask the configured language model about the numbered evidence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaseAnswer'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/entries/{id}/insight:
+    get:
+      operationId: getEntryInsight
+      summary: The reading attached to one entry.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The reading attached to one entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntryInsight'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/insights/process:
+    get:
+      operationId: getProcessInsight
+      summary: Cases related to one process.
+      parameters:
+        - {name: exec_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Cases related to one process.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProcessInsight'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/graphs:
+    get:
+      operationId: getGraphs
+      summary: The selected decision graph and recent answers.
+      parameters:
+        - {name: graph, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The selected decision graph and recent answers.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Graphs'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/graphs/{name}/replay:
+    get:
+      operationId: replayGraph
+      summary: Preview this graph on the newest 200 local ledger entries using recorded judgments.
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Mutually exclusive outcomes for the sampled entries. No cases or actions are created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphReplay'}
+        '404': {$ref: '#/components/responses/NotFound'}

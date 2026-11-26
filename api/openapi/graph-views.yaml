@@ -1,0 +1,78 @@
+components:
+  schemas:
+    GraphTab:
+      type: object
+      required: [name, note, selected, to]
+      properties:
+        name: {type: string}
+        note: {type: string}
+        selected: {type: boolean}
+        to: {type: string}
+    GraphExit:
+      type: object
+      required: [when, then]
+      properties:
+        when: {type: string}
+        then: {type: string}
+    GraphStep:
+      type: object
+      required: [kind, question, rule, onward, exits, selected, action]
+      properties:
+        kind: {type: string}
+        question: {type: string}
+        rule: {type: string}
+        onward: {type: string}
+        exits: {type: array, items: {$ref: '#/components/schemas/GraphExit'}}
+        selected: {type: boolean}
+        action: {type: boolean}
+    GraphQuestion:
+      type: object
+      required: [title, judge_note, proposition, judges, judge, low, high, between]
+      properties:
+        title: {type: string}
+        judge_note: {type: string}
+        proposition: {type: string}
+        judges: {type: array, items: {type: string}}
+        judge: {type: string}
+        low: {type: string}
+        high: {type: string}
+        between: {type: string}
+    GraphAnswerPart:
+      type: object
+      required: [label, value, tone]
+      properties:
+        label: {type: string}
+        value: {type: integer}
+        tone: {$ref: '#/components/schemas/AnswerPartTone'}
+    GraphAnswers:
+      type: object
+      required: [title, reached, bar_label, parts, note]
+      properties:
+        title: {type: string}
+        reached: {type: string}
+        bar_label: {type: string}
+        parts: {type: array, items: {$ref: '#/components/schemas/GraphAnswerPart'}}
+        note: {type: string}
+    Graphs:
+      type: object
+      required: [graphs, intro, steps, question, answers]
+      properties:
+        graphs: {type: array, items: {$ref: '#/components/schemas/GraphTab'}}
+        intro: {type: string}
+        steps: {type: array, items: {$ref: '#/components/schemas/GraphStep'}}
+        question: {$ref: '#/components/schemas/GraphQuestion'}
+        answers: {$ref: '#/components/schemas/GraphAnswers'}
+    AnswerPartTone: {type: string, enum: [muted, warning, live]}
+    GraphReplay:
+      type: object
+      required: [graph, revision, sampled, skipped, closed, review, isolate, kill, unavailable]
+      properties:
+        graph: {type: string}
+        revision: {type: integer}
+        sampled: {type: integer, minimum: 0, maximum: 200}
+        skipped: {type: integer, minimum: 0, description: Entries outside the graph's entry rule.}
+        closed: {type: integer, minimum: 0}
+        review: {type: integer, minimum: 0, description: Routes proposing human review.}
+        isolate: {type: integer, minimum: 0, description: Routes proposing container isolation.}
+        kill: {type: integer, minimum: 0, description: Routes proposing process termination.}
+        unavailable: {type: integer, minimum: 0, description: Routes requiring an unavailable recorded judgment.}

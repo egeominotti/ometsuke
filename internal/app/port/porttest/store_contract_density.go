@@ -114,3 +114,22 @@ func containersList(t *testing.T, u port.UnitOfWork) {
 		t.Errorf("List = %+v, want %+v", got, want)
 	}
 }
+
+func densityTrailingBoundaries(t *testing.T, u port.UnitOfWork) {
+	end := epoch.Add(1475 * time.Millisecond)
+	w, err := ledger.NewLiveDensityWindow(end, 5*time.Minute, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, at := range map[string]time.Time{
+		"old": w.From.Add(-1), "first": w.From, "middle": w.From.Add(3 * w.Step),
+		"last": w.Until.Add(-1), "future": w.Until,
+	} {
+		e := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: ledger.ExecID(id), At: at})
+		do(t, u, func(ctx context.Context, r port.Repos) error { return AddEntries(ctx, r.Entries(), e) })
+	}
+	d := density(t, u, w)
+	if d.Total != 3 || d.Buckets[0].Low != 1 || d.Buckets[3].Low != 1 || d.Buckets[29].Low != 1 {
+		t.Fatalf("unaligned window buckets: %+v", d)
+	}
+}

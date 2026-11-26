@@ -12,56 +12,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
-// problemFor is the only place an error becomes a status, following the
-// table of contract section 1. An error that carries its own words
-// (errs.NotConfigured, errs.Unavailable, errs.Conflict, errs.Invalid) sends them; invalid
-// requests and missing items say why; anything else is reported without
-// detail or code, so internal errors never reach the client.
-func problemFor(err error) (int, apitypes.Problem) {
-	switch {
-	case errors.Is(err, errs.ErrSealRequired):
-		return withDetail(http.StatusBadRequest, apitypes.ProblemCodeSealRequired, "A seal needs a reason", err)
-	case errors.Is(err, errs.ErrInvalid):
-		if _, _, ok := errs.Words(err); ok {
-			return worded(http.StatusBadRequest, apitypes.ProblemCodeInvalid, "Invalid request", err)
-		}
-		return withDetail(http.StatusBadRequest, apitypes.ProblemCodeInvalid, "Invalid request", err)
-	case errors.Is(err, errs.ErrNotFound):
-		return withDetail(http.StatusNotFound, apitypes.ProblemCodeNotFound, "Not found", err)
-	case errors.Is(err, errs.ErrBudgetExhausted):
-		return worded(http.StatusConflict, apitypes.ProblemCodeBudgetExhausted, "Today's budget is spent", nil)
-	case errors.Is(err, errs.ErrConflict):
-		return worded(http.StatusConflict, apitypes.ProblemCodeConflict, "Conflict", err)
-	case errors.Is(err, errs.ErrUnavailable):
-		return worded(http.StatusBadGateway, apitypes.ProblemCodeUnavailable, "A dependency did not answer", err)
-	case errors.Is(err, errs.ErrNotConfigured):
-		return worded(http.StatusServiceUnavailable, apitypes.ProblemCodeNotConfigured, "Not configured", err)
-	}
-	return http.StatusInternalServerError, apitypes.Problem{
-		Status: http.StatusInternalServerError,
-		Title:  "Unavailable",
-	}
-}
-
-// withDetail is the problem of status and code with err's text as detail.
-func withDetail(status int, code apitypes.ProblemCode, title string, err error) (int, apitypes.Problem) {
-	detail := err.Error()
-	return status, apitypes.Problem{Status: status, Code: &code, Title: title, Detail: &detail}
-}
-
-// worded is the problem of status and code in the words err carries, or
-// titled fallback with no detail when it carries none.
-func worded(status int, code apitypes.ProblemCode, fallback string, err error) (int, apitypes.Problem) {
-	p := apitypes.Problem{Status: status, Code: &code, Title: fallback}
-	if title, detail, ok := errs.Words(err); ok {
-		p.Title = title
-		if detail != "" {
-			p.Detail = &detail
-		}
-	}
-	return status, p
-}
-
 // writeError answers with the problem for err, logging err when it is
 // unexpected. It is the error handler of the generated strict server. A
 // response that has already started gets nothing more written. A request
@@ -74,7 +24,7 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 			"method", r.Method, "path", r.URL.Path, "err", err)
 		return
 	}
-	status, p := problemFor(err)
+	status, p := apitypes.ProblemFor(err)
 	switch {
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
 		s.log.DebugContext(r.Context(), "request cancelled by the client",

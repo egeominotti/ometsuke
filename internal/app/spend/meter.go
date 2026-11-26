@@ -19,6 +19,8 @@ const writeTimeout = 10 * time.Second
 
 // day is what the Meter knows of one UTC day.
 type day struct {
+	loading chan struct{} // closed when the initial store read finishes
+	users   int           // open reservations (including zero-cost holds) and writes in progress
 	spent   budget.Micros // read from the store once, plus every settle since
 	held    budget.Micros // what open reservations hold
 	pending budget.Micros // settled but not yet written to the store
@@ -56,21 +58,19 @@ func NewMeter(uow port.UnitOfWork, cap budget.Micros, clock func() time.Time) *M
 // restart the day may read as less spent than it was. settle writes in a
 // Do of its own, so it must not be called inside a Do.
 func (m *Meter) Reserve(ctx context.Context, cost budget.Micros) (settle func(actual budget.Micros), err error) {
-	date := budget.DateOf(m.clock())
-	if err := m.load(ctx, date); err != nil {
-		return nil, err
-	}
-	m.mu.Lock()
-	d := m.days[date]
-	err = budget.Day{Date: date, Cap: m.cap, Spent: d.spent}.Reserve(d.held, cost)
-	if err == nil {
-		d.held = d.held.Plus(cost)
-	}
-	m.forget(date)
-	m.mu.Unlock()
+	now := m.clock().UTC()
+	date := budget.DateOf(now)
+	d, err := m.lockDay(ctx, date)
 	if err != nil {
 		return nil, err
 	}
+	defer m.mu.Unlock()
+	m.forget(budget.DateOf(now.AddDate(0, 0, -1)))
+	if err := (budget.Day{Date: date, Cap: m.cap, Spent: d.spent}).Reserve(d.held, cost); err != nil {
+		return nil, err
+	}
+	d.held = d.held.Plus(cost)
+	d.users++
 	var once sync.Once
 	return func(actual budget.Micros) {
 		once.Do(func() { m.settle(ctx, date, cost, max(actual, 0)) })
@@ -80,46 +80,61 @@ func (m *Meter) Reserve(ctx context.Context, cost budget.Micros) (settle func(ac
 // Today returns today's cap and what was spent on it, written to the store
 // or not.
 func (m *Meter) Today(ctx context.Context) (budget.Day, error) {
-	date := budget.DateOf(m.clock())
-	if err := m.load(ctx, date); err != nil {
+	now := m.clock().UTC()
+	date := budget.DateOf(now)
+	d, err := m.lockDay(ctx, date)
+	if err != nil {
 		return budget.Day{}, err
 	}
-	m.mu.Lock()
 	defer m.mu.Unlock()
-	return budget.Day{Date: date, Cap: m.cap, Spent: m.days[date].spent}, nil
+	m.forget(budget.DateOf(now.AddDate(0, 0, -1)))
+	return budget.Day{Date: date, Cap: m.cap, Spent: d.spent}, nil
 }
 
-// load reads date's spending from the store, once, outside the lock. Two
-// loads of one date may both read; the first to finish is kept. Nothing is
-// spent on a date before it is loaded, so the one kept is complete.
-func (m *Meter) load(ctx context.Context, date string) error {
-	m.mu.Lock()
-	_, ok := m.days[date]
-	m.mu.Unlock()
-	if ok {
-		return nil
+// lockDay returns date with m.mu held. Readers of a new date share one
+// store read outside the lock. A waiter checks the map again since a later
+// reservation could have evicted the date while it was waking up.
+func (m *Meter) lockDay(ctx context.Context, date string) (*day, error) {
+	for {
+		m.mu.Lock()
+		d := m.days[date]
+		if d == nil {
+			d = &day{loading: make(chan struct{})}
+			m.days[date] = d
+			m.mu.Unlock()
+			var spent budget.Micros
+			err := m.uow.Read(ctx, func(r port.Repos) (err error) {
+				spent, err = r.Budget().Day(ctx, date)
+				return err
+			})
+			m.mu.Lock()
+			close(d.loading)
+			d.loading = nil
+			if err != nil {
+				delete(m.days, date)
+				m.mu.Unlock()
+				return nil, err
+			}
+			d.spent = spent
+			return d, nil
+		}
+		if d.loading == nil {
+			return d, nil
+		}
+		ready := d.loading
+		m.mu.Unlock()
+		select {
+		case <-ready:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
-	var spent budget.Micros
-	err := m.uow.Read(ctx, func(r port.Repos) (err error) {
-		spent, err = r.Budget().Day(ctx, date)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.days[date]; !ok {
-		m.days[date] = &day{spent: spent}
-	}
-	return nil
 }
 
-// forget drops the days before today that nothing holds or waits on.
-// m.mu is held.
-func (m *Meter) forget(today string) {
+// forget drops idle days older than yesterday. m.mu is held.
+func (m *Meter) forget(yesterday string) {
 	for date, d := range m.days {
-		if date < today && d.held == 0 && d.pending == 0 {
+		if date < yesterday && d.loading == nil && d.users == 0 && d.pending == 0 {
 			delete(m.days, date)
 		}
 	}
@@ -130,6 +145,7 @@ func (m *Meter) forget(today string) {
 func (m *Meter) settle(ctx context.Context, date string, cost, actual budget.Micros) {
 	m.mu.Lock()
 	d := m.days[date]
+	d.users--
 	d.held -= cost
 	d.spent = d.spent.Plus(actual)
 	d.pending = d.pending.Plus(actual)
@@ -144,6 +160,7 @@ func (m *Meter) write(ctx context.Context) {
 	batch := map[string]budget.Micros{}
 	for date, d := range m.days {
 		if d.pending > 0 {
+			d.users++
 			batch[date], d.pending = d.pending, 0
 		}
 	}
@@ -161,21 +178,20 @@ func (m *Meter) write(ctx context.Context) {
 		}
 		return nil
 	})
-	if err == nil {
-		return
-	}
 	var total budget.Micros
 	m.mu.Lock()
 	for date, cost := range batch {
-		total = total.Plus(cost)
-		d, ok := m.days[date]
-		if !ok { // cannot happen: a day with pending spending is kept
-			d = &day{spent: cost}
-			m.days[date] = d
+		d := m.days[date]
+		d.users--
+		if err != nil {
+			total = total.Plus(cost)
+			d.pending = d.pending.Plus(cost)
 		}
-		d.pending = d.pending.Plus(cost)
 	}
 	m.mu.Unlock()
+	if err == nil {
+		return
+	}
 	slog.Default().ErrorContext(ctx, "record what the judges and the model cost; it counts against the cap and is written with the next call",
 		"days", len(batch), "micros", int64(total), "error", err)
 }

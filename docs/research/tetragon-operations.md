@@ -1,5 +1,7 @@
 # Tetragon deployment, configuration and operations
 
+The [November integration run](lab-validation-v0.1.0.md) also exercised a bounded post-start wait for socket ownership, the metrics endpoint and automatic reconnection after a service restart.
+
 Source: Tetragon `main` at `262aef5`, Helm chart 1.8.0. `pkg/defaults` and `cmd/tetragon` were not read, so default constants, the init-info file path, the socket permissions in code, policy-directory watching and the dual gRPC listener are unverified in code. The lab paragraph of section 6 was run on the lab VM and read in the source at tag `v1.8.0` on 2026-11-25.
 
 ## 1. Installation modes

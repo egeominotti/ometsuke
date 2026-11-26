@@ -192,8 +192,8 @@ func TestContainerNamesNeedDockersSocket(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var logs bytes.Buffer
-			dir := containerDirectory(Config{Docker: tc.docker}, slog.New(slog.NewTextHandler(&logs, nil)))
-			if _, named := dir.(*docker.Directory); named != tc.named {
+			dir, available := containerDirectory(Config{Docker: tc.docker}, slog.New(slog.NewTextHandler(&logs, nil)))
+			if _, named := dir.(*docker.Directory); named != tc.named || available != tc.named {
 				t.Errorf("directory %T, want Docker's: %v", dir, tc.named)
 			}
 			if lines := strings.Count(logs.String(), "\n"); tc.log == "" && lines != 0 || tc.log != "" && lines != 1 {

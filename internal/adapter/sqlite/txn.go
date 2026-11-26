@@ -82,4 +82,8 @@ func (r repos) Loss() port.LossRepository            { return lossRepo(r) }
 func (r repos) Audit() port.AuditLog                 { return auditLog(r) }
 func (r repos) Budget() port.BudgetRepository        { return budgetRepo(r) }
 
-func (r repos) Policies() port.PolicyRepository { return policyRepo(r) }
+func (r repos) Policies() port.PolicyRepository        { return policyRepo(r) }
+func (r repos) Cases() port.CaseRepository             { return caseRepo(r) }
+func (r repos) Evaluations() port.EvaluationRepository { return evaluationRepo(r) }
+
+func (r repos) Explanations() port.ExplanationRepository { return explanationRepo(r) }

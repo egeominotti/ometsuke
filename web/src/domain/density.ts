@@ -8,14 +8,19 @@ type Density = components['schemas']['Density']
 const NOW_WITHIN_MS = 60_000
 
 /**
- * The window of the counts in words: "In the last 15 minutes" while it ends within a minute of
- * `now`, else "In the 15 minutes before 14:02 UTC". The length is the window's own.
+ * The window of the counts in words: "In the last 15 minutes" if its end is within a
+ * minute of now or now is inside the final bucket, else "In the 15 minutes before 14:02 UTC".
  */
 export function windowWords(d: Density, now: Date): string {
   const until = new Date(d.until).getTime()
   const minutes = Math.round((until - new Date(d.from).getTime()) / 60_000)
-  if (Math.abs(now.getTime() - until) <= NOW_WITHIN_MS) return `In the last ${String(minutes)} minutes`
-  return `In the ${String(minutes)} minutes before ${clockMinutes(d.until)} UTC`
+  const span = lengthWords(minutes * 60)
+  const remaining = until - now.getTime()
+  const finalBucket = d.bucket_seconds * 1000
+  if (remaining >= -NOW_WITHIN_MS && remaining <= Math.max(NOW_WITHIN_MS, finalBucket)) {
+    return `In the last ${span}`
+  }
+  return `In the ${span} before ${clockMinutes(d.until)} UTC`
 }
 
 /** The most squares a column of the strip holds (Main:33: 84px of 8px squares 2px apart). */
@@ -66,8 +71,9 @@ export function densityColumns(d: Density): DensityColumns {
 export function axisLabels(d: Density): [string, string, string, string] {
   const from = new Date(d.from).getTime()
   const span = new Date(d.until).getTime() - from
-  const at = (share: number) => clockMinutes(new Date(from + span * share).toISOString())
-  return [at(0), at(1 / 3), at(2 / 3), `${clockMinutes(d.until)} UTC`]
+  const stamp = span <= 60_000 ? (iso: string) => clockSeconds(iso).slice(0, -1) : clockMinutes
+  const at = (share: number) => stamp(new Date(from + span * share).toISOString())
+  return [at(0), at(1 / 3), at(2 / 3), `${stamp(d.until)} UTC`]
 }
 
 function lengthWords(seconds: number): string {

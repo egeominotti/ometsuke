@@ -4,15 +4,7 @@ name: CI
 # not listed: release.yml publishes a tag only when this workflow passed on a
 # push of the tagged commit to main.
 #
-# The checks run as parallel jobs, so the run takes as long as its slowest job
-# (about three minutes), not the sum of all of them:
-#   go-checks  gofmt, go fix, generated code, vet, govulncheck, cross-builds
-#   go-test    go test -race ./..., all but the long WAL test
-#   go-wal     the long WAL test alone, without -race, with its time budgets
-#   web-checks install, lint, typecheck, unit tests, generated sources, the
-#              embedded build, pnpm audit
-#   identity   pnpm visual, in shards
-#   e2e        pnpm e2e, in shards
+# The Go, web, visual and end-to-end jobs run in parallel.
 #
 # Caches hold only what is rebuilt identically from the sources: the Go module
 # and build caches, keyed by go.mod and go.sum, the pnpm store, keyed by the
@@ -81,7 +73,7 @@ jobs:
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
-      - name: Build for each platform
+      - name: Build for each platform and smoke-test installation
         env:
           CGO_ENABLED: "0"
         run: |
@@ -89,6 +81,7 @@ jobs:
             echo "building $target"
             GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/ometsuke
           done
+          .github/scripts/install-smoke.sh
 
   # The architecture tests, the end-to-end tests of the built binary and every
   # other test, under the race detector; never -short. The long WAL test runs
@@ -137,6 +130,13 @@ jobs:
           mkdir -p "$TMPDIR"
           go test -count=1 -v -run '^TestWALStaysBoundedUnderReaders$' ./internal/adapter/sqlite/ | tee "$RUNNER_TEMP/wal.log"
           grep -q '^--- PASS: TestWALStaysBoundedUnderReaders ' "$RUNNER_TEMP/wal.log"
+      - name: Check production decision burst latency
+        shell: bash
+        run: |
+          go test -count=1 -v -run '^TestDecisionPublisherBoundsABurst$' ./internal/bootstrap/ | tee "$RUNNER_TEMP/burst.log"
+          grep -q '^--- PASS: TestDecisionPublisherBoundsABurst ' "$RUNNER_TEMP/burst.log"
+          grep -q 'PASS: TestDecisionPublisherBoundsABurst/20000 ' "$RUNNER_TEMP/burst.log"
+
 
   # The web console: its sources, its generated files and the build committed
   # at internal/adapter/web/dist.

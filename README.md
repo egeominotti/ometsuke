@@ -8,44 +8,56 @@
 
 # Ometsuke
 
-Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon), the eBPF runtime security agent. It shows what the kernel saw on a host. Later releases will add what was decided about it and why, through AI-assisted triage in which a person seals every action.
+Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon), the eBPF runtime security agent. It brings live kernel events, process lineage, policy status and an audit log into one console. A decision graph can open a case with numbered evidence, a judge can assign probabilities to graph questions and a language model can explain the case.
 
-Open source Tetragon gives deep visibility into processes, files and connections, and the means to stop them, but no interface: a command line and a stream of JSON. Ometsuke turns that stream into a ledger an operator can read, a process tree that shows who started what, and, in later releases, will add cases that a decision graph opens, a calibrated judge scores and a language model explains. Neither the judge nor the model will be able to act: nothing will be killed, blocked or switched to enforce until a person approves it.
+Operator-initiated policy loads and mode changes require a reason and seal. Sealing a case records the decision. The operator carries out any proposed process or container action separately. [Runtime and security model](docs/architecture/runtime.md)
 
 The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tokugawa shogunate.
 
 ## Status
 
-**v0.0.2: the ledger core and the full console.** Ometsuke replays a recording of Tetragon events into a SQLite ledger, serves it over a loopback HTTP API with a live stream, and embeds the web console in the same binary.
+**v0.1.0 connects every section of the console to its API.** It can run beside Tetragon on Linux or replay a recording, and it embeds the web console in a single binary.
 
-| Area | In v0.0.2 |
+| Area | Available |
 |---|---|
-| Overview, Events, Process tree | Live, on the real API and the live stream |
-| Decisions and cases, decision graphs | Screens built; they show "Not available yet" until the decision plans land |
-| Policies, Health, Audit log, Settings | Screens built; they show "Not available yet" until the live Tetragon connection and the policy plan land |
-| Live Tetragon over gRPC | Not yet: v0.0.2 reads recordings of Tetragon's JSON export |
+| Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger, live updates, process lineage and container names when Docker is available |
+| Decisions and graphs | Versioned routes, case evidence and seals, optional explanations and answers, and a local preview of the selected graph on up to 200 recent entries using recorded judgments |
+| Policies and Health | Guided file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
+| Audit log and Settings | Append-only application audit with NDJSON export, current settings and credential sources |
+| MCP | Nine read-only tools on the same loopback listener, disabled by default |
 
-The console never shows invented data: a screen whose backend does not exist says so. The [roadmap](docs/superpowers/plans/README.md) lists what comes next and in which plan.
+Sections that need a live agent or a configured provider say what is missing. The [roadmap](docs/superpowers/plans/README.md) lists the actions and controls still deferred. The scope of real-kernel verification is recorded in the [lab report](docs/research/lab-validation-v0.1.0.md).
 
 ## Screenshots
 
-The real console, on the recording of Tetragon v1.8.0 in `testdata/recordings/lab-docker-exec.jsonl`, at 1440×1000. It follows the operating system's theme; the Operator menu overrides it.
+All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Case, Policies and Health show a live monitor-only session on the Proxmox guest. The console follows the operating system theme unless the operator selects one.
 
 | | Dark | Light |
 |---|---|---|
 | Overview | [<img src="docs/screenshots/overview-dark.png" alt="Overview, dark theme" width="420">](docs/screenshots/overview-dark.png) | [<img src="docs/screenshots/overview-light.png" alt="Overview, light theme" width="420">](docs/screenshots/overview-light.png) |
 | Events | [<img src="docs/screenshots/events-dark.png" alt="Events with a kprobe entry selected, dark theme" width="420">](docs/screenshots/events-dark.png) | [<img src="docs/screenshots/events-light.png" alt="Events with a kprobe entry selected, light theme" width="420">](docs/screenshots/events-light.png) |
 | Process tree | [<img src="docs/screenshots/process-tree-dark.png" alt="Process tree of the lab container, dark theme" width="420">](docs/screenshots/process-tree-dark.png) | [<img src="docs/screenshots/process-tree-light.png" alt="Process tree of the lab container, light theme" width="420">](docs/screenshots/process-tree-light.png) |
-| Case (preview) | [<img src="docs/screenshots/case-preview-dark.png" alt="A case awaiting a seal, preview, dark theme" width="420">](docs/screenshots/case-preview-dark.png) | [<img src="docs/screenshots/case-preview-light.png" alt="A case awaiting a seal, preview, light theme" width="420">](docs/screenshots/case-preview-light.png) |
+| Case | [<img src="docs/screenshots/case-dark.png" alt="Case, dark theme" width="420">](docs/screenshots/case-dark.png) | [<img src="docs/screenshots/case-light.png" alt="Case, light theme" width="420">](docs/screenshots/case-light.png) |
+| Policy | [<img src="docs/screenshots/policy-dark.png" alt="Policy, dark theme" width="420">](docs/screenshots/policy-dark.png) | [<img src="docs/screenshots/policy-light.png" alt="Policy, light theme" width="420">](docs/screenshots/policy-light.png) |
+| Health | [<img src="docs/screenshots/health-dark.png" alt="Health, dark theme" width="420">](docs/screenshots/health-dark.png) | [<img src="docs/screenshots/health-light.png" alt="Health, light theme" width="420">](docs/screenshots/health-light.png) |
 
-**Preview:** the case screen is taken from the development build that runs on fixtures (`pnpm --dir web build:fixtures`). Cases need the decision plans; in v0.0.2 the released binary shows "Not available yet" there.
+## Install and try it
 
-## Quick start
-
-Releases are built for linux/amd64, linux/arm64 and darwin/arm64. Each archive unpacks into one directory named like it, `ometsuke_<version>_<os>_<arch>/`, holding the binary, `LICENSE`, `THIRD_PARTY_NOTICES`, this README, the changelog and two recordings to replay.
+From this source checkout, run the user-local installer. It needs Go and uses the embedded web console.
 
 ```sh
-VERSION=v0.0.2
+./scripts/install.sh
+"$HOME/.local/bin/ometsuke" demo
+```
+
+In a verified release archive, run `./install.sh` or launch `./ometsuke demo` directly. The demo opens an isolated ledger of 11 synthetic events and prints a loopback link. It runs without Tetragon, Docker or provider credentials. Press Ctrl-C to close it. For live events, start `ometsuke` on the Linux host and connect its Tetragon socket on the first-run screen. [Installation](docs/installation.md) · [Running on Linux](docs/operations.md)
+
+## Quick start with a recording
+
+Releases are built for linux/amd64, linux/arm64 and darwin/arm64. Each archive unpacks into one directory named like it, `ometsuke_<version>_<os>_<arch>/`, holding the binary, `LICENSE`, `THIRD_PARTY_NOTICES`, this README, the changelog and a `recordings/` directory with replay fixtures and their provenance.
+
+```sh
+VERSION=v0.1.0
 ARCHIVE=ometsuke_${VERSION}_linux_amd64.tar.gz   # or _linux_arm64, _darwin_arm64
 
 gh release download "$VERSION" --repo egeominotti/ometsuke -p "$ARCHIVE" -p checksums.txt
@@ -58,21 +70,62 @@ gh attestation verify "$ARCHIVE" --repo egeominotti/ometsuke \
   --source-ref "refs/tags/$VERSION" --deny-self-hosted-runners
 
 tar -xzf "$ARCHIVE"
-cd "${ARCHIVE%.tar.gz}"                          # ometsuke_v0.0.2_linux_amd64/
+cd "${ARCHIVE%.tar.gz}"
 ./ometsuke -replay recordings/lab-docker-exec.jsonl
 ```
 
-Then open the link it prints, `Open the console: http://127.0.0.1:7070/#k=…`: <http://127.0.0.1:7070> alone shows everything, and the link also lets the console change things (it carries this run's token; see `SECURITY.md`). The recording is 53 real events from a Debian 13 lab VM: a container started with Docker, a binary copied into `/tmp` and run, and a connection out to `1.1.1.1:443` caught by a `tcp_connect` kprobe. `recordings/checkout-attack.jsonl` is a shorter, hand-written story.
+Open the link printed to standard error. Its fragment carries this run's mutation token. The plain loopback URL opens the same console for reading. The archive includes a 53-event Debian lab recording and a shorter synthetic recording. [Recordings](testdata/recordings/README.md) · [Security policy](SECURITY.md)
+
+## Quick start beside Tetragon on Linux
+
+Use a Linux archive and an account allowed to open the local Tetragon socket. Membership in that socket's group grants authority to change kernel policy. [Operations guide](docs/operations.md) · [Tetragon operations research](docs/research/tetragon-operations.md)
+
+```sh
+./ometsuke -tetragon unix:///var/run/tetragon/tetragon.sock
+```
+
+Open the link the binary prints. To connect from the first-run screen, start with neither `-tetragon` nor `-replay`. Configure Tetragon's loopback metrics endpoint and pass `-tetragon-metrics` to measure losses inside the agent. [Operations guide](docs/operations.md)
+
+## Configuration
+
+Flags override the environment, which overrides the optional `KEY=VALUE` configuration file. The file must be a regular file of mode `0600`. Put credentials in the environment or that file. Settings displays their source.
 
 | Flag | Environment | Default | Meaning |
 |---|---|---|---|
 | `-tetragon` | `OMETSUKE_TETRAGON` | | The live Tetragon agent, `unix://` and an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`. Excludes `-replay`. With neither, Ometsuke connects to the socket the first run screen kept, or opens on the first run screen |
 | `-tetragon-filter` | `OMETSUKE_TETRAGON_FILTER` | | A CEL expression Tetragon applies to the events it sends; one it refuses stops Ometsuke with Tetragon's message |
+| `-tetragon-metrics` | `OMETSUKE_TETRAGON_METRICS` | unset | Loopback HTTP endpoint used to measure loss inside Tetragon |
+| `-docker` | `OMETSUKE_DOCKER` | `unix:///var/run/docker.sock` | Docker socket for live container names and images, or `off`. The socket is selected at start |
 | `-replay` | `OMETSUKE_REPLAY` | | Tetragon JSON export to ingest (`tetra getevents -o json`, one event per line). Excludes `-tetragon` |
 | `-replay-speed` | `OMETSUKE_REPLAY_SPEED` | `0` | Replay speed factor: the recorded gaps are divided by it, so `2` replays twice as fast; `0` is as fast as possible |
 | `-listen` | `OMETSUKE_LISTEN` | `127.0.0.1:7070` | Address of the API and the console; must be loopback |
 | `-data` | `OMETSUKE_DATA` | `./ometsuke-data` | Directory of the database; created `0700` if missing, the files in it `0600` |
+| `-policies` | `OMETSUKE_POLICIES` | `<data>/policies` | Directory of YAML policy copies imported at startup |
+| `-graphs` | `OMETSUKE_GRAPHS` | embedded graph | Directory of graph definitions, including revisions that replace an embedded graph by name |
+| `-operator` | `OMETSUKE_OPERATOR` | account name | Name recorded on operator seals |
+| `-config` | `OMETSUKE_CONFIG` | unset | Owner-only configuration file |
+| `-mcp` | `OMETSUKE_MCP` | false | Serve read-only MCP tools at `/mcp` |
+| | `OMETSUKE_JUDGE` | first configured judge, jev first | `jev` or `liquid`. The provider and version must match the graph's pin |
+| | `TYPESAFE_API_KEY` | unset | Credential for jev |
+| | `LIQUID_API_KEY` | unset | Credential for Liquid AI |
+| | `OMETSUKE_LLM_PROVIDER` | `anthropic` | `anthropic`, `openai-chat`, `openai-responses`, `gemini` or `ollama` |
+| | `OMETSUKE_LLM_BASE_URL` | protocol default | API base, including its version if required |
+| | `OMETSUKE_LLM_API_KEY` | unset | Credential dedicated to the selected endpoint |
+| | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | unset | Provider credentials for their canonical endpoints |
+| | `OMETSUKE_LLM_FORMAT` | `schema` | `schema`, `json` or `prompt`; every response is validated locally |
+| | `TYPESAFE_BASE_URL`, `LIQUID_BASE_URL`, `ANTHROPIC_BASE_URL` | provider endpoints | Optional HTTPS endpoint overrides. HTTP overrides require loopback |
+| | `OMETSUKE_LLM_MODEL` | `claude-opus-5-5` | Exact model ID. Providers other than Anthropic require an explicit ID |
+| | `OMETSUKE_BUDGET_USD` | `1.00` | Daily cap on the estimated cost of model calls in US dollars |
+| | `OMETSUKE_BUDGET_WHEN_OUT` | `person` | `person` sends uncertain entries for review. `record` keeps the entry in the ledger |
 | `-version` | | | Print the version and exit |
+
+Local model servers and gateways can use any supported protocol. [Language model configuration and examples](docs/language-models.md)
+
+With `-mcp`, connect a Streamable HTTP client to `http://127.0.0.1:7070/mcp`. Stdio clients can run `ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp`. [MCP architecture](docs/architecture/adapters.md#2-driving-adapters)
+
+### What leaves the host
+
+When a matching judge is configured, a judged graph step can send its proposition and a bounded, redacted evidence document. When the language model is configured, it can receive equivalent evidence for explanations, entry insights and operator questions. A recording can also trigger these calls. Use `ometsuke demo` for a replay isolated from your normal service configuration. Redaction covers known patterns. Keep secrets out of arguments. [Evidence and disclosure](docs/decision-graph.md) · [Security policy](SECURITY.md)
 
 ### Verifying a release
 
@@ -117,9 +170,11 @@ Clean architecture in four layers, with dependencies pointing inward only: the d
 
 ```mermaid
 flowchart LR
-  export["Tetragon JSON export<br/>(live gRPC: plan 3)"]
+  export["Tetragon JSON export"]
+  agent["Tetragon Unix gRPC"]
   subgraph adapters["Adapters: internal/adapter"]
     replay["replay<br/>protobuf JSON to domain"]
+    tetragon["tetragon<br/>agent adapter"]
     sqlite[("SQLite, WAL<br/>one writer, read pool of 4")]
     httpapi["httpapi<br/>REST + server-sent events<br/>Host check, security headers"]
     web["web<br/>embedded console build"]
@@ -128,14 +183,17 @@ flowchart LR
     ingest["ingest<br/>batches, publishes"]
     live["live<br/>fan-out to viewers"]
     view["view<br/>queries, lineage, tree"]
+    decide["decide and cases<br/>graph routing, evidence, seals"]
   end
   subgraph domain["Domain: internal/domain"]
     ledger["ledger<br/>entries, severity, gaps"]
   end
   console["Console in the browser<br/>React, same origin"]
   export --> replay --> ingest --> sqlite
+  agent --> tetragon --> ingest
   ingest --> live --> httpapi
   sqlite --> view --> httpapi
+  sqlite --> decide --> httpapi
   web --> httpapi
   httpapi --> console
   ingest -.-> ledger
@@ -150,11 +208,11 @@ The design is in [docs/architecture/](docs/architecture/README.md).
 
 ## Security model
 
-Ometsuke sits next to an agent that can change what the kernel enforces, so it is built to be reachable by the host's own user only.
+Ometsuke binds to loopback. Local processes that can reach the listener can read its data. Operator changes also require the console’s per-run token.
 
-- **Loopback only.** The listener refuses any non-loopback address at start, and every request whose `Host` header is not a loopback address or `localhost` gets 403, which also stops DNS rebinding. There is no authentication in v0.0.2: **never expose it** through a proxy, a tunnel or a port forward. Tetragon's own gRPC API has no authentication either.
-- **No automatic enforcement.** Nothing kills a process, blocks an operation or switches a policy to enforce without a person's seal. The judge and the language model have no path to Tetragon, Docker or the audit log.
-- **Event text is data.** Command lines, paths and container names are attacker-controlled. The console renders them as text only (`dangerouslySetInnerHTML` is banned by lint), makes invisible and control characters visible with `printable()`, and later releases fence them as untrusted data in every prompt.
+- **Loopback only.** The listener refuses non-loopback addresses. Requests with a non-loopback `Host` get 403. Ometsuke has no sign-in. Keep both the console and the Tetragon socket private to trusted accounts. [Security policy](SECURITY.md) · [Tetragon operations research](docs/research/tetragon-operations.md)
+- **Human approval.** The mutation token and same-origin check protect the paths that seal cases or change policy modes. The judge, language model and MCP tools cannot apply a policy change.
+- **Event text is data.** The console makes invisible and control characters visible with `printable()`. Evidence sent to a provider is redacted, bounded, numbered and fenced before the request.
 - **Strict headers on every response:** a Content-Security-Policy that allows only the console's own origin (no inline script or style, no framing), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device. The page loads nothing from another host; the fonts are self-hosted.
 - **Owner-only data.** A missing data directory is created `0700` (an existing one is left as it is); the database and its write-ahead files are `0600` whatever the umask.
 - **One instance per data directory.** An exclusive lock refuses a second process on the same data.
@@ -176,7 +234,7 @@ CI runs all of it but the lab VM on every push and pull request, with `gofmt`, `
 
 ## Performance
 
-Measured on the project's own data, from [docs/architecture/quality.md](docs/architecture/quality.md) (Apple M5 Max; the Linux lab VM on an AMD Ryzen 9 9950X with 8 vCPU in brackets):
+Ledger baseline from the v0.0.2 measurements (Apple M5 Max, with the Linux lab VM results in parentheses). [Benchmarks and method](docs/architecture/quality.md)
 
 | Operation | Result |
 |---|---|
@@ -190,7 +248,7 @@ Measured on the project's own data, from [docs/architecture/quality.md](docs/arc
 
 ## Roadmap
 
-Ometsuke's first prototype is built in seven plans; the [roadmap](docs/superpowers/plans/README.md) says what each delivers. Next: the read-only agent interface (MCP), the live Tetragon connection with loss by stage and kernel capabilities, policies with a sealed switch to enforce, then decision graphs with a calibrated judge, and explanations with sealed cases.
+The seven prototype plans are complete for v0.1.0. The graph preview uses the current ledger and matching judgments already on this host. Comparing revisions with fresh provider judgments, authoring graphs in the console, executing sealed process or container actions, sign-in and Kubernetes support remain on the roadmap. [Roadmap](docs/superpowers/plans/README.md)
 
 ## Contributing
 

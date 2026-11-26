@@ -1,5 +1,7 @@
 # Tetragon gRPC API
 
+The [November integration run](lab-validation-v0.1.0.md) checked GetInfo, healthy and broken connections and monitor-mode policy status against the guest agent.
+
 Read directly from `api/v1/tetragon/sensors.proto`, `events.proto` and `tetragon.proto` at commit `262aef5`. The event stream, `GetInfo` and `GetHealth` were re-read at tag `v1.8.0` (commit `a5a6678`) on 2026-11-25, with the agent code behind them (`pkg/server/server.go`, `pkg/tetragoninfo/info.go`, `pkg/health`, `pkg/bpf/detect_linux.go`, `pkg/filters/cel_expression.go`), and run against Tetragon v1.8.0 on the lab VM; what that changed is marked "v1.8.0". This is the contract Ometsuke depends on.
 
 ## Service `FineGuidanceSensors`

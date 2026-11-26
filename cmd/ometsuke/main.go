@@ -47,9 +47,16 @@ func operatorAccount(current func() (string, error)) string {
 
 // run is main without the process globals; it returns the exit status.
 func run(args []string, getenv func(string) string, read bootstrap.FileReader, account func() string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "demo" {
+		return runDemo(args[1:], stderr)
+	}
+	if len(args) > 0 && args[0] == "mcp-stdio" {
+		return runMCP(args[1:], os.Stdin, stdout, stderr)
+	}
 	cfg, err := bootstrap.ParseConfig(args, getenv, read, account)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stderr, err) // the usage
+		fmt.Fprintln(stderr, "\nRun ometsuke demo to open an isolated, recorded ledger.")
 		return 0
 	}
 	if err != nil {
@@ -61,6 +68,11 @@ func run(args []string, getenv func(string) string, read bootstrap.FileReader, a
 		return 0
 	}
 
+	return serve(cfg, stderr)
+}
+
+func serve(cfg bootstrap.Config, stderr io.Writer) int {
+	cfg.BuildVersion = version
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log := slog.New(slog.NewTextHandler(stderr, nil))

@@ -1,4 +1,4 @@
-import { usePending } from '@/api/hooks/usePending'
+import { useDeskRead } from '@/api/hooks/usePending'
 import type { DecisionsView } from '@/api/pending/desk'
 import { AppLink } from '@/components/AppLink'
 import { PageHeader } from '@/components/PageHeader'
@@ -50,7 +50,7 @@ function Sealed({ view }: { view: DecisionsView }) {
 
 /** Decisions (Decisions:25-81): the cases waiting for a seal and the ones sealed in the last 7 days. */
 export function DecisionsPage() {
-  const view = usePending(['desk', 'list'], (c) => c.desk.list())
+  const view = useDeskRead(['list'], (c) => c.desk.list())
   return (
     <PageStates view={view} area="decisions" seal="判" title={TITLE} header={<Header />} reading="Reading the cases">
       {(data) => (

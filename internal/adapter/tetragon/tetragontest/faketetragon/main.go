@@ -36,6 +36,7 @@ func run() error {
 	socket := flag.String("socket", "", "the Unix socket to serve on, an absolute path")
 	recording := flag.String("recording", "", "Tetragon's JSON export every stream sends first")
 	capture := flag.String("metrics", "", "the metrics capture to serve")
+	policies := flag.String("policies-dir", "", "directory of monitored YAML policy fixtures")
 	flag.Parse()
 	if *socket == "" || *capture == "" {
 		return errors.New("-socket and -metrics are required")
@@ -50,10 +51,23 @@ func run() error {
 		_, _ = io.Copy(io.Discard, os.Stdin) // the parent went away
 		stop()
 	}()
-	srv, err := tetragontest.Serve(ctx, *socket, tetragontest.Options{Recording: *recording, PolicySchema: policytest.Schema()})
+	srv, err := tetragontest.Serve(ctx, *socket, tetragontest.Options{Recording: *recording, PolicySchema: policytest.Schema(), PoliciesDir: *policies})
 	if err != nil {
 		return err
 	}
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, syscall.SIGUSR1)
+	defer signal.Stop(interrupts)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-interrupts:
+				srv.Break()
+			}
+		}
+	}()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		srv.Stop()

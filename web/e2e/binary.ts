@@ -15,6 +15,9 @@ export { expect } from '@playwright/test'
 
 /** What the binary replays: a recording (the checkout story by default) and `-replay-speed`. */
 export interface Replay {
+  /** Synthetic overrides for this child process only. */
+  env?: Record<string, string>
+  firstRun?: boolean
   file?: string
   speed?: number
   /** A recording written for the test, one event per line, in place of `file`. */
@@ -32,6 +35,8 @@ export interface Replay {
 
 /** The running console. */
 export interface Console {
+  /** Available to tests that connect from the first-run form. */
+  socket?: string
   /** Its origin, `http://127.0.0.1:<port>`. */
   base: string
   /** Stops the process with SIGINT, as an operator's Ctrl-C would. */
@@ -58,14 +63,19 @@ async function freePort(): Promise<number> {
   return port
 }
 
+function testEnvironment(extra: Record<string, string>): NodeJS.ProcessEnv {
+  const inherited = Object.entries(process.env).filter(([key]) => !/^(OMETSUKE_|ANTHROPIC_|OPENAI_|GOOGLE_|GEMINI_|OLLAMA_|TYPESAFE_|LIQUID_)/.test(key))
+  return { ...Object.fromEntries(inherited), ...extra }
+}
+
 /** One run of the binary. */
 class Run {
   readonly child: ChildProcess
   readonly exited: Promise<void>
   stderr = ''
 
-  constructor(bin: string, args: string[]) {
-    this.child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] })
+  constructor(bin: string, args: string[], env: NodeJS.ProcessEnv) {
+    this.child = spawn(bin, args, { env, stdio: ['ignore', 'ignore', 'pipe'] })
     this.child.stderr?.setEncoding('utf8').on('data', (chunk: string) => (this.stderr += chunk))
     this.exited = new Promise((resolve) => this.child.once('exit', () => resolve()))
   }
@@ -158,7 +168,10 @@ class Binary {
   /** Every flag but `-listen`: the data directory, the recording and its speed. */
   private readonly args: string[]
 
-  constructor(bin: string, args: string[]) {
+  private readonly env: NodeJS.ProcessEnv
+
+  constructor(bin: string, args: string[], env: Record<string, string>) {
+    this.env = testEnvironment(env)
     this.bin = bin
     this.args = args
   }
@@ -169,7 +182,7 @@ class Binary {
 
   /** Starts on `port`; true once the API answers, false (stopped) when it did not. */
   private async launch(port: number): Promise<boolean> {
-    const run = new Run(this.bin, ['-listen', `127.0.0.1:${String(port)}`, ...this.args])
+    const run = new Run(this.bin, ['-listen', `127.0.0.1:${String(port)}`, ...this.args], this.env)
     this.port = port
     this.run = run
     const ok = await run.ready(this.base)
@@ -190,7 +203,7 @@ class Binary {
   link(): string {
     const links = [...(this.run?.stderr ?? '').matchAll(/^Open the console: (http:\/\/\S+)$/gm)].map((m) => m[1])
     if (links.length !== 1 || links[0]?.startsWith(`${this.base}/#k=`) !== true) {
-      throw new Error(`want one console link for ${this.base} on standard error, got ${JSON.stringify(links)}`)
+      throw new Error(`want one console link for ${this.base} on standard error, got ${String(links.length)}`)
     }
     return links[0]
   }
@@ -229,21 +242,22 @@ export const test = base.extend<{ replay: Replay; console: Console; guard: Guard
     if (replay.live === true) {
       fakeDir = await mkdtemp('/tmp/omft-')
       fake = await startFakeTetragon(fakeDir, replay.file ?? LAB)
-      args.push('-tetragon', fake.socket, '-tetragon-metrics', fake.metrics, '-docker', 'off')
-    } else {
+      if (!replay.firstRun) args.push('-tetragon', fake.socket)
+      args.push('-tetragon-metrics', fake.metrics, '-docker', 'off')
+    } else if (!replay.firstRun) {
       args.push('-replay', recording)
       if (replay.speed !== undefined) args.push('-replay-speed', String(replay.speed))
     }
-    const binary = new Binary(bin, args)
+    const binary = new Binary(bin, args, replay.env ?? {})
     try {
       await binary.first()
-      await provide({ base: binary.base, stop: () => binary.stop(), start: () => binary.again(), link: () => binary.link() })
+      await provide({ ...(fake && { socket: fake.socket }), base: binary.base, stop: () => binary.stop(), start: () => binary.again(), link: () => binary.link() })
     } finally {
       await binary.stop()
       await fake?.stop()
       if (fakeDir !== undefined) await rm(fakeDir, { recursive: true, force: true })
       if (info.status !== info.expectedStatus || binary.late) {
-        await info.attach('ometsuke stderr', { body: binary.log, contentType: 'text/plain' })
+        await info.attach('ometsuke stderr', { body: binary.log.replace(/#k=[A-Za-z0-9_-]+/g, '#k=[redacted]'), contentType: 'text/plain' })
       }
       await rm(dir, { recursive: true, force: true })
     }

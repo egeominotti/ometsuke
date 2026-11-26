@@ -1,6 +1,6 @@
 # Ometsuke: product requirements
 
-**Status:** draft for the maintainer's review. Built (v0.0.2): recorded events replayed into the ledger, queryable over the HTTP API and streamed live, and the web console embedded in the binary, with Overview, Events and Process tree live and the other screens showing "Not available yet". The rest is not built. Sections marked *proposed* are the author's suggestions and need a yes or a change before work starts.
+**Status (v0.1.0).** The single-host prototype implements the ledger, live connection, policy workflow, audit, decision graphs, case desk, Settings and read-only MCP. The table below records the implementation status of each requirement. Real-service verification has its own scope. [Lab report](research/lab-validation-v0.1.0.md)
 
 ## 1. The problem
 
@@ -38,7 +38,7 @@ Not for: organisations that need a full SIEM, a compliance reporting tool, or pr
 4. **Everything is an API.** Tetragon, the judge, the language model and Docker each sit behind an interface. The web UI is only a client of Ometsuke's own API.
 5. **Local by default.** Tetragon's socket has no authentication, so Ometsuke listens on loopback only until sign-in exists.
 6. **Its own look.** The interface follows the Ometsuke design language in [design/](design/README.md), not a stock dashboard.
-7. **Agents are users too.** AI agents reach Tetragon through Ometsuke's agent interface, never through Tetragon's socket, and Tetragon is not modified. They follow a person's rules minus the seal: they can read and propose, never act.
+7. **Read access for agents.** The MCP interface exposes read-only views and policy validation. An agent sees the same records as the console, with untrusted text marked. Agent proposals remain deferred.
 
 ## 5. Requirements
 
@@ -46,74 +46,74 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 
 ### Watch
 
-| ID | Requirement | Priority |
-|---|---|---|
-| W-1 | Show a live ledger of events with time, severity, kind, process, PID and container, filterable by a CEL expression evaluated inside Tetragon | P0 |
-| W-2 | Show the detail of one entry, including container name and image obtained from Docker | P0 |
-| W-3 | Mark an entry that arrived incomplete and say what is missing (truncated arguments, parent not found, read from procfs at startup) | P0 |
-| W-4 | Show the process tree of a container, with the path to a selected process lit | P0 |
-| W-5 | Open with a summary sentence and an event-density strip, not a row of number tiles | P0 |
-| W-6 | Hold and resume the live stream | P1 |
+| ID | Requirement | Priority | v0.1.0 |
+|---|---|---|---|
+| W-1 | Show a live ledger of events with time, severity, kind, process, PID and container, filterable by a CEL expression evaluated inside Tetragon | P0 | Implemented. CEL filter is set at startup and shown read-only |
+| W-2 | Show the detail of one entry, including container name and image obtained from Docker | P0 | Implemented |
+| W-3 | Mark an entry that arrived incomplete and say what is missing (truncated arguments, parent not found, read from procfs at startup) | P0 | Implemented |
+| W-4 | Show the process tree of a container, with the path to a selected process lit | P0 | Implemented |
+| W-5 | Open with a summary sentence and an event-density strip, not a row of number tiles | P0 | Implemented. The watch window selects the latest 15, 30 or 60 minutes of ledger data |
+| W-6 | Hold and resume the live stream | P1 | Deferred |
 
 ### Judge
 
-| ID | Requirement | Priority |
-|---|---|---|
-| J-1 | Run each matching event through a decision graph defined in a versioned file | P0 |
-| J-2 | Ship one graph: a program started inside a container | P0 |
-| J-3 | Support two judges, jev and Liquid AI d1-ultra, chosen by configuration and pinned per graph revision | P0 for one judge, P1 for the second |
-| J-4 | Open a case when a graph reaches an action, showing the route taken, each judgment with its thresholds, and the entries it rests on | P0 |
-| J-5 | Show the language model's explanation of a case and of a selected entry, with numbered references to entries | P0 |
-| J-6 | Let the operator ask the language model a question about a case | P0 |
-| J-7 | Send an uncertain judgment to the language model for investigation, then to a person | P1 |
-| J-8 | Replay recorded events through a graph revision and compare the answers of two judges or two revisions | P1 |
-| J-9 | Edit a graph from the interface | P1 |
+| ID | Requirement | Priority | v0.1.0 |
+|---|---|---|---|
+| J-1 | Run each matching event through a decision graph defined in a versioned file | P0 | Implemented |
+| J-2 | Ship one graph: a program started inside a container | P0 | Implemented |
+| J-3 | Support two judges, jev and Liquid AI d1-ultra, chosen by configuration and pinned per graph revision | P0 for one judge, P1 for the second | Both wire adapters verified with synthetic loopback endpoints. Hosted calibration remains open |
+| J-4 | Open a case when a graph reaches an action, showing the route taken, each judgment with its thresholds, and the entries it rests on | P0 | Implemented |
+| J-5 | Show the language model's explanation of a case and of a selected entry, with numbered references to entries | P0 | Implemented |
+| J-6 | Let the operator ask the language model a question about a case | P0 | Implemented |
+| J-7 | Send an uncertain judgment to the language model for investigation, then to a person | P1 | Deferred |
+| J-8 | Replay recorded events through a graph revision and compare the answers of two judges or two revisions | P1 | Partial. The local read-only preview walks up to 200 entries using judgments recorded for the selected revision and pinned judge. Comparing judges or revisions with fresh judgments is deferred |
+| J-9 | Edit a graph from the interface | P1 | Deferred |
 
 ### Enforce
 
-| ID | Requirement | Priority |
-|---|---|---|
-| E-1 | List policies with their standing, hooks attached, counters and kernel memory | P0 |
-| E-2 | Validate a policy against the Tetragon schema before loading | P0 |
-| E-3 | Load a policy in watch mode and report per-hook status | P0 |
-| E-4 | Show what a watching policy would have done, from Tetragon's own counters | P0 |
-| E-5 | Switch a policy between watch and enforce, with a seal, a reason and the policy name typed to confirm | P0 |
-| E-6 | Keep a copy of every policy and load it again after Tetragon restarts | P0 |
-| E-7 | Carry out a sealed action on a process or container (kill, isolate) | P1 |
-| E-8 | Draft a policy from a case; it is labelled Unproven until it has loaded | P1 |
+| ID | Requirement | Priority | v0.1.0 |
+|---|---|---|---|
+| E-1 | List policies with their standing, hooks attached, counters and kernel memory | P0 | Implemented |
+| E-2 | Validate a policy against the Tetragon schema before loading | P0 | Implemented |
+| E-3 | Load a policy in watch mode and report per-hook status | P0 | Implemented |
+| E-4 | Show what a watching policy would have done, from Tetragon's own counters | P0 | Implemented |
+| E-5 | Switch a policy between watch and enforce, with a seal, a reason and the policy name typed to confirm | P0 | Implemented |
+| E-6 | Keep a copy of every policy and load it again after Tetragon restarts | P0 | Implemented for previously managed policies. An operator can also edit a copy as a new draft and seal its watch-mode load under a distinct name |
+| E-7 | Carry out a sealed action on a process or container (kill, isolate) | P1 | Deferred |
+| E-8 | Draft a policy from a case; it is labelled Unproven until it has loaded | P1 | Deferred |
 
 ### Agents
 
-| ID | Requirement | Priority |
-|---|---|---|
-| A-1 | Serve an MCP interface for AI agents from Ometsuke itself, on the same loopback listener. Off unless turned on in configuration | P0 |
-| A-2 | Read tools: query the ledger, an entry with its lineage, a container's process tree; later, policies with their standing, cases, and health | P0 for the ledger, the rest as each area lands |
-| A-3 | Every tool result marks command lines, paths and other event text as untrusted data | P0 |
-| A-4 | Propose tools: draft a policy (labelled Unproven), attach a recommendation to a case. Nothing an agent sends changes the kernel; a person seals | P1 |
-| A-5 | Every proposal from an agent is in the audit log, with the agent's name as the client gave it | P1 |
-| A-6 | Agents see the same data as the web interface, in the same shapes, from the same contract | P0 |
+| ID | Requirement | Priority | v0.1.0 |
+|---|---|---|---|
+| A-1 | Serve an MCP interface for AI agents from Ometsuke itself, on the same loopback listener. Off unless turned on in configuration | P0 | Implemented |
+| A-2 | Read tools: query the ledger, an entry with its lineage, a container's process tree; later, policies with their standing, cases, and health | P0 for the ledger, the rest as each area lands | Implemented |
+| A-3 | Every tool result marks command lines, paths and other event text as untrusted data | P0 | Implemented |
+| A-4 | Propose tools: draft a policy (labelled Unproven), attach a recommendation to a case. Nothing an agent sends changes the kernel; a person seals | P1 | Deferred |
+| A-5 | Every proposal from an agent is in the audit log, with the agent's name as the client gave it | P1 | Deferred |
+| A-6 | Agents see the same data as the web interface, in the same shapes, from the same contract | P0 | Implemented. MCP shares the wire shapes and screens result text |
 
 ### Record and system
 
-| ID | Requirement | Priority |
-|---|---|---|
-| R-1 | Keep an append-only audit log of every seal and every change Ometsuke made, with who, when, what and why | P0 |
-| S-1 | Show the connection to Tetragon and the count of lost events at all times | P0 |
-| S-2 | Show where an event can be lost on its way and how many were, from Tetragon's metrics | P0 |
-| S-3 | Show what the kernel supports (kill, refuse, LSM), from Tetragon's feature probes | P0 |
-| S-4 | Cap the daily spend on judgments and explanations; when the cap is reached, stop judging and bring uncertain events to a person | P0 |
-| S-5 | Screen event text before it reaches a model, and redact secrets in arguments | P0 |
-| S-6 | A dark and a light theme | Dark P0, light P1 |
-| S-7 | Sign-in, so the interface can be reached from another machine | P1 |
-| S-8 | Kubernetes: one instance per node, and a view across nodes | P1 |
+| ID | Requirement | Priority | v0.1.0 |
+|---|---|---|---|
+| R-1 | Keep an append-only audit log of every seal and every change Ometsuke made, with who, when, what and why | P0 | Implemented |
+| S-1 | Show the connection to Tetragon and the count of lost events at all times | P0 | Implemented |
+| S-2 | Show where an event can be lost on its way and how many were, from Tetragon's metrics | P0 | Implemented |
+| S-3 | Show what the kernel supports (kill, refuse, LSM), from Tetragon's feature probes | P0 | Implemented |
+| S-4 | Cap the daily spend on judgments and explanations; when the cap is reached, stop judging and bring uncertain events to a person | P0 | Implemented |
+| S-5 | Screen event text before it reaches a model, and redact secrets in arguments | P0 | Implemented |
+| S-6 | A dark and a light theme | Dark P0, light P1 | Implemented |
+| S-7 | Sign-in, so the interface can be reached from another machine | P1 | Deferred |
+| S-8 | Kubernetes: one instance per node, and a view across nodes | P1 | Deferred |
 
-## 6. Scope of the first prototype (*proposed*)
+## 6. Scope of the first prototype
 
 - **One Linux host**, with Tetragon running as a service or a container, and Docker.
 - **Read, explain, propose.** The prototype watches, judges, explains and opens cases. Sealing a case records the decision; carrying the action out (E-7) comes later.
-- **Policy modes are the one thing it changes.** Loading in watch mode and switching to enforce go through Tetragon's API, always with a seal.
-- **Development on macOS** runs against a fake Tetragon that replays recorded events. A Linux machine is needed for anything that must be true on a kernel.
-- **Agents read from the start.** The MCP interface ships with the ledger tools; propose tools follow once policies and cases exist.
+- **Sealed policy changes.** Loading in watch mode, switching to enforce and returning to watching go through the live adapter under an operator seal. Reconnect may restore a verified copy in monitor mode. [Runtime](architecture/runtime.md) · [Tetragon lab report](research/lab-validation-v0.1.0.md)
+- **Development and verification.** Work happens on macOS. The Proxmox lab guest runs the tests through Tailscale, including the real Linux agent checks.
+- **Read-only agents.** The nine MCP tools cover the ledger, policies, cases, Health and Audit. They are off by default.
 
 ## 7. How we will know it works
 
@@ -132,17 +132,16 @@ Two comparisons give the numbers meaning: Tetragon with static rules only, and t
 
 ## 8. Constraints that come from Tetragon and the kernel
 
-- Anyone who can open Tetragon's socket can change kernel policy.
-- Linux 4.19 or later with BTF; arm64 needs 5.10 or later. Blocking through LSM needs `bpf` in the `lsm=` boot list.
-- `Sigkill` does not guarantee the operation in flight is stopped. Refusing an operation needs `Override`, which works only on system calls and `security_` functions.
-- A policy holds one kind of hook, five selectors per hook, five arguments and three actions per selector.
-- Without Kubernetes, an event carries only a container ID prefix.
+- Accounts that can open Tetragon's socket can change kernel policy. [Tetragon operations](research/tetragon-operations.md)
+- The prototype's live checks use Tetragon v1.8.0 on Debian 13 with Linux 6.12. Available hooks and helpers depend on kernel configuration. [Kernel research](research/ebpf-fundamentals.md) · [Lab report](research/lab-validation-v0.1.0.md)
+- Policy schema, hook and action semantics come from Tetragon. A successful monitor load and observed hook status provide the proof for the current managed copy. [TracingPolicy research](research/tetragon-tracing-policy.md)
+- Docker lookups enrich the container ID recorded by the source when the configured local socket is available. [Docker and Tetragon observations](research/tetragon-operations.md)
 
 ## 9. Risks and open questions
 
 - **`Override` on arm64 is unconfirmed.** The development machine is an Apple Silicon Mac, so enforcement tests may need another host.
-- **Neither judge's official documentation has been read.** d1-ultra's API shape and its three question types are unknown; see [research/decision-models.md](research/decision-models.md).
-- **Telling whether a binary belongs to the container image** is the first question of the first graph, and the reliable way to answer it has not been chosen.
+- **Provider evidence.** The judge and model adapters pass loopback contract tests. The lab report records any real calls and gives the limits of that evidence. The shipped thresholds are untuned on the operator's workload. [Decision-model research](research/decision-models.md) · [Lab report](research/lab-validation-v0.1.0.md)
+- **Container image membership.** The shipped graph reads where a binary ran from. Image membership still needs a reliable source.
 - **Event content leaves the host** when it is sent to a judge or a hosted model. Redaction reduces this; a local language model would remove it for explanations but not for judgments.
 - **A flood of events** is the one attack a workload can mount on Tetragon. The spending cap protects the budget, not the operator's attention.
 - **The numbers in section 7 may come out against the idea.** That is a result, not a failure.

@@ -1,5 +1,5 @@
 import type { Loadable } from '@/api/hooks/loadable'
-import { usePending } from '@/api/hooks/usePending'
+import { useDeskRead } from '@/api/hooks/usePending'
 import type { DeskCase, DeskOverview } from '@/api/pending/desk'
 import { ButtonLink } from '@/components/Button'
 import { CommandWell } from '@/components/CommandWell'
@@ -17,7 +17,7 @@ const NOTHING = 'Nothing is waiting for your seal.'
 
 /** What the desk says on the overview; the watch's sentence reads its clause from the same query. */
 export function useDeskOverview(): Loadable<DeskOverview> {
-  return usePending(['desk', 'overview'], (c) => c.desk.overview())
+  return useDeskRead(['overview'], (c) => c.desk.overview())
 }
 
 /** One case waiting for a seal (Main:60-104); the framed one carries the primary action. */

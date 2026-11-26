@@ -58,6 +58,8 @@ func Walk(ctx context.Context, g Graph, f Facts, o Oracle) (Route, Outcome, erro
 		if err != nil {
 			return r, Outcome{}, fmt.Errorf("graph %q, step %q: %w", g.f.Name, s.Name, err)
 		}
+		hop.Rule, hop.Says = s.Expr, s.Says[hop.Answer]
+		hop.Thresholds, hop.Scope = s.Thresholds, s.Evidence.Scope
 		r.Hops = append(r.Hops, hop)
 		if name = s.Exits[hop.Answer]; name == Close {
 			return r, Outcome{Closed: true}, nil

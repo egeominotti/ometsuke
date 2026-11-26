@@ -1,0 +1,77 @@
+package mcp
+
+import (
+	"bytes"
+	"io"
+	"log/slog"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func session(t *testing.T, u Uses) *sdk.ClientSession {
+	t.Helper()
+	server := newServer(u, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	left, right := sdk.NewInMemoryTransports()
+	ss, err := server.Connect(t.Context(), left, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cs, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), right, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
+}
+func TestNineReadOnlyTools(t *testing.T) {
+	cs := session(t, Uses{})
+	res, err := cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+		a := tool.Annotations
+		if tool.Description == "" || tool.InputSchema == nil || a == nil || !a.ReadOnlyHint || !a.IdempotentHint || a.OpenWorldHint == nil || *a.OpenWorldHint {
+			t.Errorf("declaration: %+v", tool)
+		}
+	}
+	slices.Sort(names)
+	want := []string{"audit_read", "case_read", "cases_list", "health_read", "ledger_entry", "ledger_query", "policies_list", "policy_validate", "process_tree"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("advertised %v", names)
+	}
+}
+
+func TestStatelessHTTPLogsTheOperationWithoutArguments(t *testing.T) {
+	var logs bytes.Buffer
+	h := httptest.NewServer(Handler(Uses{Policies: policyReader{}}, "1", slog.New(slog.NewJSONHandler(&logs, nil))))
+	defer h.Close()
+	cs, err := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), &sdk.StreamableClientTransport{Endpoint: h.URL, DisableStandaloneSSE: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	got := call(t, cs, "policy_validate", map[string]any{"text": "CANARY-private-input"})
+	if got.IsError {
+		t.Fatal("validation failed")
+	}
+	line := logs.String()
+	if !strings.Contains(line, `"client":"test"`) || !strings.Contains(line, `"tool":"policy_validate"`) || !strings.Contains(line, `"duration":`) || strings.Contains(line, "CANARY") {
+		t.Errorf("unexpected log %q", line)
+	}
+}
+
+func TestAbsentClientNameUsesFallback(t *testing.T) {
+	for _, p := range []*sdk.InitializeParams{nil, {}, {ClientInfo: &sdk.Implementation{}}} {
+		if clientName(p) != "unnamed client" {
+			t.Fatal("missing name did not use fallback")
+		}
+	}
+}

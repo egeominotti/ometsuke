@@ -2,7 +2,6 @@ import type { JudgmentSettings } from '@/api/pending/settings'
 import { Meter } from '@/components/Bars'
 import { cx } from '@/components/cx'
 import { Field, Select, TextInput } from '@/components/Field'
-import { useNotYet } from '@/components/NotYet'
 import { Panel } from '@/components/Panel'
 import { textTone } from '@/components/tone'
 import { printable } from '@/domain/ids'
@@ -28,14 +27,13 @@ function inForce(choices: JudgmentSettings['whenOut']): { value: string; unclear
 
 /** What happens when the budget runs out (Settings:63-64): the choice in force, read-only. */
 function WhenOut({ choices }: { choices: JudgmentSettings['whenOut'] }) {
-  const notYet = useNotYet()
   const { value, unclear } = inForce(choices)
   return (
     <>
       <label htmlFor="st-cap" className="mt-[6px] text-label text-ink-muted uppercase">
         When the budget runs out
       </label>
-      <Select id="st-cap" aria-readonly="true" value={value} onChange={notYet}>
+      <Select id="st-cap" className="disabled:opacity-100" disabled value={value} title="Set OMETSUKE_BUDGET_WHEN_OUT before starting Ometsuke.">
         {unclear !== undefined && (
           <option value="" disabled>
             {unclear}
@@ -53,8 +51,7 @@ function WhenOut({ choices }: { choices: JudgmentSettings['whenOut'] }) {
 
 /**
  * Judgment (Settings:43-67): the default thresholds, and the daily budget with what happens when
- * it runs out. Every control shows the value in force and changes nothing: the thresholds are
- * read-only and choosing another way to stop says it is not available yet.
+ * it runs out. Every control shows the value in force and changes nothing: the thresholds and budget policy are read-only.
  */
 export function Judgment({ judgment }: { judgment: JudgmentSettings }) {
   const budget = budgetWords(judgment.budgetPercent)

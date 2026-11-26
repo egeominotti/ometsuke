@@ -1,0 +1,48 @@
+package port
+
+import (
+	"context"
+	"github.com/egeominotti/ometsuke/internal/domain/casework"
+	"github.com/egeominotti/ometsuke/internal/domain/decision"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"time"
+)
+
+type CaseRepository interface {
+	Add(context.Context, casework.Case) (int, error)
+	Put(context.Context, casework.Case) error
+	Get(context.Context, int) (casework.Case, error)
+	Waiting(context.Context) ([]casework.Case, error)
+	Sealed(context.Context, time.Time) ([]casework.Case, error)
+	WaitingFor(context.Context, string, string, ledger.ContainerID) (casework.Case, error)
+	WithEvidence(context.Context, ledger.EntryID) (casework.Case, error)
+}
+
+type Evaluation struct {
+	Entry    ledger.EntryID
+	Graph    string
+	Revision int
+	At       time.Time
+	Outcome  string
+	Case     int
+	Error    string
+}
+type JudgmentRow struct {
+	Entry       ledger.EntryID
+	Graph       string
+	Revision    int
+	Step        string
+	Pin         decision.JudgePin
+	Judged      bool
+	Probability float64
+	Answer      decision.Answer
+	At          time.Time
+}
+type EvaluationRepository interface {
+	GraphReader
+	Exists(context.Context, ledger.EntryID, string) (bool, error)
+	Record(context.Context, Evaluation, []JudgmentRow) error
+	Dropped(context.Context, string, int) error
+	Counts(context.Context, time.Time) (reached, closed, toPerson, dropped int, err error)
+	Answers(context.Context, string, string, time.Time) (no, uncertain, yes int, err error)
+}

@@ -85,6 +85,12 @@ describe('the ledger over HTTP', () => {
     expect(requested(density.fetch).pathname + requested(density.fetch).search).toBe('/api/v1/density')
   })
 
+  it('sends the selected density window and lets the server use its default bucket count', async () => {
+    const { client, fetch } = clientWith(() => json({ from: '', until: '', bucket_seconds: 60, total: 0, buckets: [] }))
+    await client.ledger.density(undefined, 1800)
+    expect(requested(fetch).pathname + requested(fetch).search).toBe('/api/v1/density?window_seconds=1800')
+  })
+
   it('a missing entry rejects with the 404 problem', async () => {
     const { client } = clientWith(() =>
       json({ title: 'Not found', status: 404 }, { status: 404, type: 'application/problem+json' }),
@@ -152,22 +158,5 @@ describe('the areas without a backend', () => {
     expect(() => inspect(api)).not.toThrow()
     expect(() => expect(api).toBe(api)).not.toThrow()
     await expect(Promise.resolve(api)).resolves.toBe(api)
-  })
-
-  it('every area of the HTTP client that is not built yet says so', async () => {
-    const client = createHttpClient()
-    for (const area of ['desk', 'graphs', 'settings'] as const) {
-      const api = client[area] as unknown as { anything(): Promise<unknown> }
-      const failure = await api.anything().catch((e: unknown) => e)
-      expect(failure).toBeInstanceOf(NotAvailableError)
-      expect((failure as NotAvailableError).why).toEqual({
-        heading: 'Not built yet',
-        text: 'This section arrives with a later task of the plan.',
-      })
-    }
-    // The status area has its one method since the shell (Task 9); the rest of it is not a backend yet.
-    expect(Object.keys(client.status)).toEqual(['instruments'])
-    // The audit log is built (Task 7).
-    expect(Object.keys(client.audit)).toEqual(['entries', 'exportTo'])
   })
 })

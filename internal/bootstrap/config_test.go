@@ -76,7 +76,7 @@ func withDefaults(cfg Config) Config {
 	cfg.Operator = "alice"
 	cfg.TypesafeURL = "https://api.typesafe.ai"
 	cfg.LiquidURL = "https://api.liquid.ai"
-	cfg.LLMModel = "claude-opus-5-5"
+	cfg.LLM = ModelConfig{Provider: "anthropic", BaseURL: "https://api.anthropic.com", Model: "claude-opus-5-5", Format: "schema"}
 	cfg.BudgetMicros = 1_000_000
 	cfg.WhenBudgetOut = "person"
 	return cfg

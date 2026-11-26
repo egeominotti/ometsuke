@@ -1,7 +1,7 @@
 import { type EntryQuery, type LedgerApi, ProblemError } from '../api/client'
 import type { components } from '../api/generated/schema'
 import { severityRank } from '../domain/severity'
-import { fixtureDensity } from './density'
+import { densityInWindow } from './density'
 import { CHECKOUT, CONTAINERS, FIRST_DETAIL, FIRST_ENTRY, LEDGER_EVENTS } from './ledger-events'
 import { LEDGER_OVERVIEW } from './ledger-overview'
 import { TREE, TREE_ENTRIES } from './ledger-tree'
@@ -53,7 +53,7 @@ export const fixtureLedger: LedgerApi = {
   entry: detail,
   tree,
   containers: () => Promise.resolve(CONTAINERS),
-  density: () => Promise.resolve(fixtureDensity),
+  density: (_, windowSeconds) => Promise.resolve(densityInWindow(windowSeconds)),
   stream: (h) => {
     h.onStatus({ state: 'live', perMinute: 412 })
     return { close() {} }

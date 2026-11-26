@@ -17,6 +17,7 @@ const NOTHING = 'No policy is known to this host.'
 function Header({ load = false }: { load?: boolean }) {
   return (
     <PageHeader seal={<SectionSeal char="令" size={32} />} title={TITLE}>
+      {load && <AppLink href="/policies/load?guide=1">Guided setup</AppLink>}
       {load && (
         <ButtonLink variant="primary" href="/policies/load">
           Load a policy

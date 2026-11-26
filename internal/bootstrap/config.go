@@ -23,7 +23,6 @@ const (
 	defaultDocker   = "unix:///var/run/docker.sock"
 	defaultTypesafe = "https://api.typesafe.ai"
 	defaultLiquid   = "https://api.liquid.ai"
-	defaultLLMModel = "claude-opus-5-5"
 	defaultBudget   = "1.00"
 	defaultWhenOut  = "person"
 )
@@ -43,6 +42,8 @@ type Config struct {
 	// Version asks for the version instead of a server; when it is set,
 	// nothing else is read or checked.
 	Version bool
+	// BuildVersion identifies the running release to agent clients.
+	BuildVersion string
 
 	// Tetragon is the live agent's socket, unix:// and an absolute path.
 	Tetragon string
@@ -70,12 +71,11 @@ type Config struct {
 
 	// Judge is "", "jev" or "liquid".
 	Judge string
-	// The credentials of the judges and of the language model.
-	TypesafeKey, LiquidKey, AnthropicKey Secret
-	// The base URLs of those services; AnthropicURL empty means the SDK's own.
-	TypesafeURL, LiquidURL, AnthropicURL string
-	// LLMModel is the language model's exact name.
-	LLMModel string
+	// Judge credentials and base URLs.
+	TypesafeKey, LiquidKey Secret
+	TypesafeURL, LiquidURL string
+	// LLM selects the protocol, model and endpoint used for explanations.
+	LLM ModelConfig
 	// BudgetMicros is the daily spending limit in millionths of a US dollar.
 	BudgetMicros int64
 	// WhenBudgetOut is "person" (a person decides) or "record" (the entry is

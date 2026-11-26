@@ -139,7 +139,7 @@ test('a process exec’d into the container reads the same on both screens', asy
 test('the overview counts the real recording', async ({ page }) => {
   await open(page, '/')
   const watch = page.getByRole('region', { name: 'The watch' })
-  await expect(watch.getByText(/^In the (last 15 minutes|15 minutes before 12:28 UTC) the kernel reported 53 events\.$/)).toBeVisible()
+  await expect(watch.locator('p').filter({ hasText: /^In the (last 15 minutes|15 minutes before 12:28 UTC) the kernel reported 53 events\. / })).toBeVisible()
   const strip = watch.locator('[aria-hidden="true"]').filter({ has: page.locator('[data-level]') })
   await expect(strip.locator(':scope > div')).toHaveCount(30)
   await expect(strip.locator('[data-level="high"]')).toHaveCount(1)

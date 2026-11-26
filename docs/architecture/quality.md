@@ -36,18 +36,25 @@ Generated files are never edited by hand; a check in CI fails if regenerating th
 | Console units | Vitest with Testing Library and jsdom: display functions, components, the client, the stream's reset and reconnect, the unavailable states (`pnpm test`) |
 | Console identity | Every screen against its mockup in both themes, on the fixtures build: page size, pixels at a threshold derived from the closest pair of token colours, text, seal and tag colours; approved differences listed with a reason (`pnpm visual`) |
 | Console end to end | Playwright on the built binary, both recordings: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and axe on every screen in both themes (`pnpm e2e`) |
-| On a kernel | Policy loading, counters and enforcement, on the Linux machine only |
+| On a kernel | Live Tetragon, monitor-mode loads and counters on the Linux guest. The real enforcement check requires separate approval. [Lab observations](../research/lab-validation-v0.1.0.md) |
+
+### Security rules exercised by the tests
+
+| Rule | Test and observation |
+|---|---|
+| Agents can read cases and ledger entries | The real binary advertises nine tools over HTTP and stdio. The case reader checks that viewing a pending case cannot schedule a provider call. [MCP binary tests](../../e2e/mcp_test.go) · [Case reader regression](../../internal/app/cases/read_only_test.go) |
+| Provider evidence stays inside the screened document | Loopback doubles capture judge and model requests. The local ledger retains its original evidence. A separate test keeps the container display name inside the document when forming the model's proposal. [Provider disclosure](../../e2e/hostile_test.go) · [Case brief regression](../../internal/app/cases/brief_boundary_test.go) |
+| A person authorizes mutations | The binary checks the console origin and per-run token. Concurrent case seals produce one audit record. Policy mode changes require the matching managed copy and a human seal. [HTTP guard](../../e2e/guard_test.go) · [Case seals](../../internal/app/cases/seal_test.go) · [Policy service](../../internal/app/policies/service_test.go) |
+| Hosted model use is opt-in during testing | CI uses local doubles. Separate live tests require a provider-specific activation flag and credential. [jev](../../internal/adapter/judge/jev/real_test.go) · [Liquid AI](../../internal/adapter/judge/liquid/real_test.go) · [Anthropic](../../internal/adapter/llm/real_test.go) |
+| Infrastructure dependencies stay in adapters and bootstrap | The architecture test inspects imports, including those in test packages. The binary MCP tests use the SDK through the test adapter. [Dependency rule](../../internal/archtest/deps_test.go) · [MCP test adapter](../../internal/adapter/mcp/mcptest/client.go) |
 
 ## 3. Verified, assumed, open
 
 - **Verified:** `github.com/cilium/tetragon/api` v1.8.0 imports into a separate module with Go 1.27, and parses an exported event with protobuf JSON. `modernc.org/sqlite` builds a single static binary (`CGO_ENABLED=0`) for linux/amd64, linux/arm64 and darwin/arm64. `oapi-codegen` generates the Go server and types, and `openapi-typescript` 7 (on TypeScript 6.0) the TypeScript types, from `api/openapi.yaml`; both run in CI's drift checks.
-- **Found, not yet tried:** the official MCP Go SDK, `github.com/modelcontextprotocol/go-sdk`, at v1.7.0 with the streamable HTTP transport ([releases](https://github.com/modelcontextprotocol/go-sdk/releases)).
-- **Assumed, not yet checked:** whether the generators' output can be split to stay readable.
-- **Open:**
-  - How to tell that a binary is not part of its container's image.
-  - How the two judges' question types map onto one `decision.Question`; this waits on their documentation.
-  - Where graph files live, and where the data directory lives and who may read it.
-  - Which language model is wired up first.
+- The official MCP Go SDK v1.8.0 served the same nine read-only tools over Streamable HTTP and the stdio bridge on the Linux guest. The binary tests checked the tools' results and origin and Host restrictions. [MCP binary tests](../../e2e/mcp_test.go)
+- Both judge adapters use the System One yes/no question type (`noul`) through `port.Judge`. Their contract tests used loopback HTTP endpoints and synthetic credentials to check request paths, pinned model names, probability decoding and errors. All five language-model protocols passed their loopback contract tests. Hosted authentication, current model availability and calibration on runtime events require separate evaluation. [Judge research](../research/decision-models.md) · [Lab validation](../research/lab-validation-v0.1.0.md)
+- The binary embeds the default graph and reads operator-supplied graph revisions from `-graphs`. The `-data` directory holds the ledger. Its creation mode is `0700`, and the database uses `0600`. [Configuration and permissions](../../README.md#configuration)
+- Still open are ways to identify executables added to a running container and ways to split generated API files for readability.
 
 ## 4. Performance
 
@@ -59,7 +66,7 @@ go test -run '^$' -bench . -benchmem -count 10 \
 benchstat old.txt new.txt   # golang.org/x/perf/cmd/benchstat
 ```
 
-The tables below come from single runs (three for the WAL bound, on the VM), which is enough for the differences they show; compare a change of a few percent with `-count 10` and `benchstat`. The long test `TestWALStaysBoundedUnderReaders` (`sqlite`, skipped with `-short`) checks the WAL bound on every full test run. Its time budgets (batch p99 and read p99, 200 ms each) are asserted only without `-race`: the race detector slows everything about tenfold, so under it the test ingests 60,000 events instead of 300,000 and only logs the times. CI runs every other test under `-race` and this one alone without it (job `go-wal`), so it checks the bound and both budgets. The job puts the database on tmpfs: on the runner's virtual disk a checkpoint took 190–263 ms and the batch p99 reached 176–384 ms, against 20–24 ms and 64–88 ms on tmpfs. Check them locally with `go test -run TestWALStaysBoundedUnderReaders ./internal/adapter/sqlite/`.
+The tables below come from single runs (three for the WAL bound, on the VM), which is enough for the differences they show; compare a change of a few percent with `-count 10` and `benchstat`. The long test `TestWALStaysBoundedUnderReaders` (`sqlite`, skipped with `-short`) checks the WAL bound on every full test run. Its time budgets (batch p99 and read p99, 200 ms each) are asserted only without `-race`: the race detector slows everything about tenfold, so under it the test ingests 60,000 events instead of 300,000 and only logs the times. CI runs the other tests under `-race`. The `go-wal` job runs the full WAL workload and the 20,000-publication decision burst without instrumentation. It checks the WAL and p99 budgets and the burst’s 1 ms maximum per publication. The job puts the database on tmpfs: on the runner's virtual disk a checkpoint took 190–263 ms and the batch p99 reached 176–384 ms, against 20–24 ms and 64–88 ms on tmpfs. Check them locally with `go test -run TestWALStaysBoundedUnderReaders ./internal/adapter/sqlite/`.
 
 | Benchmark | What it measures |
 |---|---|
@@ -108,6 +115,18 @@ Changes, before → after, Mac / VM:
 | SQLite: `modernc.org/sqlite` v1.64.0 | — | — | — | not published: the changelog lists it (2026-11-23, an opt-in VFS lock API only) but the module proxy and GitLab tags end at v1.63.0, which we use |
 | protojson: one message reset and reused per line (`BenchmarkParseReused`); `DiscardUnknown` and the reused line buffer were already in place | Parse, per line, mean of 8 | 6,182 → 6,119 ns (1%, noise), 141 → 140 allocs | 9,066 → 9,094 ns | rejected: no gain; decode also runs beside the store, at 3 to 4 times ingest's rate, so it is not what ingest waits for |
 | protojson: `sudorandom/protojsonx` v0.0.10, runtime tables (information only: experimental, unsafe) | Parse, per line | 2,925 ns, 39 allocs (2.1×) | 2,958 ns (3.1×) | not adopted, per the ruling |
+
+### Entry filters on the lab VM
+
+Three runs used the Proxmox guest's virtual disk, Go on linux/amd64 and `GOMAXPROCS=4`. Each read benchmark queried a 300,000-entry ledger through HTTP. Each ingest sample built another ledger from 300,000 synthetic events. The table gives the median read p95 and median ingest throughput across runs.
+
+| Additional indexes | `min_severity=high` p95 | `kind=kprobe` p95 | Ingest, events/s (range) |
+|---|---:|---:|---:|
+| None | 1,311 µs | 1,320 µs | 17,226 (13,951–19,882) |
+| Severity and kind | 1,350 µs | 829 µs | 14,703 (12,473–18,630) |
+| Kind only | 1,335 µs | 818 µs | 14,060 (13,362–18,635) |
+
+Each candidate index started with the named filter column, followed by `at DESC, id DESC`. The severity index gave no measured read improvement. The kind index reduced the kprobe p95 by 38%, while its median ingest rate fell 18.4%. Both candidates missed the acceptance threshold of improved reads with less than 5% ingest loss, so this measurement produced no migration.
 
 ## 5. Supply chain
 

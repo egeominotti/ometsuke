@@ -92,7 +92,7 @@ func NewDocument(node string, c ledger.Container, es []ledger.Entry, l Limits, s
 	lines := make([]Line, len(es))
 	redactions := make([]int, len(es))
 	for i, e := range es {
-		v := clean(lineText(e), l.FieldChars)
+		v := clean(EntryText(e), l.FieldChars)
 		redactions[i] = v.redactions
 		lines[i] = Line{ID: e.ID, At: e.At, Kind: e.Kind, PID: e.Process.PID, Severity: e.Severity, Text: v.text,
 			Flagged: screen(v.redacted).Flagged}
@@ -156,7 +156,8 @@ func cmpEntries(a, b ledger.Entry) int {
 
 // lineText is what a line says of e: the command line for an exec or an
 // exit, the hook and its arguments for the others.
-func lineText(e ledger.Entry) string {
+// EntryText returns the entry's original display text before disclosure screening.
+func EntryText(e ledger.Entry) string {
 	head, tail := e.Hook, strings.Join(e.Args, ", ")
 	if e.Kind == ledger.KindExec || e.Kind == ledger.KindExit {
 		head, tail = e.Process.Binary, e.Process.Args

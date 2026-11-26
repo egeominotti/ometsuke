@@ -1,7 +1,6 @@
 import type { ToneOrMuted } from '../../domain/sentence'
 
-// Settings. Not on the roadmap yet; nothing feeds this area. The view shows what is in force and
-// changes nothing. It never carries a secret's value: a key is named by where it comes from
+// Settings shows the configuration in force. It never carries a secret's value: a key is named by where it comes from
 // (`key from the environment`), not by what it is. Every word is the server's: a screen prints it
 // through printable().
 

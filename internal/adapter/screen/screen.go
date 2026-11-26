@@ -72,8 +72,7 @@ func (Screener) Screen(text string) disclosure.Screening {
 }
 
 // normalize lower-cases s, maps full-width forms to ASCII, and drops white
-// space and invisible format characters (Unicode Cf: zero-width spaces,
-// soft hyphens, joiners, direction marks).
+// space and invisible format controls and default-ignorable code points.
 func normalize(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -88,7 +87,7 @@ func normalize(s string) string {
 			}
 			continue
 		}
-		if unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) {
+		if unicode.IsSpace(r) || disclosure.Invisible(r) {
 			continue
 		}
 		if '\uff01' <= r && r <= '\uff5e' {

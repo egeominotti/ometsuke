@@ -150,7 +150,9 @@ describe('one policy', () => {
     for (const span of pre.querySelectorAll('span')) expect(span).toHaveClass('text-ink-muted')
     expect(screen.getByText('TracingPolicy, 5 hooks, 132 lines')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Edit a copy' }))
-    expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
+    const copy = await screen.findByLabelText('TracingPolicy, as YAML')
+    expect(copy).not.toHaveAttribute('readonly')
+    expect(copy).toHaveValue(SHADOW_POLICY.text)
   })
 
   it('shows six proof steps, five of them done', async () => {

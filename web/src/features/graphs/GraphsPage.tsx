@@ -1,7 +1,8 @@
+import { useSearchParams } from 'react-router'
 import { usePending } from '@/api/hooks/usePending'
 import type { GraphsView } from '@/api/pending/graphs'
-import { Button } from '@/components/Button'
-import { useNotYet } from '@/components/NotYet'
+import type { ReactNode } from 'react'
+import { Replay } from './Replay'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStates } from '@/components/PageStates'
 import { SectionSeal } from '@/components/SectionSeal'
@@ -15,18 +16,8 @@ import { QuestionPanel } from './QuestionPanel'
 const TITLE = 'Decision graphs'
 const NO_GRAPH = 'No decision graph is defined yet.'
 
-function Header({ replay = false }: { replay?: boolean }) {
-  const notYet = useNotYet()
-  return (
-    <PageHeader seal={<SectionSeal char="判" size={32} />} title={TITLE}>
-      {/* Replaying needs the judge, which has no source yet (reference section 5). */}
-      {replay && (
-        <Button variant="outline" strong onClick={notYet}>
-          Replay 200 recorded events
-        </Button>
-      )}
-    </PageHeader>
-  )
+function Header({ children }: { children?: ReactNode }) {
+  return <PageHeader seal={<SectionSeal char="判" size={32} />} title={TITLE}>{children}</PageHeader>
 }
 
 function Graph({ view }: { view: GraphsView }) {
@@ -49,7 +40,9 @@ function Graph({ view }: { view: GraphsView }) {
  * and how that question answered. Everything is drawn as the API sent it; nothing here edits a graph.
  */
 export function GraphsPage() {
-  const view = usePending(['graphs', 'view'], (c) => c.graphs.view())
+  const [params] = useSearchParams()
+  const graph = params.get('graph') ?? undefined
+  const view = usePending(['graphs', 'view', graph], (c) => c.graphs.view(graph))
   return (
     <PageStates view={view} area="graphs" seal="判" title={TITLE} header={<Header />} reading="Reading the graphs">
       {(data) =>
@@ -60,7 +53,7 @@ export function GraphsPage() {
           </>
         ) : (
           <>
-            <Header replay />
+            <Replay key={graph ?? ''} graph={data.graphs.find((g) => g.selected)?.name} header={(button) => <Header>{button}</Header>} />
             <Graph view={data} />
           </>
         )

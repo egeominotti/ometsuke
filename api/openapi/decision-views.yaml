@@ -1,0 +1,183 @@
+components:
+  schemas:
+    DeskHop:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+        value: {type: string}
+        uncertain: {type: boolean}
+        action: {type: boolean}
+    DeskCase:
+      type: object
+      required: [id, to, severity, at, container, title, command, hops, primary]
+      properties:
+        id: {type: string}
+        to: {type: string}
+        severity: {type: string}
+        at: {type: string, format: date-time}
+        container: {type: string}
+        title: {type: string}
+        command: {type: string}
+        hops: {type: array, items: {$ref: '#/components/schemas/DeskHop'}}
+        primary: {type: boolean}
+    DeskOverview:
+      type: object
+      required: [clause, cases]
+      properties:
+        clause: {$ref: '#/components/schemas/Sentence'}
+        cases: {type: array, items: {$ref: '#/components/schemas/DeskCase'}}
+    WaitingCase:
+      type: object
+      required: [id, label, to, at, severity, title, command, action, confidence, uncertain]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        to: {type: string}
+        at: {type: string, format: date-time}
+        severity: {type: string}
+        title: {type: string}
+        command: {type: string}
+        action: {type: string}
+        confidence: {type: number, format: double}
+        uncertain: {type: boolean}
+    SealedCase:
+      type: object
+      required: [id, verdict, at, title, reason, action, by]
+      properties:
+        id: {type: string}
+        verdict: {$ref: '#/components/schemas/HumanVerdict'}
+        at: {type: string, format: date-time}
+        title: {type: string}
+        reason: {type: string}
+        action: {type: string}
+        by: {type: string}
+    Decisions:
+      type: object
+      required: [summary, waiting, sealed]
+      properties:
+        summary: {$ref: '#/components/schemas/Sentence'}
+        waiting: {type: array, items: {$ref: '#/components/schemas/WaitingCase'}}
+        sealed: {type: array, items: {$ref: '#/components/schemas/SealedCase'}}
+    CaseStep:
+      type: object
+      required: [kind, question, note]
+      properties:
+        kind: {type: string}
+        question: {type: string}
+        note: {type: string}
+        answer: {type: string}
+        probability: {type: number, format: double}
+        low: {type: number, format: double}
+        high: {type: number, format: double}
+        target: {type: string}
+    EvidenceRow:
+      type: object
+      required: [n, text]
+      properties:
+        n: {type: integer}
+        at: {type: string, format: date-time}
+        kind: {type: string}
+        text: {type: string}
+        pid: {type: integer}
+        severity: {type: string}
+    CaseAnswer:
+      type: object
+      required: [question, answer]
+      properties:
+        question: {type: string}
+        answer: {$ref: '#/components/schemas/Sentence'}
+    CaseAsk:
+      type: object
+      required: [draft, answers, note]
+      properties:
+        draft: {type: string}
+        answers: {type: array, items: {$ref: '#/components/schemas/CaseAnswer'}}
+        note: {type: string}
+    CaseSealView:
+      type: object
+      required: [note, reason_draft, approve_label, lineage_to]
+      properties:
+        note: {type: string}
+        reason_draft: {type: string}
+        approve_label: {type: string}
+        lineage_to: {type: string}
+    RecordedSeal:
+      type: object
+      required: [verdict, by, at, reason]
+      properties:
+        verdict: {$ref: '#/components/schemas/HumanVerdict'}
+        by: {type: string}
+        at: {type: string, format: date-time}
+        reason: {type: string}
+    CaseConfidence:
+      type: object
+      required: [value, note]
+      properties:
+        value: {type: number, format: double}
+        note: {type: string}
+    CaseLink:
+      type: object
+      required: [label, to]
+      properties:
+        label: {type: string}
+        to: {type: string}
+    Case:
+      type: object
+      required: [id, label, status, severity, opened_at, container, host, title, command, explanation, explanation_note, confidence, graph, steps, backing, evidence, evidence_note, ask, seal, can_seal]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        status: {type: string}
+        severity: {type: string}
+        opened_at: {type: string, format: date-time}
+        container: {type: string}
+        host: {type: string}
+        title: {type: string}
+        command: {type: string}
+        explanation: {$ref: '#/components/schemas/Sentence'}
+        explanation_note: {type: string}
+        confidence: {$ref: '#/components/schemas/CaseConfidence'}
+        graph: {$ref: '#/components/schemas/CaseLink'}
+        steps: {type: array, items: {$ref: '#/components/schemas/CaseStep'}}
+        backing: {$ref: '#/components/schemas/Reading'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/EvidenceRow'}}
+        evidence_note: {type: string}
+        ask: {$ref: '#/components/schemas/CaseAsk'}
+        seal: {$ref: '#/components/schemas/CaseSealView'}
+        can_seal: {type: boolean}
+        sealed: {$ref: '#/components/schemas/RecordedSeal'}
+    EntryInsight:
+      type: object
+      properties:
+        title: {type: string}
+        explanation: {$ref: '#/components/schemas/Sentence'}
+        ask_to: {type: string}
+        case_to: {type: string}
+    InsightFact:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string}
+        value: {type: string}
+        tone: {$ref: '#/components/schemas/Tone'}
+    ProcessInsight:
+      type: object
+      properties:
+        case_label: {type: string}
+        case_to: {type: string}
+        facts: {type: array, items: {$ref: '#/components/schemas/InsightFact'}}
+    CaseQuestion:
+      type: object
+      additionalProperties: false
+      required: [question]
+      properties:
+        question: {type: string}
+    CaseSealRequest:
+      type: object
+      additionalProperties: false
+      required: [verdict, reason]
+      properties:
+        verdict: {$ref: '#/components/schemas/HumanVerdict'}
+        reason: {type: string}
+    HumanVerdict: {type: string, enum: [approved, rejected]}

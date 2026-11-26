@@ -40,8 +40,8 @@ var warned sync.Map
 
 // lookup returns table's price of name. A name the table does not hold is
 // priced as the dearest entry, the highest input and the highest output
-// price of the table (of both tables when it is empty), so that spending
-// is never undercounted; that is logged once per name.
+// price in the table (in both tables when it is empty). The estimate can
+// differ from the provider invoice. The fallback is logged once per name.
 func (p Prices) lookup(kind, name string, table map[string]budget.Price) budget.Price {
 	if price, ok := table[name]; ok {
 		return price
@@ -60,7 +60,7 @@ func (p Prices) lookup(kind, name string, table map[string]budget.Price) budget.
 		dearest.OutputPerMTok = max(dearest.OutputPerMTok, price.OutputPerMTok)
 	}
 	if _, seen := warned.LoadOrStore(kind+"/"+name, true); !seen {
-		slog.Default().Warn("no price is known for this "+kind+"; it is priced as the dearest, so spending is never undercounted",
+		slog.Default().Warn("no price is known for this "+kind+"; estimating usage at the highest configured input and output rates",
 			kind, name, "input_micros_per_mtok", int64(dearest.InputPerMTok), "output_micros_per_mtok", int64(dearest.OutputPerMTok))
 	}
 	return dearest

@@ -1,11 +1,13 @@
 openapi: 3.0.3
 info:
   title: Ometsuke API
-  version: 0.0.2
+  version: 0.1.0
   description: |
-    Read access to the Ometsuke ledger: the Tetragon events it recorded, the
-    processes behind them and the containers they ran in. This document is the
-    single source of the wire format for the web console and for agents.
+    Ometsuke records kernel events, evaluates decision graphs and presents the
+    evidence for operator review. The console reads the ledger, cases,
+    graphs, policies, health, audit history and settings through this API.
+    Operators can connect a local agent, ask about a case and seal decisions
+    or policy changes. This document defines the console HTTP wire format.
 
     Conventions: every property name is snake_case; every array is present and
     sent as `[]` when empty, never `null`. Event text (binaries, arguments,

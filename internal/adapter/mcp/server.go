@@ -1,0 +1,112 @@
+// Package mcp serves the console's read models to agents over loopback HTTP.
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/egeominotti/ometsuke/internal/app"
+	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/google/jsonschema-go/jsonschema"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Uses includes only the application methods advertised by these tools.
+type Uses struct {
+	Viewer   app.LedgerReader
+	Policies app.PolicyReader
+	Desk     app.CaseReader
+	Health   app.HealthReader
+	Audit    app.AuditReader
+}
+
+func Handler(u Uses, version string, log *slog.Logger) http.Handler {
+	if log == nil {
+		log = slog.Default()
+	}
+	s := newServer(u, version, log)
+	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 1 << 20, Logger: log})
+}
+
+type tools struct {
+	Uses
+	server *sdk.Server
+	log    *slog.Logger
+}
+
+func newServer(u Uses, version string, log *slog.Logger) *sdk.Server {
+	t := tools{u, sdk.NewServer(&sdk.Implementation{Name: "ometsuke", Version: version}, nil), log}
+	t.ledgerTools()
+	t.policyTools()
+	t.caseTools()
+	t.systemTools()
+	return t.server
+}
+
+func schema[T any]() *jsonschema.Schema {
+	s, err := jsonschema.For[T](nil)
+	if err != nil {
+		panic(err)
+	} // a programmer error in a tool declaration
+	return s
+}
+
+func register[T any](t tools, name, description string, s *jsonschema.Schema, read func(context.Context, T) (any, error)) {
+	t.server.AddTool(&sdk.Tool{Name: name, Description: description, InputSchema: s, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: new(false)}}, func(ctx context.Context, r *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		start := time.Now()
+		defer func() {
+			t.log.InfoContext(ctx, "MCP tool call", "tool", name, "client", clientName(r.Session.InitializeParams()), "duration", time.Since(start))
+		}()
+		var input T
+		raw := bytes.TrimSpace(r.Params.Arguments)
+		if len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+			if raw[0] != '{' {
+				return problem(t.log, errs.Invalid("Invalid request", "The arguments must be one JSON object.")), nil
+			}
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&input); err != nil {
+				detail := "The tool arguments contain an unknown field or a value of the wrong type."
+				if e, ok := errors.AsType[*json.UnmarshalTypeError](err); ok && e.Field != "" {
+					detail = e.Field + " has the wrong type."
+				}
+				return problem(t.log, errs.Invalid("Invalid request", detail)), nil
+			}
+		}
+		v, err := read(ctx, input)
+		if err == nil {
+			var out *sdk.CallToolResult
+			out, err = result(v)
+			if err == nil {
+				return out, nil
+			}
+		}
+		return problem(t.log, err), nil
+	})
+}
+
+func clientName(p *sdk.InitializeParams) string {
+	if p == nil || p.ClientInfo == nil {
+		return "unnamed client"
+	}
+	name := p.ClientInfo.Name
+	// Keep the log a single bounded field even when a client supplies arbitrary data.
+	if name == "" || len(name) > 80 || strings.ContainsFunc(name, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune(" ._-", r)
+	}) {
+		return "unnamed client"
+	}
+	clean, _ := disclosure.Redact(name)
+	return clean
+}
+func missing() error {
+	return errs.NotConfigured("Not configured", "This read service is unavailable.")
+}

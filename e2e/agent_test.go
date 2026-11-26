@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -101,7 +102,7 @@ func (p *proc) count(n int) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		var page struct{ Entries []json.RawMessage }
-		p.getJSON("/api/v1/entries?limit=100", &page)
+		p.getJSON("/api/v1/entries?limit="+strconv.Itoa(max(n, 100)), &page)
 		if len(page.Entries) == n {
 			return
 		}

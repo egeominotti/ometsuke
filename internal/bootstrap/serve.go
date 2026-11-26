@@ -10,13 +10,16 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
+	"github.com/egeominotti/ometsuke/internal/adapter/mcp"
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
 	"github.com/egeominotti/ometsuke/internal/app/audits"
+	"github.com/egeominotti/ometsuke/internal/app/cases"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/live"
@@ -93,12 +96,16 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		}
 	}()
 
+	decisions, err := wireDecide(cfg, store, log)
+	if err != nil {
+		return err
+	}
 	hub := live.NewHub(hubBuffer)
 	// The sampler takes a new connection's baseline at once; health is set
 	// before the supervisor runs, so the hook always finds it.
 	var health *healths.Service
 	var policyService *policies.Service
-	events := src.wire(store, hub, log, func(ctx context.Context, a port.Agent) {
+	events := src.wire(store, decisionPublisher{hub, decisions.evaluation}, log, func(ctx context.Context, a port.Agent) {
 		health.Wake()
 		policyService.Reconcile(ctx, a)
 	})
@@ -107,7 +114,9 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		return err
 	}
 	viewer := view.New(store)
-	health, err = wireHealth(cfg, events.agent, store, viewer, policyService.Enforcing, log)
+	desk := cases.NewDesk(decisions.cases, decisions.graphs, decisions.configured)
+	settings := wireSettings(cfg, ln.Addr().String(), events, decisions)
+	health, err = wireHealth(cfg, events.agent, store, viewer, policyService.Enforcing, log, desk.Status)
 	if err != nil {
 		return err
 	}
@@ -119,9 +128,16 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	// is never in a page or an answer and never logged: the one-time link
 	// printed below is its only way out, and the guard requires it.
 	token := rand.Text()
+	audit := audits.New(store)
+	catalog := policies.Console{Service: policyService}
+	var agentTools http.Handler
+	if cfg.MCP {
+		agentTools = mcp.Handler(mcp.Uses{Viewer: viewer, Policies: catalog, Desk: desk, Health: health, Audit: audit}, cfg.BuildVersion, log)
+	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audits.New(store), Policies: policies.Console{Service: policyService},
+			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
+			Desk: desk, Graphs: decisions.evaluation, Settings: settings,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
 	})
@@ -130,6 +146,21 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		log.Info("console link printed", "to", "standard error")
 	}
 	log.Info("listening", "addr", ln.Addr().String())
+	// Replay can finish while its due evaluations still wait to settle.
+	// Keep evaluating until the HTTP server stops, then join before closing the store.
+	workerCtx, stopWorkers := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	workers.Go(func() {
+		if err := decisions.evaluation.Run(workerCtx); err != nil && workerCtx.Err() == nil {
+			log.Error("graph evaluations stopped", "err", err)
+		}
+	})
+	workers.Go(func() {
+		if err := decisions.cases.Run(workerCtx); err != nil && workerCtx.Err() == nil {
+			log.Error("explanation workers stopped", "err", err)
+		}
+	})
+	defer func() { stopWorkers(); workers.Wait() }()
 	return supervise(ctx, srv, ln, run, events.finished, log)
 }
 

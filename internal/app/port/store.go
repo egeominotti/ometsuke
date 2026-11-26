@@ -42,6 +42,9 @@ type UnitOfWork interface {
 
 // Repos gives access to the repositories inside a UnitOfWork.
 type Repos interface {
+	Explanations() ExplanationRepository
+	Cases() CaseRepository
+	Evaluations() EvaluationRepository
 	Entries() EntryRepository
 	Processes() ProcessRepository
 	Containers() ContainerRepository

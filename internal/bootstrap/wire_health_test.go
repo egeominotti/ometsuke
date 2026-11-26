@@ -43,7 +43,7 @@ func TestAlongsideKeepsTheMainWhenTheSideFails(t *testing.T) {
 }
 
 func TestWireHealthRefusesAMetricsURLOffLoopback(t *testing.T) {
-	if _, err := wireHealth(Config{TetragonMetrics: "http://10.0.0.1:2112/metrics"}, nil, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
+	if _, err := wireHealth(Config{TetragonMetrics: "http://10.0.0.1:2112/metrics"}, nil, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil); err == nil {
 		t.Fatal("wireHealth accepted a metrics URL off loopback")
 	}
 }

@@ -44,6 +44,8 @@ func TestWALStaysBoundedUnderReaders(t *testing.T) {
 	}
 	defer s.Close()
 	ctx := context.Background()
+	evaluation, stopEvaluation := walEvaluator(t, s)
+	defer stopEvaluation()
 
 	var stop atomic.Bool
 	var wg sync.WaitGroup
@@ -91,6 +93,9 @@ func TestWALStaysBoundedUnderReaders(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatalf("batch %d: %v", b, err)
+		}
+		for _, e := range es {
+			evaluation.Publish(e)
 		}
 		stalls = append(stalls, time.Since(t0))
 	}

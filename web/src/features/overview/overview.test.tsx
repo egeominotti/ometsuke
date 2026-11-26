@@ -6,11 +6,10 @@ import type { components } from '@/api/generated/schema'
 import type { DeskApi } from '@/api/pending/desk'
 import type { HealthApi } from '@/api/pending/health'
 import type { PoliciesApi } from '@/api/pending/policies'
-import { NOT_BUILT } from '@/api/http/client'
 import { NOT_CONNECTED } from '@/api/testkit'
 import { createUnavailable } from '@/api/unavailable'
 import { createFixtureClient } from '@/fixtures/client'
-import { renderAt } from '@/test/render'
+import { param, renderAt } from '@/test/render'
 
 type Density = components['schemas']['Density']
 
@@ -48,7 +47,7 @@ function recording(): Density {
 const pending = (client: ConsoleClient): ConsoleClient => ({
   ...client,
   now: () => new Date('2026-11-25T16:00:00Z'),
-  desk: createUnavailable<DeskApi>('decisions', NOT_BUILT),
+  desk: createUnavailable<DeskApi>('decisions', { heading: 'Desk unavailable', text: 'The desk could not be read.' }),
   policies: createUnavailable<PoliciesApi>('policies', NOT_CONNECTED),
   health: createUnavailable<HealthApi>('health', NOT_CONNECTED),
 })
@@ -175,11 +174,32 @@ describe('the overview', () => {
     expect(within(policies).getByRole('status')).toHaveTextContent('Reading the policies')
   })
 
-  it('announces that the time range cannot be changed yet', async () => {
-    await renderAt('/', createFixtureClient())
+  it('chooses the watch window and puts it in the address', async () => {
+    const app = await renderAt('/?keep=yes', createFixtureClient())
     await shown()
     await userEvent.click(screen.getByRole('button', { name: 'Last 15 minutes' }))
-    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Not available yet')
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitemradio', { name: 'Last 15 minutes' })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Last 30 minutes' }))
+    expect(param(app, 'window_seconds')).toBe('1800')
+    expect(param(app, 'keep')).toBe('yes')
+    await waitFor(() => expect(sentence()).toHaveTextContent('In the last 30 minutes'))
+    expect(within(watch()).getByText(/Each column is 1 minute/)).toBeInTheDocument()
+  })
+
+  it('restores a supported window from a direct address', async () => {
+    await renderAt('/?window_seconds=3600', createFixtureClient())
+    await shown()
+    expect(screen.getByRole('button', { name: 'Last 60 minutes' })).toBeInTheDocument()
+    expect(sentence()).toHaveTextContent('In the last 60 minutes')
+    expect(within(watch()).getByText(/Each column is 2 minutes/)).toBeInTheDocument()
+  })
+
+  it('uses the default for an unsupported window in the address', async () => {
+    await renderAt('/?window_seconds=75', createFixtureClient())
+    await shown()
+    expect(screen.getByRole('button', { name: 'Last 15 minutes' })).toBeInTheDocument()
+    expect(sentence()).toHaveTextContent('In the last 15 minutes')
   })
 
   it('leaves out the clauses of the areas that are not available', async () => {
@@ -187,7 +207,7 @@ describe('the overview', () => {
     await shown()
     expect(sentence()).toHaveTextContent(/^In the 15 minutes before 14:02 UTC the kernel reported 11 events\.$/)
     expect(within(watch()).getByText('Each column is 30 seconds, each square one event.')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'On your desk' })).getByText('Not built yet.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'On your desk' })).getByText('Desk unavailable.')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: /^Policies$/ })).getByText('Not connected to Tetragon.')).toBeInTheDocument()
     expect(screen.getAllByText('Not configured')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'All decisions' })).toBeInTheDocument()

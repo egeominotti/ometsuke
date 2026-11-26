@@ -15,7 +15,7 @@ const (
 	maxShownFlag = 24
 )
 
-// keyPrefixes are the prefixes of every setting Ometsuke reads.
+// keyPrefixes are the established setting families with readable names.
 var keyPrefixes = []string{"OMETSUKE_", "TYPESAFE_", "LIQUID_", "ANTHROPIC_"}
 
 // showableKey reports whether an error may quote key: a variable name of at
@@ -23,6 +23,9 @@ var keyPrefixes = []string{"OMETSUKE_", "TYPESAFE_", "LIQUID_", "ANTHROPIC_"}
 func showableKey(key string) bool {
 	if !isSettingName(key) || len(key) > maxShownKey {
 		return false
+	}
+	if fileKeys[key] {
+		return true
 	}
 	for _, p := range keyPrefixes {
 		if strings.HasPrefix(key, p) {

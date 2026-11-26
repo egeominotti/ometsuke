@@ -70,7 +70,7 @@ export interface LedgerApi {
   entry(id: string, signal?: AbortSignal): Promise<S['EntryDetail']>
   tree(containerId: string, signal?: AbortSignal): Promise<S['ProcessTree']>
   containers(signal?: AbortSignal): Promise<S['Container'][]>
-  density(signal?: AbortSignal): Promise<S['Density']>
+  density(signal?: AbortSignal, windowSeconds?: number, realtime?: boolean): Promise<S['Density']>
   stream(h: StreamHandlers): { close(): void }
 }
 

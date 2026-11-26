@@ -39,8 +39,9 @@ export function createHttpLedger(deps: LedgerDeps = {}): LedgerApi {
     async containers(signal) {
       return unwrap(undefined, await http.GET('/api/v1/containers', { signal })).containers
     },
-    async density(signal) {
-      return unwrap(undefined, await http.GET('/api/v1/density', { signal }))
+    async density(signal, windowSeconds, realtime) {
+      const query = { window_seconds: windowSeconds, realtime: realtime || undefined }
+      return unwrap(undefined, await http.GET('/api/v1/density', { params: { query }, signal }))
     },
     stream: (h) => openLedgerStream(openStream, h),
   }
