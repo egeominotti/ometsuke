@@ -39,7 +39,7 @@ export interface Seal<K extends string> {
  * The one way a person's seal is recorded, for every screen that takes one. `invalidate` names the
  * queries the seal changes; they are refreshed once it is recorded, also after the person left.
  */
-export function useSeal<K extends string>({ invalidate }: { invalidate?: readonly unknown[] } = {}): Seal<K> {
+export function useSeal<K extends string>({ invalidate }: { invalidate?: readonly (readonly unknown[])[] } = {}): Seal<K> {
   const queries = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<SealProblem<K> | undefined>(undefined)
@@ -71,7 +71,7 @@ export function useSeal<K extends string>({ invalidate }: { invalidate?: readonl
       // A call that throws before it returns a promise is a failure like a refused one.
       new Promise<void>((settle) => settle(call())).then(
         () => {
-          if (invalidate !== undefined) void queries.invalidateQueries({ queryKey: [...invalidate] })
+          for (const queryKey of invalidate ?? []) void queries.invalidateQueries({ queryKey })
           if (here.current) onDone()
         },
         (error: unknown) => {

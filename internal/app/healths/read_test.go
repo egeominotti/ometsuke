@@ -168,6 +168,10 @@ func TestTheCurrentConnectionsLossesSurviveRawRetention(t *testing.T) {
 	if c := r.svc.Overview(ctx); len(c) != 1 || c[0] != words.Toned(words.Warning, "2 were lost.") {
 		t.Errorf("overview = %+v, want 2 losses", c)
 	}
+	r.add(t, health.LossEvent{At: r.clock.Now(), Stage: health.StageLedger, Lost: 3})
+	if got := r.svc.Status(ctx).Lost; got == nil || *got != (healths.Reading{Text: "5", Tone: words.Warning}) {
+		t.Errorf("top bar lost = %+v, want 5 including the new loss", got)
+	}
 	since := r.clock.add(time.Second)
 	r.agents.set(health.Connection{State: health.ConnConnected, Socket: socket, Since: since}, r.fake.Connect())
 	if got := r.svc.Status(ctx).Lost; got == nil || *got != (healths.Reading{Text: "0", Tone: words.Success}) {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/adapter/tetragon/tetragontest"
 	"github.com/egeominotti/ometsuke/internal/app/live"
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
 )
 
@@ -42,7 +43,7 @@ func TestAlongsideKeepsTheMainWhenTheSideFails(t *testing.T) {
 }
 
 func TestWireHealthRefusesAMetricsURLOffLoopback(t *testing.T) {
-	if _, err := wireHealth(Config{TetragonMetrics: "http://10.0.0.1:2112/metrics"}, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
+	if _, err := wireHealth(Config{TetragonMetrics: "http://10.0.0.1:2112/metrics"}, nil, nil, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {
 		t.Fatal("wireHealth accepted a metrics URL off loopback")
 	}
 }
@@ -54,7 +55,7 @@ func TestEachConnectionWakesTheHealthSampler(t *testing.T) {
 		t.Fatal(err)
 	}
 	woke := make(chan struct{}, 4)
-	w := src.wire(porttest.NewStore(), live.NewHub(16), discard, func() { woke <- struct{}{} })
+	w := src.wire(porttest.NewStore(), live.NewHub(16), discard, func(context.Context, port.Agent) { woke <- struct{}{} })
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- w.run(ctx) }()

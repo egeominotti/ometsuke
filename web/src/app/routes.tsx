@@ -15,6 +15,7 @@ import { HealthPage } from '@/features/health/HealthPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { EnforcePage } from '@/features/policies/EnforcePage'
 import { PoliciesPage } from '@/features/policies/PoliciesPage'
+import { LoadPage } from '@/features/policies/LoadPage'
 import { PolicyPage } from '@/features/policies/PolicyPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TreePage } from '@/features/tree/TreePage'
@@ -85,11 +86,11 @@ function PolicyDetail() {
 }
 
 // Keyed by the policy, so a reason or a name typed for one policy never goes with another.
-function ConfirmEnforcement() {
+function ConfirmEnforcement({ watching = false }: { watching?: boolean }) {
   const name = useParams().name ?? ''
   return (
-    <Titled title="Confirm enforcement">
-      <EnforcePage key={name} name={name} />
+    <Titled title={watching ? "Return to watching" : "Confirm enforcement"}>
+      <EnforcePage key={name + String(watching)} name={name} watching={watching} />
     </Titled>
   )
 }
@@ -135,7 +136,11 @@ export const appRoutes: RouteObject[] = [
   // The dialog stands in the dialog frame; its feature never imports the shell.
   {
     element: <DialogLayout />,
-    children: [{ path: '/policies/:name/enforce', element: <ConfirmEnforcement /> }],
+    children: [
+      { path: '/policies/:name/enforce', element: <ConfirmEnforcement /> },
+      { path: '/policies/:name/watch', element: <ConfirmEnforcement watching /> },
+      { path: '/policies/load', element: titled('Load a policy in watch mode', <LoadPage />) },
+    ],
   },
 ]
 

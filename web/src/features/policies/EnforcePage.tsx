@@ -14,7 +14,7 @@ const TITLE = 'Confirm enforcement'
  * Goes back on Escape, unless something on the page (a menu) took the key first. While a seal is on
  * its way this only leaves the page; the seal is not taken back, and the status line says so.
  */
-function useEscapeTo(to: string) {
+export function useEscapeTo(to: string) {
   const navigate = useNavigate()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -38,16 +38,16 @@ function Frame({ children }: { children: ReactNode }) {
  * switched. Escape and the dialog's link go back to the policy: "Keep watching", or "Back to the
  * policy" while a seal is on its way and when the API refuses the switch. `name` comes from the address.
  */
-export function EnforcePage({ name }: { name: string }) {
+export function EnforcePage({ name, watching = false }: { name: string; watching?: boolean }) {
   const back = policyPath(name)
   useEscapeTo(back)
   const view = usePending(['policies', 'enforce', name], (c) => c.policies.enforcePreview(name))
   if (view.status === 'ready') {
     // The API decides whether the policy may be switched now; without its yes there is nothing to seal.
-    return view.data.canEnforce ? (
-      <SealedSwitch key={view.data.name} view={view.data} back={back} />
+    return (watching ? view.data.canWatch : view.data.canEnforce) ? (
+      <SealedSwitch key={view.data.name} view={view.data} back={back} watching={watching} />
     ) : (
-      <RefusedSwitch view={view.data} back={back} />
+      <RefusedSwitch view={view.data} back={back} watching={watching} />
     )
   }
   return (

@@ -1,0 +1,20 @@
+CREATE TABLE policy_copies (
+    name TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    description TEXT NOT NULL,
+    hooks TEXT NOT NULL,
+    actions TEXT NOT NULL,
+    lines INTEGER NOT NULL,
+    added_at INTEGER,
+    checked_at INTEGER,
+    loaded_at INTEGER,
+    problems TEXT NOT NULL,
+    enforce_by TEXT,
+    enforce_at INTEGER,
+    enforce_reason TEXT,
+    enforce_source TEXT,
+    reset_at INTEGER,
+    reset_seal_at INTEGER,
+    load_binding TEXT NOT NULL
+);

@@ -14,7 +14,10 @@ import (
 
 func watching() policy.Policy {
 	at := time.Unix(1, 0)
-	return policy.Policy{Name: "watched", Copy: &policy.Copy{Spec: policy.Spec{Name: "watched", Actions: []string{"Sigkill"}}, CheckedAt: at, LoadedAt: at}, Status: &policy.Status{Name: "watched", State: "enabled", Mode: "watch", Hooks: []policy.Hook{{State: "loaded"}}}}
+	return policy.Policy{Name: "watched", Session: "session", Copy: &policy.Copy{
+		Spec: policy.Spec{Name: "watched", Actions: []string{"Sigkill"}}, CheckedAt: at, LoadedAt: at,
+		Hash: "hash", Binding: policy.LoadBinding{Session: "session", PolicyID: 1, Domain: "grpc", Hash: "hash"},
+	}, Status: &policy.Status{ID: 1, Domain: "grpc", Name: "watched", State: "enabled", Mode: "watch", Hooks: []policy.Hook{{State: "loaded"}}}}
 }
 
 func TestStandingAndEnforcementProof(t *testing.T) {

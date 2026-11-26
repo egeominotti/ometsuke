@@ -13,12 +13,15 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
+	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
 	"github.com/egeominotti/ometsuke/internal/app/audits"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/ingest"
 	"github.com/egeominotti/ometsuke/internal/app/live"
+	"github.com/egeominotti/ometsuke/internal/app/policies"
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/view"
 )
 
@@ -94,9 +97,17 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	// The sampler takes a new connection's baseline at once; health is set
 	// before the supervisor runs, so the hook always finds it.
 	var health *healths.Service
-	events := src.wire(store, hub, log, func() { health.Wake() })
+	var policyService *policies.Service
+	events := src.wire(store, hub, log, func(ctx context.Context, a port.Agent) {
+		health.Wake()
+		policyService.Reconcile(ctx, a)
+	})
+	policyService = policies.New(events.agent.Agent, policyschema.New(), store, time.Now, policies.Options{Operator: cfg.Operator, Dir: cfg.PoliciesDir, Connection: events.agent.State}, log)
+	if err := policyService.Import(ctx); err != nil {
+		return err
+	}
 	viewer := view.New(store)
-	health, err = wireHealth(cfg, events.agent, store, viewer, log)
+	health, err = wireHealth(cfg, events.agent, store, viewer, policyService.Enforcing, log)
 	if err != nil {
 		return err
 	}
@@ -110,7 +121,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	token := rand.Text()
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audits.New(store),
+			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audits.New(store), Policies: policies.Console{Service: policyService},
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
 	})

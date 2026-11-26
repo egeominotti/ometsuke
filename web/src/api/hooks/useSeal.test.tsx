@@ -83,7 +83,7 @@ describe('useSeal', () => {
 
   it('does not move a person who left before the seal was recorded, and still refreshes what it changed', async () => {
     const invalidate = vi.fn()
-    const { result, unmount } = renderHook(() => useSeal<'reason'>({ invalidate: ['pending', 'desk'] }), { wrapper })
+    const { result, unmount } = renderHook(() => useSeal<'reason'>({ invalidate: [['pending', 'desk'], ['instruments']] }), { wrapper })
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries').mockImplementation((filters) => {
       invalidate(filters)
       return Promise.resolve()
@@ -95,7 +95,7 @@ describe('useSeal', () => {
     pending.resolve()
     await settled()
     expect(done).not.toHaveBeenCalled()
-    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['pending', 'desk'] })
+    expect(invalidate.mock.calls).toEqual([[{ queryKey: ['pending', 'desk'] }], [{ queryKey: ['instruments'] }]])
     spy.mockRestore()
   })
 

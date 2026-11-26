@@ -56,7 +56,7 @@ type wired struct {
 // wire builds what reads src into store and publishes to pub. connected,
 // when set, runs on each new connection of the live agent, once it is
 // connected and before its stream opens.
-func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Logger, connected func()) wired {
+func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Logger, connected func(context.Context, port.Agent)) wired {
 	if src.rec != nil {
 		ingestor := ingest.New(src.rec, src.rec, store, pub, ingest.Config{}, log)
 		return wired{
@@ -76,9 +76,7 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 		return ingest.New(a, containers, store, pub, ingest.Config{}, log).Run(ctx)
 	}
 	o := agent.Options{Socket: src.cfg.Tetragon, Filter: src.cfg.TetragonFilter, Operator: src.cfg.Operator}
-	if connected != nil {
-		o.OnConnect = func(context.Context, port.Agent) { connected() }
-	}
+	o.OnConnect = connected
 	sup := agent.New(tetragon.Dialer{Filter: src.cfg.TetragonFilter, Log: log}, store, run, time.Now, o, log)
 	return wired{agent: sup, run: func(ctx context.Context) error {
 		err := sup.Run(ctx)

@@ -1,0 +1,154 @@
+components:
+  schemas:
+    PolicyTarget:
+      type: object
+      required: [label, to]
+      properties:
+        label: {type: string}
+        to: {type: string}
+    PolicySummaryRow:
+      type: object
+      required: [name, to, mode, note]
+      properties:
+        name: {type: string}
+        to: {type: string}
+        mode: {type: string}
+        note: {type: string}
+    PoliciesOverview:
+      type: object
+      required: [clause, rows]
+      properties:
+        clause: {$ref: '#/components/schemas/Sentence'}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicySummaryRow'}}
+    PolicyRow:
+      type: object
+      required: [name, standing, what, hooks, hook_note, hook_tone, did, memory, next]
+      properties:
+        name: {type: string}
+        standing: {type: string}
+        what: {type: string}
+        hooks: {type: string}
+        hook_note: {type: string}
+        hook_tone: {$ref: '#/components/schemas/Tone'}
+        did: {type: string}
+        memory: {type: string}
+        next: {$ref: '#/components/schemas/PolicyTarget'}
+    Policies:
+      type: object
+      required: [summary, rows]
+      properties:
+        summary: {$ref: '#/components/schemas/Sentence'}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicyRow'}}
+    PolicyProofStep:
+      type: object
+      required: [step, note, done]
+      properties:
+        step: {type: string}
+        note: {type: string}
+        done: {type: boolean}
+    PolicyViewHook:
+      type: object
+      required: [name, covers, attached, tone]
+      properties:
+        name: {type: string}
+        covers: {type: string}
+        attached: {type: boolean}
+        tone: {$ref: '#/components/schemas/Tone'}
+    PolicyMatch:
+      type: object
+      required: [at, command]
+      properties:
+        at: {type: string, format: date-time}
+        command: {type: string}
+    PolicyHistory:
+      type: object
+      required: [title, rows]
+      properties:
+        title: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicyMatch'}}
+        warning: {type: string}
+    PolicyView:
+      type: object
+      required: [name, standing, description, meta, text, proof, memory, hooks, would, can_enforce]
+      properties:
+        name: {type: string}
+        standing: {type: string}
+        description: {type: string}
+        meta: {type: string}
+        text: {type: string}
+        proof: {type: array, items: {$ref: '#/components/schemas/PolicyProofStep'}}
+        memory: {type: string}
+        hooks: {type: array, items: {$ref: '#/components/schemas/PolicyViewHook'}}
+        would: {$ref: '#/components/schemas/PolicyHistory'}
+        can_enforce: {type: boolean}
+        why_not: {type: string}
+    PolicyProgram:
+      type: object
+      required: [command, seen]
+      properties:
+        command: {type: string}
+        seen: {type: string}
+    PolicyWarning:
+      type: object
+      required: [title, rows, advice]
+      properties:
+        title: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicyProgram'}}
+        advice: {type: string}
+    PolicyFact:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string}
+        value: {type: string}
+    PolicyEnforcePreview:
+      type: object
+      required: [name, effect, facts, sealed_as, can_enforce, can_watch]
+      properties:
+        name: {type: string}
+        effect: {type: string}
+        warning: {$ref: '#/components/schemas/PolicyWarning'}
+        facts: {type: array, items: {$ref: '#/components/schemas/PolicyFact'}}
+        sealed_as: {type: string}
+        can_watch: {type: boolean}
+        can_enforce: {type: boolean}
+        why_not: {type: string}
+    PolicyConfirm:
+      type: object
+      additionalProperties: false
+      required: [reason, confirm]
+      properties:
+        reason: {type: string}
+        confirm: {type: string}
+    PolicyText:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string}
+    PolicyLoad:
+      type: object
+      additionalProperties: false
+      required: [text, reason]
+      properties:
+        text: {type: string}
+        reason: {type: string}
+    PolicyName:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    PolicyProblem:
+      type: object
+      required: [path, message]
+      properties:
+        path: {type: string}
+        message: {type: string}
+    PolicyValidation:
+      type: object
+      required: [name, problems, sealed_as, schema_version]
+      properties:
+        name: {type: string}
+        sealed_as: {type: string, description: The operator whose seal the server records.}
+        schema_version: {type: string, description: Tetragon version of the schema used to check the text.}
+        problems: {type: array, items: {$ref: '#/components/schemas/PolicyProblem'}}

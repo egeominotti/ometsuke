@@ -14,7 +14,9 @@ const REASON_ID = 'ce-reason'
 const NAME_ID = 'ce-name'
 
 /** The frame of the dialog and its head: what is switched and the page's sentence (ConfirmEnforce:25-32). */
-function Dialog({ name, sentence, busy = false, children }: { name: string; sentence: string; busy?: boolean; children: ReactNode }) {
+export function Dialog({ name, title, sentence, watching = false, busy = false, children }: {
+  name?: string; title?: ReactNode; sentence: string; watching?: boolean; busy?: boolean; children: ReactNode
+}) {
   const titleId = useId()
   return (
     <div
@@ -24,10 +26,10 @@ function Dialog({ name, sentence, busy = false, children }: { name: string; sent
       className="box-border flex w-full max-w-[680px] flex-col gap-[20px] border border-border-strong bg-surface p-[32px] shadow-overlay"
     >
       <div className="flex items-start gap-[16px]">
-        <PolicyBlock standing="enforcing" size={44} className="shrink-0" />
+        <PolicyBlock standing={watching ? 'watching' : 'enforcing'} size={44} className="shrink-0" />
         <div className="flex min-w-0 grow flex-col gap-[4px]">
           <h1 id={titleId} className="m-0 text-title">
-            Switch <span className="font-mono font-medium">{name}</span> to enforce
+            {title ?? <>Switch <span className="font-mono font-medium">{name}</span> to enforce</>}
           </h1>
           <p className="m-0 text-ink-muted">{sentence}</p>
         </div>
@@ -53,7 +55,7 @@ function Warning({ warning }: { warning: NonNullable<EnforceView['warning']> }) 
   )
 }
 
-function Facts({ facts }: { facts: EnforceView['facts'] }) {
+export function Facts({ facts }: { facts: EnforceView['facts'] }) {
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-[24px] gap-y-[12px]">
       {facts.map((fact, index) => (
@@ -67,9 +69,10 @@ function Facts({ facts }: { facts: EnforceView['facts'] }) {
 }
 
 /** The API says this policy may not be switched now: its reason is the sentence, and nothing is sealed. */
-export function RefusedSwitch({ view, back }: { view: EnforceView; back: string }) {
+export function RefusedSwitch({ view, back, watching = false }: { view: EnforceView; back: string; watching?: boolean }) {
   return (
-    <Dialog name={printable(view.name)} sentence={printable(view.whyNot ?? 'This policy cannot be switched to enforce now.')}>
+    <Dialog name={printable(view.name)} watching={watching} title={watching ? 'Return to watching' : undefined}
+      sentence={watching ? 'This policy cannot be returned to watching now.' : printable(view.whyNot ?? 'This policy cannot be switched to enforce now.')}>
       <Facts facts={view.facts} />
       <div className="flex flex-wrap items-center gap-[12px]">
         <ButtonLink variant="outline" size={36} href={back}>
@@ -85,14 +88,14 @@ export function RefusedSwitch({ view, back }: { view: EnforceView; back: string 
  * "Seal and enforce" with a reason and the policy's name typed exactly (AGENTS.md hard rule 3): no
  * form, so no key submits it, and no default fills either field.
  */
-export function SealedSwitch({ view, back }: { view: EnforceView; back: string }) {
+export function SealedSwitch({ view, back, watching = false }: { view: EnforceView; back: string; watching?: boolean }) {
   const client = useClient()
   const navigate = useNavigate()
   const reasonField = useRef<HTMLTextAreaElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const [reason, setReason] = useState('')
   const [typed, setTyped] = useState('')
-  const sealing = useSeal<'reason' | 'name'>({ invalidate: ['pending', 'policies'] })
+  const sealing = useSeal<'reason' | 'name'>({ invalidate: [['pending', 'policies'], ['pending', 'audit'], ['instruments']] })
   const busy = sealing.busy
   const reasonProblem = sealing.problemOf('reason')
   const nameProblem = sealing.problemOf('name')
@@ -105,14 +108,15 @@ export function SealedSwitch({ view, back }: { view: EnforceView; back: string }
         // Exactly: no trimming, no case folding. A name with hidden characters cannot be typed, so it cannot be switched.
         { kind: 'name', ok: typed === view.name, message: `Type ${name} exactly to confirm.`, field: nameField },
       ],
-      () => client.policies.switchToEnforce(view.name, reason.trim()),
+      () => watching ? client.policies.returnToWatching(view.name, reason.trim()) : client.policies.switchToEnforce(view.name, reason.trim()),
       () => void navigate('/audit'),
     )
 
   return (
-    <Dialog name={name} sentence={printable(view.effect)} busy={busy}>
-      {view.warning !== undefined && <Warning warning={view.warning} />}
-      <Facts facts={view.facts} />
+    <Dialog name={name} title={watching ? <>Return <span className="font-mono font-medium">{name}</span> to watching</> : undefined}
+      watching={watching} sentence={watching ? 'From the moment you seal this, the kernel stops refusing and killing for this policy and only counts.' : printable(view.effect)} busy={busy}>
+      {!watching && view.warning !== undefined && <Warning warning={view.warning} />}
+      {!watching && <Facts facts={view.facts} />}
       <Field label="Reason, kept in the audit log" htmlFor={REASON_ID}>
         <TextArea
           ref={reasonField}
@@ -145,11 +149,11 @@ export function SealedSwitch({ view, back }: { view: EnforceView; back: string }
       {/* While the switch is recorded the button keeps the focus but does nothing (aria-disabled, not disabled). */}
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button variant="primary" seal="可" aria-disabled={busy ? true : undefined} onClick={seal}>
-          Seal and enforce
+          {watching ? 'Seal and watch' : 'Seal and enforce'}
         </Button>
         {/* Leaving while the seal is on its way does not take it back, so the link no longer offers to keep watching. */}
         <ButtonLink variant="outline" size={36} href={back}>
-          {busy ? 'Back to the policy' : 'Keep watching'}
+          {busy ? 'Back to the policy' : watching ? 'Keep enforcing' : 'Keep watching'}
         </ButtonLink>
         <span className="grow" />
         <span className="text-caption text-ink-muted">{`Sealed as ${printable(view.sealedAs)}`}</span>

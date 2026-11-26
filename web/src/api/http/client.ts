@@ -1,13 +1,13 @@
 import type { ConsoleClient, Why } from '../client'
 import type { DeskApi } from '../pending/desk'
 import type { GraphsApi } from '../pending/graphs'
-import type { PoliciesApi } from '../pending/policies'
 import type { SettingsApi } from '../pending/settings'
 import { createUnavailable } from '../unavailable'
 import { createHttpAgent } from './agent'
 import { createHttpAudit } from './audit'
 import { createHttpHealth } from './health'
 import { createHttpLedger } from './ledger'
+import { createHttpPolicies } from './policies'
 import { createHttpStatus } from './status'
 
 export interface HttpDeps {
@@ -28,7 +28,7 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     status: createHttpStatus(deps),
     desk: createUnavailable<DeskApi>('decisions', NOT_BUILT),
     graphs: createUnavailable<GraphsApi>('graphs', NOT_BUILT),
-    policies: createUnavailable<PoliciesApi>('policies', NOT_BUILT),
+    policies: createHttpPolicies(deps),
     health: createHttpHealth(deps),
     audit: createHttpAudit(deps),
     settings: createUnavailable<SettingsApi>('settings', NOT_BUILT),

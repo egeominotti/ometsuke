@@ -77,8 +77,7 @@ type LossTotal struct {
 	Last  time.Time
 }
 
-// MaxLossCount is the largest count the console can represent as a JSON
-// number without losing integer precision.
+// MaxLossCount is the console's largest safe integer for a JSON count.
 const MaxLossCount = 1<<53 - 1
 
 // AddLossCounts sums counts without wrapping or exceeding MaxLossCount.

@@ -28,7 +28,8 @@ type Deps struct {
 	// getHealth and getHealthOverview.
 	Health app.Health
 	// Audit is the audit log: listAudit and exportAudit.
-	Audit app.Audit
+	Audit    app.Audit
+	Policies app.Policies
 	// Shutdown, when closed, ends the open streams, which only the stream
 	// watches, so the server's other requests keep their grace; nil never
 	// fires.
@@ -49,6 +50,7 @@ type server struct {
 	agent    app.AgentControl
 	health   app.Health
 	audit    app.Audit
+	policies app.Policies
 	shutdown <-chan struct{}
 	log      *slog.Logger
 	// token is this run's mutation token, which guarded requires.
@@ -71,7 +73,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
+	s := &server{viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, policies: d.Policies, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{

@@ -10,8 +10,10 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/audits"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
 	"github.com/egeominotti/ometsuke/internal/app/live"
+	"github.com/egeominotti/ometsuke/internal/app/policies"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
 // Viewer answers the ledger's read questions.
@@ -70,4 +72,17 @@ type Audit interface {
 	// Export writes every record to w, oldest first, one JSON object per
 	// line.
 	Export(ctx context.Context, w io.Writer) error
+}
+
+// Policies presents the policy catalog and records changes sealed by the operator.
+type Policies interface {
+	View(context.Context) (policies.ListView, error)
+	Overview(context.Context) (policies.Overview, error)
+	Policy(ctx context.Context, name string) (policies.PolicyView, error)
+	EnforcePreview(ctx context.Context, name string) (policies.EnforceView, error)
+	Validate(text string) (string, []policy.Problem)
+	Operator() string
+	Load(ctx context.Context, text, reason string) (string, error)
+	Enforce(ctx context.Context, name, reason, confirm string) error
+	Watch(ctx context.Context, name, reason, confirm string) error
 }

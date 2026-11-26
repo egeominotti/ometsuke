@@ -70,7 +70,7 @@ function OpenSeal({ view }: { view: CaseView }) {
   const navigate = useNavigate()
   const field = useRef<HTMLTextAreaElement>(null)
   const [reason, setReason] = useState(view.seal.reasonDraft)
-  const sealing = useSeal<'reason'>({ invalidate: ['pending', 'desk'] })
+  const sealing = useSeal<'reason'>({ invalidate: [['pending', 'desk'], ['pending', 'audit'], ['instruments']] })
   const busy = sealing.busy
   const reasonProblem = sealing.problemOf('reason')
 

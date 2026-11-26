@@ -46,6 +46,9 @@ func NewModeChange(p Policy, to Mode, seal audit.Seal, confirm string) (ModeChan
 		if p.Status == nil || p.Status.Mode != Enforce {
 			return ModeChange{}, errs.Conflict("it is not enforcing", "")
 		}
+		if !p.SameLoad() {
+			return ModeChange{}, errs.Conflict("Ometsuke cannot verify this policy's load", "The policy may have been loaded outside this connection.")
+		}
 	default:
 		return ModeChange{}, errs.Invalid("Unknown policy mode", string(to))
 	}

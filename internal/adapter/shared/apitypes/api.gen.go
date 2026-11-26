@@ -515,6 +515,163 @@ type KernelProbe struct {
 // Kind The type of event an entry records.
 type Kind string
 
+// Policies defines model for Policies.
+type Policies struct {
+	Rows    []PolicyRow `json:"rows"`
+	Summary Sentence    `json:"summary"`
+}
+
+// PoliciesOverview defines model for PoliciesOverview.
+type PoliciesOverview struct {
+	Clause Sentence           `json:"clause"`
+	Rows   []PolicySummaryRow `json:"rows"`
+}
+
+// PolicyConfirm defines model for PolicyConfirm.
+type PolicyConfirm struct {
+	Confirm string `json:"confirm"`
+	Reason  string `json:"reason"`
+}
+
+// PolicyEnforcePreview defines model for PolicyEnforcePreview.
+type PolicyEnforcePreview struct {
+	CanEnforce bool           `json:"can_enforce"`
+	CanWatch   bool           `json:"can_watch"`
+	Effect     string         `json:"effect"`
+	Facts      []PolicyFact   `json:"facts"`
+	Name       string         `json:"name"`
+	SealedAs   string         `json:"sealed_as"`
+	Warning    *PolicyWarning `json:"warning,omitempty"`
+	WhyNot     *string        `json:"why_not,omitempty"`
+}
+
+// PolicyFact defines model for PolicyFact.
+type PolicyFact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// PolicyHistory defines model for PolicyHistory.
+type PolicyHistory struct {
+	Rows    []PolicyMatch `json:"rows"`
+	Title   string        `json:"title"`
+	Warning *string       `json:"warning,omitempty"`
+}
+
+// PolicyLoad defines model for PolicyLoad.
+type PolicyLoad struct {
+	Reason string `json:"reason"`
+	Text   string `json:"text"`
+}
+
+// PolicyMatch defines model for PolicyMatch.
+type PolicyMatch struct {
+	At      time.Time `json:"at"`
+	Command string    `json:"command"`
+}
+
+// PolicyName defines model for PolicyName.
+type PolicyName struct {
+	Name string `json:"name"`
+}
+
+// PolicyProblem defines model for PolicyProblem.
+type PolicyProblem struct {
+	Message string `json:"message"`
+	Path    string `json:"path"`
+}
+
+// PolicyProgram defines model for PolicyProgram.
+type PolicyProgram struct {
+	Command string `json:"command"`
+	Seen    string `json:"seen"`
+}
+
+// PolicyProofStep defines model for PolicyProofStep.
+type PolicyProofStep struct {
+	Done bool   `json:"done"`
+	Note string `json:"note"`
+	Step string `json:"step"`
+}
+
+// PolicyRow defines model for PolicyRow.
+type PolicyRow struct {
+	Did      string `json:"did"`
+	HookNote string `json:"hook_note"`
+
+	// HookTone The colour role of a reading, a row or a part of a sentence.
+	HookTone Tone         `json:"hook_tone"`
+	Hooks    string       `json:"hooks"`
+	Memory   string       `json:"memory"`
+	Name     string       `json:"name"`
+	Next     PolicyTarget `json:"next"`
+	Standing string       `json:"standing"`
+	What     string       `json:"what"`
+}
+
+// PolicySummaryRow defines model for PolicySummaryRow.
+type PolicySummaryRow struct {
+	Mode string `json:"mode"`
+	Name string `json:"name"`
+	Note string `json:"note"`
+	To   string `json:"to"`
+}
+
+// PolicyTarget defines model for PolicyTarget.
+type PolicyTarget struct {
+	Label string `json:"label"`
+	To    string `json:"to"`
+}
+
+// PolicyText defines model for PolicyText.
+type PolicyText struct {
+	Text string `json:"text"`
+}
+
+// PolicyValidation defines model for PolicyValidation.
+type PolicyValidation struct {
+	Name     string          `json:"name"`
+	Problems []PolicyProblem `json:"problems"`
+
+	// SchemaVersion Tetragon version of the schema used to check the text.
+	SchemaVersion string `json:"schema_version"`
+
+	// SealedAs The operator whose seal the server records.
+	SealedAs string `json:"sealed_as"`
+}
+
+// PolicyView defines model for PolicyView.
+type PolicyView struct {
+	CanEnforce  bool              `json:"can_enforce"`
+	Description string            `json:"description"`
+	Hooks       []PolicyViewHook  `json:"hooks"`
+	Memory      string            `json:"memory"`
+	Meta        string            `json:"meta"`
+	Name        string            `json:"name"`
+	Proof       []PolicyProofStep `json:"proof"`
+	Standing    string            `json:"standing"`
+	Text        string            `json:"text"`
+	WhyNot      *string           `json:"why_not,omitempty"`
+	Would       PolicyHistory     `json:"would"`
+}
+
+// PolicyViewHook defines model for PolicyViewHook.
+type PolicyViewHook struct {
+	Attached bool   `json:"attached"`
+	Covers   string `json:"covers"`
+	Name     string `json:"name"`
+
+	// Tone The colour role of a reading, a row or a part of a sentence.
+	Tone Tone `json:"tone"`
+}
+
+// PolicyWarning defines model for PolicyWarning.
+type PolicyWarning struct {
+	Advice string          `json:"advice"`
+	Rows   []PolicyProgram `json:"rows"`
+	Title  string          `json:"title"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	// Code What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
@@ -711,6 +868,18 @@ type ListEntriesParams struct {
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
 
+// LoadPolicyJSONRequestBody defines body for LoadPolicy for application/json ContentType.
+type LoadPolicyJSONRequestBody = PolicyLoad
+
+// ValidatePolicyJSONRequestBody defines body for ValidatePolicy for application/json ContentType.
+type ValidatePolicyJSONRequestBody = PolicyText
+
+// EnforcePolicyJSONRequestBody defines body for EnforcePolicy for application/json ContentType.
+type EnforcePolicyJSONRequestBody = PolicyConfirm
+
+// WatchPolicyJSONRequestBody defines body for WatchPolicy for application/json ContentType.
+type WatchPolicyJSONRequestBody = PolicyConfirm
+
 // CheckSessionJSONRequestBody defines body for CheckSession for application/json ContentType.
 type CheckSessionJSONRequestBody = SessionCheck
 
@@ -749,6 +918,30 @@ type ServerInterface interface {
 	// GetHealthOverview Health's clause of the overview's sentence.
 	// (GET /api/v1/health/overview)
 	GetHealthOverview(w http.ResponseWriter, r *http.Request)
+	// ListPolicies List policies on the connected host.
+	// (GET /api/v1/policies)
+	ListPolicies(w http.ResponseWriter, r *http.Request)
+	// LoadPolicy Seal a load in watch mode.
+	// (POST /api/v1/policies/load)
+	LoadPolicy(w http.ResponseWriter, r *http.Request)
+	// GetPoliciesOverview Read the policy rows on Overview.
+	// (GET /api/v1/policies/overview)
+	GetPoliciesOverview(w http.ResponseWriter, r *http.Request)
+	// ValidatePolicy Check the policy text against the pinned schema.
+	// (POST /api/v1/policies/validate)
+	ValidatePolicy(w http.ResponseWriter, r *http.Request)
+	// GetPolicy Read a policy and its proof.
+	// (GET /api/v1/policies/{name})
+	GetPolicy(w http.ResponseWriter, r *http.Request, name string)
+	// GetEnforcePreview Read the effect of enforcing the policy.
+	// (GET /api/v1/policies/{name}/enforce)
+	GetEnforcePreview(w http.ResponseWriter, r *http.Request, name string)
+	// EnforcePolicy Seal a switch to enforce.
+	// (POST /api/v1/policies/{name}/enforce)
+	EnforcePolicy(w http.ResponseWriter, r *http.Request, name string)
+	// WatchPolicy Seal a return to watch mode.
+	// (POST /api/v1/policies/{name}/watch)
+	WatchPolicy(w http.ResponseWriter, r *http.Request, name string)
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(w http.ResponseWriter, r *http.Request)
@@ -1060,6 +1253,166 @@ func (siw *ServerInterfaceWrapper) GetHealthOverview(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListPolicies operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadPolicy operation middleware
+func (siw *ServerInterfaceWrapper) LoadPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPoliciesOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetPoliciesOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPoliciesOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ValidatePolicy operation middleware
+func (siw *ServerInterfaceWrapper) ValidatePolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ValidatePolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPolicy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEnforcePreview operation middleware
+func (siw *ServerInterfaceWrapper) GetEnforcePreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEnforcePreview(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnforcePolicy operation middleware
+func (siw *ServerInterfaceWrapper) EnforcePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnforcePolicy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WatchPolicy operation middleware
+func (siw *ServerInterfaceWrapper) WatchPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WatchPolicy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CheckSession operation middleware
 func (siw *ServerInterfaceWrapper) CheckSession(w http.ResponseWriter, r *http.Request) {
 
@@ -1220,6 +1573,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers", wrapper.ListContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers/{id}/tree", wrapper.GetContainerTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/density", wrapper.GetDensity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies", wrapper.ListPolicies)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies/overview", wrapper.GetPoliciesOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies/{name}", wrapper.GetPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies/{name}/enforce", wrapper.GetEnforcePreview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/{name}/enforce", wrapper.EnforcePolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/{name}/watch", wrapper.WatchPolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/validate", wrapper.ValidatePolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/load", wrapper.LoadPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/session", wrapper.CheckSession)
 
 	return m
@@ -1722,6 +2083,794 @@ func (response GetHealthOverview200JSONResponse) VisitGetHealthOverviewResponse(
 	return err
 }
 
+type ListPoliciesRequestObject struct {
+}
+
+type ListPoliciesResponseObject interface {
+	VisitListPoliciesResponse(w http.ResponseWriter) error
+}
+
+type ListPolicies200JSONResponse Policies
+
+func (response ListPolicies200JSONResponse) VisitListPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicies502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicies502ApplicationProblemPlusJSONResponse) VisitListPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPolicies503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListPolicies503ApplicationProblemPlusJSONResponse) VisitListPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyRequestObject struct {
+	Body *LoadPolicyJSONRequestBody
+}
+
+type LoadPolicyResponseObject interface {
+	VisitLoadPolicyResponse(w http.ResponseWriter) error
+}
+
+type LoadPolicy200JSONResponse PolicyName
+
+func (response LoadPolicy200JSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy400ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy403ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy409ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy413ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy415ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy502ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicy503ApplicationProblemPlusJSONResponse) VisitLoadPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPoliciesOverviewRequestObject struct {
+}
+
+type GetPoliciesOverviewResponseObject interface {
+	VisitGetPoliciesOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetPoliciesOverview200JSONResponse PoliciesOverview
+
+func (response GetPoliciesOverview200JSONResponse) VisitGetPoliciesOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPoliciesOverview502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetPoliciesOverview502ApplicationProblemPlusJSONResponse) VisitGetPoliciesOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPoliciesOverview503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetPoliciesOverview503ApplicationProblemPlusJSONResponse) VisitGetPoliciesOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidatePolicyRequestObject struct {
+	Body *ValidatePolicyJSONRequestBody
+}
+
+type ValidatePolicyResponseObject interface {
+	VisitValidatePolicyResponse(w http.ResponseWriter) error
+}
+
+type ValidatePolicy200JSONResponse PolicyValidation
+
+func (response ValidatePolicy200JSONResponse) VisitValidatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidatePolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ValidatePolicy400ApplicationProblemPlusJSONResponse) VisitValidatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidatePolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ValidatePolicy403ApplicationProblemPlusJSONResponse) VisitValidatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidatePolicy413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ValidatePolicy413ApplicationProblemPlusJSONResponse) VisitValidatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidatePolicy415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ValidatePolicy415ApplicationProblemPlusJSONResponse) VisitValidatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicyRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetPolicyResponseObject interface {
+	VisitGetPolicyResponse(w http.ResponseWriter) error
+}
+
+type GetPolicy200JSONResponse PolicyView
+
+func (response GetPolicy200JSONResponse) VisitGetPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicy400ApplicationProblemPlusJSONResponse) VisitGetPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicy404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicy404ApplicationProblemPlusJSONResponse) VisitGetPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicy502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicy502ApplicationProblemPlusJSONResponse) VisitGetPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPolicy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetPolicy503ApplicationProblemPlusJSONResponse) VisitGetPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEnforcePreviewRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetEnforcePreviewResponseObject interface {
+	VisitGetEnforcePreviewResponse(w http.ResponseWriter) error
+}
+
+type GetEnforcePreview200JSONResponse PolicyEnforcePreview
+
+func (response GetEnforcePreview200JSONResponse) VisitGetEnforcePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEnforcePreview400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetEnforcePreview400ApplicationProblemPlusJSONResponse) VisitGetEnforcePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEnforcePreview404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEnforcePreview404ApplicationProblemPlusJSONResponse) VisitGetEnforcePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEnforcePreview502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetEnforcePreview502ApplicationProblemPlusJSONResponse) VisitGetEnforcePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEnforcePreview503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetEnforcePreview503ApplicationProblemPlusJSONResponse) VisitGetEnforcePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicyRequestObject struct {
+	Name string `json:"name"`
+	Body *EnforcePolicyJSONRequestBody
+}
+
+type EnforcePolicyResponseObject interface {
+	VisitEnforcePolicyResponse(w http.ResponseWriter) error
+}
+
+type EnforcePolicy204Response struct {
+}
+
+func (response EnforcePolicy204Response) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EnforcePolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy400ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy403ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy404ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy409ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy413ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy415ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy502ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnforcePolicy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response EnforcePolicy503ApplicationProblemPlusJSONResponse) VisitEnforcePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicyRequestObject struct {
+	Name string `json:"name"`
+	Body *WatchPolicyJSONRequestBody
+}
+
+type WatchPolicyResponseObject interface {
+	VisitWatchPolicyResponse(w http.ResponseWriter) error
+}
+
+type WatchPolicy204Response struct {
+}
+
+func (response WatchPolicy204Response) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WatchPolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy400ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy403ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy404ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy409ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy413ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy415ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy502ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchPolicy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response WatchPolicy503ApplicationProblemPlusJSONResponse) VisitWatchPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CheckSessionRequestObject struct {
 	Body *CheckSessionJSONRequestBody
 }
@@ -1858,6 +3007,30 @@ type StrictServerInterface interface {
 	// GetHealthOverview Health's clause of the overview's sentence.
 	// (GET /api/v1/health/overview)
 	GetHealthOverview(ctx context.Context, request GetHealthOverviewRequestObject) (GetHealthOverviewResponseObject, error)
+	// ListPolicies List policies on the connected host.
+	// (GET /api/v1/policies)
+	ListPolicies(ctx context.Context, request ListPoliciesRequestObject) (ListPoliciesResponseObject, error)
+	// LoadPolicy Seal a load in watch mode.
+	// (POST /api/v1/policies/load)
+	LoadPolicy(ctx context.Context, request LoadPolicyRequestObject) (LoadPolicyResponseObject, error)
+	// GetPoliciesOverview Read the policy rows on Overview.
+	// (GET /api/v1/policies/overview)
+	GetPoliciesOverview(ctx context.Context, request GetPoliciesOverviewRequestObject) (GetPoliciesOverviewResponseObject, error)
+	// ValidatePolicy Check the policy text against the pinned schema.
+	// (POST /api/v1/policies/validate)
+	ValidatePolicy(ctx context.Context, request ValidatePolicyRequestObject) (ValidatePolicyResponseObject, error)
+	// GetPolicy Read a policy and its proof.
+	// (GET /api/v1/policies/{name})
+	GetPolicy(ctx context.Context, request GetPolicyRequestObject) (GetPolicyResponseObject, error)
+	// GetEnforcePreview Read the effect of enforcing the policy.
+	// (GET /api/v1/policies/{name}/enforce)
+	GetEnforcePreview(ctx context.Context, request GetEnforcePreviewRequestObject) (GetEnforcePreviewResponseObject, error)
+	// EnforcePolicy Seal a switch to enforce.
+	// (POST /api/v1/policies/{name}/enforce)
+	EnforcePolicy(ctx context.Context, request EnforcePolicyRequestObject) (EnforcePolicyResponseObject, error)
+	// WatchPolicy Seal a return to watch mode.
+	// (POST /api/v1/policies/{name}/watch)
+	WatchPolicy(ctx context.Context, request WatchPolicyRequestObject) (WatchPolicyResponseObject, error)
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(ctx context.Context, request CheckSessionRequestObject) (CheckSessionResponseObject, error)
@@ -2180,6 +3353,234 @@ func (sh *strictHandler) GetHealthOverview(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthOverviewResponseObject); ok {
 		if err := validResponse.VisitGetHealthOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPolicies operation middleware
+func (sh *strictHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
+	var request ListPoliciesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPolicies(ctx, request.(ListPoliciesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPolicies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPoliciesResponseObject); ok {
+		if err := validResponse.VisitListPoliciesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadPolicy operation middleware
+func (sh *strictHandler) LoadPolicy(w http.ResponseWriter, r *http.Request) {
+	var request LoadPolicyRequestObject
+
+	var body LoadPolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadPolicy(ctx, request.(LoadPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadPolicyResponseObject); ok {
+		if err := validResponse.VisitLoadPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPoliciesOverview operation middleware
+func (sh *strictHandler) GetPoliciesOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetPoliciesOverviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPoliciesOverview(ctx, request.(GetPoliciesOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPoliciesOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPoliciesOverviewResponseObject); ok {
+		if err := validResponse.VisitGetPoliciesOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ValidatePolicy operation middleware
+func (sh *strictHandler) ValidatePolicy(w http.ResponseWriter, r *http.Request) {
+	var request ValidatePolicyRequestObject
+
+	var body ValidatePolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ValidatePolicy(ctx, request.(ValidatePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ValidatePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ValidatePolicyResponseObject); ok {
+		if err := validResponse.VisitValidatePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPolicy operation middleware
+func (sh *strictHandler) GetPolicy(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetPolicyRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPolicy(ctx, request.(GetPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPolicyResponseObject); ok {
+		if err := validResponse.VisitGetPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEnforcePreview operation middleware
+func (sh *strictHandler) GetEnforcePreview(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetEnforcePreviewRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEnforcePreview(ctx, request.(GetEnforcePreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEnforcePreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEnforcePreviewResponseObject); ok {
+		if err := validResponse.VisitGetEnforcePreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnforcePolicy operation middleware
+func (sh *strictHandler) EnforcePolicy(w http.ResponseWriter, r *http.Request, name string) {
+	var request EnforcePolicyRequestObject
+
+	request.Name = name
+
+	var body EnforcePolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EnforcePolicy(ctx, request.(EnforcePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnforcePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnforcePolicyResponseObject); ok {
+		if err := validResponse.VisitEnforcePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WatchPolicy operation middleware
+func (sh *strictHandler) WatchPolicy(w http.ResponseWriter, r *http.Request, name string) {
+	var request WatchPolicyRequestObject
+
+	request.Name = name
+
+	var body WatchPolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WatchPolicy(ctx, request.(WatchPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WatchPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WatchPolicyResponseObject); ok {
+		if err := validResponse.VisitWatchPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

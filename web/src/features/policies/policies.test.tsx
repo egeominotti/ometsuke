@@ -87,10 +87,9 @@ describe('Policies', () => {
     expect(screen.getByRole('link', { name: 'How that works' })).toHaveAttribute('href', '/settings')
   })
 
-  it('says "Not available yet" when a policy is to be loaded', async () => {
+  it('opens the watch-mode load form from the policy list', async () => {
     await openList()
-    await userEvent.click(screen.getByRole('button', { name: 'Load a policy' }))
-    expect(screen.getByText('Not available yet')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByRole('link', { name: 'Load a policy' })).toHaveAttribute('href', '/policies/load')
   })
 
   it('prints a hostile or unknown policy as text, and follows no outside link', async () => {

@@ -81,3 +81,5 @@ func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }
 func (r repos) Loss() port.LossRepository            { return lossRepo(r) }
 func (r repos) Audit() port.AuditLog                 { return auditLog(r) }
 func (r repos) Budget() port.BudgetRepository        { return budgetRepo(r) }
+
+func (r repos) Policies() port.PolicyRepository { return policyRepo(r) }

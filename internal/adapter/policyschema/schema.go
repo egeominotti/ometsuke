@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -22,10 +21,6 @@ import (
 
 //go:embed schema/tracingpolicy-cilium.io.json
 var upstream []byte
-
-const maxBytes = 256 << 10
-
-var policyName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$`)
 
 var compiled = sync.OnceValue(func() *jsonschema.Schema {
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(upstream))
@@ -57,7 +52,7 @@ func (s *Schema) read(text string) (map[string]any, policy.Spec, []policy.Proble
 	fail := func(path, msg string) (map[string]any, policy.Spec, []policy.Problem) {
 		return nil, policy.Spec{}, []policy.Problem{{Path: path, Message: msg}}
 	}
-	if len(text) > maxBytes {
+	if len(text) > policy.MaxTextBytes {
 		return fail("", "A policy may contain at most 256 KiB.")
 	}
 	var doc map[string]any

@@ -1,0 +1,97 @@
+package httpapi
+
+import (
+	"context"
+	"regexp"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+)
+
+// A loaded policy may have a DNS-subdomain name up to 253 bytes.
+var policyName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
+
+func (s *server) policyArea(name string) error {
+	if len(name) > 253 || !policyName.MatchString(name) {
+		return errs.Invalid("Invalid policy name", "Use a DNS-subdomain name.")
+	}
+	if s.policies == nil {
+		return notBuilt()
+	}
+	return nil
+}
+func (s *server) ListPolicies(ctx context.Context, _ apitypes.ListPoliciesRequestObject) (apitypes.ListPoliciesResponseObject, error) {
+	if s.policies == nil {
+		return nil, notBuilt()
+	}
+	v, err := s.policies.View(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.ListPolicies200JSONResponse(apitypes.FromPolicies(v)), nil
+}
+func (s *server) GetPoliciesOverview(ctx context.Context, _ apitypes.GetPoliciesOverviewRequestObject) (apitypes.GetPoliciesOverviewResponseObject, error) {
+	if s.policies == nil {
+		return nil, notBuilt()
+	}
+	v, err := s.policies.Overview(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.GetPoliciesOverview200JSONResponse(apitypes.FromPoliciesOverview(v)), nil
+}
+func (s *server) GetPolicy(ctx context.Context, r apitypes.GetPolicyRequestObject) (apitypes.GetPolicyResponseObject, error) {
+	if err := s.policyArea(r.Name); err != nil {
+		return nil, err
+	}
+	v, err := s.policies.Policy(ctx, r.Name)
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.GetPolicy200JSONResponse(apitypes.FromPolicy(v)), nil
+}
+func (s *server) GetEnforcePreview(ctx context.Context, r apitypes.GetEnforcePreviewRequestObject) (apitypes.GetEnforcePreviewResponseObject, error) {
+	if err := s.policyArea(r.Name); err != nil {
+		return nil, err
+	}
+	v, err := s.policies.EnforcePreview(ctx, r.Name)
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.GetEnforcePreview200JSONResponse(apitypes.FromPreview(v)), nil
+}
+func (s *server) ValidatePolicy(_ context.Context, r apitypes.ValidatePolicyRequestObject) (apitypes.ValidatePolicyResponseObject, error) {
+	if s.policies == nil {
+		return nil, notBuilt()
+	}
+	name, ps := s.policies.Validate(r.Body.Text)
+	return apitypes.ValidatePolicy200JSONResponse(apitypes.FromPolicyValidation(name, ps, s.policies.Operator())), nil
+}
+func (s *server) LoadPolicy(ctx context.Context, r apitypes.LoadPolicyRequestObject) (apitypes.LoadPolicyResponseObject, error) {
+	if s.policies == nil {
+		return nil, notBuilt()
+	}
+	name, err := s.policies.Load(ctx, r.Body.Text, r.Body.Reason)
+	if err != nil {
+		return nil, err
+	}
+	return apitypes.LoadPolicy200JSONResponse{Name: name}, nil
+}
+func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequestObject) (apitypes.EnforcePolicyResponseObject, error) {
+	if err := s.policyArea(r.Name); err != nil {
+		return nil, err
+	}
+	if err := s.policies.Enforce(ctx, r.Name, r.Body.Reason, r.Body.Confirm); err != nil {
+		return nil, err
+	}
+	return apitypes.EnforcePolicy204Response{}, nil
+}
+func (s *server) WatchPolicy(ctx context.Context, r apitypes.WatchPolicyRequestObject) (apitypes.WatchPolicyResponseObject, error) {
+	if err := s.policyArea(r.Name); err != nil {
+		return nil, err
+	}
+	if err := s.policies.Watch(ctx, r.Name, r.Body.Reason, r.Body.Confirm); err != nil {
+		return nil, err
+	}
+	return apitypes.WatchPolicy204Response{}, nil
+}

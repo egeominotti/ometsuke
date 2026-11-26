@@ -234,6 +234,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List policies on the connected host. */
+        get: operations["listPolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the policy rows on Overview. */
+        get: operations["getPoliciesOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read a policy and its proof. */
+        get: operations["getPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{name}/enforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read the effect of enforcing the policy. */
+        get: operations["getEnforcePreview"];
+        put?: never;
+        /** Seal a switch to enforce. */
+        post: operations["enforcePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/{name}/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seal a return to watch mode. */
+        post: operations["watchPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the policy text against the pinned schema. */
+        post: operations["validatePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seal a load in watch mode. */
+        post: operations["loadPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -534,6 +660,118 @@ export interface components {
             /** Format: int64 */
             total: number;
             buckets: components["schemas"]["DensityBucket"][];
+        };
+        PolicyTarget: {
+            label: string;
+            to: string;
+        };
+        PolicySummaryRow: {
+            name: string;
+            to: string;
+            mode: string;
+            note: string;
+        };
+        PoliciesOverview: {
+            clause: components["schemas"]["Sentence"];
+            rows: components["schemas"]["PolicySummaryRow"][];
+        };
+        PolicyRow: {
+            name: string;
+            standing: string;
+            what: string;
+            hooks: string;
+            hook_note: string;
+            hook_tone: components["schemas"]["Tone"];
+            did: string;
+            memory: string;
+            next: components["schemas"]["PolicyTarget"];
+        };
+        Policies: {
+            summary: components["schemas"]["Sentence"];
+            rows: components["schemas"]["PolicyRow"][];
+        };
+        PolicyProofStep: {
+            step: string;
+            note: string;
+            done: boolean;
+        };
+        PolicyViewHook: {
+            name: string;
+            covers: string;
+            attached: boolean;
+            tone: components["schemas"]["Tone"];
+        };
+        PolicyMatch: {
+            /** Format: date-time */
+            at: string;
+            command: string;
+        };
+        PolicyHistory: {
+            title: string;
+            rows: components["schemas"]["PolicyMatch"][];
+            warning?: string;
+        };
+        PolicyView: {
+            name: string;
+            standing: string;
+            description: string;
+            meta: string;
+            text: string;
+            proof: components["schemas"]["PolicyProofStep"][];
+            memory: string;
+            hooks: components["schemas"]["PolicyViewHook"][];
+            would: components["schemas"]["PolicyHistory"];
+            can_enforce: boolean;
+            why_not?: string;
+        };
+        PolicyProgram: {
+            command: string;
+            seen: string;
+        };
+        PolicyWarning: {
+            title: string;
+            rows: components["schemas"]["PolicyProgram"][];
+            advice: string;
+        };
+        PolicyFact: {
+            label: string;
+            value: string;
+        };
+        PolicyEnforcePreview: {
+            name: string;
+            effect: string;
+            warning?: components["schemas"]["PolicyWarning"];
+            facts: components["schemas"]["PolicyFact"][];
+            sealed_as: string;
+            can_watch: boolean;
+            can_enforce: boolean;
+            why_not?: string;
+        };
+        PolicyConfirm: {
+            reason: string;
+            confirm: string;
+        };
+        PolicyText: {
+            text: string;
+        };
+        PolicyLoad: {
+            text: string;
+            reason: string;
+        };
+        PolicyName: {
+            name: string;
+        };
+        PolicyProblem: {
+            path: string;
+            message: string;
+        };
+        PolicyValidation: {
+            name: string;
+            /** @description The operator whose seal the server records. */
+            sealed_as: string;
+            /** @description Tetragon version of the schema used to check the text. */
+            schema_version: string;
+            problems: components["schemas"]["PolicyProblem"][];
         };
         /**
          * @description What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
@@ -937,6 +1175,225 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+        };
+    };
+    listPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List policies on the connected host. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policies"];
+                };
+            };
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    getPoliciesOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the policy rows on Overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoliciesOverview"];
+                };
+            };
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    getPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a policy and its proof. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    getEnforcePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the effect of enforcing the policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyEnforcePreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    enforcePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyConfirm"];
+            };
+        };
+        responses: {
+            /** @description The change was recorded and acknowledged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    watchPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyConfirm"];
+            };
+        };
+        responses: {
+            /** @description The change was recorded and acknowledged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    validatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyText"];
+            };
+        };
+        responses: {
+            /** @description Check the policy text against the pinned schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyValidation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+        };
+    };
+    loadPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyLoad"];
+            };
+        };
+        responses: {
+            /** @description Seal a load in watch mode. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyName"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
         };
     };
     checkSession: {

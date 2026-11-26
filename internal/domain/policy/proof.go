@@ -41,11 +41,11 @@ func (p Policy) evidence() evidence {
 	c, s := p.Copy, p.Status
 	var e evidence
 	e.schema = c != nil && !c.CheckedAt.IsZero() && len(c.Problems) == 0
-	if s != nil {
-		e.loaded = c != nil && !c.LoadedAt.IsZero() && (s.State == Enabled || s.State == PartlyEnabled) && s.Error == ""
-		e.hooks = s.State == Enabled && len(s.Hooks) > 0 && !missingHook(s.Hooks)
+	if p.SameLoad() {
+		e.loaded = !c.LoadedAt.IsZero() && (s.State == Enabled || s.State == PartlyEnabled) && s.Error == ""
+		e.hooks = e.loaded && s.State == Enabled && len(s.Hooks) > 0 && !missingHook(s.Hooks)
 		e.matched = s.Counters.Post > 0 || s.Counters.HeldBack() > 0
-		e.sealed = s.Mode == Enforce && c != nil && c.Enforce != nil
+		e.sealed = s.Mode == Enforce && c.Enforce != nil
 	}
 	return e
 }

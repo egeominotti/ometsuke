@@ -15,9 +15,6 @@ const PENDING: { path: string; title: string; area: string }[] = [
   { path: '/decisions', title: 'Decisions', area: 'decisions' },
   { path: '/decisions/9999', title: 'Case 9999', area: 'decisions' },
   { path: '/graphs', title: 'Decision graphs', area: 'graphs' },
-  { path: '/policies', title: 'Policies', area: 'policies' },
-  { path: '/policies/no-such-policy', title: 'Policy no-such-policy', area: 'policies' },
-  { path: '/policies/no-such-policy/enforce', title: 'Confirm enforcement', area: 'policies' },
   { path: '/settings', title: 'Settings', area: 'settings' },
 ]
 
@@ -78,3 +75,12 @@ test('an unavailable screen leads back to the ledger', async ({ page }) => {
   await expect(page).toHaveURL(/\/events/)
   await expect(page.getByRole('grid', { name: 'Event ledger' }).getByRole('row')).toHaveCount(12)
 })
+
+
+for (const path of ['/policies', '/policies/missing', '/policies/missing/enforce']) {
+  test(path + ' explains that a recording has no live kernel', async ({ page }) => {
+    await replayed(page, 11)
+    await open(page, path)
+    await expect(page.getByRole('heading', { name: 'This instance replays a recording' })).toBeVisible()
+  })
+}

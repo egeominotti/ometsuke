@@ -1,10 +1,19 @@
 package policy
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 )
+
+// MaxTextBytes bounds a policy read from either an operator or the import directory.
+const MaxTextBytes = 256 << 10
+
+var validName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$`)
+
+// ValidName reports whether Ometsuke can keep and address a policy by this name.
+func ValidName(name string) bool { return validName.MatchString(name) }
 
 type HookDecl struct{ Section, Call string }
 type Spec struct {

@@ -72,11 +72,32 @@ type Copy struct {
 	AddedAt, CheckedAt, LoadedAt time.Time
 	Problems                     []Problem
 	Enforce                      *audit.Seal
-	ResetAt                      time.Time
+	ResetAt, ResetSealAt         time.Time
+	Binding                      LoadBinding
+}
+
+// LoadBinding identifies a kept text read back after its successful load.
+type LoadBinding struct {
+	Socket, Session, Namespace, Domain, Hash string
+	PolicyID                                 uint64
 }
 
 type Policy struct {
-	Name   string
-	Copy   *Copy
-	Status *Status
+	Name    string
+	Copy    *Copy
+	Status  *Status
+	Session string
+	// Ambiguous is true when the agent lists multiple policies under this name.
+	Ambiguous bool
+}
+
+// SameLoad reports whether the displayed status is the instance Ometsuke
+// read back for this exact text on this connection.
+func (p Policy) SameLoad() bool {
+	if p.Ambiguous || p.Copy == nil || p.Status == nil || p.Session == "" {
+		return false
+	}
+	b, s := p.Copy.Binding, p.Status
+	return b.Session == p.Session && b.PolicyID != 0 && b.PolicyID == s.ID && b.Domain == s.Domain &&
+		b.Namespace == s.Namespace && b.Hash != "" && b.Hash == p.Copy.Hash && s.Name == p.Copy.Spec.Name && s.Name == p.Name
 }

@@ -12,9 +12,10 @@ How the parts behave while running. Back to the [overview](README.md).
 
 ## 2. A seal
 
-1. `httpapi` receives the seal and builds the domain values from the request.
-2. `cases.Seal` (or `policies.SwitchMode`) loads the case or policy, calls the domain method, and writes the new state and the returned audit record in one unit of work.
-3. Only after that commit does `policies.SwitchMode` call Tetragon. If Tetragon refuses, the failure is written to the audit log and the policy keeps its previous mode.
+1. `httpapi` receives the reason and confirmation. The use case checks them and builds an operator seal.
+2. The policy service serializes mutations. A load keeps the original text and records the seal before sending the schema-checked text with `policy-mode: monitor`. A successful load read-back binds the checked hash to the socket, supervisor session, namespace, domain and policy ID.
+3. A mode change requires that binding on the current connection. The service records the approval and proposed seal state together, checks the target again, calls Tetragon, and reads the policy back. After a refusal or a partially applied change, the recorded refusal accompanies seal state reconciled to the verified mode.
+4. Tetragon's mode RPC selects a policy by name, namespace and domain. It has no atomic policy-ID precondition. A separate caller with access to the socket can change the policy between the last identity check and the RPC.
 
 ## 3. Concurrency and back-pressure
 
@@ -46,7 +47,7 @@ How the parts behave while running. Back to the [overview](README.md).
 
 | Failure | Behaviour |
 |---|---|
-| Tetragon restarts, or its socket is missing | The agent supervisor (`internal/app/agent`) says `reconnecting` with why, and dials again after 1 s, doubling to 30 s, back to 1 s once a connection has lasted a minute; the ledger is kept, the new stream is read by a new `ingest`, and an entry stored already is not stored again. Tetragon resends nothing, so the restart's own few seconds are missing (measured on the lab VM: `CANCELED` or `UNAVAILABLE` on the stream, then the socket is absent until the agent is back). `policies.Reconcile` loads Ometsuke's copies again and records it |
+| Tetragon restarts, or its socket is missing | The agent supervisor (`internal/app/agent`) says `reconnecting` with why, and dials again after 1 s, doubling to 30 s, back to 1 s once a connection has lasted a minute. The ledger stays open and a new `ingest` reads each new stream. Tetragon resends nothing, so the restart's own few seconds are missing, as measured on the lab VM. Before ingest, `policies.Reconcile` restores absent, previously managed copies on the same socket in monitor mode and records the restoration. A live same-name policy stays as observed and any seal attribution requires current-session proof |
 | Tetragon refuses the event filter | Ometsuke stops with the refusal and what to correct (`-tetragon-filter`): asking again would be refused again |
 | A first-run Connect while `-tetragon-filter` holds a filter Tetragon refuses | Connect answers 204 (the socket answered), then the stream is refused and Ometsuke exits 1 with the filter sentence |
 | The store fails (a full disk) | Ometsuke stops with the store's error and exit 1, as a replay does; it never shows `reconnecting` for it. A failed last flush on shutdown is kept as the exit error too |
@@ -55,4 +56,4 @@ How the parts behave while running. Back to the [overview](README.md).
 | Judge unreachable or budget spent | The judged step answers uncertain; the case goes to a person |
 | Model unreachable | No explanation; the case shows its route and entries |
 | A policy fails to load or attaches only some hooks | Shown as not loaded or partly attached, with the reason per hook |
-| Tetragon refuses a sealed mode change | The policy keeps its mode; the refusal is in the audit log |
+| Tetragon refuses a sealed mode change | The audit log records the refusal. The verified mode read back from Tetragon determines the standing seal |

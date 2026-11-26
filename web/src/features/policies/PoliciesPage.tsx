@@ -1,9 +1,8 @@
 import { usePending } from '@/api/hooks/usePending'
 import type { PoliciesView } from '@/api/pending/policies'
 import { AppLink } from '@/components/AppLink'
-import { Button } from '@/components/Button'
+import { ButtonLink } from '@/components/Button'
 import { Notice } from '@/components/Notice'
-import { useNotYet } from '@/components/NotYet'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStates } from '@/components/PageStates'
 import { PolicyBlock } from '@/components/PolicyBlock'
@@ -16,14 +15,12 @@ const TITLE = 'Policies'
 const NOTHING = 'No policy is known to this host.'
 
 function Header({ load = false }: { load?: boolean }) {
-  const notYet = useNotYet()
   return (
     <PageHeader seal={<SectionSeal char="令" size={32} />} title={TITLE}>
-      {/* Loading a policy needs the live Tetragon connection, which has no source yet (reference section 5). */}
       {load && (
-        <Button variant="primary" onClick={notYet}>
+        <ButtonLink variant="primary" href="/policies/load">
           Load a policy
-        </Button>
+        </ButtonLink>
       )}
     </PageHeader>
   )

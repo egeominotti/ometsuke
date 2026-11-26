@@ -173,6 +173,7 @@ export const SHADOW_ENFORCE: EnforceView = {
     { label: 'To undo', value: 'Return it to watching, at any time' },
   ],
   sealedAs: 'Operator',
+  canWatch: false,
   canEnforce: true,
 }
 
@@ -198,5 +199,8 @@ export const fixturePolicies: PoliciesApi = {
   list: () => Promise.resolve(POLICIES),
   policy: (name) => (name === SHADOW_WRITE_GUARD ? Promise.resolve(SHADOW_POLICY) : notFound()),
   enforcePreview: (name) => (name === SHADOW_WRITE_GUARD ? Promise.resolve(SHADOW_ENFORCE) : notFound()),
+  validate: () => Promise.resolve({ name: SHADOW_WRITE_GUARD, problems: [], sealedAs: 'Operator', schemaVersion: '1.8.0' }),
+  load: () => Promise.resolve({ name: SHADOW_WRITE_GUARD }),
+  returnToWatching: (name) => (name === SHADOW_WRITE_GUARD ? Promise.resolve() : notFound()),
   switchToEnforce: (name) => (name === SHADOW_WRITE_GUARD ? Promise.resolve() : notFound()),
 }

@@ -97,6 +97,7 @@ export interface PolicyView {
 
 /** What switching a policy to enforce will do, for the person who seals it (ConfirmEnforce:23-74). */
 export interface EnforceView {
+  canWatch: boolean
   name: string
   /** What the kernel does from the moment of the seal. */
   effect: string
@@ -121,5 +122,16 @@ export interface PoliciesApi {
    * Switches a watching policy to enforce. Only a person's seal calls it, with the reason the
    * audit log keeps (AGENTS.md hard rule 3); nothing in the interface calls it on its own.
    */
+  validate(text: string): Promise<PolicyValidation>
+  load(text: string, reason: string): Promise<{ name: string }>
+  returnToWatching(name: string, reason: string): Promise<void>
   switchToEnforce(name: string, reason: string): Promise<void>
+}
+
+
+export interface PolicyValidation {
+  schemaVersion: string
+  name: string
+  problems: { path: string; message: string }[]
+  sealedAs: string
 }

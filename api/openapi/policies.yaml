@@ -1,0 +1,146 @@
+paths:
+  /api/v1/policies:
+    get:
+      operationId: listPolicies
+      summary: List policies on the connected host.
+      responses:
+        '200':
+          description: List policies on the connected host.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policies'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/overview:
+    get:
+      operationId: getPoliciesOverview
+      summary: Read the policy rows on Overview.
+      responses:
+        '200':
+          description: Read the policy rows on Overview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PoliciesOverview'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: getPolicy
+      summary: Read a policy and its proof.
+      responses:
+        '200':
+          description: Read a policy and its proof.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/{name}/enforce:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: getEnforcePreview
+      summary: Read the effect of enforcing the policy.
+      responses:
+        '200':
+          description: Read the effect of enforcing the policy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyEnforcePreview'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    post:
+      operationId: enforcePolicy
+      summary: Seal a switch to enforce.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyConfirm'}
+      responses:
+        '204': {description: The change was recorded and acknowledged.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/{name}/watch:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      operationId: watchPolicy
+      summary: Seal a return to watch mode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyConfirm'}
+      responses:
+        '204': {description: The change was recorded and acknowledged.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/validate:
+    post:
+      operationId: validatePolicy
+      summary: Check the policy text against the pinned schema.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyText'}
+      responses:
+        '200':
+          description: Check the policy text against the pinned schema.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyValidation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/policies/load:
+    post:
+      operationId: loadPolicy
+      summary: Seal a load in watch mode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyLoad'}
+      responses:
+        '200':
+          description: Seal a load in watch mode.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyName'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}

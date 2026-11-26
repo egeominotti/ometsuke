@@ -35,6 +35,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"ByContainer", byContainer},
 		{"ContainersPutGet", containersPutGet},
 		{"RollbackOnError", rollbackOnError},
+		{"PolicyCopiesRoundTrip", policyCopiesRoundTrip},
 		{"DensityCountsBySeverity", densityCountsBySeverity},
 		{"DensityOfEmptyStore", densityOfEmptyStore},
 		{"DensityRejectsEmptyWindow", densityRejectsEmptyWindow},

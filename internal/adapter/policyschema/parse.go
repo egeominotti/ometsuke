@@ -20,7 +20,7 @@ func describe(doc map[string]any, text string) (policy.Spec, []policy.Problem) {
 		Text: text, Lines: strings.Count(strings.TrimSuffix(text, "\n"), "\n") + 1,
 	}
 	var ps []policy.Problem
-	if !policyName.MatchString(p.Name) {
+	if !policy.ValidName(p.Name) {
 		ps = append(ps, policy.Problem{Path: "/metadata/name", Message: "Use a lowercase policy name of 1 to 63 characters, starting and ending with a letter or digit."})
 	}
 	for _, key := range []string{"podSelector", "containerSelector"} {

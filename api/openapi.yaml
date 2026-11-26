@@ -234,6 +234,151 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Density'}
         '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/policies:
+    get:
+      operationId: listPolicies
+      summary: List policies on the connected host.
+      responses:
+        '200':
+          description: List policies on the connected host.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policies'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/overview:
+    get:
+      operationId: getPoliciesOverview
+      summary: Read the policy rows on Overview.
+      responses:
+        '200':
+          description: Read the policy rows on Overview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PoliciesOverview'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: getPolicy
+      summary: Read a policy and its proof.
+      responses:
+        '200':
+          description: Read a policy and its proof.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/{name}/enforce:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: getEnforcePreview
+      summary: Read the effect of enforcing the policy.
+      responses:
+        '200':
+          description: Read the effect of enforcing the policy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyEnforcePreview'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    post:
+      operationId: enforcePolicy
+      summary: Seal a switch to enforce.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyConfirm'}
+      responses:
+        '204': {description: The change was recorded and acknowledged.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/{name}/watch:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      operationId: watchPolicy
+      summary: Seal a return to watch mode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyConfirm'}
+      responses:
+        '204': {description: The change was recorded and acknowledged.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/validate:
+    post:
+      operationId: validatePolicy
+      summary: Check the policy text against the pinned schema.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyText'}
+      responses:
+        '200':
+          description: Check the policy text against the pinned schema.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyValidation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/policies/load:
+    post:
+      operationId: loadPolicy
+      summary: Seal a load in watch mode.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyLoad'}
+      responses:
+        '200':
+          description: Seal a load in watch mode.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyName'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/session:
     post:
       operationId: checkSession
@@ -515,6 +660,158 @@ components:
         bucket_seconds: {type: integer, minimum: 1}
         total: {type: integer, format: int64, minimum: 0}
         buckets: {type: array, items: {$ref: '#/components/schemas/DensityBucket'}}
+    PolicyTarget:
+      type: object
+      required: [label, to]
+      properties:
+        label: {type: string}
+        to: {type: string}
+    PolicySummaryRow:
+      type: object
+      required: [name, to, mode, note]
+      properties:
+        name: {type: string}
+        to: {type: string}
+        mode: {type: string}
+        note: {type: string}
+    PoliciesOverview:
+      type: object
+      required: [clause, rows]
+      properties:
+        clause: {$ref: '#/components/schemas/Sentence'}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicySummaryRow'}}
+    PolicyRow:
+      type: object
+      required: [name, standing, what, hooks, hook_note, hook_tone, did, memory, next]
+      properties:
+        name: {type: string}
+        standing: {type: string}
+        what: {type: string}
+        hooks: {type: string}
+        hook_note: {type: string}
+        hook_tone: {$ref: '#/components/schemas/Tone'}
+        did: {type: string}
+        memory: {type: string}
+        next: {$ref: '#/components/schemas/PolicyTarget'}
+    Policies:
+      type: object
+      required: [summary, rows]
+      properties:
+        summary: {$ref: '#/components/schemas/Sentence'}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicyRow'}}
+    PolicyProofStep:
+      type: object
+      required: [step, note, done]
+      properties:
+        step: {type: string}
+        note: {type: string}
+        done: {type: boolean}
+    PolicyViewHook:
+      type: object
+      required: [name, covers, attached, tone]
+      properties:
+        name: {type: string}
+        covers: {type: string}
+        attached: {type: boolean}
+        tone: {$ref: '#/components/schemas/Tone'}
+    PolicyMatch:
+      type: object
+      required: [at, command]
+      properties:
+        at: {type: string, format: date-time}
+        command: {type: string}
+    PolicyHistory:
+      type: object
+      required: [title, rows]
+      properties:
+        title: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicyMatch'}}
+        warning: {type: string}
+    PolicyView:
+      type: object
+      required: [name, standing, description, meta, text, proof, memory, hooks, would, can_enforce]
+      properties:
+        name: {type: string}
+        standing: {type: string}
+        description: {type: string}
+        meta: {type: string}
+        text: {type: string}
+        proof: {type: array, items: {$ref: '#/components/schemas/PolicyProofStep'}}
+        memory: {type: string}
+        hooks: {type: array, items: {$ref: '#/components/schemas/PolicyViewHook'}}
+        would: {$ref: '#/components/schemas/PolicyHistory'}
+        can_enforce: {type: boolean}
+        why_not: {type: string}
+    PolicyProgram:
+      type: object
+      required: [command, seen]
+      properties:
+        command: {type: string}
+        seen: {type: string}
+    PolicyWarning:
+      type: object
+      required: [title, rows, advice]
+      properties:
+        title: {type: string}
+        rows: {type: array, items: {$ref: '#/components/schemas/PolicyProgram'}}
+        advice: {type: string}
+    PolicyFact:
+      type: object
+      required: [label, value]
+      properties:
+        label: {type: string}
+        value: {type: string}
+    PolicyEnforcePreview:
+      type: object
+      required: [name, effect, facts, sealed_as, can_enforce, can_watch]
+      properties:
+        name: {type: string}
+        effect: {type: string}
+        warning: {$ref: '#/components/schemas/PolicyWarning'}
+        facts: {type: array, items: {$ref: '#/components/schemas/PolicyFact'}}
+        sealed_as: {type: string}
+        can_watch: {type: boolean}
+        can_enforce: {type: boolean}
+        why_not: {type: string}
+    PolicyConfirm:
+      type: object
+      additionalProperties: false
+      required: [reason, confirm]
+      properties:
+        reason: {type: string}
+        confirm: {type: string}
+    PolicyText:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: {type: string}
+    PolicyLoad:
+      type: object
+      additionalProperties: false
+      required: [text, reason]
+      properties:
+        text: {type: string}
+        reason: {type: string}
+    PolicyName:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    PolicyProblem:
+      type: object
+      required: [path, message]
+      properties:
+        path: {type: string}
+        message: {type: string}
+    PolicyValidation:
+      type: object
+      required: [name, problems, sealed_as, schema_version]
+      properties:
+        name: {type: string}
+        sealed_as: {type: string, description: The operator whose seal the server records.}
+        schema_version: {type: string, description: Tetragon version of the schema used to check the text.}
+        problems: {type: array, items: {$ref: '#/components/schemas/PolicyProblem'}}
     ProblemCode:
       type: string
       description: >-

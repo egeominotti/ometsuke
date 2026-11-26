@@ -13,6 +13,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
 // data is the whole state of the fake store.
@@ -23,6 +24,7 @@ type data struct {
 	settings   map[string]string
 	loss       []health.LossEvent
 	audit      []audit.Record // in the order appended, so by rising ID
+	policies   map[string]policy.Copy
 	budget     map[string]budget.Micros
 }
 
@@ -34,6 +36,7 @@ func (d data) clone() data {
 		settings:   maps.Clone(d.settings),
 		loss:       slices.Clone(d.loss),
 		audit:      slices.Clone(d.audit),
+		policies:   maps.Clone(d.policies),
 		budget:     maps.Clone(d.budget),
 	}
 }
@@ -61,6 +64,7 @@ func NewStore() port.UnitOfWork {
 		processes:  map[ledger.ExecID]ledger.Process{},
 		containers: map[ledger.ContainerID]ledger.Container{},
 		settings:   map[string]string{},
+		policies:   map[string]policy.Copy{},
 		budget:     map[string]budget.Micros{},
 	})
 	return s
@@ -106,3 +110,5 @@ func (r repos) Settings() port.SettingsRepository    { return settingsRepo(r) }
 func (r repos) Loss() port.LossRepository            { return lossRepo(r) }
 func (r repos) Audit() port.AuditLog                 { return auditLog(r) }
 func (r repos) Budget() port.BudgetRepository        { return budgetRepo(r) }
+
+func (r repos) Policies() port.PolicyRepository { return policyRepo(r) }
