@@ -83,3 +83,16 @@ Task 7: review dispatched (opus). Task 8: dispatched in parallel (policy domain)
 Task 7: reviewer ae9b73fb0933ce2cb (opus). Task 8: implementer a075e1898a9826ece, BASE 1f49450. Task 6 fix implementer still finishing its e2e run.
 STOPPED (maintainer: fermati, commit e push). Agents for Tasks 6 (e2e only), 7 review, 8, 12 round 2 stopped before writing; trees clean. RESUME.md updated; copies committed to the plan directory; branches pushed.
 MERGED: every-judge → every-section (32d0be0), main → every-section (5c15459), dist 705da67, main fast-forwarded to 705da67, CI green (45713773932). Resolved: store repos (Loss, Audit, Budget side by side), test-helper rule extended to packages inside a helper tree (faketetragon). STOPPED again at the maintainer's request.
+RESUMED 2026-11-26 from 63ecb1a. Baseline: go test -race -count=1 ./... passed, 100 browser e2e and 132 visual tests passed, and TestLabHealth/TestLabMetrics passed on ometsuke-lab. No enforcement or external model calls.
+Task 6: scoped re-review found early stream loss, retention changing a lifetime summary, overflow in SQL aggregation and response allowance reuse. Fix round 2 in every-section (health_review).
+Task 7: review found persistence before a refused handoff, mixed record provenance, epoch decoding and inaccurate export wording. Fix round 1 in every-section (audit_review).
+Task 12: fix round 2 resumed on local every-judge fast-forwarded to 63ecb1a (disclosure).
+Task 8: resumed in every-section from merged HEAD 63ecb1a. Copied upstream v1.8.0 schema from the versioned Go module.
+Task 8: lab proofs for both shipped fixtures passed on ometsuke-lab v1.8.0. Both reported enabled and every hook loaded in watch-only/monitor. Harmless positive/negative commands confirmed post and monitor-signal counters, no enforce calls; owned fixtures removed. See Task 9's report.
+Task 6: complete. Final health fixes b58c8be. Full race, 100 browser end-to-end tests, 132 visual tests and real Linux health/metrics passed.
+Task 7: complete. Audit provenance, atomic handoff, epoch and wording fixes b19517c. Reviewed, full Go and browser gates passed.
+Task 8: complete. Schema, CEL, policy proof and fixtures fe7d586. Upstream schema byte comparison, red/green CEL regressions, full Go/web gates and Linux validation passed.
+Task 9: complete for monitor mode. Adapter and contract 05ed1f0. Full race, vet and fix clean. Both fixtures, positive/negative counters, refusals and final cleanup verified on Linux; actual enforce is reserved for explicit approval.
+Task 12: complete. Redaction and budget fix round c3c1d86 on every-judge; full race, targeted regressions, fuzz and vulnerability check passed.
+Tasks 10 and 11 in progress on every-section. SQLite/fake copy contract passed. New policy HTTP schema and console actions, validators and state tests are present. Integration and exact-instance checks in progress.
+Tasks 16 and 17 in progress on every-judge. Case sealing has focused tests. The model integration uses only synthetic data on local stubs during development.
