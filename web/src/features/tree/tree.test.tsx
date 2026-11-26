@@ -35,9 +35,9 @@ describe('the process tree', () => {
   it('writes the sentence with the case, the container and the first observed start', async () => {
     await renderAt(SELECTED, createFixtureClient())
     await shown()
-    const sentence = screen.getByText(/^Everything that ran in/, { selector: 'p' })
+    const sentence = screen.getByText(/^Processes recorded in/, { selector: 'p' })
     expect(sentence).toHaveTextContent(
-      'Everything that ran in checkout-api since 13:47, by who started what. The lit path leads to the process in case 0142.',
+      'Processes recorded in checkout-api since 13:47, grouped by parent process. The highlighted path leads to the process in case 0142.',
     )
     expect(screen.getByRole('combobox', { name: 'Container' })).toHaveDisplayValue('checkout-api, 9c41d07be2a1')
   })
@@ -70,7 +70,7 @@ describe('the process tree', () => {
     expect(box.queryByText('In the image')).toBeNull()
     expect(box.queryByRole('link', { name: 'Read the case' })).toBeNull()
     expect(box.getByRole('link', { name: 'Its entries in the ledger' })).toBeInTheDocument()
-    expect(screen.getByText(/^Everything that ran in/, { selector: 'p' })).toHaveTextContent(/The lit path leads to the selected process\.$/)
+    expect(screen.getByText(/^Processes recorded in/, { selector: 'p' })).toHaveTextContent(/The highlighted path leads to the selected process\.$/)
   })
 
   it('says how deep the first process and its children are, and that a process still runs', async () => {
@@ -78,7 +78,7 @@ describe('the process tree', () => {
     await renderAt(`/tree/${CHECKOUT}`, createFixtureClient())
     await shown()
     expect(within(aside()).getByText('Select a process to see what it did.')).toBeInTheDocument()
-    expect(screen.getByText(/^Everything that ran in/, { selector: 'p' })).not.toHaveTextContent('lit path')
+    expect(screen.getByText(/^Processes recorded in/, { selector: 'p' })).not.toHaveTextContent('highlighted path')
     await user.click(rows()[0]!)
     expect(within(aside()).getByText("The container's first process")).toBeInTheDocument()
     expect(within(aside()).getByText('pid 1, still running')).toBeInTheDocument()

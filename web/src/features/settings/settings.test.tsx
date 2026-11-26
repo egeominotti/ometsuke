@@ -14,7 +14,7 @@ async function open(client: ConsoleClient = createFixtureClient()) {
   await screen.findByRole('region', { name: 'Judgment' })
 }
 
-const links = () => screen.getByRole('region', { name: 'What Ometsuke talks to' })
+const links = () => screen.getByRole('region', { name: 'Service connections' })
 
 describe('Settings', () => {
   it('lists the five links, each with its state in its tone', async () => {
@@ -27,7 +27,7 @@ describe('Settings', () => {
     expect(states[3]).toHaveClass('text-ink-muted')
     expect(within(links()).getByText('Liquid AI d1-ultra')).toHaveClass('font-semibold')
     expect(within(links()).getByText('unix:///var/run/docker.sock')).toHaveClass('font-mono')
-    expect(within(links()).getByText(/^A judge, jev or d1-ultra/)).toHaveClass('text-ink-muted')
+    expect(within(links()).getByText(/^The judge estimates a probability/)).toHaveClass('text-ink-muted')
   })
 
   it('names where the language model key comes from, never the key', async () => {

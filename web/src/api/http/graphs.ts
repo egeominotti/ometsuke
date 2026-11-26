@@ -13,6 +13,7 @@ export function createHttpGraphs(deps: { fetch?: typeof fetch } = {}): GraphsApi
       const { judge_note, ...question } = row.question
       const { bar_label, ...answers } = row.answers
       return {
+        ...(row.topology && { topology: row.topology }),
         graphs: row.graphs, intro: row.intro, steps: row.steps,
         question: { ...question, judgeNote: judge_note },
         answers: { ...answers, barLabel: bar_label },

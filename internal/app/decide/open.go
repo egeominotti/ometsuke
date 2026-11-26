@@ -42,13 +42,13 @@ func (s *Service) walk(ctx context.Context, j job) error {
 	if err != nil || seen {
 		return err
 	}
-	o := oracle{s: s, p: j.p, facts: f}
+	o := oracle{s: s, p: j.p, facts: f, judging: s.judging.Load()}
 	var route decision.Route
 	var outcome decision.Outcome
 	walkErr := j.err
 	if walkErr == nil {
 		route, outcome, walkErr = decision.Walk(ctx, g, f, &o)
-		if errors.Is(walkErr, errs.ErrBudgetExhausted) && s.opts.WhenBudgetOut == "record" {
+		if errors.Is(walkErr, errs.ErrBudgetExhausted) && o.judging.whenBudgetOut == "record" {
 			outcome = decision.Outcome{Closed: true}
 			walkErr = nil
 		}

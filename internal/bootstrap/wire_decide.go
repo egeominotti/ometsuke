@@ -36,6 +36,22 @@ func wireDecide(cfg Config, store port.UnitOfWork, log *slog.Logger) (decisionSe
 	if err != nil {
 		return decisionServices{}, err
 	}
+	judges, ex, err := providerClients(cfg, log)
+	if err != nil {
+		return decisionServices{}, err
+	}
+	meter := spend.NewMeter(store, budget.Micros(cfg.BudgetMicros), time.Now)
+	prices := spend.DefaultPrices()
+	sc := screen.New()
+	cs := cases.New(store, time.Now, cfg.Operator, log, cases.Options{Explainer: ex, Screener: sc, Meter: meter, Prices: prices})
+	eval, err := decide.New(gs, engine, judges, sc, meter, prices, store, time.Now, decide.Options{
+		WhenBudgetOut: cfg.WhenBudgetOut, CaseOpened: cs.CaseOpened, PrepareCase: cs.PrepareCase,
+	}, log)
+	return decisionServices{evaluation: eval, cases: cs, graphs: gs, meter: meter, configured: len(judges) > 0 || ex != nil}, err
+}
+
+func providerClients(cfg Config, log *slog.Logger) (map[string]port.Judge, port.Explainer, error) {
+	var err error
 	judges := map[string]port.Judge{}
 	// A graph pin and the operator's selected provider must agree before a
 	// credential can be used or any evidence sent to a service.
@@ -51,14 +67,11 @@ func wireDecide(cfg Config, store port.UnitOfWork, log *slog.Logger) (decisionSe
 		}
 	}
 	if err != nil {
-		return decisionServices{}, err
+		return nil, nil, err
 	}
 	if j != nil {
 		judges[j.Name()] = j
 	}
-	meter := spend.NewMeter(store, budget.Micros(cfg.BudgetMicros), time.Now)
-	prices := spend.DefaultPrices()
-	sc := screen.New()
 	var ex port.Explainer
 	if m := cfg.LLM; m.enabled() {
 		if m.legacy {
@@ -67,13 +80,29 @@ func wireDecide(cfg Config, store port.UnitOfWork, log *slog.Logger) (decisionSe
 			ex = llm.NewEndpoint(m.Provider, m.BaseURL, m.Model, m.Key.Reveal, m.Format)
 		}
 	}
-	cs := cases.New(store, time.Now, cfg.Operator, log, cases.Options{Explainer: ex, Screener: sc, Meter: meter, Prices: prices})
-	eval, err := decide.New(gs, engine, judges, sc, meter, prices, store, time.Now, decide.Options{
-		WhenBudgetOut: cfg.WhenBudgetOut, CaseOpened: cs.CaseOpened, PrepareCase: cs.PrepareCase,
-	}, log)
-	return decisionServices{evaluation: eval, cases: cs, graphs: gs, meter: meter, configured: j != nil || ex != nil}, err
+	return judges, ex, nil
 }
 
 type decisionPublisher struct{ live, eval port.Publisher }
 
 func (p decisionPublisher) Publish(e ledger.Entry) { p.live.Publish(e); p.eval.Publish(e) }
+
+func (d decisionServices) providerChange(desk *cases.Desk, log *slog.Logger) func(Config, Config) (func(), error) {
+	return func(old, cfg Config) (func(), error) {
+		judges, model, err := providerClients(cfg, log)
+		if err != nil {
+			return nil, err
+		}
+		judgeChanged := old.Judge != cfg.Judge || old.WhenBudgetOut != cfg.WhenBudgetOut ||
+			old.TypesafeURL != cfg.TypesafeURL || old.LiquidURL != cfg.LiquidURL ||
+			old.TypesafeKey.Reveal() != cfg.TypesafeKey.Reveal() || old.LiquidKey.Reveal() != cfg.LiquidKey.Reveal()
+		return func() {
+			d.meter.SetCap(budget.Micros(cfg.BudgetMicros))
+			if judgeChanged {
+				d.evaluation.SetJudge(judges, cfg.WhenBudgetOut)
+			}
+			d.cases.SetExplainer(model)
+			desk.SetConfigured(len(judges) > 0 || model != nil)
+		}, nil
+	}
+}

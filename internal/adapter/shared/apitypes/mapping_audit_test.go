@@ -12,7 +12,7 @@ import (
 
 func TestTheAuditEnumsAreTheDomains(t *testing.T) {
 	verdicts := []string{string(audit.Approved), string(audit.Rejected), string(audit.Machine)}
-	sources := []string{string(audit.Written), string(audit.DraftAccepted), string(audit.DraftEdited), string(audit.FromMachine)}
+	sources := []string{string(audit.Written), string(audit.DraftAccepted), string(audit.DraftEdited), string(audit.FromMachine), string(audit.FromSettings)}
 	for name, want := range map[string][]string{"AuditVerdict": verdicts, "ReasonSource": sources} {
 		got := generated(t, name)
 		slices.Sort(got)

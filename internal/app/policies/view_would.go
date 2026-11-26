@@ -90,7 +90,7 @@ func enforcePreview(p policy.Policy, e observations, now time.Time, operator str
 	}
 	v.Effect = "The effect cannot be verified without its loaded text."
 	if p.Copy != nil && (p.Status == nil || p.SameLoad()) {
-		v.Effect = "From the moment you seal this, the kernel on " + node + " applies " + initial(policy.Describe(p.Copy.Spec), unicode.ToLower)
+		v.Effect = "After you confirm, the kernel on " + node + " applies " + initial(policy.Describe(p.Copy.Spec), unicode.ToLower)
 	}
 	var c policy.Counters
 	if p.Status != nil {

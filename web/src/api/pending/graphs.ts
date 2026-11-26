@@ -69,7 +69,10 @@ export interface AnswersView {
 }
 
 /** The Decision graphs screen: the graphs, the one shown with its steps, and its selected question. */
+export type GraphTopology = components['schemas']['GraphTopology']
+
 export interface GraphsView {
+  topology?: GraphTopology
   graphs: GraphTab[]
   /** What the shown graph is for. */
   intro: string

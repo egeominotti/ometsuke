@@ -58,6 +58,8 @@ func rowOf(r audit.Record) Row {
 		} else {
 			row.Target = r.Detail
 		}
+	case audit.ActProviders:
+		row.What = "Updated model provider settings"
 	case audit.ActCaseSeal:
 		row.What = "Approved: " + r.Detail
 		if r.Verdict == audit.Rejected {

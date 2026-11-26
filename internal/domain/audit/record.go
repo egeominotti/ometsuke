@@ -16,6 +16,7 @@ type Action string
 
 // The actions.
 const (
+	ActProviders Action = "provider-settings"
 	// ActConnect: Ometsuke connected to Tetragon, asked for by the operator
 	// (README, decision 2). Subject: the socket.
 	ActConnect Action = "connect"
@@ -98,6 +99,12 @@ func (r Record) Check() error {
 	if !r.Action.accepts(r.Verdict) {
 		return fmt.Errorf("%w: cannot record %q with verdict %q", errs.ErrInvalid, r.Action, r.Verdict)
 	}
+	if r.Action == ActProviders {
+		if r.Actor.Kind != KindOperator || strings.TrimSpace(r.Actor.Name) == "" || r.Source != FromSettings || r.Reason == "" {
+			return fmt.Errorf("%w: provider settings require an attributed operator request", errs.ErrInvalid)
+		}
+		return checkTime(r.At)
+	}
 	if r.Verdict == Machine {
 		if r.Actor != Ometsuke() || r.Source != FromMachine {
 			return fmt.Errorf("%w: a machine act must be attributed to Ometsuke", errs.ErrInvalid)
@@ -114,7 +121,7 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch:
+	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
@@ -142,4 +149,9 @@ func ParseCaseDetail(d string) (graph string, revision int, ok bool) {
 		return "", 0, false
 	}
 	return d[:i], r, true
+}
+
+// ProviderChange records the operator request without copying configuration values.
+func ProviderChange(at time.Time, operator, groups string) Record {
+	return Record{At: at, Actor: Operator(operator), Verdict: Approved, Action: ActProviders, Subject: groups, Reason: "Saved from Model providers.", Source: FromSettings}
 }

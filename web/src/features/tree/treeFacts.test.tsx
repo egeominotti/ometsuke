@@ -106,7 +106,7 @@ describe('the container the address names', () => {
     const select = screen.getByRole('combobox', { name: 'Container' })
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['checkout-api, 9c41d07be2a1'])
     expect(select).toHaveValue(CHECKOUT)
-    expect(screen.getByText(/^Everything that ran in/, { selector: 'p' })).toHaveTextContent(/^Everything that ran in checkout-api/)
+    expect(screen.getByText(/^Processes recorded in/, { selector: 'p' })).toHaveTextContent(/^Processes recorded in checkout-api/)
   })
 
   it('is added by its short ID when the list does not know it', async () => {

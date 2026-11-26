@@ -17,7 +17,7 @@ const CRUMB = { label: 'Decisions', to: '/decisions' }
 
 function Header({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <PageHeader seal={<SectionSeal char="判" size={32} />} title={title} crumb={CRUMB}>
+    <PageHeader seal={<SectionSeal icon="decision" size={32} />} title={title} crumb={CRUMB}>
       {children}
     </PageHeader>
   )
@@ -61,7 +61,7 @@ function Case({ view }: { view: CaseView }) {
 export function CasePage({ id, title }: { id: string; title: string }) {
   const view = useCase(id)
   return (
-    <PageStates view={view} area="decisions" seal="判" title={title} header={<Header title={title} />} reading="Reading the case">
+    <PageStates view={view} area="decisions" seal="decision" title={title} header={<Header title={title} />} reading="Reading the case">
       {(data) => <Case view={data} />}
     </PageStates>
   )

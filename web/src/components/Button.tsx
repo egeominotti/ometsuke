@@ -2,14 +2,14 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'reac
 import { isAppHref } from '../domain/links'
 import { AppLink } from './AppLink'
 import { cx } from './cx'
-import { SEAL_FONT } from './sealFont'
+import { type HumanVerdict, VerdictMark } from './VerdictMark'
 
 interface Look {
   variant: 'primary' | 'outline'
   /** The box's height: 28, 32 or 36; 36 is the sealed action, 32 the default. */
   size?: 28 | 32 | 36
-  /** The character on the chip of a sealed action: 可 approves, 否 rejects. */
-  seal?: '可' | '否'
+  /** The decision shown on the chip of a sealed action. */
+  seal?: HumanVerdict
   icon?: ReactNode
   /**
    * The outline button that does a form's work: 14px sides and semibold, where the quiet one that
@@ -50,21 +50,17 @@ function classes(kind: 'button' | 'link', { variant, size, seal, icon, strong = 
   )
 }
 
-function Chip({ seal, variant }: { seal: '可' | '否'; variant: Look['variant'] }) {
+function Chip({ seal, variant }: { seal: HumanVerdict; variant: Look['variant'] }) {
   return (
-    <span
-      lang="ja"
-      aria-hidden="true"
+    <VerdictMark
+      verdict={seal}
       className={cx(
         'inline-flex size-[28px] items-center justify-center text-[16px] leading-none',
         variant === 'primary'
           ? 'bg-on-accent text-(color:--figure-seal-on-action)'
           : 'box-border border border-solid border-ink',
       )}
-      style={{ fontFamily: SEAL_FONT }}
-    >
-      {seal}
-    </span>
+    />
   )
 }
 

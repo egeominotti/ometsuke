@@ -3,16 +3,16 @@ import { messageOf } from '@/api/hooks/loadable'
 import { useClient } from '@/api/provider'
 import { Button, ButtonLink } from '@/components/Button'
 import { Field, Select, TextInput } from '@/components/Field'
-import { type Activity, type Scope, watchPathProblem, watchPolicy } from '@/domain/watchPolicy'
+import { type Activity, type Scope, type WatchSettings, watchPathProblem, watchPolicy } from '@/domain/watchPolicy'
 import { Dialog } from './EnforceDialog'
 import { type GuidedDraft, LoadForm } from './LoadForm'
 
-export function GuidedSetup() {
+export function GuidedSetup({ initial }: { initial?: WatchSettings }) {
   const client = useClient()
-  const [activity, setActivity] = useState<Activity>('files')
-  const [scope, setScope] = useState<Scope>('exact')
-  const [name, setName] = useState('')
-  const [path, setPath] = useState('')
+  const [activity, setActivity] = useState<Activity>(initial?.activity ?? 'files')
+  const [scope, setScope] = useState<Scope>(initial?.scope ?? 'exact')
+  const [name, setName] = useState(initial?.name ?? '')
+  const [path, setPath] = useState(initial?.path ?? '')
   const pathField = useRef<HTMLInputElement>(null)
   const pathProblem = path ? watchPathProblem(path, activity, scope) : undefined
   useEffect(() => { pathField.current?.setCustomValidity(pathProblem ?? '') }, [pathProblem])
@@ -41,7 +41,7 @@ export function GuidedSetup() {
     ? 'Record ' + target + ' under this directory, including subdirectories.'
     : activity === 'files' ? 'Record opens of this file.' : 'Record TCP connections from this executable.'
   return (
-    <Dialog title="Guided policy setup" sentence="Choose what to record. Review the generated policy before loading it in watch mode." watching busy={busy}>
+    <Dialog title="Guided policy setup" sentence="Choose which activity to observe and where. You can inspect the generated policy before loading it in watch mode." watching busy={busy}>
       <form onSubmit={(event) => void review(event)}>
         <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-[16px] border-0 p-0">
           <legend className="sr-only">Observation settings</legend>

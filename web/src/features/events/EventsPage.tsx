@@ -1,3 +1,4 @@
+import { AssistLink } from '@/features/assistant/AssistLink'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveStatus } from '@/api/client'
@@ -125,7 +126,8 @@ export function EventsPage() {
 
   return (
     <>
-      <PageHeader seal={<SectionSeal char="見" size={32} />} title="Events">
+      <PageHeader seal={<SectionSeal icon="watch" size={32} />} title="Events">
+        <AssistLink section="events" entry={entry} />
         <LiveMark mono tone={!ledger.held && ledger.live.state === 'reconnecting' ? 'warning' : 'live'}>
           {liveWords(ledger.live, ledger.held, ledger.waiting)}
         </LiveMark>
@@ -134,7 +136,7 @@ export function EventsPage() {
           icon={ledger.held ? <ResumeIcon size={16} /> : <PauseIcon size={16} />}
           onClick={() => (ledger.held ? ledger.resume() : ledger.hold())}
         >
-          {ledger.held ? 'Resume the stream' : 'Hold the stream'}
+          {ledger.held ? 'Resume live updates' : 'Pause live updates'}
         </Button>
       </PageHeader>
       <Filters kind={kind} policy={policy} severity={severity} container={shownContainer} policies={policies} onChange={write} />

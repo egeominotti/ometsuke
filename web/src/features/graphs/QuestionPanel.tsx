@@ -19,19 +19,19 @@ function judgeOptions(q: QuestionView): string[] {
  * The selected question (Graphs:59-86), framed by corner ticks: its proposition, its judge and
  * its thresholds. This panel displays the loaded revision.
  */
-export function QuestionPanel({ question }: { question: QuestionView }) {
+export function QuestionPanel({ question, title }: { question: QuestionView; title?: string }) {
   return (
-    <Panel as="section" ticks aria-label="Selected question" className="flex min-w-0 flex-[3_1_480px] flex-col gap-[16px] p-[20px]">
+    <Panel as="section" ticks aria-label={title ?? 'Selected question'} className="flex min-w-0 flex-[3_1_480px] flex-col gap-[16px] p-[20px]">
       <div className="flex flex-wrap items-baseline gap-[12px]">
-        <h2 className="m-0 grow text-subtitle">{printable(question.title)}</h2>
+        <h2 className="m-0 grow text-subtitle">{title ?? printable(question.title)}</h2>
         <span className="text-caption text-ink-muted">{printable(question.judgeNote)}</span>
       </div>
-      <Field label="The proposition sent with the entries" htmlFor="g-prop">
+      <Field label="Statement the judge evaluates" htmlFor="g-prop">
         <TextArea id="g-prop" rows={2} readOnly value={printable(question.proposition)} />
       </Field>
       <div className="flex flex-wrap gap-[16px]">
         <Field label="Judge" htmlFor="g-judge" className="flex-[1_1_180px]">
-          <Select id="g-judge" title="Read-only pinned judge" className="cursor-not-allowed appearance-none pl-[12px] opacity-100" disabled value={printable(question.judge)}>
+          <Select id="g-judge" title="Read-only pinned judge" className="cursor-not-allowed appearance-none pl-[12px] leading-[20px] opacity-100" disabled value={printable(question.judge)}>
             {judgeOptions(question).map((judge, index) => (
               <option key={`${index}:${judge}`} value={judge}>
                 {judge}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Why } from '../domain/sentence'
 import { NotAvailable, type Screen } from './NotAvailable'
-import type { SectionChar } from './SectionSeal'
+import type { SectionIcon } from './SectionSeal'
 import { StatePanel } from './StatePanel'
 
 /** What a page of a pending area has read: the shape of `Loadable`, which components do not import. */
@@ -13,9 +13,9 @@ export type PageState<T> =
 
 export interface PageStatesProps<T> {
   view: PageState<T>
-  /** The not-configured screen: the area, its section's character and the page's title. */
+  /** The not-configured screen: the area, its section's icon and the page's title. */
   area: Screen
-  seal: SectionChar
+  seal: SectionIcon
   title: string
   /** The page's header while it reads or failed: no action that needs the data. */
   header: ReactNode

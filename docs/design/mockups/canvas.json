@@ -21,6 +21,8 @@
     "Health.dc.html": {"x": 1520, "y": 2640, "w": 1440, "h": 1000, "title": "Health", "page": "screens", "expand": "fill", "is_interactive": true},
     "AuditLog.dc.html": {"x": 3040, "y": 2640, "w": 1440, "h": 1000, "title": "Audit log", "page": "screens", "expand": "fill", "is_interactive": true},
     "Settings.dc.html": {"x": 4560, "y": 2640, "w": 1440, "h": 1000, "title": "Settings", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Assistant.dc.html": {"x": 3040, "y": 3760, "w": 1440, "h": 1000, "title": "Policy assistant", "page": "screens", "expand": "fill", "is_interactive": true},
+    "ModelProviders.dc.html": {"x": 1520, "y": 3760, "w": 1440, "h": 1000, "title": "Model providers", "page": "screens", "expand": "fill", "is_interactive": true},
     "FirstRun.dc.html": {"x": 0, "y": 3760, "w": 1440, "h": 1000, "title": "First run", "page": "screens", "expand": "fill", "is_interactive": true},
     "MainLight.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1120, "title": "Overview", "page": "light", "expand": "fill", "is_interactive": true},
     "EventsLight.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1000, "title": "Events", "page": "light", "expand": "fill", "is_interactive": true},
@@ -34,6 +36,8 @@
     "HealthLight.dc.html": {"x": 1520, "y": 2640, "w": 1440, "h": 1000, "title": "Health", "page": "light", "expand": "fill", "is_interactive": true},
     "AuditLogLight.dc.html": {"x": 3040, "y": 2640, "w": 1440, "h": 1000, "title": "Audit log", "page": "light", "expand": "fill", "is_interactive": true},
     "SettingsLight.dc.html": {"x": 4560, "y": 2640, "w": 1440, "h": 1000, "title": "Settings", "page": "light", "expand": "fill", "is_interactive": true},
+    "AssistantLight.dc.html": {"x": 3040, "y": 3760, "w": 1440, "h": 1000, "title": "Policy assistant", "page": "light", "expand": "fill", "is_interactive": true},
+    "ModelProvidersLight.dc.html": {"x": 1520, "y": 3760, "w": 1440, "h": 1000, "title": "Model providers", "page": "light", "expand": "fill", "is_interactive": true},
     "FirstRunLight.dc.html": {"x": 0, "y": 3760, "w": 1440, "h": 1000, "title": "First run", "page": "light", "expand": "fill", "is_interactive": true},
     "Topbar.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 48, "title": "Top bar, dark", "page": "components"},
     "Sidebar.dc.html": {"x": 0, "y": 168, "w": 232, "h": 952, "title": "Sidebar, dark", "page": "components"},
@@ -43,10 +47,10 @@
   "order": [
     "Main.dc.html", "Events.dc.html", "ProcessTree.dc.html", "Decisions.dc.html",
     "DecisionDetail.dc.html", "Graphs.dc.html", "Policies.dc.html", "PolicyDetail.dc.html",
-    "ConfirmEnforce.dc.html", "Health.dc.html", "AuditLog.dc.html", "Settings.dc.html", "FirstRun.dc.html",
+    "ConfirmEnforce.dc.html", "Health.dc.html", "AuditLog.dc.html", "Settings.dc.html", "ModelProviders.dc.html", "Assistant.dc.html", "FirstRun.dc.html",
     "MainLight.dc.html", "EventsLight.dc.html", "ProcessTreeLight.dc.html", "DecisionsLight.dc.html",
     "DecisionDetailLight.dc.html", "GraphsLight.dc.html", "PoliciesLight.dc.html", "PolicyDetailLight.dc.html",
-    "ConfirmEnforceLight.dc.html", "HealthLight.dc.html", "AuditLogLight.dc.html", "SettingsLight.dc.html", "FirstRunLight.dc.html",
+    "ConfirmEnforceLight.dc.html", "HealthLight.dc.html", "AuditLogLight.dc.html", "SettingsLight.dc.html", "ModelProvidersLight.dc.html", "AssistantLight.dc.html", "FirstRunLight.dc.html",
     "Topbar.dc.html", "Sidebar.dc.html", "TopbarLight.dc.html", "SidebarLight.dc.html"
   ],
   "notes": {

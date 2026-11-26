@@ -1,3 +1,4 @@
+import { AssistLink } from '@/features/assistant/AssistLink'
 import { usePending } from '@/api/hooks/usePending'
 import type { PoliciesView } from '@/api/pending/policies'
 import { AppLink } from '@/components/AppLink'
@@ -16,7 +17,8 @@ const NOTHING = 'No policy is known to this host.'
 
 function Header({ load = false }: { load?: boolean }) {
   return (
-    <PageHeader seal={<SectionSeal char="令" size={32} />} title={TITLE}>
+    <PageHeader seal={<SectionSeal icon="enforce" size={32} />} title={TITLE}>
+      <AssistLink section="policies" />
       {load && <AppLink href="/policies/load?guide=1">Guided setup</AppLink>}
       {load && (
         <ButtonLink variant="primary" href="/policies/load">
@@ -58,14 +60,14 @@ function Policies({ view }: { view: PoliciesView }) {
       <Notice
         inline
         aria-label="Persistence"
-        title="These policies do not survive a restart of Tetragon by themselves."
+        title="Policy recovery after a restart"
         action={
           <AppLink href="/settings" className="text-[13px] leading-5">
-            How that works
+            View settings
           </AppLink>
         }
       >
-        Ometsuke keeps its own copy and loads them again when the agent comes back.
+        Ometsuke reloads its saved policies in watch mode when Tetragon reconnects.
       </Notice>
     </>
   )
@@ -78,7 +80,7 @@ function Policies({ view }: { view: PoliciesView }) {
 export function PoliciesPage() {
   const view = usePending(['policies', 'list'], (c) => c.policies.list())
   return (
-    <PageStates view={view} area="policies" seal="令" title={TITLE} header={<Header />} reading="Reading the policies">
+    <PageStates view={view} area="policies" seal="enforce" title={TITLE} header={<Header />} reading="Reading the policies">
       {(data) => (
         <>
           <Header load />

@@ -34,7 +34,7 @@ describe('judge', () => {
   })
 
   it('fails on pixels, text and marks, and lists every problem', () => {
-    const wrong = { ...page(100, 80, ['Overvue'], { x: 10, y: 10, w: 3, h: 3 }), marks: [{ text: '可', color: 'a', background: 'b', border: 'c' }] }
+    const wrong = { ...page(100, 80, ['Overvue'], { x: 10, y: 10, w: 3, h: 3 }), marks: [{ text: '✓', color: 'a', background: 'b', border: 'c' }] }
     expect(kinds(judge(reference, wrong, []).problems)).toEqual(['pixels', 'text', 'marks'])
   })
 

@@ -85,7 +85,7 @@ export function RefusedSwitch({ view, back, watching = false }: { view: EnforceV
 
 /**
  * The sealed switch (ConfirmEnforce:25-73). Nothing here switches a policy until a person presses
- * "Seal and enforce" with a reason and the policy's name typed exactly (AGENTS.md hard rule 3): no
+ * "Confirm enforcement" with a reason and the policy's name typed exactly (AGENTS.md hard rule 3): no
  * form, so no key submits it, and no default fills either field.
  */
 export function SealedSwitch({ view, back, watching = false }: { view: EnforceView; back: string; watching?: boolean }) {
@@ -114,7 +114,7 @@ export function SealedSwitch({ view, back, watching = false }: { view: EnforceVi
 
   return (
     <Dialog name={name} title={watching ? <>Return <span className="font-mono font-medium">{name}</span> to watching</> : undefined}
-      watching={watching} sentence={watching ? 'From the moment you seal this, the kernel stops refusing and killing for this policy and only counts.' : printable(view.effect)} busy={busy}>
+      watching={watching} sentence={watching ? 'After you confirm, the kernel stops refusing and killing for this policy and only counts.' : printable(view.effect)} busy={busy}>
       {!watching && view.warning !== undefined && <Warning warning={view.warning} />}
       {!watching && <Facts facts={view.facts} />}
       <Field label="Reason, kept in the audit log" htmlFor={REASON_ID}>
@@ -148,8 +148,8 @@ export function SealedSwitch({ view, back, watching = false }: { view: EnforceVi
       </Field>
       {/* While the switch is recorded the button keeps the focus but does nothing (aria-disabled, not disabled). */}
       <div className="flex flex-wrap items-center gap-[12px]">
-        <Button variant="primary" seal="可" aria-disabled={busy ? true : undefined} onClick={seal}>
-          {watching ? 'Seal and watch' : 'Seal and enforce'}
+        <Button variant="primary" seal="approved" aria-disabled={busy ? true : undefined} onClick={seal}>
+          {watching ? 'Confirm watch mode' : 'Confirm enforcement'}
         </Button>
         {/* Leaving while the seal is on its way does not take it back, so the link no longer offers to keep watching. */}
         <ButtonLink variant="outline" size={36} href={back}>

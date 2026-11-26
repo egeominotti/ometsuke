@@ -1,3 +1,4 @@
+import { AssistLink } from '@/features/assistant/AssistLink'
 import { usePending } from '@/api/hooks/usePending'
 import type { AgentView, HealthStage, HealthView, KernelProbe } from '@/api/pending/health'
 import { cx } from '@/components/cx'
@@ -21,7 +22,7 @@ const TITLE = 'Health'
 const STAGE_GRID = 'grid grid-cols-[28px_220px_minmax(0,1fr)_150px_110px] gap-x-[16px] gap-y-0'
 
 function Header() {
-  return <PageHeader seal={<SectionSeal char="機" size={32} />} title={TITLE} />
+  return <PageHeader seal={<SectionSeal icon="settings" size={32} />} title={TITLE}><AssistLink section="health" /></PageHeader>
 }
 
 function Stage({ stage }: { stage: HealthStage }) {
@@ -48,7 +49,7 @@ function Stage({ stage }: { stage: HealthStage }) {
 function Stages({ stages }: { stages: HealthStage[] }) {
   return (
     <section aria-label="Where events can be lost" className="flex min-w-0 flex-col gap-[12px]">
-      <h2 className="m-0 text-subtitle">Where an event can be lost on its way here</h2>
+      <h2 className="m-0 text-subtitle">Event loss by collection stage</h2>
       <Panel scroll label="Table of loss by stage">
         <div role="table" aria-label="Loss by stage" className="min-w-[820px]">
           {/* The mockup draws no header; readers of the table still hear what each column holds. */}
@@ -82,11 +83,11 @@ function Probe({ probe }: { probe: KernelProbe }) {
   )
 }
 
-/** What this kernel can do (Health:50-60). */
+/** Kernel capabilities (Health:50-60). */
 function Kernel({ kernel }: { kernel: HealthView['kernel'] }) {
   return (
     <Panel as="section" aria-label="Kernel" className="flex min-w-0 flex-[1_1_380px] flex-col gap-[12px] p-[20px]">
-      <h2 className="m-0 text-subtitle">What this kernel can do</h2>
+      <h2 className="m-0 text-subtitle">Kernel capabilities</h2>
       <span className="font-mono text-code-sm text-ink-muted">{printable(kernel.line)}</span>
       {kernel.probes.map((probe, index) => (
         <Probe key={`${index}:${probe.name}`} probe={probe} />
@@ -136,7 +137,7 @@ function Report({ view }: { view: HealthView }) {
 export function HealthPage() {
   const view = usePending(['health', 'report'], (c) => c.health.report())
   return (
-    <PageStates view={view} area="health" seal="機" title={TITLE} header={<Header />} reading="Reading the health">
+    <PageStates view={view} area="health" seal="settings" title={TITLE} header={<Header />} reading="Reading the health">
       {(data) => (
         <>
           <Header />

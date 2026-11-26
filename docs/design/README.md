@@ -5,19 +5,19 @@
 
 These are the rules every screen follows. `tokens.json`, beside this file, holds the values they name: colours in a dark and a light theme, type styles, spacing, radii and sizes. The logo and the icons are in `brand/`.
 
-This is a copy of the Ometsuke design system kept by the maintainer, taken on 2026-11-25. When the two differ, the design system is the source and this copy should be refreshed.
+The foundation comes from the maintainer's design system, copied on 2026-11-25. The local mockups include the subsequent English copy and icon updates.
 
 Ometsuke is a security console for Tetragon. It shows what the kernel saw, what was decided about it, and why. The ōmetsuke were the shogunate's inspectors; the interface borrows from their desk: a ledger, a case, a seal.
 
 ## What makes it Ometsuke
 
 - **Four corners.** Everything is square: panels, tags, wells and dialogs use `radius-none`. Only buttons and inputs soften, to `radius-sm`. There are no pills and no rounded cards.
-- **Tags for the machine, seals for people.** A state the system reports is a flat rectangular tag in `label`. A decision a person made is a seal: a `seal`-sized square in `ink` with 可 for approved or 否 for rejected. An empty dashed square of the same size marks where a seal is still owed.
+- **System states and human decisions.** A flat rectangular tag in `label` shows a system state. A square in `ink` shows an operator's decision with a check mark (✓) for approval or a cross (×) for rejection. An empty dashed square indicates a pending decision. Each result has an English accessible name.
 - **The route.** A decision is drawn as a path: diamonds for questions, a square for the action, joined by `live` lines over the dot grid. Each question shows its probability on a gauge with the threshold ticks and the uncertain band.
 - **Blocks for policies.** A policy is an isometric block, as in the logo: solid `success` green when it enforces, a `live` outline when it only watches, a `warning` outline when it is only partly attached, a dashed `danger` outline when it failed to load.
 - **The ledger.** Events are entries on a time rail, not rows in a striped table. The rail is a `border` line with a square mark per entry in the entry's severity colour.
 - **Corner ticks.** The selected panel is marked by four `live` ticks at its corners, 12px long and 2px thick. Never a glow.
-- **Section seals.** Each area of the product has a character in a small square: 見 watch, 判 judge, 令 enforce, 録 record, 機 system. It sits beside the page title in `heading` and above its navigation group.
+- **Section icons.** Use the Watch, Decision, Enforce, Record and Settings icons beside the five navigation group names and their page titles. The square icons are decorative companions to the English labels.
 - **A sentence before numbers.** Open a summary with a plain sentence in `subtitle` size ("In the last 15 minutes the kernel reported 6,180 events. None were lost."). Do not open with a row of big-number tiles.
 
 ## Help from the language model

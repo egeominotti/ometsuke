@@ -54,7 +54,7 @@ func TestDeskKeepsOriginalJudgmentAfterRevisionAndMissingEvidence(t *testing.T) 
 	}
 }
 func TestUnjudgedAndActionNotes(t *testing.T) {
-	for _, tt := range []struct{ why, want string }{{"no-judge", "No judge named jev is configured: set TYPESAFE_API_KEY."}, {"budget", "Today's budget is spent."}, {"no-answer", "The judge did not answer."}} {
+	for _, tt := range []struct{ why, want string }{{"no-judge", "No judge named jev was configured. You can configure it in Settings."}, {"budget", "Today's budget is spent."}, {"no-answer", "The judge did not answer."}} {
 		c := casework.Case{Propose: decision.ProposeKill, Route: decision.Route{Hops: []decision.Hop{{Kind: decision.KindJudged, Answer: decision.Uncertain, Judgment: &decision.Judgment{Why: tt.why, Pin: decision.JudgePin{Name: "jev", Version: "jev-1"}}}}}}
 		rows, confidence := caseSteps(c, decision.Graph{})
 		if rows[0].Probability != nil || rows[0].Answer != "Not judged" || rows[0].Note != tt.want || rows[1].Note != "Would end the process. Ometsuke does not do this itself." || confidence.Note != "0 judgments on the route. A step has no judge result." {

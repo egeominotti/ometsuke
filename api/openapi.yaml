@@ -97,6 +97,30 @@ paths:
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/assist:
+    post:
+      operationId: assist
+      summary: Ask the configured language model about a bounded local snapshot.
+      description: Only an explicit policy draft request may return a monitor-only watch suggestion. No policy is saved or loaded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssistRequest'}
+      responses:
+        '200':
+          description: An answer citing numbered facts from the selected section.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/audit:
     get:
       operationId: listAudit
@@ -539,6 +563,35 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Settings'}
+  /api/v1/settings/providers:
+    get:
+      operationId: getProviderConfiguration
+      summary: Read the current providers, key availability and daily spending controls.
+      responses:
+        '200':
+          description: Current configuration with write-only credential values omitted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderConfiguration'}
+    put:
+      operationId: updateProviderConfiguration
+      summary: Save and apply provider changes for future requests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProviderUpdate'}
+      responses:
+        '200':
+          description: The configuration in force after a successful save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderConfiguration'}
+        '409':
+          description: Another operator saved a newer revision. Reload the settings before saving.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
 components:
   schemas:
     AgentState:
@@ -559,15 +612,52 @@ components:
       required: [socket]
       properties:
         socket: {type: string, description: '`unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.'}
+    AssistRequest:
+      type: object
+      additionalProperties: false
+      required: [section, question]
+      properties:
+        section: {type: string, enum: [policies, overview, events, tree, graphs, health]}
+        question: {type: string, minLength: 1, maxLength: 500}
+        entry_id: {type: string, description: Optional selected entry for Events or Process tree.}
+        draft_policy: {type: boolean, description: Ask for a suggested watch on the Policies page.}
+    AssistSource:
+      type: object
+      required: [n, label]
+      properties:
+        n: {type: integer, minimum: 1}
+        label: {type: string}
+    AssistClaim:
+      type: object
+      required: [text, refs]
+      properties:
+        text: {type: string}
+        refs: {type: array, minItems: 1, items: {type: integer, minimum: 1}}
+    AssistDraft:
+      type: object
+      required: [activity, scope, name, path]
+      properties:
+        activity: {type: string, enum: [files, connections]}
+        scope: {type: string, enum: [exact]}
+        name: {type: string}
+        path: {type: string, description: A recorded absolute path retained on this host.}
+    AssistResponse:
+      type: object
+      required: [model, claims, sources]
+      properties:
+        model: {type: string}
+        claims: {type: array, items: {$ref: '#/components/schemas/AssistClaim'}}
+        sources: {type: array, items: {$ref: '#/components/schemas/AssistSource'}}
+        draft: {$ref: '#/components/schemas/AssistDraft'}
     AuditVerdict:
       type: string
-      description: A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+      description: A person approved or rejected, or Ometsuke acted by itself (`machine`).
       enum: [approved, rejected, machine]
     ReasonSource:
       type: string
       description: >-
-        Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
-      enum: [written, draft-accepted, draft-edited, machine]
+        Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act. An explicit save in Model providers uses settings.
+      enum: [written, draft-accepted, draft-edited, machine, settings]
     Audit:
       type: object
       required: [rows]
@@ -848,6 +938,7 @@ components:
         intro: {type: string}
         steps: {type: array, items: {$ref: '#/components/schemas/GraphStep'}}
         question: {$ref: '#/components/schemas/GraphQuestion'}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
         answers: {$ref: '#/components/schemas/GraphAnswers'}
     AnswerPartTone: {type: string, enum: [muted, warning, live]}
     GraphReplay:
@@ -863,6 +954,56 @@ components:
         isolate: {type: integer, minimum: 0, description: Routes proposing container isolation.}
         kill: {type: integer, minimum: 0, description: Routes proposing process termination.}
         unavailable: {type: integer, minimum: 0, description: Routes requiring an unavailable recorded judgment.}
+    GraphTopology:
+      type: object
+      required: [name, revision, enter, start, nodes, edges]
+      properties:
+        name: {type: string}
+        revision: {type: integer, minimum: 1}
+        enter: {type: string, description: Entry predicate from the installed graph.}
+        start: {type: string, description: Identifier of the first graph step.}
+        judge: {$ref: '#/components/schemas/GraphPin'}
+        nodes: {type: array, items: {$ref: '#/components/schemas/GraphNode'}}
+        edges: {type: array, items: {$ref: '#/components/schemas/GraphEdge'}}
+        recorded: {$ref: '#/components/schemas/GraphRecordedRoute'}
+    GraphPin:
+      type: object
+      required: [name, version]
+      properties:
+        name: {type: string}
+        version: {type: string}
+    GraphNode:
+      type: object
+      required: [id, kind, label, rule]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [read, judged, check, action, close]}
+        label: {type: string}
+        rule: {type: string}
+    GraphBranch: {type: string, enum: [yes, no, uncertain]}
+    GraphEdge:
+      type: object
+      required: [from, to, answer, label]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        answer: {$ref: '#/components/schemas/GraphBranch'}
+        label: {type: string, description: The graph's description of this answer when supplied.}
+    GraphRecordedHop:
+      type: object
+      required: [from, to, answer]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        answer: {$ref: '#/components/schemas/GraphBranch'}
+    GraphRecordedRoute:
+      type: object
+      required: [case_id, to, nodes, edges]
+      properties:
+        case_id: {type: string}
+        to: {type: string, description: Link to the case.}
+        nodes: {type: array, items: {type: string}}
+        edges: {type: array, items: {$ref: '#/components/schemas/GraphRecordedHop'}}
     Status:
       type: object
       properties:
@@ -1315,6 +1456,58 @@ components:
         links_note: {type: string}
         judgment: {$ref: '#/components/schemas/JudgmentSettings'}
         access: {$ref: '#/components/schemas/SettingsAccess'}
+    ModelProviderView:
+      type: object
+      required: [base_url, provider, model, format, has_key]
+      properties:
+        base_url: {type: string}
+        provider: {type: string}
+        model: {type: string}
+        format: {type: string}
+        has_key: {type: boolean}
+    JudgeProviderView:
+      type: object
+      required: [base_url, has_key]
+      properties:
+        base_url: {type: string}
+        has_key: {type: boolean}
+    ProviderConfiguration:
+      type: object
+      required: [revision, judge, llm, jev, liquid, budget_usd, when_out]
+      properties:
+        revision: {type: string, description: Opaque revision for concurrent edits.}
+        judge: {type: string, enum: [none, jev, liquid]}
+        llm: {$ref: '#/components/schemas/ModelProviderView'}
+        jev: {$ref: '#/components/schemas/JudgeProviderView'}
+        liquid: {$ref: '#/components/schemas/JudgeProviderView'}
+        budget_usd: {type: string, description: Daily spending cap in US dollars.}
+        when_out: {type: string, enum: [person, record]}
+    ModelProviderUpdate:
+      type: object
+      required: [base_url, provider, model, format]
+      properties:
+        base_url: {type: string}
+        provider: {type: string}
+        model: {type: string}
+        format: {type: string}
+        key: {type: string, writeOnly: true, maxLength: 8192, description: "Omit to keep the current key at the same destination. An empty value removes it."}
+    JudgeProviderUpdate:
+      type: object
+      required: [base_url]
+      properties:
+        base_url: {type: string}
+        key: {type: string, writeOnly: true, maxLength: 8192, description: "Omit to keep the current key at the same destination. An empty value removes it."}
+    ProviderUpdate:
+      type: object
+      required: [revision, judge, llm, jev, liquid, budget_usd, when_out]
+      properties:
+        revision: {type: string, description: Opaque revision for concurrent edits.}
+        judge: {type: string, enum: [none, jev, liquid]}
+        llm: {$ref: '#/components/schemas/ModelProviderUpdate'}
+        jev: {$ref: '#/components/schemas/JudgeProviderUpdate'}
+        liquid: {$ref: '#/components/schemas/JudgeProviderUpdate'}
+        budget_usd: {type: string, description: Daily spending cap in US dollars.}
+        when_out: {type: string, enum: [person, record]}
   responses:
     BadRequest:
       description: The request is invalid.

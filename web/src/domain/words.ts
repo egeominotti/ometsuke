@@ -75,7 +75,7 @@ export function exitStatusWords(process: { exit_status: number | null; exit_sign
 }
 
 const CASE_STATUS: Record<string, { words: string; tone: Extract<Tone, 'warning' | 'info'> }> = {
-  waiting: { words: 'Waiting for your seal', tone: 'warning' },
+  waiting: { words: 'Awaiting review', tone: 'warning' },
   sealed: { words: 'Sealed', tone: 'info' },
 }
 

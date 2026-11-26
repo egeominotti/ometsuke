@@ -21,7 +21,7 @@ What keeps the code DRY and correct. Back to the [overview](README.md).
 | Fakes | `app/port/porttest` | Every test uses these; no test defines its own fake of a port |
 | Configuration | `bootstrap.Config` | Flags, environment and file only fill it |
 
-Generated files are never edited by hand; a check in CI fails if regenerating them changes anything: `go generate ./...` for the Go API types, `pnpm generate` for the theme, icons, TypeScript API types and the seal font, and `pnpm build` for the committed console build, which must equal what the commit's sources produce.
+Generated files are never edited by hand; a check in CI fails if regenerating them changes anything: `go generate ./...` for the Go API types, `pnpm generate` for the theme, icons, wordmark and TypeScript API types, and `pnpm build` for the committed console build, which must equal what the commit's sources produce.
 
 ## 2. Testing
 

@@ -65,6 +65,69 @@ func (e AnswerPartTone) Valid() bool {
 	}
 }
 
+// Defines values for AssistDraftActivity.
+const (
+	AssistDraftActivityConnections AssistDraftActivity = "connections"
+	AssistDraftActivityFiles       AssistDraftActivity = "files"
+)
+
+// Valid indicates whether the value is a known member of the AssistDraftActivity enum.
+func (e AssistDraftActivity) Valid() bool {
+	switch e {
+	case AssistDraftActivityConnections:
+		return true
+	case AssistDraftActivityFiles:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistDraftScope.
+const (
+	AssistDraftScopeExact AssistDraftScope = "exact"
+)
+
+// Valid indicates whether the value is a known member of the AssistDraftScope enum.
+func (e AssistDraftScope) Valid() bool {
+	switch e {
+	case AssistDraftScopeExact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistRequestSection.
+const (
+	AssistRequestSectionEvents   AssistRequestSection = "events"
+	AssistRequestSectionGraphs   AssistRequestSection = "graphs"
+	AssistRequestSectionHealth   AssistRequestSection = "health"
+	AssistRequestSectionOverview AssistRequestSection = "overview"
+	AssistRequestSectionPolicies AssistRequestSection = "policies"
+	AssistRequestSectionTree     AssistRequestSection = "tree"
+)
+
+// Valid indicates whether the value is a known member of the AssistRequestSection enum.
+func (e AssistRequestSection) Valid() bool {
+	switch e {
+	case AssistRequestSectionEvents:
+		return true
+	case AssistRequestSectionGraphs:
+		return true
+	case AssistRequestSectionHealth:
+		return true
+	case AssistRequestSectionOverview:
+		return true
+	case AssistRequestSectionPolicies:
+		return true
+	case AssistRequestSectionTree:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditVerdict.
 const (
 	AuditVerdictApproved AuditVerdict = "approved"
@@ -107,6 +170,54 @@ func (e Gap) Valid() bool {
 	case GapReadError:
 		return true
 	case GapTruncated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GraphBranch.
+const (
+	GraphBranchNo        GraphBranch = "no"
+	GraphBranchUncertain GraphBranch = "uncertain"
+	GraphBranchYes       GraphBranch = "yes"
+)
+
+// Valid indicates whether the value is a known member of the GraphBranch enum.
+func (e GraphBranch) Valid() bool {
+	switch e {
+	case GraphBranchNo:
+		return true
+	case GraphBranchUncertain:
+		return true
+	case GraphBranchYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GraphNodeKind.
+const (
+	GraphNodeKindAction GraphNodeKind = "action"
+	GraphNodeKindCheck  GraphNodeKind = "check"
+	GraphNodeKindClose  GraphNodeKind = "close"
+	GraphNodeKindJudged GraphNodeKind = "judged"
+	GraphNodeKindRead   GraphNodeKind = "read"
+)
+
+// Valid indicates whether the value is a known member of the GraphNodeKind enum.
+func (e GraphNodeKind) Valid() bool {
+	switch e {
+	case GraphNodeKindAction:
+		return true
+	case GraphNodeKindCheck:
+		return true
+	case GraphNodeKindClose:
+		return true
+	case GraphNodeKindJudged:
+		return true
+	case GraphNodeKindRead:
 		return true
 	default:
 		return false
@@ -215,11 +326,90 @@ func (e ProblemCode) Valid() bool {
 	}
 }
 
+// Defines values for ProviderConfigurationJudge.
+const (
+	ProviderConfigurationJudgeJev    ProviderConfigurationJudge = "jev"
+	ProviderConfigurationJudgeLiquid ProviderConfigurationJudge = "liquid"
+	ProviderConfigurationJudgeNone   ProviderConfigurationJudge = "none"
+)
+
+// Valid indicates whether the value is a known member of the ProviderConfigurationJudge enum.
+func (e ProviderConfigurationJudge) Valid() bool {
+	switch e {
+	case ProviderConfigurationJudgeJev:
+		return true
+	case ProviderConfigurationJudgeLiquid:
+		return true
+	case ProviderConfigurationJudgeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderConfigurationWhenOut.
+const (
+	ProviderConfigurationWhenOutPerson ProviderConfigurationWhenOut = "person"
+	ProviderConfigurationWhenOutRecord ProviderConfigurationWhenOut = "record"
+)
+
+// Valid indicates whether the value is a known member of the ProviderConfigurationWhenOut enum.
+func (e ProviderConfigurationWhenOut) Valid() bool {
+	switch e {
+	case ProviderConfigurationWhenOutPerson:
+		return true
+	case ProviderConfigurationWhenOutRecord:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderUpdateJudge.
+const (
+	ProviderUpdateJudgeJev    ProviderUpdateJudge = "jev"
+	ProviderUpdateJudgeLiquid ProviderUpdateJudge = "liquid"
+	ProviderUpdateJudgeNone   ProviderUpdateJudge = "none"
+)
+
+// Valid indicates whether the value is a known member of the ProviderUpdateJudge enum.
+func (e ProviderUpdateJudge) Valid() bool {
+	switch e {
+	case ProviderUpdateJudgeJev:
+		return true
+	case ProviderUpdateJudgeLiquid:
+		return true
+	case ProviderUpdateJudgeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderUpdateWhenOut.
+const (
+	ProviderUpdateWhenOutPerson ProviderUpdateWhenOut = "person"
+	ProviderUpdateWhenOutRecord ProviderUpdateWhenOut = "record"
+)
+
+// Valid indicates whether the value is a known member of the ProviderUpdateWhenOut enum.
+func (e ProviderUpdateWhenOut) Valid() bool {
+	switch e {
+	case ProviderUpdateWhenOutPerson:
+		return true
+	case ProviderUpdateWhenOutRecord:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReasonSource.
 const (
 	ReasonSourceDraftAccepted ReasonSource = "draft-accepted"
 	ReasonSourceDraftEdited   ReasonSource = "draft-edited"
 	ReasonSourceMachine       ReasonSource = "machine"
+	ReasonSourceSettings      ReasonSource = "settings"
 	ReasonSourceWritten       ReasonSource = "written"
 )
 
@@ -231,6 +421,8 @@ func (e ReasonSource) Valid() bool {
 	case ReasonSourceDraftEdited:
 		return true
 	case ReasonSourceMachine:
+		return true
+	case ReasonSourceSettings:
 		return true
 	case ReasonSourceWritten:
 		return true
@@ -390,6 +582,56 @@ type AgentState string
 // AnswerPartTone defines model for AnswerPartTone.
 type AnswerPartTone string
 
+// AssistClaim defines model for AssistClaim.
+type AssistClaim struct {
+	Refs []int  `json:"refs"`
+	Text string `json:"text"`
+}
+
+// AssistDraft defines model for AssistDraft.
+type AssistDraft struct {
+	Activity AssistDraftActivity `json:"activity"`
+	Name     string              `json:"name"`
+
+	// Path A recorded absolute path retained on this host.
+	Path  string           `json:"path"`
+	Scope AssistDraftScope `json:"scope"`
+}
+
+// AssistDraftActivity defines model for AssistDraft.Activity.
+type AssistDraftActivity string
+
+// AssistDraftScope defines model for AssistDraft.Scope.
+type AssistDraftScope string
+
+// AssistRequest defines model for AssistRequest.
+type AssistRequest struct {
+	// DraftPolicy Ask for a suggested watch on the Policies page.
+	DraftPolicy *bool `json:"draft_policy,omitempty"`
+
+	// EntryID Optional selected entry for Events or Process tree.
+	EntryID  *string              `json:"entry_id,omitempty"`
+	Question string               `json:"question"`
+	Section  AssistRequestSection `json:"section"`
+}
+
+// AssistRequestSection defines model for AssistRequest.Section.
+type AssistRequestSection string
+
+// AssistResponse defines model for AssistResponse.
+type AssistResponse struct {
+	Claims  []AssistClaim  `json:"claims"`
+	Draft   *AssistDraft   `json:"draft,omitempty"`
+	Model   string         `json:"model"`
+	Sources []AssistSource `json:"sources"`
+}
+
+// AssistSource defines model for AssistSource.
+type AssistSource struct {
+	Label string `json:"label"`
+	N     int    `json:"n"`
+}
+
 // Audit defines model for Audit.
 type Audit struct {
 	Rows []AuditRow `json:"rows"`
@@ -406,20 +648,20 @@ type AuditRow struct {
 	// Reason The reason given with the seal
 	Reason string `json:"reason"`
 
-	// ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+	// ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act. An explicit save in Model providers uses settings.
 	ReasonSource ReasonSource `json:"reason_source"`
 
 	// Target What it changed: a policy, a socket, a case's target.
 	Target string `json:"target"`
 
-	// Verdict A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+	// Verdict A person approved or rejected, or Ometsuke acted by itself (`machine`).
 	Verdict AuditVerdict `json:"verdict"`
 
 	// What What changed: "Switched a policy to enforce".
 	What string `json:"what"`
 }
 
-// AuditVerdict A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+// AuditVerdict A person approved or rejected, or Ometsuke acted by itself (`machine`).
 type AuditVerdict string
 
 // BudgetChoice defines model for BudgetChoice.
@@ -673,10 +915,40 @@ type GraphAnswers struct {
 	Title    string            `json:"title"`
 }
 
+// GraphBranch defines model for GraphBranch.
+type GraphBranch string
+
+// GraphEdge defines model for GraphEdge.
+type GraphEdge struct {
+	Answer GraphBranch `json:"answer"`
+	From   string      `json:"from"`
+
+	// Label The graph's description of this answer when supplied.
+	Label string `json:"label"`
+	To    string `json:"to"`
+}
+
 // GraphExit defines model for GraphExit.
 type GraphExit struct {
 	Then string `json:"then"`
 	When string `json:"when"`
+}
+
+// GraphNode defines model for GraphNode.
+type GraphNode struct {
+	ID    string        `json:"id"`
+	Kind  GraphNodeKind `json:"kind"`
+	Label string        `json:"label"`
+	Rule  string        `json:"rule"`
+}
+
+// GraphNodeKind defines model for GraphNode.Kind.
+type GraphNodeKind string
+
+// GraphPin defines model for GraphPin.
+type GraphPin struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
 }
 
 // GraphQuestion defines model for GraphQuestion.
@@ -689,6 +961,23 @@ type GraphQuestion struct {
 	Low         string   `json:"low"`
 	Proposition string   `json:"proposition"`
 	Title       string   `json:"title"`
+}
+
+// GraphRecordedHop defines model for GraphRecordedHop.
+type GraphRecordedHop struct {
+	Answer GraphBranch `json:"answer"`
+	From   string      `json:"from"`
+	To     string      `json:"to"`
+}
+
+// GraphRecordedRoute defines model for GraphRecordedRoute.
+type GraphRecordedRoute struct {
+	CaseID string             `json:"case_id"`
+	Edges  []GraphRecordedHop `json:"edges"`
+	Nodes  []string           `json:"nodes"`
+
+	// To Link to the case.
+	To string `json:"to"`
 }
 
 // GraphReplay defines model for GraphReplay.
@@ -733,13 +1022,30 @@ type GraphTab struct {
 	To       string `json:"to"`
 }
 
+// GraphTopology defines model for GraphTopology.
+type GraphTopology struct {
+	Edges []GraphEdge `json:"edges"`
+
+	// Enter Entry predicate from the installed graph.
+	Enter    string              `json:"enter"`
+	Judge    *GraphPin           `json:"judge,omitempty"`
+	Name     string              `json:"name"`
+	Nodes    []GraphNode         `json:"nodes"`
+	Recorded *GraphRecordedRoute `json:"recorded,omitempty"`
+	Revision int                 `json:"revision"`
+
+	// Start Identifier of the first graph step.
+	Start string `json:"start"`
+}
+
 // Graphs defines model for Graphs.
 type Graphs struct {
-	Answers  GraphAnswers  `json:"answers"`
-	Graphs   []GraphTab    `json:"graphs"`
-	Intro    string        `json:"intro"`
-	Question GraphQuestion `json:"question"`
-	Steps    []GraphStep   `json:"steps"`
+	Answers  GraphAnswers   `json:"answers"`
+	Graphs   []GraphTab     `json:"graphs"`
+	Intro    string         `json:"intro"`
+	Question GraphQuestion  `json:"question"`
+	Steps    []GraphStep    `json:"steps"`
+	Topology *GraphTopology `json:"topology,omitempty"`
 }
 
 // Health defines model for Health.
@@ -808,6 +1114,20 @@ type InsightFact struct {
 	Value string `json:"value"`
 }
 
+// JudgeProviderUpdate defines model for JudgeProviderUpdate.
+type JudgeProviderUpdate struct {
+	BaseURL string `json:"base_url"`
+
+	// Key Omit to keep the current key at the same destination. An empty value removes it.
+	Key *string `json:"key,omitempty"`
+}
+
+// JudgeProviderView defines model for JudgeProviderView.
+type JudgeProviderView struct {
+	BaseURL string `json:"base_url"`
+	HasKey  bool   `json:"has_key"`
+}
+
 // JudgmentSettings defines model for JudgmentSettings.
 type JudgmentSettings struct {
 	BudgetPercent int            `json:"budget_percent"`
@@ -835,6 +1155,26 @@ type KernelProbe struct {
 
 // Kind The type of event an entry records.
 type Kind string
+
+// ModelProviderUpdate defines model for ModelProviderUpdate.
+type ModelProviderUpdate struct {
+	BaseURL string `json:"base_url"`
+	Format  string `json:"format"`
+
+	// Key Omit to keep the current key at the same destination. An empty value removes it.
+	Key      *string `json:"key,omitempty"`
+	Model    string  `json:"model"`
+	Provider string  `json:"provider"`
+}
+
+// ModelProviderView defines model for ModelProviderView.
+type ModelProviderView struct {
+	BaseURL  string `json:"base_url"`
+	Format   string `json:"format"`
+	HasKey   bool   `json:"has_key"`
+	Model    string `json:"model"`
+	Provider string `json:"provider"`
+}
 
 // Policies defines model for Policies.
 type Policies struct {
@@ -1058,6 +1398,46 @@ type ProcessTree struct {
 	Truncated bool `json:"truncated"`
 }
 
+// ProviderConfiguration defines model for ProviderConfiguration.
+type ProviderConfiguration struct {
+	// BudgetUsd Daily spending cap in US dollars.
+	BudgetUsd string                     `json:"budget_usd"`
+	Jev       JudgeProviderView          `json:"jev"`
+	Judge     ProviderConfigurationJudge `json:"judge"`
+	Liquid    JudgeProviderView          `json:"liquid"`
+	Llm       ModelProviderView          `json:"llm"`
+
+	// Revision Opaque revision for concurrent edits.
+	Revision string                       `json:"revision"`
+	WhenOut  ProviderConfigurationWhenOut `json:"when_out"`
+}
+
+// ProviderConfigurationJudge defines model for ProviderConfiguration.Judge.
+type ProviderConfigurationJudge string
+
+// ProviderConfigurationWhenOut defines model for ProviderConfiguration.WhenOut.
+type ProviderConfigurationWhenOut string
+
+// ProviderUpdate defines model for ProviderUpdate.
+type ProviderUpdate struct {
+	// BudgetUsd Daily spending cap in US dollars.
+	BudgetUsd string              `json:"budget_usd"`
+	Jev       JudgeProviderUpdate `json:"jev"`
+	Judge     ProviderUpdateJudge `json:"judge"`
+	Liquid    JudgeProviderUpdate `json:"liquid"`
+	Llm       ModelProviderUpdate `json:"llm"`
+
+	// Revision Opaque revision for concurrent edits.
+	Revision string                `json:"revision"`
+	WhenOut  ProviderUpdateWhenOut `json:"when_out"`
+}
+
+// ProviderUpdateJudge defines model for ProviderUpdate.Judge.
+type ProviderUpdateJudge string
+
+// ProviderUpdateWhenOut defines model for ProviderUpdate.WhenOut.
+type ProviderUpdateWhenOut string
+
 // Reading A reading of the top bar, as printed, and the tone of the colour that carries it.
 type Reading struct {
 	Text string `json:"text"`
@@ -1066,7 +1446,7 @@ type Reading struct {
 	Tone Tone `json:"tone"`
 }
 
-// ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+// ReasonSource Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act. An explicit save in Model providers uses settings.
 type ReasonSource string
 
 // RecordedSeal defines model for RecordedSeal.
@@ -1281,6 +1661,9 @@ type GetProcessInsightParams struct {
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
 
+// AssistJSONRequestBody defines body for Assist for application/json ContentType.
+type AssistJSONRequestBody = AssistRequest
+
 // AskCaseJSONRequestBody defines body for AskCase for application/json ContentType.
 type AskCaseJSONRequestBody = CaseQuestion
 
@@ -1302,6 +1685,9 @@ type WatchPolicyJSONRequestBody = PolicyConfirm
 // CheckSessionJSONRequestBody defines body for CheckSession for application/json ContentType.
 type CheckSessionJSONRequestBody = SessionCheck
 
+// UpdateProviderConfigurationJSONRequestBody defines body for UpdateProviderConfiguration for application/json ContentType.
+type UpdateProviderConfigurationJSONRequestBody = ProviderUpdate
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAgent Where the connection to the Tetragon agent stands.
@@ -1310,6 +1696,9 @@ type ServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(w http.ResponseWriter, r *http.Request)
+	// Assist Ask the configured language model about a bounded local snapshot.
+	// (POST /api/v1/assist)
+	Assist(w http.ResponseWriter, r *http.Request)
 	// ListAudit The audit log, newest first.
 	// (GET /api/v1/audit)
 	ListAudit(w http.ResponseWriter, r *http.Request)
@@ -1394,6 +1783,12 @@ type ServerInterface interface {
 	// GetSettings Read the configuration in force, including where each credential came from.
 	// (GET /api/v1/settings)
 	GetSettings(w http.ResponseWriter, r *http.Request)
+	// GetProviderConfiguration Read the current providers, key availability and daily spending controls.
+	// (GET /api/v1/settings/providers)
+	GetProviderConfiguration(w http.ResponseWriter, r *http.Request)
+	// UpdateProviderConfiguration Save and apply provider changes for future requests.
+	// (PUT /api/v1/settings/providers)
+	UpdateProviderConfiguration(w http.ResponseWriter, r *http.Request)
 	// GetStatus The top bar's readings.
 	// (GET /api/v1/status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
@@ -1427,6 +1822,20 @@ func (siw *ServerInterfaceWrapper) ConnectAgent(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConnectAgent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Assist operation middleware
+func (siw *ServerInterfaceWrapper) Assist(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Assist(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2127,6 +2536,34 @@ func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetProviderConfiguration operation middleware
+func (siw *ServerInterfaceWrapper) GetProviderConfiguration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProviderConfiguration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProviderConfiguration operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProviderConfiguration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProviderConfiguration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -2263,6 +2700,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/assist", wrapper.Assist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions", wrapper.ListDecisions)
@@ -2292,6 +2730,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/load", wrapper.LoadPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/session", wrapper.CheckSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings", wrapper.GetSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/providers", wrapper.GetProviderConfiguration)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/providers", wrapper.UpdateProviderConfiguration)
 
 	return m
 }
@@ -2441,6 +2881,156 @@ func (response ConnectAgent502ApplicationProblemPlusJSONResponse) VisitConnectAg
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssistRequestObject struct {
+	Body *AssistJSONRequestBody
+}
+
+type AssistResponseObject interface {
+	VisitAssistResponse(w http.ResponseWriter) error
+}
+
+type Assist200JSONResponse AssistResponse
+
+func (response Assist200JSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response Assist400ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response Assist403ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response Assist404ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response Assist409ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response Assist413ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response Assist415ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response Assist502ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Assist503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response Assist503ApplicationProblemPlusJSONResponse) VisitAssistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4194,6 +4784,63 @@ func (response GetSettings200JSONResponse) VisitGetSettingsResponse(w http.Respo
 	return err
 }
 
+type GetProviderConfigurationRequestObject struct {
+}
+
+type GetProviderConfigurationResponseObject interface {
+	VisitGetProviderConfigurationResponse(w http.ResponseWriter) error
+}
+
+type GetProviderConfiguration200JSONResponse ProviderConfiguration
+
+func (response GetProviderConfiguration200JSONResponse) VisitGetProviderConfigurationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProviderConfigurationRequestObject struct {
+	Body *UpdateProviderConfigurationJSONRequestBody
+}
+
+type UpdateProviderConfigurationResponseObject interface {
+	VisitUpdateProviderConfigurationResponse(w http.ResponseWriter) error
+}
+
+type UpdateProviderConfiguration200JSONResponse ProviderConfiguration
+
+func (response UpdateProviderConfiguration200JSONResponse) VisitUpdateProviderConfigurationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProviderConfiguration409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateProviderConfiguration409ApplicationProblemPlusJSONResponse) VisitUpdateProviderConfigurationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatusRequestObject struct {
 }
 
@@ -4223,6 +4870,9 @@ type StrictServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(ctx context.Context, request ConnectAgentRequestObject) (ConnectAgentResponseObject, error)
+	// Assist Ask the configured language model about a bounded local snapshot.
+	// (POST /api/v1/assist)
+	Assist(ctx context.Context, request AssistRequestObject) (AssistResponseObject, error)
 	// ListAudit The audit log, newest first.
 	// (GET /api/v1/audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
@@ -4307,6 +4957,12 @@ type StrictServerInterface interface {
 	// GetSettings Read the configuration in force, including where each credential came from.
 	// (GET /api/v1/settings)
 	GetSettings(ctx context.Context, request GetSettingsRequestObject) (GetSettingsResponseObject, error)
+	// GetProviderConfiguration Read the current providers, key availability and daily spending controls.
+	// (GET /api/v1/settings/providers)
+	GetProviderConfiguration(ctx context.Context, request GetProviderConfigurationRequestObject) (GetProviderConfigurationResponseObject, error)
+	// UpdateProviderConfiguration Save and apply provider changes for future requests.
+	// (PUT /api/v1/settings/providers)
+	UpdateProviderConfiguration(ctx context.Context, request UpdateProviderConfigurationRequestObject) (UpdateProviderConfigurationResponseObject, error)
 	// GetStatus The top bar's readings.
 	// (GET /api/v1/status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
@@ -4402,6 +5058,37 @@ func (sh *strictHandler) ConnectAgent(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConnectAgentResponseObject); ok {
 		if err := validResponse.VisitConnectAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Assist operation middleware
+func (sh *strictHandler) Assist(w http.ResponseWriter, r *http.Request) {
+	var request AssistRequestObject
+
+	var body AssistJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Assist(ctx, request.(AssistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Assist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AssistResponseObject); ok {
+		if err := validResponse.VisitAssistResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5153,6 +5840,61 @@ func (sh *strictHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSettingsResponseObject); ok {
 		if err := validResponse.VisitGetSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProviderConfiguration operation middleware
+func (sh *strictHandler) GetProviderConfiguration(w http.ResponseWriter, r *http.Request) {
+	var request GetProviderConfigurationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProviderConfiguration(ctx, request.(GetProviderConfigurationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProviderConfiguration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProviderConfigurationResponseObject); ok {
+		if err := validResponse.VisitGetProviderConfigurationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProviderConfiguration operation middleware
+func (sh *strictHandler) UpdateProviderConfiguration(w http.ResponseWriter, r *http.Request) {
+	var request UpdateProviderConfigurationRequestObject
+
+	var body UpdateProviderConfigurationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProviderConfiguration(ctx, request.(UpdateProviderConfigurationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProviderConfiguration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProviderConfigurationResponseObject); ok {
+		if err := validResponse.VisitUpdateProviderConfigurationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

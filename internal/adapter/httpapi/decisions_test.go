@@ -32,7 +32,7 @@ func TestDeskReadsAndStrictMutations(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/decisions", 200, `"waiting":[]`}, {"/decisions/overview", 200, "Nothing is waiting"}, {"/decisions/999999", 404, "not_found"},
+		{"/decisions", 200, `"waiting":[]`}, {"/decisions/overview", 200, "No cases are awaiting review"}, {"/decisions/999999", 404, "not_found"},
 		{"/insights/process?exec_id=missing", 200, "{}"}, {"/entries/absent/insight", 200, "{}"}, {"/insights/process?exec_id=", 400, "invalid"},
 	} {
 		rec := httptest.NewRecorder()

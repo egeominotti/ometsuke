@@ -36,6 +36,8 @@ for (const screen of screens) {
       const actual = await capture(page, screen.path, true)
       const verdict = judge(expected, actual, approvalsFor(approvals, screen.mockup, theme))
       await attach(info, expected, actual, verdict)
+      // The reference dataset is English. This also catches an old label copied into both views.
+      expect(actual.lines.join('\n')).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u)
       expect(verdict.problems).toEqual([])
     })
   }
@@ -62,10 +64,10 @@ test('a mockup equals itself', async ({ page }) => {
   const first = await captureMockup(page, 'Main', 'dark')
   const second = await captureMockup(page, 'Main', 'dark')
   expect(judge(first, second, []).problems).toEqual([])
-  expect(first.lines).toEqual(expect.arrayContaining(['Overview', 'lab-vm-01', 'On your desk']))
+  expect(first.lines).toEqual(expect.arrayContaining(['Overview', 'lab-vm-01', 'Cases awaiting review']))
   // The reference is drawn with the build's own font files, not with fallbacks.
   const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family))
-  expect(new Set(loaded.map((f) => f.replace(/"/g, '')))).toEqual(new Set(['IBM Plex Sans', 'IBM Plex Mono', 'Jost', 'Noto Sans JP']))
+  expect(new Set(loaded.map((f) => f.replace(/"/g, '')))).toEqual(new Set(['IBM Plex Sans', 'IBM Plex Mono', 'Jost']))
 })
 
 test('a different screen is caught', async ({ page }) => {
@@ -93,5 +95,5 @@ test('contact sheet', async ({ page }, info) => {
       written.push(path)
     }
   }
-  expect(written.filter((path) => statSync(path).size > 0)).toHaveLength(30)
+  expect(written.filter((path) => statSync(path).size > 0)).toHaveLength(34)
 })

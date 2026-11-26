@@ -28,13 +28,13 @@ function deferred(): { promise: Promise<void>; resolve(): void } {
 
 const reason = () => screen.getByRole('textbox', { name: 'Reason, kept in the audit log' })
 const typed = () => screen.getByRole('textbox', { name: 'Type the policy name to confirm' })
-const sealButton = () => screen.getByRole('button', { name: 'Seal and enforce' })
+const sealButton = () => screen.getByRole('button', { name: 'Confirm enforcement' })
 
 describe('the sealed switch to enforce', () => {
   it('is a dialog named by its title, with what the switch will do', async () => {
     await openSwitch()
     const dialog = screen.getByRole('dialog', { name: `Switch ${NAME} to enforce` })
-    expect(within(dialog).getByText(/^From the moment you seal this/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/^After you confirm/)).toBeInTheDocument()
     expect(within(dialog).getByText('Two legitimate programs will start to fail')).toHaveClass('text-warning')
     expect(within(dialog).getAllByText('seen once in 7 days')).toHaveLength(2)
     expect(within(dialog).getByText('Would have refused')).toBeInTheDocument()
@@ -204,8 +204,8 @@ describe('the sealed switch to enforce', () => {
     await openSwitch(client)
     const dialog = screen.getByRole('dialog', { name: `Switch ${NAME} to enforce` })
     expect(within(dialog).getByText(whyNot)).toBeInTheDocument()
-    expect(within(dialog).queryByText(/^From the moment you seal this/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Seal and enforce' })).toBeNull()
+    expect(within(dialog).queryByText(/^After you confirm/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm enforcement' })).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(within(dialog).getByRole('link', { name: 'Back to the policy' })).toHaveAttribute('href', `/policies/${NAME}`)
     expect(enforce).not.toHaveBeenCalled()
@@ -214,7 +214,7 @@ describe('the sealed switch to enforce', () => {
   it('says a policy that does not exist was not found, and offers no seal', async () => {
     await renderAt('/policies/nothing-here/enforce', createFixtureClient())
     expect(await screen.findByRole('alert')).toHaveTextContent('Not found')
-    expect(screen.queryByRole('button', { name: 'Seal and enforce' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Confirm enforcement' })).toBeNull()
   })
 
   it('names a hostile policy as text', async () => {

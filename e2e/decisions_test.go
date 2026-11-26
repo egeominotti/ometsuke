@@ -167,8 +167,8 @@ func TestWithoutAJudge(t *testing.T) {
 	}
 	var v casePage
 	p.getJSON("/api/v1/decisions/"+r.ID, &v)
-	if len(v.Steps) < 2 || v.Steps[1].Answer != "Not judged" || !strings.Contains(v.Steps[1].Note, "TYPESAFE_API_KEY") {
-		t.Error("missing unjudged reason")
+	if len(v.Steps) < 2 || v.Steps[1].Answer != "Not judged" || !strings.Contains(v.Steps[1].Note, "jev") || !strings.Contains(v.Steps[1].Note, "Settings") {
+		t.Error("case route omitted the unavailable judge or where the operator can configure it")
 	}
 }
 func TestWithoutAModel(t *testing.T) {
@@ -179,8 +179,8 @@ func TestWithoutAModel(t *testing.T) {
 	path := "/api/v1/decisions/" + r.ID
 	var v casePage
 	p.getJSON(path, &v)
-	if len(v.Explanation) != 0 || !strings.Contains(v.ExplanationNote, "No language model is configured") {
-		t.Error("missing explanation state")
+	if len(v.Explanation) != 0 || !strings.Contains(v.ExplanationNote, "Configure a language model in Settings") {
+		t.Error("case omitted instructions for enabling explanations in Settings")
 	}
 	var problem struct{ Code string }
 	if p.casePost(path+"/questions", map[string]string{"question": "Which entry?"}, &problem) != 503 || problem.Code != "not_configured" {

@@ -97,7 +97,7 @@ for (const theme of ['dark', 'light'] as const) {
       page.getByRole('link', { name: 'Skip to the page' }),
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Events' }),
       page.getByRole('button', { name: 'Operator' }),
-      page.getByRole('button', { name: 'Hold the stream' }),
+      page.getByRole('button', { name: 'Pause live updates' }),
       page.getByRole('combobox', { name: 'Kind' }),
       ledgerRows(page).first(),
       page.getByRole('link', { name: 'See its lineage' }),
@@ -169,10 +169,10 @@ test.describe('on a live replay', () => {
 
   test('the stream is held and resumed from the keyboard', async ({ page }) => {
     await page.goto('/events')
-    const hold = page.getByRole('button', { name: 'Hold the stream' })
+    const hold = page.getByRole('button', { name: 'Pause live updates' })
     await hold.focus()
     await page.keyboard.press('Enter')
-    const resume = page.getByRole('button', { name: 'Resume the stream' })
+    const resume = page.getByRole('button', { name: 'Resume live updates' })
     await expect(resume).toBeFocused()
     await expect(page.getByText(/^held, \d+ waiting$/)).toBeVisible()
     await page.keyboard.press('Space')

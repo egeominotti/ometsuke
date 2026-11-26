@@ -35,7 +35,7 @@ func (s *Service) EntryInsight(ctx context.Context, id ledger.EntryID) (Insight,
 			}
 			return ignoreMissing(err)
 		}
-		if !errors.Is(err, errs.ErrNotFound) || s.o.Explainer == nil || s.o.Screener == nil {
+		if !errors.Is(err, errs.ErrNotFound) {
 			return ignoreMissing(err)
 		}
 		e, err := r.Entries().Get(ctx, id)
@@ -56,7 +56,7 @@ func (s *Service) EntryInsight(ctx context.Context, id ledger.EntryID) (Insight,
 		}
 		return Insight{}, nil
 	}
-	if schedule {
+	if schedule && s.explainer() != nil && s.o.Screener != nil {
 		s.startInsight(id)
 	}
 	return result, nil
@@ -98,6 +98,10 @@ func (s *Service) insightWorker(ctx context.Context) {
 }
 
 func (s *Service) makeInsight(ctx context.Context, id ledger.EntryID) error {
+	model := s.explainer()
+	if model == nil {
+		return nil
+	}
 	var e ledger.Entry
 	var c ledger.Container
 	var entries []ledger.Entry
@@ -134,7 +138,7 @@ func (s *Service) makeInsight(ctx context.Context, id ledger.EntryID) error {
 	}
 	doc := disclosure.NewDocument(e.Node, c, entries, disclosure.Limits{Entries: insightEntries}, s.o.Screener.Screen)
 	b := caseBrief{Proposal: "Explain this recorded activity.", Document: doc.Text(), Evidence: len(doc.Lines)}
-	x, _, err := s.generate(ctx, b)
+	x, _, err := s.generate(ctx, b, model)
 	if err != nil {
 		return err
 	}

@@ -36,6 +36,9 @@ func (s sources) resolve(read FileReader, account func() string) (Config, error)
 			return Config{}, err
 		}
 	}
+	if cfg.missingProviderKey != "" && !mayRestoreProviders(read, cfg.DataDir) {
+		return Config{}, errors.New(cfg.missingProviderKey)
+	}
 	return cfg, nil
 }
 
@@ -144,7 +147,7 @@ func (s sources) resolveServices(cfg *Config) error {
 		}
 	case "jev", "liquid":
 		if !keys[judge].Set() {
-			return fmt.Errorf("%s names %s, but %s is not set", name, judge, keyNames[judge])
+			cfg.missingProviderKey = fmt.Sprintf("%s names %s, but %s is not set", name, judge, keyNames[judge])
 		}
 		cfg.Judge = judge
 	default:
@@ -163,8 +166,12 @@ func (s sources) resolveServices(cfg *Config) error {
 		}
 		*u.dst = v
 	}
-	model, err := s.resolveModel()
-	if err != nil {
+	model, err := s.resolveModelEndpoint(false)
+	if missing, ok := errors.AsType[missingModelKey](err); ok {
+		if cfg.missingProviderKey == "" {
+			cfg.missingProviderKey = missing.Error()
+		}
+	} else if err != nil {
 		return err
 	}
 	cfg.LLM = model

@@ -1,4 +1,4 @@
-import type { SectionChar } from '@/components/SectionSeal'
+import type { SectionIcon } from '@/components/SectionSeal'
 
 export type NavId = 'overview' | 'events' | 'tree' | 'decisions' | 'graphs' | 'policies' | 'health' | 'audit' | 'settings'
 
@@ -9,7 +9,7 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  seal: SectionChar
+  seal: SectionIcon
   label: string
   items: NavItem[]
 }
@@ -17,7 +17,7 @@ export interface NavGroup {
 // Sidebar:46-66
 export const NAV: NavGroup[] = [
   {
-    seal: '見',
+    seal: 'watch',
     label: 'Watch',
     items: [
       { id: 'overview', label: 'Overview', to: '/' },
@@ -26,17 +26,17 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    seal: '判',
+    seal: 'decision',
     label: 'Judge',
     items: [
       { id: 'decisions', label: 'Decisions', to: '/decisions' },
       { id: 'graphs', label: 'Decision graphs', to: '/graphs' },
     ],
   },
-  { seal: '令', label: 'Enforce', items: [{ id: 'policies', label: 'Policies', to: '/policies' }] },
-  { seal: '録', label: 'Record', items: [{ id: 'audit', label: 'Audit log', to: '/audit' }] },
+  { seal: 'enforce', label: 'Enforce', items: [{ id: 'policies', label: 'Policies', to: '/policies' }] },
+  { seal: 'record', label: 'Record', items: [{ id: 'audit', label: 'Audit log', to: '/audit' }] },
   {
-    seal: '機',
+    seal: 'settings',
     label: 'System',
     items: [
       { id: 'health', label: 'Health', to: '/health' },

@@ -34,7 +34,7 @@ func (d *Desk) Case(ctx context.Context, id int) (Detail, error) {
 			return err
 		}
 		v = Detail{ID: row.ID, Label: row.Label, Status: string(c.State), Severity: row.Severity, Container: cmp.Or(c.ContainerName, string(c.Container)), Host: c.Node, OpenedAt: c.OpenedAt, Title: row.Title, Command: row.Command, CanSeal: c.State == casework.Waiting, Explanation: claimsText(x.Claims), ExplanationNote: explanationNote(state), Backing: Reading{"No explanation to check", words.Info}, EvidenceNote: evidenceNote, Graph: Link{fmt.Sprintf("Graph %s, revision %d", c.Graph, c.Revision), "/graphs?graph=" + url.QueryEscape(c.Graph)}, Seal: SealForm{sealNote, c.ReasonDraft, "Approve", lineageTo(c)}, Ask: AskForm{Note: askNote}}
-		if state == "" && d.o.Explainer != nil {
+		if state == "" && d.explainer() != nil {
 			v.ExplanationNote = "No explanation has been written for this case."
 		}
 		if k, n := x.Backed(); n > 0 {

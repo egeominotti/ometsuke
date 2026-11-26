@@ -22,14 +22,14 @@ function Finding({ step }: { step: CaseStep }) {
 }
 
 /**
- * The route this event took (DecisionDetail:55-104): one step per question of the graph, in the
+ * Decision path (DecisionDetail:55-104): one step per question of the graph, in the
  * order the API sent them, each a diamond on the line to the next; the proposed action ends it.
  */
 export function CaseRoute({ view }: { view: CaseView }) {
   return (
     <section aria-label="Route" className="flex flex-col gap-[12px]">
       <div className="flex flex-wrap items-baseline gap-[12px]">
-        <h2 className="m-0 grow text-subtitle">The route this event took</h2>
+        <h2 className="m-0 grow text-subtitle">Decision path</h2>
         <AppLink href={view.graph.to} className="text-[13px] leading-5">
           {printable(view.graph.label)}
         </AppLink>

@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"iter"
 	"time"
 )
 
@@ -125,4 +127,29 @@ func (r caseRepo) list(ctx context.Context, q string, args ...any) ([]casework.C
 		cs = append(cs, c)
 	}
 	return cs, rows.Err()
+}
+
+func (r caseRepo) GraphRoutes(ctx context.Context, graph string, revision int) iter.Seq2[port.CaseRoute, error] {
+	return func(yield func(port.CaseRoute, error) bool) {
+		rows, err := r.tx.QueryContext(ctx, "SELECT id,propose,route FROM cases WHERE graph=? AND revision=? ORDER BY opened_at DESC,id DESC", graph, revision)
+		if err != nil {
+			yield(port.CaseRoute{}, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var c port.CaseRoute
+			var route string
+			err := rows.Scan(&c.ID, &c.Propose, &route)
+			if err == nil {
+				err = json.Unmarshal([]byte(route), &c.Route)
+			}
+			if !yield(c, err) || err != nil {
+				return
+			}
+		}
+		if err := rows.Err(); err != nil {
+			yield(port.CaseRoute{}, err)
+		}
+	}
 }

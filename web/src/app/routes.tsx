@@ -5,6 +5,7 @@ import { AppLink } from '@/components/AppLink'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { printable } from '@/domain/ids'
+import { AssistantPage } from '@/features/assistant/AssistantPage'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
 import { DecisionsPage } from '@/features/decisions/DecisionsPage'
@@ -17,6 +18,7 @@ import { EnforcePage } from '@/features/policies/EnforcePage'
 import { PoliciesPage } from '@/features/policies/PoliciesPage'
 import { LoadPage } from '@/features/policies/LoadPage'
 import { PolicyPage } from '@/features/policies/PolicyPage'
+import { ProvidersPage } from '@/features/settings/ProvidersPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TreePage } from '@/features/tree/TreePage'
 import { PageBoundary } from './boundaries'
@@ -125,8 +127,10 @@ export const appRoutes: RouteObject[] = [
       { path: '/graphs', element: titled('Decision graphs', <GraphsPage />) },
       { path: '/policies', element: titled('Policies', <PoliciesPage />) },
       { path: '/policies/:name', element: <PolicyDetail /> },
+      { path: '/assist', element: titled('Assistant', <AssistantPage />) },
       { path: '/health', element: titled('Health', <HealthPage />) },
       { path: '/audit', element: titled('Audit log', <AuditPage />) },
+      { path: '/settings/providers', element: titled('Model providers', <ProvidersPage />) },
       { path: '/settings', element: titled('Settings', <SettingsPage />) },
       { path: '*', element: <NotFound /> },
     ],

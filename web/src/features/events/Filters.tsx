@@ -77,7 +77,7 @@ export function Filters({ kind, policy, severity, container, policies, onChange 
 
   return (
     <Panel aria-busy={filter.isPending ? true : undefined} className="flex flex-wrap items-end gap-[12px] px-[16px] py-[12px]">
-      <Field label="Filter, evaluated inside Tetragon" htmlFor="ev-filter" className="min-w-0 flex-[3_1_320px]">
+      <Field label="Tetragon collection filter (read-only)" htmlFor="ev-filter" className="min-w-0 flex-[3_1_320px]">
         <InputWell icon={<FilterIcon size={16} />}>
           <TextInput
             id="ev-filter"

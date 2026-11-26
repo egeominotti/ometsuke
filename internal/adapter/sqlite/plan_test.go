@@ -54,3 +54,10 @@ func TestContainerListSeeksDistinctIDs(t *testing.T) {
 		t.Fatalf("plan = %q, want covering index searches of processes, never a scan", got)
 	}
 }
+
+func TestRecordedCaseRouteSeeksByGraphAndRevision(t *testing.T) {
+	g := plan(t, "SELECT id,propose,route FROM cases WHERE graph=? AND revision=? ORDER BY opened_at DESC,id DESC", "g", 1)
+	if strings.Contains(g, "TEMP B-TREE") || !strings.Contains(g, "SEARCH cases USING INDEX cases_by_graph_revision") {
+		t.Fatalf("case route plan: %s", g)
+	}
+}

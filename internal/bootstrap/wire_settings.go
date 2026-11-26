@@ -16,9 +16,12 @@ func factsOf(cfg Config) settings.Facts {
 	}
 }
 
-func wireSettings(cfg Config, addr string, events wired, decisions decisionServices) *settings.Service {
-	f := factsOf(cfg)
-	f.Listen = addr
-	f.DockerAvailable = events.dockerAvailable
-	return settings.New(f, events.agent.State, decisions.meter.Today, decisions.evaluation.Graphs)
+func wireSettings(providers *providerStore, addr string, events wired, decisions decisionServices) *settings.Service {
+	facts := func() settings.Facts {
+		f := factsOf(providers.config())
+		f.Listen = addr
+		f.DockerAvailable = events.dockerAvailable
+		return f
+	}
+	return settings.NewLive(facts, events.agent.State, decisions.meter.Today, decisions.evaluation.Graphs)
 }

@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#1f5fbf}a:hover{color:#151619}
@@ -23,13 +23,14 @@ a{color:#1f5fbf}a:hover{color:#151619}
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #d9d9d5 1px, transparent 1.5px); background-size: 24px 24px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">見</span>
+<span data-mark="watch" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M4 4h16v16H4zM7 12l5-4 5 4-5 4zM11 11h2v2h-2z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Overview</h1>
+<a href="AssistantLight.dc.html">Ask assistant</a>
 <button type="button" style="height: 32px; padding: 0 12px; border-radius: 2px; border: 1px solid #7a7a76; background: #f4f4f2; color: #151619; font-family: inherit; font-size: 14px; line-height: 20px; cursor: pointer">Last 15 minutes</button>
 </div>
 
 <section aria-label="The watch" style="background: #ffffff; border: 1px solid #d6d6d2; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
-<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">In the last 15 minutes the kernel reported <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace">6,180</span> events through 5 policies. <span style="color: #1b6f34; font-weight: 600">None were lost.</span> <a href="DecisionsLight.dc.html">Two are waiting for your seal.</a></p>
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">In the last 15 minutes the kernel reported <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace">6,180</span> events through 5 policies. <span style="color: #1b6f34; font-weight: 600">None were lost.</span> <a href="DecisionsLight.dc.html">Two cases are awaiting review.</a></p>
 <div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 84px">
 <sc-for list="{{ buckets }}" as="b" hint-placeholder-count="30">
 <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column-reverse; gap: 2px">
@@ -51,9 +52,9 @@ a{color:#1f5fbf}a:hover{color:#151619}
 </section>
 
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-<section aria-label="On your desk" style="flex: 2 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<section aria-label="Cases awaiting review" style="flex: 2 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
 <div style="display: flex; align-items: baseline; gap: 12px">
-<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">On your desk</h2>
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Cases awaiting review</h2>
 <a href="DecisionsLight.dc.html" style="font-size: 13px; line-height: 20px">All decisions</a>
 </div>
 
@@ -76,7 +77,7 @@ a{color:#1f5fbf}a:hover{color:#151619}
 </div>
 <div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
 <div style="width: 64px; height: 64px; box-sizing: border-box; border: 1.5px dashed #55565c"></div>
-<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #55565c">Your seal</span>
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #55565c">Your decision</span>
 </div>
 </article>
 
@@ -99,7 +100,7 @@ a{color:#1f5fbf}a:hover{color:#151619}
 </div>
 <div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
 <div style="width: 64px; height: 64px; box-sizing: border-box; border: 1.5px dashed #55565c"></div>
-<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #55565c">Your seal</span>
+<span style="font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #55565c">Your decision</span>
 </div>
 </article>
 </section>

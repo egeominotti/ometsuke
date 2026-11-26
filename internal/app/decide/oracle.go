@@ -15,12 +15,13 @@ import (
 )
 
 type oracle struct {
-	facts  decision.Facts
-	loaded bool
-	s      *Service
-	p      *program
-	doc    disclosure.Document
-	rows   []port.JudgmentRow
+	facts   decision.Facts
+	loaded  bool
+	s       *Service
+	p       *program
+	judging *judgeConfig
+	doc     disclosure.Document
+	rows    []port.JudgmentRow
 }
 
 func (o *oracle) Read(ctx context.Context, step decision.Step, f decision.Facts) (bool, error) {
@@ -45,11 +46,12 @@ func (o *oracle) Judge(ctx context.Context, step decision.Step, f decision.Facts
 		return decision.Judgment{}, err
 	}
 	pin := o.p.Graph.Judge()
-	j := decision.Judgment{Pin: pin, Why: o.p.Why}
-	if o.p.Runnable {
+	binding := o.judging.pins[pin]
+	j := decision.Judgment{Pin: pin, Why: binding.why}
+	if binding.judge != nil {
 		text := o.doc.Text()
 		key := cacheKey{pin, step.Proposition, sha256.Sum256([]byte(text))}
-		j = o.s.cache.answer(ctx, key, o.s.clock, func() decision.Judgment { return o.ask(ctx, pin, step.Proposition, text) })
+		j = o.judging.cache.answer(ctx, key, o.s.clock, func() decision.Judgment { return o.ask(ctx, binding.judge, pin, step.Proposition, text) })
 	}
 	j.EvidenceEntries = len(o.doc.Lines)
 	ans := decision.Uncertain
@@ -57,12 +59,12 @@ func (o *oracle) Judge(ctx context.Context, step decision.Step, f decision.Facts
 		ans = step.Thresholds.Verdict(j.Probability)
 	}
 	o.rows = append(o.rows, port.JudgmentRow{Entry: f.Entry.ID, Graph: o.p.Graph.Name(), Revision: o.p.Graph.Revision(), Step: step.Name, Pin: pin, Judged: j.Judged, Probability: j.Probability, Answer: ans, At: o.s.clock()})
-	if j.Why == "budget" && o.s.opts.WhenBudgetOut == "record" {
+	if j.Why == "budget" && o.judging.whenBudgetOut == "record" {
 		return j, errs.ErrBudgetExhausted
 	}
 	return j, nil
 }
-func (o *oracle) ask(ctx context.Context, pin decision.JudgePin, proposition, doc string) decision.Judgment {
+func (o *oracle) ask(ctx context.Context, provider port.Judge, pin decision.JudgePin, proposition, doc string) decision.Judgment {
 	j := decision.Judgment{Pin: pin, Why: "no-answer"}
 	price := o.s.prices.Judge(pin.Name)
 	settle, err := o.s.meter.Reserve(ctx, price.Cost(budget.Estimate(len(doc))))
@@ -76,7 +78,7 @@ func (o *oracle) ask(ctx context.Context, pin decision.JudgePin, proposition, do
 	}
 	call, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	answer, usage, err := o.p.judge.Judge(call, pin.Version, proposition, doc)
+	answer, usage, err := provider.Judge(call, pin.Version, proposition, doc)
 	settle(price.Cost(usage))
 	if err != nil || !answer.Judged || answer.Pin != pin || !(answer.Probability >= 0 && answer.Probability <= 1) {
 		if ctx.Err() == nil {

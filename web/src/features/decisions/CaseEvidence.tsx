@@ -148,7 +148,7 @@ export function CaseEvidence({ view }: { view: CaseView }) {
   return (
     <section id="entries" aria-label="Evidence" className="flex min-w-0 flex-[3_1_480px] flex-col gap-[12px]">
       <div className="flex flex-wrap items-baseline gap-[12px]">
-        <h2 className="m-0 grow text-subtitle">The entries it rests on</h2>
+        <h2 className="m-0 grow text-subtitle">Supporting ledger entries</h2>
         <span className={`${textTone(view.backing.tone)} text-[13px] leading-5 font-semibold`}>{printable(view.backing.text)}</span>
       </div>
       <Panel scroll label="Table of the evidence">

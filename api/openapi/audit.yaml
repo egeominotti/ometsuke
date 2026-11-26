@@ -39,15 +39,15 @@ components:
   schemas:
     AuditVerdict:
       type: string
-      description: A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+      description: A person approved or rejected, or Ometsuke acted by itself (`machine`).
       enum: [approved, rejected, machine]
     ReasonSource:
       type: string
       description: >-
         Where the reason came from: written by the operator with no draft
         offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's
-        own words for its act.
-      enum: [written, draft-accepted, draft-edited, machine]
+        own words for its act. An explicit save in Model providers uses settings.
+      enum: [written, draft-accepted, draft-edited, machine, settings]
     Audit:
       type: object
       required: [rows]

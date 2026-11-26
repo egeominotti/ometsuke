@@ -8,6 +8,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"slices"
 	"testing"
 	"time"
 )
@@ -111,6 +112,37 @@ func evaluationTotals(t *testing.T, u port.UnitOfWork) {
 		}
 		if no != 0 || unc != 3 || yes != 0 {
 			t.Fatalf("answers=%d,%d,%d", no, unc, yes)
+		}
+		return nil
+	})
+}
+
+func caseRoutesByRevision(t *testing.T, u port.UnitOfWork) {
+	do(t, u, func(ctx context.Context, r port.Repos) error {
+		cases := r.Cases()
+		for _, item := range []struct {
+			name      string
+			rev       int
+			container ledger.ContainerID
+			opened    time.Time
+		}{
+			{"graph", 1, "web", epoch}, {"graph", 1, "db", epoch.Add(time.Minute)},
+			{"other", 1, "other", epoch}, {"graph", 2, "other", epoch}, {"graph", 1, "last", epoch.Add(time.Minute)},
+		} {
+			c := casework.Case{Graph: item.name, Revision: item.rev, Container: item.container, OpenedAt: item.opened, State: casework.Waiting, Propose: "review"}
+			if _, err := cases.Add(ctx, c); err != nil {
+				return err
+			}
+		}
+		var ids []int
+		for c, err := range cases.GraphRoutes(ctx, "graph", 1) {
+			if err != nil {
+				return err
+			}
+			ids = append(ids, c.ID)
+		}
+		if !slices.Equal(ids, []int{5, 2, 1}) {
+			t.Fatalf("case routes for graph revision: %v", ids)
 		}
 		return nil
 	})

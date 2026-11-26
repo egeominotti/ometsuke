@@ -27,7 +27,7 @@ test('an entry opens its lineage', async ({ page }) => {
 
   await expect(treeRows(page)).toHaveCount(8)
   await expect(treeRow(page, 52714)).toHaveAttribute('aria-selected', 'true')
-  // The lit path runs from the container's first process to the selected one.
+  // The highlighted path runs from the container's first process to the selected one.
   const lit = page.locator('[role="treegrid"] [data-on-path="true"]')
   await expect(lit).toHaveCount(4)
   expect(await lit.getByRole('gridcell', { name: /^pid \d+$/ }).allInnerTexts()).toEqual([
@@ -71,7 +71,7 @@ test('an entry opens its lineage', async ({ page }) => {
 test('the tree opens the first container', async ({ page }) => {
   await open(page, '/tree')
   await expect(page).toHaveURL(`/tree/${CHECKOUT_CONTAINER}`)
-  await expect(page.getByText(/^Everything that ran in checkout-api since 14:00, by who started what\.$/)).toBeVisible()
+  await expect(page.getByText(/^Processes recorded in checkout-api since 14:00, grouped by parent process\.$/)).toBeVisible()
   await expect(treeRows(page)).toHaveCount(8)
   await expect(page.getByText('Select a process to see what it did.')).toBeVisible()
 })
@@ -87,7 +87,7 @@ test('a container is found by its short ID', async ({ page }) => {
 test('a container named by its short ID is named, and listed once', async ({ page }) => {
   await open(page, '/tree/9c41d07be2a1')
   await expect(page.getByRole('combobox', { name: 'Container' }).getByRole('option')).toHaveText(['checkout-api, 9c41d07be2a1'])
-  await expect(page.getByText(/^Everything that ran in checkout-api since 14:00, by who started what\.$/)).toBeVisible()
+  await expect(page.getByText(/^Processes recorded in checkout-api since 14:00, grouped by parent process\.$/)).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Container' })).toHaveValue(CHECKOUT_CONTAINER)
 })
 

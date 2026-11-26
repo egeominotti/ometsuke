@@ -7,6 +7,7 @@ import { PageStates } from '@/components/PageStates'
 import { Panel } from '@/components/Panel'
 import { Seal } from '@/components/Seal'
 import { SectionSeal } from '@/components/SectionSeal'
+import { VerdictMark } from '@/components/VerdictMark'
 import { StatePanel } from '@/components/StatePanel'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
@@ -22,7 +23,7 @@ const VERDICTS: readonly string[] = ['approved', 'rejected', 'machine'] satisfie
 /** The head of the page; `exportTo` is the path of the export, offered once there is something to export. */
 function Header({ exportTo }: { exportTo?: string }) {
   return (
-    <PageHeader seal={<SectionSeal char="録" size={32} />} title={TITLE}>
+    <PageHeader seal={<SectionSeal icon="record" size={32} />} title={TITLE}>
       {exportTo !== undefined && (
         <ButtonDownload variant="outline" strong href={exportTo}>
           Export as JSON lines
@@ -83,7 +84,7 @@ function Log({ rows }: { rows: AuditRow[] }) {
   return (
     <>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
-        Every change to what the kernel enforces, who sealed it and why. Entries are only ever added.
+        Review case decisions and policy changes, newest first. Each entry records who acted, what changed and the reason given.
       </p>
       {rows.length === 0 ? (
         <StatePanel state="empty">{NOTHING}</StatePanel>
@@ -91,7 +92,7 @@ function Log({ rows }: { rows: AuditRow[] }) {
         <>
           <AuditTable rows={rows} />
           <p className="m-0 text-caption text-ink-muted">
-            <span lang="ja">可</span> approved by a person, <span lang="ja">否</span> rejected by a person. A dashed square is
+            <VerdictMark verdict="approved" /> approved by a person, <VerdictMark verdict="rejected" /> rejected by a person. A dashed square is
             something Ometsuke did by itself, which never includes killing, isolating or enforcing.
           </p>
         </>
@@ -108,7 +109,7 @@ export function AuditPage() {
   const client = useClient()
   const view = usePending(['audit', 'entries'], (c) => c.audit.entries())
   return (
-    <PageStates view={view} area="audit" seal="録" title={TITLE} header={<Header />} reading="Reading the audit log">
+    <PageStates view={view} area="audit" seal="record" title={TITLE} header={<Header />} reading="Reading the audit log">
       {({ rows }) => (
         <>
           <Header exportTo={rows.length > 0 ? client.audit.exportTo() : undefined} />

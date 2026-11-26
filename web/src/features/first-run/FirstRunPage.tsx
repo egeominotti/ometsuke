@@ -123,10 +123,9 @@ export function FirstRunPage() {
         <img src={icon} alt="The Ometsuke inspector standing in front of the moon" className="h-auto w-[380px] max-w-full flex-[0_1_380px]" />
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-[24px]">
           <div className="flex flex-col gap-[12px]">
-            <h1 className="m-0 font-display text-display text-balance">No kernel to watch yet</h1>
+            <h1 className="m-0 font-display text-display text-balance">Connect to Tetragon</h1>
             <p className="m-0 max-w-[56ch] text-[15px] leading-[22px] text-ink-muted">
-              Ometsuke reads what Tetragon sees. Point it at the agent&apos;s socket on this host and the ledger starts filling. Nothing
-              is enforced until you seal it.
+              Connect to the Tetragon socket on this Linux host to start recording events. You can review them in the ledger as soon as they arrive.
             </p>
           </div>
           <ConnectForm onConnected={() => setConnected(true)} />
@@ -141,7 +140,7 @@ export function FirstRunPage() {
             </section>
           ) : (
           <div className="flex flex-col gap-[10px]">
-            <h2 className="m-0 text-subtitle">What has to be true first</h2>
+            <h2 className="m-0 text-subtitle">Connection requirements</h2>
             {FIRST.map((condition) => (
               <div key={condition} className="flex items-start gap-[12px]">
                 <span aria-hidden="true" className="mt-[3px] box-border size-[14px] shrink-0 border-[1.5px] border-solid border-ink-muted" />

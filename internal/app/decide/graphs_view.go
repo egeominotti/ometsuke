@@ -16,6 +16,7 @@ import (
 )
 
 type GraphView struct {
+	Topology *Topology
 	Graphs   []Tab
 	Intro    string
 	Steps    []DrawnStep
@@ -49,7 +50,8 @@ type AnswerPart struct {
 // View draws the selected graph's longest route to an action, using the file's
 // step order to break ties. Its readings belong to the selected revision.
 func (s *Service) View(ctx context.Context, name string) (GraphView, error) {
-	states := s.Graphs()
+	judging := s.judging.Load()
+	states := s.graphStates(judging)
 	slices.SortFunc(states, func(a, b GraphState) int { return strings.Compare(a.Graph.Name(), b.Graph.Name()) })
 	v := GraphView{Question: Question{Title: "This graph asks no judged question"}}
 	if len(states) == 0 {
@@ -72,6 +74,11 @@ func (s *Service) View(ctx context.Context, name string) (GraphView, error) {
 				v.Intro = g.About()
 				v.Steps, chosen = draw(g)
 				step = chosen.Name
+				topology, err := graphTopology(ctx, r.Cases(), g)
+				if err != nil {
+					return err
+				}
+				v.Topology = topology
 			}
 			stats, err := r.Evaluations().GraphReadings(ctx, g.Name(), g.Revision(), step, since)
 			if err != nil {
@@ -79,10 +86,7 @@ func (s *Service) View(ctx context.Context, name string) (GraphView, error) {
 			}
 			note := fmt.Sprintf("revision %d, in use, %d events in 7 days", g.Revision(), stats.Reached)
 			if !state.Runnable {
-				why := "set TYPESAFE_API_KEY"
-				if g.Judge().Name == "liquid" {
-					why = "set LIQUID_API_KEY"
-				}
+				why := "configure " + g.Judge().Name + " in Settings"
 				if state.Why == "pin-not-offered" {
 					why = "the judge does not offer " + g.Judge().Version
 				}
@@ -90,7 +94,7 @@ func (s *Service) View(ctx context.Context, name string) (GraphView, error) {
 			}
 			v.Graphs = append(v.Graphs, Tab{g.Name(), note, "/graphs?graph=" + url.QueryEscape(g.Name()), selected})
 			if selected && chosen.Name != "" {
-				v.Question, v.Answers = judgedQuestion(g, chosen, stats, s.judgeNames)
+				v.Question, v.Answers = judgedQuestion(g, chosen, stats, judging.names)
 			}
 		}
 		if !found {

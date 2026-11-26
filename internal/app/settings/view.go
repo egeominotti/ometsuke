@@ -58,14 +58,18 @@ type View struct {
 }
 
 type Service struct {
-	f      Facts
+	facts  func() Facts
 	conn   func() health.Connection
 	today  func(context.Context) (budget.Day, error)
 	graphs func() []decide.GraphState
 }
 
 func New(f Facts, conn func() health.Connection, today func(context.Context) (budget.Day, error), graphs func() []decide.GraphState) *Service {
-	return &Service{f: f, conn: conn, today: today, graphs: graphs}
+	return NewLive(func() Facts { return f }, conn, today, graphs)
+}
+
+func NewLive(facts func() Facts, conn func() health.Connection, today func(context.Context) (budget.Day, error), graphs func() []decide.GraphState) *Service {
+	return &Service{facts: facts, conn: conn, today: today, graphs: graphs}
 }
 
 func (s *Service) View(ctx context.Context) View {
@@ -79,7 +83,7 @@ func (s *Service) View(ctx context.Context) View {
 			return strings.Compare(a.Graph.Name(), b.Graph.Name())
 		})
 	}
-	f := s.f
+	f := s.facts()
 	j := judgment(graphs, f.WhenBudgetOut)
 	if s.today != nil {
 		if day, err := s.today(ctx); err == nil {
@@ -89,8 +93,8 @@ func (s *Service) View(ctx context.Context) View {
 	return View{
 		Links: []Link{
 			tetragon(f, c), docker(f),
-			judge("jev", "jev", f.JevURL, f.JevKeyFrom, "TYPESAFE_API_KEY", f.ActiveJudge, graphs),
-			judge("Liquid AI", "liquid", f.LiquidURL, f.LiquidKeyFrom, "LIQUID_API_KEY", f.ActiveJudge, graphs),
+			judge("jev", "jev", f.JevURL, f.JevKeyFrom, f.ActiveJudge, graphs),
+			judge("Liquid AI", "liquid", f.LiquidURL, f.LiquidKeyFrom, f.ActiveJudge, graphs),
 			model(f), agents(f),
 		},
 		LinksNote: linksNote,

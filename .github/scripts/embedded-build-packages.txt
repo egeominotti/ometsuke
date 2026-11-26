@@ -5,7 +5,6 @@
 @fontsource/ibm-plex-mono # font files
 @fontsource/ibm-plex-sans # font files
 @fontsource/jost # font files
-@fontsource/noto-sans-jp # font files, and the seal glyphs subset from it
 rolldown # the bundler's runtime helpers (CommonJS interop)
 tailwindcss # the generated stylesheet
 vite # the module preload polyfill

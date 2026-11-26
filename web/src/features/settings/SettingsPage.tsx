@@ -1,4 +1,5 @@
 import { usePending } from '@/api/hooks/usePending'
+import { ButtonLink } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStates } from '@/components/PageStates'
 import { SectionSeal } from '@/components/SectionSeal'
@@ -9,7 +10,9 @@ import { Links } from './Links'
 const TITLE = 'Settings'
 
 function Header() {
-  return <PageHeader seal={<SectionSeal char="機" size={32} />} title={TITLE} />
+  return <PageHeader seal={<SectionSeal icon="settings" size={32} />} title={TITLE}>
+    <ButtonLink variant="outline" href="/settings/providers">Model providers</ButtonLink>
+  </PageHeader>
 }
 
 /**
@@ -19,7 +22,7 @@ function Header() {
 export function SettingsPage() {
   const view = usePending(['settings', 'read'], (c) => c.settings.read())
   return (
-    <PageStates view={view} area="settings" seal="機" title={TITLE} header={<Header />} reading="Reading the settings">
+    <PageStates view={view} area="settings" seal="settings" title={TITLE} header={<Header />} reading="Reading the settings">
       {({ links, linksNote, judgment, access }) => (
         <>
           <Header />

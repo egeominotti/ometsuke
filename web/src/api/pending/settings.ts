@@ -1,3 +1,4 @@
+import type { components } from '../generated/schema'
 import type { ToneOrMuted } from '../../domain/sentence'
 
 // Settings shows the configuration in force. It never carries a secret's value: a key is named by where it comes from
@@ -46,6 +47,11 @@ export interface SettingsView {
   access: { rows: AccessRow[]; redact: { checked: boolean; label: string; note: string } }
 }
 
+export type ProviderSettings = components['schemas']['ProviderConfiguration']
+export type ProviderUpdate = components['schemas']['ProviderUpdate']
+
 export interface SettingsApi {
+  providers(): Promise<ProviderSettings>
+  saveProviders(update: ProviderUpdate): Promise<ProviderSettings>
   read(): Promise<SettingsView>
 }

@@ -68,8 +68,8 @@ test('both mode changes require a typed name and a keyboard seal on the in-memor
   await dialog.getByRole('button', { name: 'Seal and load' }).press('Enter')
   await expect(page).toHaveURL('/policies/' + name)
   for (const [mode, button, reason] of [
-    ['enforce', 'Seal and enforce', 'Exercise the fake agent mode change.'],
-    ['watch', 'Seal and watch', 'Restore the fake to watch mode.'],
+    ['enforce', 'Confirm enforcement', 'Exercise the fake agent mode change.'],
+    ['watch', 'Confirm watch mode', 'Restore the fake to watch mode.'],
   ] as const) {
     await open(page, '/policies/' + name + '/' + mode)
     dialog = page.getByRole('dialog')

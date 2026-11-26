@@ -158,7 +158,7 @@ export const SHADOW_POLICY: PolicyView = {
 export const SHADOW_ENFORCE: EnforceView = {
   name: SHADOW_WRITE_GUARD,
   effect:
-    'From the moment you seal this, the kernel on lab-vm-01 refuses writes to /etc/shadow from anything but passwd and usermod. The write fails; the process is not killed.',
+    'After you confirm, the kernel on lab-vm-01 refuses writes to /etc/shadow from anything but passwd and usermod. The write fails; the process is not killed.',
   warning: {
     title: 'Two legitimate programs will start to fail',
     rows: [

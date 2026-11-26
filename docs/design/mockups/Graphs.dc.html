@@ -8,10 +8,51 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#8db9f7}a:hover{color:#e9e9ec}
+.decision-diagram { min-width: 0; border: 1px solid #2a2b30; background: #1a1b1e; }
+.diagram-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 16px; padding: 12px 20px; }
+.diagram-heading { border-bottom: 1px solid #2a2b30; }
+.diagram-legend { display: inline-flex; align-items: center; gap: 6px; color: #a3a4ab; font-size: 12px; line-height: 16px; }
+.diagram-legend i { width: 20px; border-top: 1.5px dashed #a3a4ab; }
+.diagram-legend i[data-recorded="true"] { border-top: 3px solid #8db9f7; }
+.diagram-guide { display: flex; flex-direction: column; gap: 6px; padding: 12px 20px; border-bottom: 1px solid #2a2b30; }
+.diagram-guide p { margin: 0; }
+.decision-diagram summary { width: fit-content; max-width: 100%; color: #8db9f7; cursor: pointer; font-size: 13px; }
+.decision-diagram details[open] .diagram-rule { margin-top: 4px; }
+.diagram-outcome { font-size: 13px; }
+.diagram-rule { font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.diagram-scroll { overflow: auto; max-height: 70vh; background-color: #151619; }
+.diagram-scroll svg { display: block; margin: 0 auto; }
+.diagram-edge { fill: none; stroke: #a3a4ab; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.diagram-edge[data-recorded="true"] { stroke: #8db9f7; stroke-width: 3; stroke-dasharray: none; }
+.diagram-arrow { fill: #a3a4ab; }
+.diagram-arrow.recorded { fill: #8db9f7; }
+.diagram-edge-label { font-size: 12px; font-weight: 600; fill: #a3a4ab; stroke: #151619; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+.diagram-edge-label[data-recorded="true"] { fill: #8db9f7; }
+.diagram-node { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; box-sizing: border-box; width: 100%; height: 100%; padding: 6px 12px; border: 1px solid #74767e; background: #1a1b1e; color: #e9e9ec; cursor: pointer; text-align: start; font: inherit; }
+.diagram-node[data-recorded="true"] { border-left: 3px solid #8db9f7; }
+.diagram-node[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #8db9f7; background: #222327; }
+.diagram-node:focus-visible { outline-offset: -4px; }
+.diagram-kind { display: flex; align-items: center; gap: 7px; font-size: 11px; line-height: 16px; color: #a3a4ab; }
+.diagram-kind i { box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid currentColor; transform: rotate(45deg); }
+.diagram-kind i[data-terminal="true"] { transform: none; background: currentColor; }
+.diagram-node-label { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
+.diagram-inspector { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; border-top: 1px solid #2a2b30; overflow-wrap: anywhere; }
+.diagram-rule { margin: 0; color: #a3a4ab; }
+.diagram-no-route { margin: 0; padding: 8px 20px; font-size: 12px; color: #a3a4ab; }
+.diagram-exits { display: grid; gap: 8px; list-style: none; margin: 6px 0 0; padding: 0; }
+.diagram-exits li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.diagram-exits button { padding: 0; border: 0; background: transparent; color: #8db9f7; text-align: left; font: inherit; cursor: pointer; text-decoration: underline; }
+
+.decision-diagram h2,.decision-diagram h3{margin:0;font-size:15px;line-height:22px;font-weight:600}
+.diagram-heading h2{flex-grow:1}
+.diagram-scroll{background-image:radial-gradient(circle,#25262b 1px,transparent 1.5px);background-size:24px 24px}
+.diagram-inspector .eyebrow{margin:0;font-size:11px;line-height:16px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#a3a4ab}
+.diagram-exits .note{font-size:12px;line-height:16px;color:#a3a4ab}
+
 </style>
 </helmet>
 <div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #151619; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
@@ -23,8 +64,9 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">判</span>
+<span data-mark="decision" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12zM9 9h6v6H9z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Decision graphs</h1>
+<a href="Assistant.dc.html">Ask assistant</a>
 <button type="button" style="height: 32px; padding: 0 14px; border-radius: 2px; border: 1px solid #74767e; background: #151619; color: #e9e9ec; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer">Replay 200 recorded events</button>
 </div>
 
@@ -37,38 +79,64 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 </sc-for>
 </div>
 
-<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.</p>
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">When a program starts in a container, the graph checks whether it came with the image. If the program is missing from the image, the graph looks for evidence that it was downloaded and run.</p>
 
-<section aria-label="Graph exec-in-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 0; padding: 20px; border: 1px solid #2a2b30; background: #151619; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
-<sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 12px 12px; background: {{ s.bg }}; box-shadow: inset 0 0 0 {{ s.ring }}">
-<div aria-hidden="true" style="display: flex; align-items: center; margin-right: -20px"><span style="width: 12px; height: 12px; margin: 0 2px; transform: rotate({{ s.turn }}); background: {{ s.mark }}"></span><span style="flex-grow: 1; height: 2px; background: {{ s.line }}"></span><span style="padding: 0 6px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8db9f7">{{ s.onward }}</span></div>
-<span style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">{{ s.kind }}</span>
-<div style="font-weight: 600">{{ s.question }}</div>
-<div style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab; overflow-wrap: anywhere">{{ s.rule }}</div>
-<div style="display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid #2a2b30">
-<sc-for list="{{ s.exits }}" as="x" hint-placeholder-count="2">
-<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px"><span aria-hidden="true" style="width: 12px; height: 1px; background: #74767e"></span><span style="color: #a3a4ab">{{ x.when }}</span><span>{{ x.then }}</span></div>
-</sc-for>
+<section class="decision-diagram" aria-label="Decision diagram">
+<div class="diagram-heading"><h2>Decision diagram</h2><span class="diagram-legend"><i aria-hidden="true"></i>Available branch</span><span class="diagram-legend"><i data-recorded="true" aria-hidden="true"></i>Recorded path</span></div>
+<div class="diagram-guide">
+<p>Start at the marked step and follow a labeled arrow. Select any step to inspect its rule and possible outcomes.</p>
+<p class="diagram-outcome"><strong>Recorded outcome</strong> · <a href="DecisionDetail.dc.html">Case 0142</a> · Propose to isolate the container</p>
+<details><summary>View entry condition</summary><p class="diagram-rule">event.kind == "exec" &amp;&amp; process.container_id != ""</p></details>
 </div>
-</div>
-</sc-for>
+<div class="diagram-scroll" role="region" aria-label="Scrollable decision diagram">
+<svg role="group" aria-label="Decision steps" width="736" height="588" viewBox="0 0 736 588"><defs>
+<marker id="branch" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 4L0 8Z" class="diagram-arrow branch"></path></marker>
+<marker id="recorded" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 4L0 8Z" class="diagram-arrow recorded"></path></marker>
+</defs>
+<path class="diagram-edge" aria-hidden="true" data-recorded="true" d="M 320 114 V 145 H 354 V 171" marker-end="url(#recorded)"></path>
+<path class="diagram-edge" aria-hidden="true" data-recorded="false" d="M 388 114 V 152 H 704 V 304 H 320 V 321" marker-end="url(#branch)"></path>
+<path class="diagram-edge" aria-hidden="true" data-recorded="true" d="M 303 264 V 295 H 126 V 321" marker-end="url(#recorded)"></path>
+<path class="diagram-edge" aria-hidden="true" data-recorded="false" d="M 354 264 V 302 H 388 V 321" marker-end="url(#branch)"></path>
+<path class="diagram-edge" aria-hidden="true" data-recorded="false" d="M 405 264 V 309 H 582 V 321" marker-end="url(#branch)"></path>
+<path class="diagram-edge" aria-hidden="true" data-recorded="true" d="M 92 414 V 445 H 240 V 471" marker-end="url(#recorded)"></path>
+<path class="diagram-edge" aria-hidden="true" data-recorded="false" d="M 160 414 V 452 H 468 V 471" marker-end="url(#branch)"></path>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="320" y="132" data-recorded="true">No</text>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="388" y="132" data-recorded="false">Yes</text>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="303" y="282" data-recorded="true">Yes</text>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="354" y="282" data-recorded="false">No</text>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="405" y="282" data-recorded="false">Uncertain</text>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="92" y="432" data-recorded="true">Yes</text>
+<text class="diagram-edge-label" aria-hidden="true" text-anchor="middle" x="160" y="432" data-recorded="false">No</text>
+<foreignObject x="252" y="24" width="204" height="90"><button type="button" class="diagram-node" data-recorded="true" aria-pressed="true"><span class="diagram-kind"><i data-terminal="false" aria-hidden="true"></i>Start · Event evidence</span><span class="diagram-node-label">Is the binary part of the container image?</span></button></foreignObject>
+<foreignObject x="252" y="174" width="204" height="90"><button type="button" class="diagram-node" data-recorded="true" aria-pressed="false"><span class="diagram-kind"><i data-terminal="false" aria-hidden="true"></i>Judgment</span><span class="diagram-node-label">Was it downloaded from the network and then executed?</span></button></foreignObject>
+<foreignObject x="24" y="324" width="204" height="90"><button type="button" class="diagram-node" data-recorded="true" aria-pressed="false"><span class="diagram-kind"><i data-terminal="false" aria-hidden="true"></i>Event evidence</span><span class="diagram-node-label">Did it open a connection to the outside?</span></button></foreignObject>
+<foreignObject x="252" y="324" width="204" height="90"><button type="button" class="diagram-node" data-recorded="false" aria-pressed="false"><span class="diagram-kind"><i data-terminal="true" aria-hidden="true"></i>Close</span><span class="diagram-node-label">Close the event</span></button></foreignObject>
+<foreignObject x="480" y="324" width="204" height="90"><button type="button" class="diagram-node" data-recorded="false" aria-pressed="false"><span class="diagram-kind"><i data-terminal="true" aria-hidden="true"></i>Proposed action</span><span class="diagram-node-label">Send for human review</span></button></foreignObject>
+<foreignObject x="138" y="474" width="204" height="90"><button type="button" class="diagram-node" data-recorded="true" aria-pressed="false"><span class="diagram-kind"><i data-terminal="true" aria-hidden="true"></i>Outcome · Proposed action</span><span class="diagram-node-label">Propose to isolate the container</span></button></foreignObject>
+<foreignObject x="366" y="474" width="204" height="90"><button type="button" class="diagram-node" data-recorded="false" aria-pressed="false"><span class="diagram-kind"><i data-terminal="true" aria-hidden="true"></i>Proposed action</span><span class="diagram-node-label">Propose to terminate the process</span></button></foreignObject>
+</svg></div>
+<section aria-label="Step details" class="diagram-inspector"><p class="eyebrow">Event evidence</p><h3>Is the binary part of the container image?</h3><details><summary>View technical rule</summary><p class="diagram-rule">image.files.contains(process.binary)</p></details><ul class="diagram-exits" aria-label="Possible outcomes">
+<li><button type="button"><strong>No</strong><span aria-hidden="true"> → </span>Was it downloaded from the network and then executed?</button><span class="note">Binary missing from the image</span></li>
+<li><button type="button"><strong>Yes</strong><span aria-hidden="true"> → </span>Close the event</button><span class="note">Binary present in the image</span></li>
+</ul></section>
 </section>
 
+<section aria-label="Judgment history" style="display:flex; flex-direction:column; gap:12px"><div><p style="margin:0; font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Judgment history</p>
+<h2 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Was it downloaded from the network and then executed?</h2></div>
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-<section aria-label="Selected question" style="flex: 3 1 480px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #2a2b30; background-color: #1a1b1e; background-image: linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7); background-repeat: no-repeat; background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px; background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%">
+<section aria-label="Pinned judge and thresholds" style="flex: 3 1 480px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #2a2b30; background-color: #1a1b1e; background-image: linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7); background-repeat: no-repeat; background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px; background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%">
 <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
-<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Was it downloaded from the network and then executed?</h2>
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Pinned judge and thresholds</h2>
 <span style="font-size: 12px; line-height: 16px; color: #a3a4ab">judged by jev 1.13.0, pinned</span>
 </div>
 <div style="display: flex; flex-direction: column; gap: 4px">
-<label for="g-prop" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">The proposition sent with the entries</label>
+<label for="g-prop" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">Statement the judge evaluates</label>
 <textarea id="g-prop" rows="2" style="box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid #74767e; border-radius: 2px; background: #111113; color: #e9e9ec; font-family: inherit; font-size: 14px; line-height: 20px; resize: vertical">The binary that was executed had been fetched from a network address by the same process tree in the previous 60 seconds.</textarea>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 16px">
 <div style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px">
 <label for="g-judge" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">Judge</label>
-<select id="g-judge" style="height: 32px; padding: 0 8px; border-radius: 2px; border: 1px solid #74767e; background: #111113; color: #e9e9ec; font-family: inherit; font-size: 14px"><option>jev 1.13.0</option><option>Liquid AI d1-ultra</option></select>
+<select id="g-judge" disabled style="appearance:none; opacity:1; height: 32px; padding: 0 8px 0 12px; border-radius: 2px; border: 1px solid #74767e; background: #111113; color: #e9e9ec; font-family: inherit; font-size: 14px; line-height: 20px"><option>jev 1.13.0</option><option>Liquid AI d1-ultra</option></select>
 </div>
 <div style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px">
 <label for="g-lo" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">No, at or below</label>
@@ -100,6 +168,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 </section>
 </div>
 
+</section>
 </main>
 </div>
 </div>
@@ -107,26 +176,11 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
 class Component extends DCLogic {
 renderVals() {
-const step = (kind, question, rule, onward, exits, selected, last) => ({
-kind, question, rule, onward, exits,
-turn: last ? '0deg' : '45deg',
-mark: last ? '#e9e9ec' : '#8db9f7',
-line: last ? 'transparent' : '#8db9f7',
-bg: selected ? '#1a1b1e' : 'transparent',
-ring: selected ? '1px #8db9f7' : '0 transparent'
-});
 return {
 graphs: [
 { name: 'exec-in-container', note: 'revision 7, in use, 212 events in 7 days', bg: '#222327', mark: '#8db9f7' },
 { name: 'sensitive-file-write', note: 'revision 2, in use, 19 events', bg: 'transparent', mark: 'transparent' },
 { name: 'outbound-connect', note: 'revision 3, draft, not in use', bg: 'transparent', mark: 'transparent' }
-],
-steps: [
-step('Read from the event', 'Is the binary part of the container image?', "!image.files.contains(process.binary)", 'no', [{ when: 'yes', then: 'ask about the parent shell' }]),
-step('Judged by jev', 'Was it downloaded from the network and then executed?', 'no at 0.15, yes at 0.85', 'yes', [{ when: 'no', then: 'record and close' }, { when: 'uncertain', then: 'the language model investigates' }], true),
-step('Read from the event', 'Did it open a connection to the outside?', "events.exists(e, e.kprobe == 'tcp_connect')", 'yes', [{ when: 'no', then: 'propose to kill the process' }]),
-step('Checked by code', 'Is the route confidence 0.90 or more?', 'product of the judgments on the route', 'yes', [{ when: 'no', then: 'bring to a person as uncertain' }]),
-step('Action, needs a seal', 'Propose to isolate the container', 'never done without a person', '', [{ when: 'approved', then: 'cut its network' }, { when: 'rejected', then: 'record the reason' }], false, true)
 ]
 };
 }

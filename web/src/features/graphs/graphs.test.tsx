@@ -10,7 +10,7 @@ import { GRAPHS_VIEW } from '@/fixtures/graphs'
 import { renderAt } from '@/test/render'
 
 const INTRO =
-  'Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.'
+  'When a program starts in a container, the graph checks whether it came with the image. If the program is missing from the image, the graph looks for evidence that it was downloaded and run.'
 const PROPOSITION =
   'The binary that was executed had been fetched from a network address by the same process tree in the previous 60 seconds.'
 
@@ -26,7 +26,7 @@ async function open(client: ConsoleClient = createFixtureClient()) {
 const tabs = () => within(screen.getByRole('group', { name: 'Graphs' })).getAllByRole('link')
 const graph = () => screen.getByRole('region', { name: 'Graph exec-in-container' })
 const steps = () => [...graph().children] as HTMLElement[]
-const question = () => screen.getByRole('region', { name: 'Selected question' })
+const question = () => screen.getByRole('region', { name: 'Pinned judge and thresholds' })
 const answers = () => screen.getByRole('region', { name: 'How this question answered' })
 
 describe('the Decision graphs screen', () => {
@@ -61,7 +61,7 @@ describe('the Decision graphs screen', () => {
   })
 
   it('draws the five steps in order, the second selected and the fifth the action (Graphs:42-56)', async () => {
-    await open()
+    await open(withView(createFixtureClient(), () => Promise.resolve({ ...GRAPHS_VIEW, topology: undefined })))
     const all = steps()
     expect(all).toHaveLength(5)
     expect(all.map((s) => s.querySelector('.font-semibold')?.textContent)).toEqual([
@@ -87,10 +87,12 @@ describe('the Decision graphs screen', () => {
 
   it('shows the selected question read-only: editing a graph is J-9 (Graphs:59-86)', async () => {
     await open()
-    expect(within(question()).getByRole('heading', { level: 2, name: 'Was it downloaded from the network and then executed?' })).toBeInTheDocument()
+    const history = screen.getByRole('region', { name: 'Judgment history' })
+    expect(within(history).getByRole('heading', { name: 'Was it downloaded from the network and then executed?' })).toBeInTheDocument()
+    expect(within(question()).getByRole('heading', { name: 'Pinned judge and thresholds' })).toBeVisible()
     expect(within(question()).getByText('judged by jev 1.13.0, pinned')).toBeInTheDocument()
     expect(question()).toHaveAttribute('data-ticks', 'true')
-    const proposition = within(question()).getByRole('textbox', { name: 'The proposition sent with the entries' })
+    const proposition = within(question()).getByRole('textbox', { name: 'Statement the judge evaluates' })
     expect(proposition.tagName).toBe('TEXTAREA')
     expect(proposition).toHaveAttribute('readonly')
     expect(proposition).toHaveValue(PROPOSITION)
@@ -141,12 +143,12 @@ describe('the Decision graphs screen', () => {
   it('says so when no graph is defined', async () => {
     await renderAt('/graphs', withView(createFixtureClient(), () => Promise.resolve({ ...GRAPHS_VIEW, graphs: [], steps: [] })))
     expect(await screen.findByText('No decision graph is defined yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Selected question' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Pinned judge and thresholds' })).toBeNull()
   })
 
   it('shows hostile text as text and names a judge the list does not hold', async () => {
     const view: GraphsView = {
-      ...GRAPHS_VIEW,
+      ...GRAPHS_VIEW, topology: undefined,
       graphs: [{ name: '<img src=x>', to: '/graphs', note: 'a‮b', selected: true }],
       steps: [{ ...(GRAPHS_VIEW.steps[0] as GraphsView['steps'][number]), question: '<script>a</script>', rule: 'x\ny' }],
       question: { ...GRAPHS_VIEW.question, proposition: 'p​q', judge: 'constructor', judges: ['jev 1.13.0'] },
@@ -157,7 +159,7 @@ describe('the Decision graphs screen', () => {
     expect(screen.getByText('a⟨U+202E⟩b')).toBeInTheDocument()
     expect(screen.getByText('<script>a</script>')).toBeInTheDocument()
     expect(screen.getByText('x\\ny')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'The proposition sent with the entries' })).toHaveValue('p⟨U+200B⟩q')
+    expect(screen.getByRole('textbox', { name: 'Statement the judge evaluates' })).toHaveValue('p⟨U+200B⟩q')
     expect(screen.getByRole('combobox', { name: 'Judge' })).toHaveValue('constructor')
     expect(document.querySelector('main img, main script')).toBeNull()
   })

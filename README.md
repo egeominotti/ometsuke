@@ -21,16 +21,18 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 | Area | Available |
 |---|---|
 | Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger, live updates, process lineage and container names when Docker is available |
-| Decisions and graphs | Versioned routes, case evidence and seals, optional explanations and answers, and a local preview of the selected graph on up to 200 recent entries using recorded judgments |
-| Policies and Health | Guided file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
+| Decisions and graphs | Interactive maps of installed graph revisions, labeled outcomes, a recorded case route when available, case evidence and a local preview on up to 200 recent entries |
+| Policies and Health | Evidence-based AI suggestions and guided setup for file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
 | Audit log and Settings | Append-only application audit with NDJSON export, current settings and credential sources |
 | MCP | Nine read-only tools on the same loopback listener, disabled by default |
 
-Sections that need a live agent or a configured provider say what is missing. The [roadmap](docs/superpowers/plans/README.md) lists the actions and controls still deferred. The scope of real-kernel verification is recorded in the [lab report](docs/research/lab-validation-v0.1.0.md).
+Open **Settings → Model providers** with the operator link to select an LLM or judge, set its endpoint and credential, and adjust the daily budget. Changes apply to new calls and survive restart. Sections that need a live agent or a configured provider say what is missing. The [roadmap](docs/superpowers/plans/README.md) lists the actions and controls still deferred. The scope of real-kernel verification is recorded in the [lab report](docs/research/lab-validation-v0.1.0.md).
+
+Open **Decision graphs** to follow a question to each possible outcome. Select a step to inspect its rule. When a case followed that revision, its highlighted route links to the recorded evidence. In **Policies**, choose **Suggest a watch policy**, describe what you want to observe, and review the cited activity and exact target before approving a load. [Model configuration and assistance](docs/language-models.md)
 
 ## Screenshots
 
-All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Case, Policies and Health show a live monitor-only session on the Proxmox guest. The console follows the operating system theme unless the operator selects one.
+All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Decision graphs shows the installed graph and the route of a synthetic case. Case, Policies and Health show a live monitor-only session on the Proxmox guest. The console follows the operating system theme unless the operator selects one.
 
 | | Dark | Light |
 |---|---|---|
@@ -38,6 +40,7 @@ All screenshots show the embedded binary at 1440×1000. Overview and Events use 
 | Events | [<img src="docs/screenshots/events-dark.png" alt="Events with a kprobe entry selected, dark theme" width="420">](docs/screenshots/events-dark.png) | [<img src="docs/screenshots/events-light.png" alt="Events with a kprobe entry selected, light theme" width="420">](docs/screenshots/events-light.png) |
 | Process tree | [<img src="docs/screenshots/process-tree-dark.png" alt="Process tree of the lab container, dark theme" width="420">](docs/screenshots/process-tree-dark.png) | [<img src="docs/screenshots/process-tree-light.png" alt="Process tree of the lab container, light theme" width="420">](docs/screenshots/process-tree-light.png) |
 | Case | [<img src="docs/screenshots/case-dark.png" alt="Case, dark theme" width="420">](docs/screenshots/case-dark.png) | [<img src="docs/screenshots/case-light.png" alt="Case, light theme" width="420">](docs/screenshots/case-light.png) |
+| Decision graphs | [<img src="docs/screenshots/graphs-dark.png" alt="Decision graph with a recorded case route, dark theme" width="420">](docs/screenshots/graphs-dark.png) | [<img src="docs/screenshots/graphs-light.png" alt="Decision graph with a recorded case route, light theme" width="420">](docs/screenshots/graphs-light.png) |
 | Policy | [<img src="docs/screenshots/policy-dark.png" alt="Policy, dark theme" width="420">](docs/screenshots/policy-dark.png) | [<img src="docs/screenshots/policy-light.png" alt="Policy, light theme" width="420">](docs/screenshots/policy-light.png) |
 | Health | [<img src="docs/screenshots/health-dark.png" alt="Health, dark theme" width="420">](docs/screenshots/health-dark.png) | [<img src="docs/screenshots/health-light.png" alt="Health, light theme" width="420">](docs/screenshots/health-light.png) |
 
@@ -200,7 +203,7 @@ flowchart LR
   view -.-> ledger
 ```
 
-- **One source per concept.** `api/openapi/` is the wire contract, bundled into `api/openapi.yaml`; Go server types and TypeScript client types are generated from it. The theme, the icons, the wordmark and the seal font are generated from `docs/design/tokens.json`, `brand/` and the locked font packages. CI fails when a generated file, or the committed console build, differs from what its source produces.
+- **One source per concept.** `api/openapi/` is the wire contract, bundled into `api/openapi.yaml`; Go server types and TypeScript client types are generated from it. The theme is generated from `docs/design/tokens.json`, and the icons and wordmark from `brand/`. CI fails when a generated file, or the committed console build, differs from what its source produces.
 - **SQLite** runs in WAL mode with a single writer and four `query_only` readers, so reads do not wait for ingest. The write-ahead log is bounded: a checkpoint behind a short read gate once it reaches 16 MB.
 - **The console** is a client of the same HTTP API as any other: it holds no domain rule, and shows the severity, kind and gaps the API sends in the order it sends them.
 

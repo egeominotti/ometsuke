@@ -53,7 +53,7 @@ const SEALED: SealedCase[] = [
 /** The Decisions screen of the mockup (Decisions:30, 98-107). */
 export const DECISIONS: DecisionsView = {
   summary: [
-    'Two cases are waiting for your seal. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.',
+    'Two cases are awaiting review. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.',
   ],
   waiting: WAITING,
   sealed: SEALED,
@@ -142,9 +142,9 @@ export const CASE_0142: CaseView = {
     note: 'It answers only from the ledger of this host, and it cannot act: every action still needs your seal.',
   },
   seal: {
-    note: 'Nothing happens to the container until you decide. If you leave this open, it keeps running with its network intact.',
+    note: 'Approval and rejection record your decision and reason. Carry out any approved action separately.',
     reasonDraft: 'Unknown binary fetched and run from /tmp, calling the address it came from.',
-    approveLabel: 'Approve and isolate',
+    approveLabel: 'Approve',
     lineageTo: `/tree/${CHECKOUT}?process=${encodeURIComponent(KILLED_EXEC_ID)}`,
   },
   canSeal: true,

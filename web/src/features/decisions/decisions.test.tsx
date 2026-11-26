@@ -9,7 +9,7 @@ import { WAITING } from '@/fixtures/desk-cases'
 import { renderAt } from '@/test/render'
 
 const SUMMARY =
-  'Two cases are waiting for your seal. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.'
+  'Two cases are awaiting review. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.'
 
 function withList(client: ConsoleClient, list: () => Promise<DecisionsView>): ConsoleClient {
   return { ...client, desk: { ...client.desk, list } }
@@ -58,16 +58,15 @@ describe('the Decisions screen', () => {
     expect(within(rows[0] as HTMLElement).getByText('24 Nov 22:18Z')).toBeInTheDocument()
     expect(within(rows[0] as HTMLElement).getByText('Not expected in a database container.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Full audit log' })).toHaveAttribute('href', '/audit')
-    // Decisions:80: each seal character is its own Japanese text node between the words.
-    const legend = screen.getByText((_, el) => el?.tagName === 'P' && el.textContent.startsWith('可 approved'))
-    expect([...legend.childNodes].map((n) => n.textContent)).toEqual(['可', ' approved, ', '否', ' rejected. A filled seal means the action was carried out.'])
-    expect(legend.querySelectorAll('[lang="ja"]')).toHaveLength(2)
+    const legend = screen.getByText(/The audit log records/)
+    expect(within(legend).getByText('✓')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(legend).getByText('×')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('says so when nothing is waiting and nothing was sealed', async () => {
     const client = withList(createFixtureClient(), () => Promise.resolve({ summary: ['Nothing is waiting.'], waiting: [], sealed: [] }))
     await renderAt('/decisions', client)
-    expect(await screen.findByText('Nothing is waiting for your seal')).toHaveClass('font-display')
+    expect(await screen.findByText('No cases are awaiting review')).toHaveClass('font-display')
     expect(screen.getByText('No case was sealed in the last 7 days.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
   })

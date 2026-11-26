@@ -59,6 +59,7 @@ export async function captureToken(win: Window = window, send: typeof fetch = (i
   win.history.replaceState(win.history.state, '', `${pathname}${search}${rest === '' ? '' : `#${rest}`}`)
   if (!SPELLING.test(token) || !(await isThisRunsToken(send, origin, token))) return 'refused'
   for (const storage of [win.sessionStorage, win.localStorage]) stored(() => storage.setItem(KEY, token), undefined)
+  win.dispatchEvent(new Event('ometsuke-session-ready'))
   return 'kept'
 }
 

@@ -120,8 +120,8 @@ describe('the process tree, under hostile data and odd shapes', () => {
     const client = { ...base, desk: { ...base.desk, forProcess: () => new Promise<Awaited<ReturnType<DeskApi['forProcess']>>>((r) => (answer = r)) } }
     await renderAt(SELECTED, client)
     await waitFor(() => expect(grid()).toBeInTheDocument())
-    const sentence = () => screen.getByText(/^Everything that ran in/, { selector: 'p' })
-    expect(sentence()).toHaveTextContent(/since 13:47, by who started what\.$/)
+    const sentence = () => screen.getByText(/^Processes recorded in/, { selector: 'p' })
+    expect(sentence()).toHaveTextContent(/since 13:47, grouped by parent process\.$/)
     answer({ caseLabel: 'case 0142' })
     await waitFor(() => expect(sentence()).toHaveTextContent(/the process in case 0142\.$/))
   })

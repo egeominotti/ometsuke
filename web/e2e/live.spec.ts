@@ -37,8 +37,8 @@ test.describe('on a replay at speed 20', () => {
 
   test('hold and resume', async ({ page }) => {
     await page.goto('/events')
-    await page.getByRole('button', { name: 'Hold the stream' }).click()
-    await expect(page.getByRole('button', { name: 'Resume the stream' })).toBeVisible()
+    await page.getByRole('button', { name: 'Pause live updates' }).click()
+    await expect(page.getByRole('button', { name: 'Resume live updates' })).toBeVisible()
     await replayed(page, 11)
 
     // Held, the rows stay as they were and the marker counts the rest.
@@ -51,11 +51,11 @@ test.describe('on a replay at speed 20', () => {
       .toBe(11)
     expect(await ledgerRows(page).count()).toBeLessThan(11)
 
-    await page.getByRole('button', { name: 'Resume the stream' }).click()
+    await page.getByRole('button', { name: 'Resume live updates' }).click()
     await expect(ledgerRows(page)).toHaveCount(11)
     expect(await ledgerTimes(page)).toEqual(CHECKOUT_TIMES)
     await expect(liveMarker(page)).toHaveText(/^live, \d+ a minute$/)
-    await expect(page.getByRole('button', { name: 'Hold the stream' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Pause live updates' })).toBeVisible()
   })
 
   test('a filtered ledger takes live entries that match', async ({ page }) => {

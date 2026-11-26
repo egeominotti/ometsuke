@@ -36,6 +36,8 @@ const (
 	DraftEdited ReasonSource = "draft-edited"
 	// FromMachine: Ometsuke gave the reason for its own act.
 	FromMachine ReasonSource = "machine"
+	// FromSettings is the operator's explicit save in the provider form.
+	FromSettings ReasonSource = "settings"
 )
 
 // Seal is a person's decision: who, when, what and why. NewSeal is the only

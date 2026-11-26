@@ -39,7 +39,7 @@ describe('returning a policy to watching', () => {
   it('keeps the seal unavailable for a policy that is already watching', async () => {
     await renderAt('/policies/shadow-write-guard/watch', createFixtureClient())
     await screen.findByText('This policy cannot be returned to watching now.')
-    expect(screen.queryByRole('button', { name: 'Seal and watch' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm watch mode' })).not.toBeInTheDocument()
   })
 
   it('requires the exact policy name and reason before returning it to watching', async () => {
@@ -50,12 +50,12 @@ describe('returning a policy to watching', () => {
     await renderAt('/policies/shadow-write-guard/watch', client)
     const reason = await screen.findByLabelText('Reason, kept in the audit log')
     await userEvent.type(reason, 'review its matches')
-    await userEvent.click(screen.getByRole('button', { name: 'Seal and watch' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm watch mode' }))
     const name = screen.getByLabelText('Type the policy name to confirm')
     expect(name).toHaveFocus()
     expect(act).not.toHaveBeenCalled()
     await userEvent.type(name, 'shadow-write-guard')
-    await userEvent.click(screen.getByRole('button', { name: 'Seal and watch' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm watch mode' }))
     expect(act).toHaveBeenCalledExactlyOnceWith('shadow-write-guard', 'review its matches')
   })
 })

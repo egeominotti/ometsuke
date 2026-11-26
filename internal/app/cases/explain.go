@@ -15,7 +15,7 @@ const explanationWait = 8 * time.Second
 // Explanation waits briefly for a queued or in-flight explanation. The case
 // route and evidence stay available if the wait expires or the model fails.
 func (s *Service) Explanation(ctx context.Context, id int) (string, casework.Explanation) {
-	if s.o.Explainer == nil {
+	if s.explainer() == nil {
 		return "", casework.Explanation{}
 	}
 	wait, cancel := context.WithTimeout(ctx, explanationWait)
@@ -74,7 +74,7 @@ func (s *Service) beginExplanation(ctx context.Context, id int) (bool, error) {
 		state, _, err := r.Explanations().Case(ctx, id)
 		if errors.Is(err, errs.ErrNotFound) {
 			run = true
-			return s.PrepareCase(ctx, r, id)
+			return r.Explanations().PutCase(ctx, id, stateWriting, casework.Explanation{})
 		}
 		run = state == stateWriting
 		return err
@@ -82,7 +82,7 @@ func (s *Service) beginExplanation(ctx context.Context, id int) (bool, error) {
 	return run, err
 }
 
-func (s *Service) explain(ctx context.Context, id int) {
+func (s *Service) explain(ctx context.Context, id int, model port.Explainer) {
 	run, err := s.beginExplanation(ctx, id)
 	if err != nil && ctx.Err() == nil {
 		s.log.Warn("could not start a case explanation", "case", id)
@@ -90,7 +90,7 @@ func (s *Service) explain(ctx context.Context, id int) {
 	if err != nil || !run {
 		return
 	}
-	x, reason, err := s.generateExplanation(ctx, id)
+	x, reason, err := s.generateExplanation(ctx, id, model)
 	if ctx.Err() != nil {
 		return // Keep writing so the next process can recover it.
 	}
@@ -119,26 +119,27 @@ func (s *Service) explain(ctx context.Context, id int) {
 	}
 }
 
-func (s *Service) generateExplanation(ctx context.Context, id int) (casework.Explanation, string, error) {
+func (s *Service) generateExplanation(ctx context.Context, id int, model port.Explainer) (casework.Explanation, string, error) {
 	b, err := s.brief(ctx, id)
 	if err != nil {
 		return casework.Explanation{}, "", err
 	}
-	return s.generate(ctx, b)
+	return s.generate(ctx, b, model)
 }
 
-func (s *Service) generate(ctx context.Context, b caseBrief) (casework.Explanation, string, error) {
-	settle, err := s.reserve(ctx, b.Brief, "")
+func (s *Service) generate(ctx context.Context, b caseBrief, model port.Explainer) (casework.Explanation, string, error) {
+	name := model.Model()
+	settle, err := s.reserve(ctx, b.Brief, "", name)
 	if err != nil {
 		return casework.Explanation{}, "", err
 	}
 	call, cancel := context.WithTimeout(ctx, modelDeadline)
 	defer cancel()
-	draft, usage, err := s.o.Explainer.Explain(call, b.Brief)
+	draft, usage, err := model.Explain(call, b.Brief)
 	settle(usage)
 	if err != nil {
 		return casework.Explanation{}, "", err
 	}
-	x, err := s.validated(draft.Title, draft.Claims, b)
+	x, err := s.validated(draft.Title, draft.Claims, b, name)
 	return x, modelText(draft.Reason, 300), err
 }

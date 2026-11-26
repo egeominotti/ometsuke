@@ -10,7 +10,7 @@ import { createFixtureClient } from '@/fixtures/client'
 import { param, renderAt } from '@/test/render'
 
 const EXPRESSION = "process.docker.startsWith('9c41') && process.in_init_tree"
-const FILTER = 'Filter, evaluated inside Tetragon'
+const FILTER = 'Tetragon collection filter (read-only)'
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(695)
@@ -103,9 +103,9 @@ describe('the filters', () => {
   it('holds and resumes the stream', async () => {
     await renderAt('/events', createFixtureClient())
     expect(await screen.findByText('live, 412 a minute')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Hold the stream' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pause live updates' }))
     expect(screen.getByText('held, 0 waiting')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Resume the stream' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Resume live updates' }))
     expect(screen.getByText('live, 412 a minute')).toBeInTheDocument()
   })
   it('says the stream is connecting, then reconnecting in the warning tone', async () => {

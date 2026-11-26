@@ -120,7 +120,7 @@ function EntryAside({ id }: { id: string }) {
           )}
         </div>
       )}
-      <Notice title="How far to trust this entry">
+      <Notice title="Limits of this evidence">
         <div>
           Credentials were recorded when the process started and may have changed since. The command line is written by the
           process itself and can be forged.

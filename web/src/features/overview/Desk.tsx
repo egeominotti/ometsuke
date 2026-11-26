@@ -13,7 +13,7 @@ import { printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
 import { SectionHead } from './SectionHead'
 
-const NOTHING = 'Nothing is waiting for your seal.'
+const NOTHING = 'No cases are awaiting review.'
 
 /** What the desk says on the overview; the watch's sentence reads its clause from the same query. */
 export function useDeskOverview(): Loadable<DeskOverview> {
@@ -42,7 +42,7 @@ function Case({ item, framed }: { item: DeskCase; framed: boolean }) {
       </div>
       <div className="flex flex-[0_0_auto] flex-col items-center justify-center gap-[6px]">
         <Seal verdict="owed" size={64} />
-        <span className="text-[10px] leading-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">Your seal</span>
+        <span className="text-[10px] leading-[12px] font-semibold tracking-[0.08em] text-ink-muted uppercase">Your decision</span>
       </div>
     </Panel>
   )
@@ -63,16 +63,16 @@ function Cases({ desk }: { desk: Loadable<DeskOverview> }) {
   return desk.data.cases.map((item, index) => <Case key={item.id} item={item} framed={index === first} />)
 }
 
-/** On your desk (Main:54-105): the cases waiting for a seal, or why there are none to show. */
+/** Cases awaiting review (Main:54-105): the cases waiting for a seal, or why there are none to show. */
 export function Desk() {
   const desk = useDeskOverview()
   return (
     <section
-      aria-label="On your desk"
+      aria-label="Cases awaiting review"
       aria-busy={desk.status === 'loading' ? true : undefined}
       className="flex min-w-0 flex-[2_1_560px] flex-col gap-[12px]"
     >
-      <SectionHead title="On your desk" to="/decisions" link="All decisions" />
+      <SectionHead title="Cases awaiting review" to="/decisions" link="All decisions" />
       <Cases desk={desk} />
     </section>
   )

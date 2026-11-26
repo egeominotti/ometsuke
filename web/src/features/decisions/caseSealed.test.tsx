@@ -26,8 +26,8 @@ async function openCase(change: Partial<CaseView>) {
 describe('a case that cannot be sealed', () => {
   it('offers no seal once the case is sealed, and shows the seal it has: verdict, who, when and why', async () => {
     const seal = await openCase({ status: 'sealed', canSeal: false, sealed: SEALED })
-    expect(screen.queryByRole('region', { name: 'Your seal' })).toBeNull()
-    for (const name of ['Approve and isolate', 'Reject']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Your decision' })).toBeNull()
+    for (const name of ['Approve', 'Reject']) expect(screen.queryByRole('button', { name })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Reason, kept in the audit log' })).toBeNull()
     const panel = screen.getByRole('region', { name: 'The seal' })
     expect(within(panel).getByRole('img', { name: 'Rejected' })).toBeInTheDocument()
@@ -48,7 +48,7 @@ describe('a case that cannot be sealed', () => {
 
   it('follows the desk, not the status word: a waiting case the desk will not let be sealed offers no seal', async () => {
     await openCase({ status: 'waiting', canSeal: false })
-    expect(screen.queryByRole('button', { name: 'Approve and isolate' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(within(screen.getByRole('region', { name: 'The seal' })).getByText('This case cannot be sealed now.')).toBeInTheDocument()
   })
 

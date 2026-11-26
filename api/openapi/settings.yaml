@@ -9,6 +9,35 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Settings'}
+  /api/v1/settings/providers:
+    get:
+      operationId: getProviderConfiguration
+      summary: Read the current providers, key availability and daily spending controls.
+      responses:
+        '200':
+          description: Current configuration with write-only credential values omitted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderConfiguration'}
+    put:
+      operationId: updateProviderConfiguration
+      summary: Save and apply provider changes for future requests.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProviderUpdate'}
+      responses:
+        '200':
+          description: The configuration in force after a successful save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderConfiguration'}
+        '409':
+          description: Another operator saved a newer revision. Reload the settings before saving.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
 components:
   schemas:
     SettingsTone:
@@ -68,3 +97,55 @@ components:
         links_note: {type: string}
         judgment: {$ref: '#/components/schemas/JudgmentSettings'}
         access: {$ref: '#/components/schemas/SettingsAccess'}
+    ModelProviderView:
+      type: object
+      required: [base_url, provider, model, format, has_key]
+      properties:
+        base_url: {type: string}
+        provider: {type: string}
+        model: {type: string}
+        format: {type: string}
+        has_key: {type: boolean}
+    JudgeProviderView:
+      type: object
+      required: [base_url, has_key]
+      properties:
+        base_url: {type: string}
+        has_key: {type: boolean}
+    ProviderConfiguration:
+      type: object
+      required: [revision, judge, llm, jev, liquid, budget_usd, when_out]
+      properties:
+        revision: {type: string, description: Opaque revision for concurrent edits.}
+        judge: {type: string, enum: [none, jev, liquid]}
+        llm: {$ref: '#/components/schemas/ModelProviderView'}
+        jev: {$ref: '#/components/schemas/JudgeProviderView'}
+        liquid: {$ref: '#/components/schemas/JudgeProviderView'}
+        budget_usd: {type: string, description: Daily spending cap in US dollars.}
+        when_out: {type: string, enum: [person, record]}
+    ModelProviderUpdate:
+      type: object
+      required: [base_url, provider, model, format]
+      properties:
+        base_url: {type: string}
+        provider: {type: string}
+        model: {type: string}
+        format: {type: string}
+        key: {type: string, writeOnly: true, maxLength: 8192, description: "Omit to keep the current key at the same destination. An empty value removes it."}
+    JudgeProviderUpdate:
+      type: object
+      required: [base_url]
+      properties:
+        base_url: {type: string}
+        key: {type: string, writeOnly: true, maxLength: 8192, description: "Omit to keep the current key at the same destination. An empty value removes it."}
+    ProviderUpdate:
+      type: object
+      required: [revision, judge, llm, jev, liquid, budget_usd, when_out]
+      properties:
+        revision: {type: string, description: Opaque revision for concurrent edits.}
+        judge: {type: string, enum: [none, jev, liquid]}
+        llm: {$ref: '#/components/schemas/ModelProviderUpdate'}
+        jev: {$ref: '#/components/schemas/JudgeProviderUpdate'}
+        liquid: {$ref: '#/components/schemas/JudgeProviderUpdate'}
+        budget_usd: {type: string, description: Daily spending cap in US dollars.}
+        when_out: {type: string, enum: [person, record]}

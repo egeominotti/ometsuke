@@ -20,7 +20,7 @@ const (
 // PrepareCase marks a case in the same transaction that creates it. If the
 // process ends before CaseOpened runs, recovery still finds the job.
 func (s *Service) PrepareCase(ctx context.Context, r port.Repos, id int) error {
-	if s.o.Explainer == nil {
+	if s.explainer() == nil {
 		return nil
 	}
 	return r.Explanations().PutCase(ctx, id, stateWriting, casework.Explanation{})
@@ -28,11 +28,11 @@ func (s *Service) PrepareCase(ctx context.Context, r port.Repos, id int) error {
 
 // CaseOpened wakes the workers without asking the store or the model.
 func (s *Service) CaseOpened(id int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.o.Explainer == nil || id <= 0 {
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.writing[id] == nil {
 		if len(s.writing) >= residentCases {
 			// The case-open transaction has already recorded writing. Scan the
@@ -57,10 +57,6 @@ func (s *Service) signal() {
 // Run recovers interrupted explanations, runs at most two case jobs and
 // one entry job, and joins them before returning on shutdown.
 func (s *Service) Run(ctx context.Context) error {
-	if s.o.Explainer == nil {
-		<-ctx.Done()
-		return ctx.Err()
-	}
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
@@ -75,7 +71,10 @@ func (s *Service) Run(ctx context.Context) error {
 		s.recovered = make(chan struct{})
 		s.mu.Unlock()
 	}()
-	err := s.restoreCases(ctx)
+	var err error
+	if s.explainer() != nil {
+		err = s.restoreCases(ctx)
+	}
 	close(recovered)
 	if err != nil {
 		return err
@@ -102,17 +101,18 @@ func (s *Service) restoreCases(ctx context.Context) error {
 	})
 }
 
-func (s *Service) nextCase(ctx context.Context) int {
+func (s *Service) nextCase(ctx context.Context) (int, port.Explainer) {
 	for ctx.Err() == nil {
 		s.mu.Lock()
-		if len(s.queue) > 0 {
+		model := s.o.Explainer
+		if model != nil && len(s.queue) > 0 {
 			id := s.queue[0]
 			s.queue = s.queue[1:]
 			if len(s.queue) > 0 {
 				s.signal()
 			}
 			s.mu.Unlock()
-			return id
+			return id, model
 		}
 		restore := s.restore
 		s.restore = false
@@ -125,20 +125,20 @@ func (s *Service) nextCase(ctx context.Context) int {
 		}
 		select {
 		case <-ctx.Done():
-			return 0
+			return 0, nil
 		case <-s.wake:
 		}
 	}
-	return 0
+	return 0, nil
 }
 
 func (s *Service) caseWorker(ctx context.Context) {
 	for {
-		id := s.nextCase(ctx)
+		id, model := s.nextCase(ctx)
 		if id == 0 {
 			return
 		}
-		s.explain(ctx, id)
+		s.explain(ctx, id, model)
 		s.mu.Lock()
 		close(s.writing[id])
 		delete(s.writing, id)

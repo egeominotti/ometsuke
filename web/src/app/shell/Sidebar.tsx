@@ -1,3 +1,4 @@
+import { sectionFrom } from '@/features/assistant/context'
 import { useLocation } from 'react-router'
 import { AppLink } from '@/components/AppLink'
 import { cx } from '@/components/cx'
@@ -12,9 +13,9 @@ const OTHER = 'font-normal text-ink-muted shadow-[inset_2px_0_0_transparent]'
 
 /** The sidebar (Sidebar:16-33). `active` pins the current item; otherwise the address decides. */
 export function Sidebar({ active }: { active?: NavId }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { instruments, loading } = useInstruments()
-  const current = active ?? activeItem(pathname)
+  const current = active ?? (pathname === '/assist' ? sectionFrom(new URLSearchParams(search).get('section')) : activeItem(pathname))
   return (
     <nav
       aria-label="Main"
@@ -24,7 +25,7 @@ export function Sidebar({ active }: { active?: NavId }) {
       {NAV.map((group) => (
         <div key={group.label} className="flex flex-col">
           <div className="flex items-center gap-[10px] px-[16px] pb-[8px]">
-            <SectionSeal char={group.seal} size={22} />
+            <SectionSeal icon={group.seal} size={22} />
             <span className="text-[11px] leading-[16px] font-semibold tracking-[0.08em] text-ink-muted uppercase">{group.label}</span>
           </div>
           {group.items.map((item) => (

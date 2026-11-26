@@ -25,22 +25,10 @@
     "kind": "region",
     "region": {
       "x": 866,
-      "y": 873,
+      "y": 859,
       "width": 16,
       "height": 16
     },
     "reason": "The native checked box is disabled because outbound secret screening is mandatory. Chromium uses its disabled ink within the box. The Settings tests assert that the real control is checked and cannot be changed."
-  },
-  {
-    "screen": "Graphs.dc.html",
-    "theme": "both",
-    "kind": "region",
-    "region": {
-      "x": 488,
-      "y": 718,
-      "width": 10,
-      "height": 7
-    },
-    "reason": "The pinned judge is read-only. Its disabled field omits the mockup’s dropdown arrow. The browser tests check that the judge cannot be changed."
   }
 ]

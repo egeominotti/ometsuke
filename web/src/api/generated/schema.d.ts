@@ -40,6 +40,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the configured language model about a bounded local snapshot.
+         * @description Only an explicit policy draft request may return a monitor-only watch suggestion. No policy is saved or loaded.
+         */
+        post: operations["assist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit": {
         parameters: {
             query?: never;
@@ -550,6 +570,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the current providers, key availability and daily spending controls. */
+        get: operations["getProviderConfiguration"];
+        /** Save and apply provider changes for future requests. */
+        put: operations["updateProviderConfiguration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -574,16 +612,48 @@ export interface components {
             /** @description `unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`. */
             socket: string;
         };
+        AssistRequest: {
+            /** @enum {string} */
+            section: "policies" | "overview" | "events" | "tree" | "graphs" | "health";
+            question: string;
+            /** @description Optional selected entry for Events or Process tree. */
+            entry_id?: string;
+            /** @description Ask for a suggested watch on the Policies page. */
+            draft_policy?: boolean;
+        };
+        AssistSource: {
+            n: number;
+            label: string;
+        };
+        AssistClaim: {
+            text: string;
+            refs: number[];
+        };
+        AssistDraft: {
+            /** @enum {string} */
+            activity: "files" | "connections";
+            /** @enum {string} */
+            scope: "exact";
+            name: string;
+            /** @description A recorded absolute path retained on this host. */
+            path: string;
+        };
+        AssistResponse: {
+            model: string;
+            claims: components["schemas"]["AssistClaim"][];
+            sources: components["schemas"]["AssistSource"][];
+            draft?: components["schemas"]["AssistDraft"];
+        };
         /**
-         * @description A person approved (可) or rejected (否), or Ometsuke acted by itself (`machine`).
+         * @description A person approved or rejected, or Ometsuke acted by itself (`machine`).
          * @enum {string}
          */
         AuditVerdict: "approved" | "rejected" | "machine";
         /**
-         * @description Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act.
+         * @description Where the reason came from: written by the operator with no draft offered, Ometsuke's draft sent back unchanged or edited, or Ometsuke's own words for its act. An explicit save in Model providers uses settings.
          * @enum {string}
          */
-        ReasonSource: "written" | "draft-accepted" | "draft-edited" | "machine";
+        ReasonSource: "written" | "draft-accepted" | "draft-edited" | "machine" | "settings";
         Audit: {
             rows: components["schemas"]["AuditRow"][];
         };
@@ -821,6 +891,7 @@ export interface components {
             intro: string;
             steps: components["schemas"]["GraphStep"][];
             question: components["schemas"]["GraphQuestion"];
+            topology?: components["schemas"]["GraphTopology"];
             answers: components["schemas"]["GraphAnswers"];
         };
         /** @enum {string} */
@@ -840,6 +911,50 @@ export interface components {
             kill: number;
             /** @description Routes requiring an unavailable recorded judgment. */
             unavailable: number;
+        };
+        GraphTopology: {
+            name: string;
+            revision: number;
+            /** @description Entry predicate from the installed graph. */
+            enter: string;
+            /** @description Identifier of the first graph step. */
+            start: string;
+            judge?: components["schemas"]["GraphPin"];
+            nodes: components["schemas"]["GraphNode"][];
+            edges: components["schemas"]["GraphEdge"][];
+            recorded?: components["schemas"]["GraphRecordedRoute"];
+        };
+        GraphPin: {
+            name: string;
+            version: string;
+        };
+        GraphNode: {
+            id: string;
+            /** @enum {string} */
+            kind: "read" | "judged" | "check" | "action" | "close";
+            label: string;
+            rule: string;
+        };
+        /** @enum {string} */
+        GraphBranch: "yes" | "no" | "uncertain";
+        GraphEdge: {
+            from: string;
+            to: string;
+            answer: components["schemas"]["GraphBranch"];
+            /** @description The graph's description of this answer when supplied. */
+            label: string;
+        };
+        GraphRecordedHop: {
+            from: string;
+            to: string;
+            answer: components["schemas"]["GraphBranch"];
+        };
+        GraphRecordedRoute: {
+            case_id: string;
+            /** @description Link to the case. */
+            to: string;
+            nodes: string[];
+            edges: components["schemas"]["GraphRecordedHop"][];
         };
         Status: {
             host?: string;
@@ -1249,6 +1364,56 @@ export interface components {
             judgment: components["schemas"]["JudgmentSettings"];
             access: components["schemas"]["SettingsAccess"];
         };
+        ModelProviderView: {
+            base_url: string;
+            provider: string;
+            model: string;
+            format: string;
+            has_key: boolean;
+        };
+        JudgeProviderView: {
+            base_url: string;
+            has_key: boolean;
+        };
+        ProviderConfiguration: {
+            /** @description Opaque revision for concurrent edits. */
+            revision: string;
+            /** @enum {string} */
+            judge: "none" | "jev" | "liquid";
+            llm: components["schemas"]["ModelProviderView"];
+            jev: components["schemas"]["JudgeProviderView"];
+            liquid: components["schemas"]["JudgeProviderView"];
+            /** @description Daily spending cap in US dollars. */
+            budget_usd: string;
+            /** @enum {string} */
+            when_out: "person" | "record";
+        };
+        ModelProviderUpdate: {
+            base_url: string;
+            provider: string;
+            model: string;
+            format: string;
+            /** @description Omit to keep the current key at the same destination. An empty value removes it. */
+            key?: string;
+        };
+        JudgeProviderUpdate: {
+            base_url: string;
+            /** @description Omit to keep the current key at the same destination. An empty value removes it. */
+            key?: string;
+        };
+        ProviderUpdate: {
+            /** @description Opaque revision for concurrent edits. */
+            revision: string;
+            /** @enum {string} */
+            judge: "none" | "jev" | "liquid";
+            llm: components["schemas"]["ModelProviderUpdate"];
+            jev: components["schemas"]["JudgeProviderUpdate"];
+            liquid: components["schemas"]["JudgeProviderUpdate"];
+            /** @description Daily spending cap in US dollars. */
+            budget_usd: string;
+            /** @enum {string} */
+            when_out: "person" | "record";
+        };
     };
     responses: {
         /** @description The request is invalid. */
@@ -1377,6 +1542,38 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];
             502: components["responses"]["Unavailable"];
+        };
+    };
+    assist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistRequest"];
+            };
+        };
+        responses: {
+            /** @description An answer citing numbered facts from the selected section. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
         };
     };
     listAudit: {
@@ -2091,6 +2288,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    getProviderConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current configuration with write-only credential values omitted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConfiguration"];
+                };
+            };
+        };
+    };
+    updateProviderConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderUpdate"];
+            };
+        };
+        responses: {
+            /** @description The configuration in force after a successful save. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderConfiguration"];
+                };
+            };
+            /** @description Another operator saved a newer revision. Reload the settings before saving. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

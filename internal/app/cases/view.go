@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -20,16 +21,21 @@ import (
 type Desk struct {
 	*Service
 	graphs     map[string]decision.Graph
-	configured bool
+	configured atomic.Bool
 }
 
 func NewDesk(s *Service, graphs []decision.Graph, configured bool) *Desk {
-	d := &Desk{Service: s, graphs: map[string]decision.Graph{}, configured: configured}
+	d := &Desk{Service: s, graphs: map[string]decision.Graph{}}
+	d.SetConfigured(configured)
 	for _, g := range graphs {
 		d.graphs[g.Name()] = g
 	}
 	return d
 }
+
+// SetConfigured updates whether there is a judge or model to budget for.
+func (d *Desk) SetConfigured(configured bool) { d.configured.Store(configured) }
+
 func (d *Desk) definition(c casework.Case) decision.Graph {
 	g := d.graphs[c.Graph]
 	if g.Revision() != c.Revision {
@@ -133,7 +139,7 @@ func (d *Desk) Status(ctx context.Context) (string, int, bool) {
 	if err != nil {
 		return "", 0, false
 	}
-	if !d.configured {
+	if !d.configured.Load() {
 		return "not configured", n, true
 	}
 	if d.o.Meter == nil {

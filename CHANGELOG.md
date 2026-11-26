@@ -15,9 +15,11 @@ The seven prototype plans are complete, following the version convention for 0.1
 - Live Unix gRPC, first-run connection and reconnect, with Docker enrichment and sampled event loss by stage. [Tetragon operations research](docs/research/tetragon-operations.md)
 - Versioned decision graphs with bounded CEL, provider and version pins, the embedded `exec-in-container` revision and optional jev or Liquid AI adapters. A read-only preview walks the newest 200 local ledger entries at most and reports missing judgments separately.
 - Cases with numbered evidence, configurable explanations and answers over Anthropic Messages, OpenAI Chat Completions and Responses, Gemini and Ollama, entry insights and operator seals. Sealing records a decision and its reason provenance.
+- Decision graphs display the installed revision, its starting condition, directed branches and terminal outcomes. Operators can inspect each step and open a recorded case that followed the same revision.
+- The section assistant answers questions in Overview, Events, Process tree, Decision graphs and Health. In Policies it proposes monitoring for a locally observed target, with numbered evidence and a review step.
 - Guided policy setup for file opens or TCP connections by exact path or directory. Each draft shows its YAML and schema result before an operator can seal its load.
 - Policy schema validation, monitor-mode loading, live status, sealed mode changes and restore of absent managed copies in monitor mode. An operator can edit a kept policy as a new draft, validate its new name and seal its load in watch mode. [Policy research](docs/research/tetragon-tracing-policy.md)
-- An append-only application audit with NDJSON export. Settings shows the running configuration and credential sources.
+- An append-only application audit with NDJSON export. Operators can configure the language model, jev, Liquid AI, and the daily budget from Settings. Changes apply to new calls and persist in an owner-only file.
 - Configuration from flags, environment and an owner-only `KEY=VALUE` file, with provider and daily budget settings.
 - The `/mcp` Streamable HTTP endpoint, off by default, with nine read-only tools and the `ometsuke mcp-stdio` bridge.
 - A 129-entry synthetic replay fixture preserves the event sequence and process relationships from a monitored lab scenario. Its end-to-end test opens a case using a loopback judge. [Recording provenance](testdata/recordings/README.md#scenario-download-runjsonl)
@@ -25,6 +27,8 @@ The seven prototype plans are complete, following the version convention for 0.1
 New OpenAPI operations:
 
 - `checkSession` checks the console's run token at `POST /api/v1/session`.
+- `getProviderConfiguration` and `updateProviderConfiguration` read and save the provider configuration.
+- `assist` answers a section question and optionally returns a watch policy draft for review.
 - `getAgent` reads connection state.
 - `connectAgent` connects to and saves a local agent socket.
 - `getStatus` reads the console's instruments.

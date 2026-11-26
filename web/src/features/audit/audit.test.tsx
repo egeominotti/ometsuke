@@ -24,7 +24,7 @@ describe('Audit log', () => {
     await open()
     expect(screen.getByRole('heading', { level: 1, name: 'Audit log' })).toBeInTheDocument()
     expect(document.title).toBe('Audit log · Ometsuke')
-    expect(screen.getByText('Every change to what the kernel enforces, who sealed it and why. Entries are only ever added.')).toBeInTheDocument()
+    expect(screen.getByText('Review case decisions and policy changes, newest first. Each entry records who acted, what changed and the reason given.')).toBeInTheDocument()
     expect(within(table()).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'When, UTC',
       'Seal',
@@ -76,9 +76,10 @@ describe('Audit log', () => {
     await open()
     const legend = screen.getByText(/approved by a person/)
     expect(legend.textContent).toBe(
-      '可 approved by a person, 否 rejected by a person. A dashed square is something Ometsuke did by itself, which never includes killing, isolating or enforcing.',
+      '✓ approved by a person, × rejected by a person. A dashed square is something Ometsuke did by itself, which never includes killing, isolating or enforcing.',
     )
-    expect(legend.querySelectorAll('[lang="ja"]')).toHaveLength(2)
+    expect(within(legend).getByText('✓')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(legend).getByText('×')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('offers no way to change an entry, and the export as a download of the server\'s path', async () => {

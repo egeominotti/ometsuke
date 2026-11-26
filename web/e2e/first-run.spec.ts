@@ -4,7 +4,7 @@ test.use({ replay: { firstRun: true, live: true } })
 
 test('a refused socket can be corrected and connected from first run', async ({ page, console, guard }) => {
   await page.goto(console.link())
-  await expect(page.getByRole('heading', { name: 'No kernel to watch yet' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Connect to Tetragon' })).toBeVisible()
   const socket = page.getByRole('textbox', { name: 'Tetragon socket' })
   const connect = page.getByRole('button', { name: 'Connect' })
   await socket.fill('relative.sock')

@@ -26,7 +26,7 @@ test('the overview counts the recording', async ({ page }) => {
   await expect(latest.nth(1).getByRole('cell', { name: 'tmp-binary-connect' })).toBeVisible()
 
   // Cases are evaluated on replay. Policies require a live agent.
-  await expect(page.getByRole('region', { name: 'On your desk' }).getByRole('link', { name: 'Read the case' }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Cases awaiting review' }).getByRole('link', { name: 'Read the case' }).first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Policies', exact: true })).toContainText('This instance replays a recording.')
   const bar = page.getByRole('banner')
   await expect(bar.getByText('Host', { exact: true })).toBeVisible()
@@ -62,7 +62,7 @@ test('the overview links into the ledger', async ({ page }) => {
   await page.getByRole('region', { name: 'Latest from policies' }).getByRole('link', { name: 'Open the ledger' }).click()
   await expect(page).toHaveURL(/\/events/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Events')
-  await expect(page.getByLabel('Filter, evaluated inside Tetragon')).toHaveAttribute('placeholder', 'This instance replays a recording')
+  await expect(page.getByLabel('Tetragon collection filter (read-only)')).toHaveAttribute('placeholder', 'This instance replays a recording')
 })
 
 test.describe('an empty ledger', () => {
@@ -75,7 +75,7 @@ test.describe('an empty ledger', () => {
     })
     await page.goto('/')
     await expect(page).toHaveURL('/first-run')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('No kernel to watch yet')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Connect to Tetragon')
     await page.getByRole('button', { name: 'Connect' }).click()
     await expect(page.getByRole('alert')).toHaveText('Open the link Ometsuke printed when it started.')
     expect(sent).toEqual([])

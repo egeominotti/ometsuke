@@ -22,14 +22,14 @@ function Link({ link }: { link: SettingsLink }) {
 }
 
 /**
- * What Ometsuke talks to (Settings:30-40): each service, where it is reached and how it stands,
+ * Service connections (Settings:30-40): each service, where it is reached and how it stands,
  * then what the judge and the language model may do. An address names where a key comes from, never the key.
  */
 export function Links({ links, note }: { links: SettingsLink[]; note: string }) {
   return (
-    <Panel as="section" aria-label="What Ometsuke talks to">
+    <Panel as="section" aria-label="Service connections">
       <div className="border-b border-border px-[20px] py-[14px]">
-        <h2 className="m-0 text-subtitle">What Ometsuke talks to</h2>
+        <h2 className="m-0 text-subtitle">Service connections</h2>
       </div>
       {links.map((link, index) => (
         <Link key={`${index}:${link.name}`} link={link} />

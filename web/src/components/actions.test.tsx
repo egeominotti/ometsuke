@@ -10,14 +10,14 @@ import type { Sentence } from '../domain/sentence'
 describe('ButtonLink', () => {
   it('is a link named by its words, with the seal chip hidden from the name', () => {
     render(
-      <ButtonLink variant="primary" size={36} seal="可" href="/audit">
+      <ButtonLink variant="primary" size={36} seal="approved" href="/audit">
         Approve and isolate
       </ButtonLink>,
     )
     const link = screen.getByRole('link', { name: 'Approve and isolate' })
     expect(link).toHaveAttribute('href', '/audit')
     expect(link).toHaveAttribute('data-variant', 'primary')
-    expect(link.querySelector('[lang="ja"]')).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getByText('✓')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('goes through the router inside one', () => {
@@ -82,7 +82,7 @@ describe('Button', () => {
 
   it('names itself by its words when sealed, and shows the icon', () => {
     render(
-      <Button variant="outline" size={36} seal="否" icon={<svg data-testid="icon" />}>
+      <Button variant="outline" size={36} seal="rejected" icon={<svg data-testid="icon" />}>
         Reject
       </Button>,
     )

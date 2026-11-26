@@ -10,6 +10,9 @@ import type { SettingsApi } from './pending/settings'
 import type { StatusApi } from './pending/status'
 
 type S = components['schemas']
+export type AssistRequest = S['AssistRequest']
+export type AssistResponse = S['AssistResponse']
+export type AssistSection = AssistRequest['section']
 
 export type { Area, Sentence, Why }
 
@@ -78,6 +81,8 @@ export interface LedgerApi {
 export interface ConsoleClient {
   /** The fixture client answers a fixed instant. */
   now(): Date
+  canOperate(): Promise<boolean>
+  assist(request: AssistRequest): Promise<AssistResponse>
   ledger: LedgerApi
   status: StatusApi
   desk: DeskApi

@@ -8,7 +8,7 @@ import { printable } from '@/domain/ids'
 export function Access({ access }: { access: SettingsView['access'] }) {
   return (
     <Panel as="section" aria-label="Access and retention" className="flex min-w-0 flex-[1_1_400px] flex-col gap-[14px] p-[20px]">
-      <h2 className="m-0 text-subtitle">Access and keeping</h2>
+      <h2 className="m-0 text-subtitle">Access and retention</h2>
       <DefinitionList
         labelWidth={170}
         gap={10}

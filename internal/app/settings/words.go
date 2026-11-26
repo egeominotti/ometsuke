@@ -12,7 +12,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 )
 
-const linksNote = "A judge puts a number on a question the graph asks; thresholds are tuned per judge and version, so replay recorded events before switching. The language model explains what happened in plain words and answers your questions. Neither can act: every action needs a seal. Entries sent to either are redacted first, but patterns cannot catch every secret, so keep secrets out of arguments."
+const linksNote = "The judge estimates a probability for each graph question. The language model explains cases using ledger evidence. Ometsuke screens outbound data for common secrets. Keep credentials out of process arguments."
 
 func tetragon(f Facts, c health.Connection) Link {
 	address := c.Socket
@@ -49,8 +49,8 @@ func docker(f Facts) Link {
 	return l
 }
 
-func judge(name, id, url, from, key, active string, graphs []decide.GraphState) Link {
-	l := Link{Name: name, Role: "a judge", Address: "set " + key + " to use it", State: "not configured", Tone: "muted"}
+func judge(name, id, url, from, active string, graphs []decide.GraphState) Link {
+	l := Link{Name: name, Role: "a judge", Address: "Configure the endpoint and API key in Model providers.", State: "not configured", Tone: "muted"}
 	if from == "" {
 		return l
 	}
@@ -76,13 +76,13 @@ func judge(name, id, url, from, key, active string, graphs []decide.GraphState) 
 }
 
 func model(f Facts) Link {
-	l := Link{Name: "Language model", Role: "explains and answers you", Address: "set a language model in the startup configuration", State: "not configured", Tone: "muted"}
+	l := Link{Name: "Language model", Role: "explains and answers you", Address: "Select a protocol and model in Model providers.", State: "not configured", Tone: "muted"}
 	if f.ModelProvider == "" {
 		return l
 	}
 	l.Address = fmt.Sprintf("%s  %s, model %s, format %s", f.ModelURL, f.ModelProvider, f.Model, f.ModelFormat)
 	if !f.ModelEnabled {
-		l.Address += ", key not set"
+		l.Address += ", key not set. Configure it in Model providers."
 		return l
 	}
 

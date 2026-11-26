@@ -46,6 +46,14 @@ func NewMeter(uow port.UnitOfWork, cap budget.Micros, clock func() time.Time) *M
 	return &Meter{uow: uow, cap: cap, clock: clock, days: map[string]*day{}}
 }
 
+// SetCap changes the limit on new reservations. Existing holds still count
+// against the new limit and settle at their actual cost.
+func (m *Meter) SetCap(cap budget.Micros) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.cap = cap
+}
+
 // Reserve holds cost against today's cap, or fails with
 // errs.ErrBudgetExhausted (errs.ErrInvalid for a negative cost). settle
 // records what was really spent, on the day of the reservation, and frees

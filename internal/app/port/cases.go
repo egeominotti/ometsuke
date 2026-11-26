@@ -5,10 +5,19 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"iter"
 	"time"
 )
 
+// CaseRoute carries only the stored path and its terminal proposal.
+type CaseRoute struct {
+	ID      int
+	Propose string
+	Route   decision.Route
+}
 type CaseRepository interface {
+	// GraphRoutes streams cases for exactly this graph revision, newest opening first.
+	GraphRoutes(context.Context, string, int) iter.Seq2[CaseRoute, error]
 	Add(context.Context, casework.Case) (int, error)
 	Put(context.Context, casework.Case) error
 	Get(context.Context, int) (casework.Case, error)

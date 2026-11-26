@@ -17,10 +17,10 @@ func TestCaseWordsPreserveCommandAndEscapeOnlyLinks(t *testing.T) {
 	if got := caseID(c.ID); got != "0001" {
 		t.Errorf("id %q", got)
 	}
-	if got := waitingClause(2); len(got) != 1 || got[0].Text != "Two are waiting for your seal." || got[0].To != "/decisions" {
+	if got := waitingClause(2); len(got) != 1 || got[0].Text != "Two cases are awaiting review." || got[0].To != "/decisions" {
 		t.Errorf("clause %+v", got)
 	}
-	if got := waitingClause(0).Plain(); got != "Nothing is waiting for your seal." {
+	if got := waitingClause(0).Plain(); got != "No cases are awaiting review." {
 		t.Errorf("empty clause %q", got)
 	}
 }

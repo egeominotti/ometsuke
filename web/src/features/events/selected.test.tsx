@@ -66,7 +66,7 @@ describe('the selected entry', () => {
     expect(box.getByText('Killed the process')).toBeInTheDocument()
     expect(box.getByText('In plain words, from the language model')).toBeInTheDocument()
     expect(box.getByRole('link', { name: 'Ask the model about it' })).toHaveAttribute('href', '/decisions/0142')
-    expect(box.getByText('How far to trust this entry')).toBeInTheDocument()
+    expect(box.getByText('Limits of this evidence')).toBeInTheDocument()
     expect(box.getByRole('link', { name: 'Read the case' })).toHaveAttribute('href', '/decisions/0142')
     const lineage = box.getByRole('link', { name: 'See its lineage' }).getAttribute('href') ?? ''
     expect(lineage).toBe(
@@ -81,7 +81,7 @@ describe('the selected entry', () => {
     expect(box.getByRole('heading', { level: 2, name: 'A kprobe event on tcp_connect' })).toBeInTheDocument()
     expect(box.queryByText('In plain words, from the language model')).toBeNull()
     expect(box.queryByRole('link', { name: 'Read the case' })).toBeNull()
-    expect(box.getByText('How far to trust this entry')).toBeInTheDocument()
+    expect(box.getByText('Limits of this evidence')).toBeInTheDocument()
   })
 
   it('shows hostile text as text', async () => {

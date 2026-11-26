@@ -1,4 +1,4 @@
-import type { SettingsApi, SettingsView } from '../api/pending/settings'
+import type { ProviderSettings, SettingsApi, SettingsView } from '../api/pending/settings'
 
 /** The Settings mockup (Settings:39-81, 95-99), word for word. It names where the key comes from, never a key. */
 export const SETTINGS: SettingsView = {
@@ -29,7 +29,7 @@ export const SETTINGS: SettingsView = {
     },
   ],
   linksNote:
-    'A judge, jev or d1-ultra, puts a number on a question the graph asks; thresholds are tuned per judge, so replay recorded events before switching. The language model explains what happened in plain words, investigates the uncertain cases and answers your questions. Neither can act: every action needs a seal. Entries sent to either are screened first and can carry command lines, so keep secrets out of arguments or turn on redaction below.',
+    'The judge estimates a probability for each graph question. The language model explains cases using ledger evidence. Ometsuke screens outbound data for common secrets. Keep credentials out of process arguments.',
   judgment: {
     low: '0.15',
     high: '0.85',
@@ -59,6 +59,25 @@ export const SETTINGS: SettingsView = {
   },
 }
 
-export const fixtureSettings: SettingsApi = {
-  read: () => Promise.resolve(SETTINGS),
+export function fixtureSettings(): SettingsApi {
+  let current: ProviderSettings = {
+    revision: '1', judge: 'jev', llm: { provider: 'openai-chat', model: 'example-model', base_url: 'https://api.example/v1', format: 'schema', has_key: true },
+    jev: { base_url: 'https://api.typesafe.ai', has_key: true }, liquid: { base_url: 'https://api.liquid.ai', has_key: false },
+    budget_usd: '5.00', when_out: 'person',
+  }
+  return {
+    read: () => Promise.resolve(SETTINGS),
+    providers: () => Promise.resolve(current),
+    saveProviders: (update) => {
+      const { llm, jev, liquid } = update
+      const configured = (key: string | undefined, previous: boolean) => key === undefined ? previous : key.length > 0
+      current = {
+        revision: String(Number(current.revision) + 1), judge: update.judge, budget_usd: update.budget_usd, when_out: update.when_out,
+        llm: { provider: llm.provider, model: llm.model, format: llm.format, base_url: llm.base_url, has_key: configured(llm.key, current.llm.has_key) },
+        jev: { base_url: jev.base_url, has_key: configured(jev.key, current.jev.has_key) },
+        liquid: { base_url: liquid.base_url, has_key: configured(liquid.key, current.liquid.has_key) },
+      }
+      return Promise.resolve(current)
+    },
+  }
 }

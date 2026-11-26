@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#8db9f7}a:hover{color:#e9e9ec}
@@ -26,8 +26,8 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 
 <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
 <div style="display: flex; flex-direction: column; gap: 12px">
-<h1 style="margin: 0; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 40px; line-height: 44px; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance">No kernel to watch yet</h1>
-<p style="margin: 0; max-width: 56ch; font-size: 15px; line-height: 22px; color: #a3a4ab">Ometsuke reads what Tetragon sees. Point it at the agent's socket on this host and the ledger starts filling. Nothing is enforced until you seal it.</p>
+<h1 style="margin: 0; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 40px; line-height: 44px; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance">Connect to Tetragon</h1>
+<p style="margin: 0; max-width: 56ch; font-size: 15px; line-height: 22px; color: #a3a4ab">Connect to the Tetragon socket on this Linux host to start recording events. You can review them in the ledger as soon as they arrive.</p>
 </div>
 
 <form style="display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid #2a2b30; background-color: #1a1b1e; background-image: linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7), linear-gradient(#8db9f7, #8db9f7); background-repeat: no-repeat; background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px; background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%">
@@ -40,7 +40,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 </form>
 
 <div style="display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">What has to be true first</h2>
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Connection requirements</h2>
 <div style="display: flex; align-items: flex-start; gap: 12px"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; box-sizing: border-box; border: 1.5px solid #a3a4ab"></span><span>A Linux kernel, 4.19 or later, built with BTF. Tetragon does not start without it.</span></div>
 <div style="display: flex; align-items: flex-start; gap: 12px"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; box-sizing: border-box; border: 1.5px solid #a3a4ab"></span><span>Tetragon is running on this host, as a service or a container.</span></div>
 <div style="display: flex; align-items: flex-start; gap: 12px"><span aria-hidden="true" style="flex-shrink: 0; width: 14px; height: 14px; margin-top: 3px; box-sizing: border-box; border: 1.5px solid #a3a4ab"></span><span>The account running Ometsuke may open the socket.</span></div>

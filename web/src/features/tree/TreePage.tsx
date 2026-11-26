@@ -1,7 +1,8 @@
+import { AssistLink } from '@/features/assistant/AssistLink'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { components } from '@/api/generated/schema'
-import { useContainerEntries } from '@/api/hooks/useContainerEntries'
+import { type ContainerEntries, useContainerEntries } from '@/api/hooks/useContainerEntries'
 import { useContainerFreshness } from '@/api/hooks/useContainerFreshness'
 import { useContainers } from '@/api/hooks/useContainers'
 import { type Loadable, NO_ANSWER } from '@/api/hooks/loadable'
@@ -76,7 +77,7 @@ function ContainerSelect({ containers, current }: { containers: S['Container'][]
 }
 
 /** The tree of one container with the marks of its entries, and the selected process beside it. */
-function TreeBody({ container, name }: { container: string; name: string }) {
+function TreeBody({ container, name, entries }: { container: string; name: string; entries: ContainerEntries }) {
   const [params, setParams] = useSearchParams()
   const inAddress = params.get('process') ?? undefined
   // A step of the selection shows at once. The router renders every change of the address as a
@@ -87,7 +88,6 @@ function TreeBody({ container, name }: { container: string; name: string }) {
   if (step !== undefined && step === inAddress) setStep(undefined)
   const selected = step ?? inAddress
   const tree = useTree(container)
-  const entries = useContainerEntries(container)
   const found = useMemo(() => marks(entries.entries), [entries.entries])
   const treeData = tree.status === 'ready' ? tree.data : undefined
   const rows = useMemo(() => (treeData === undefined ? [] : flatten(treeData, selected)), [treeData, selected])
@@ -119,7 +119,7 @@ function TreeBody({ container, name }: { container: string; name: string }) {
   // The case is named once the desk has answered, so the sentence never changes its words under the reader.
   const answered = insight.status !== 'loading'
   const caseLabel = insight.status === 'ready' ? insight.data.caseLabel : undefined
-  const lit = process === undefined || !answered ? '' : ` The lit path leads to ${caseLabel === undefined ? 'the selected process' : `the process in ${printable(caseLabel)}`}.`
+  const lit = process === undefined || !answered ? '' : ` The highlighted path leads to ${caseLabel === undefined ? 'the selected process' : `the process in ${printable(caseLabel)}`}.`
   const footer: ReactNode[] = []
   if (tree.data.truncated) footer.push(<span key="tree">{TRUNCATED_TREE}</span>)
   if (entries.truncated) footer.push(<span key="entries">{TRUNCATED_ENTRIES}</span>)
@@ -135,8 +135,8 @@ function TreeBody({ container, name }: { container: string; name: string }) {
   return (
     <>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
-        Everything that ran in <span className="font-mono text-[14px]">{name}</span>
-        {`${since === undefined ? '' : ` since ${clockMinutes(since)}`}, by who started what.${lit}`}
+        Processes recorded in <span className="font-mono text-[14px]">{name}</span>
+        {`${since === undefined ? '' : ` since ${clockMinutes(since)}`}, grouped by parent process.${lit}`}
       </p>
       <div className="flex flex-wrap items-start gap-[16px]">
         {rows.length === 0 ? (
@@ -181,6 +181,10 @@ function TreeBody({ container, name }: { container: string; name: string }) {
 export function TreePage() {
   const { container } = useParams()
   const containers = useContainers()
+  const [params] = useSearchParams()
+  const selected = params.get('process')
+  const entries = useContainerEntries(container)
+  const selectedEntry = selected ? entries.entries.find((entry) => entry.process.exec_id === selected) : undefined
   const list = containers.status === 'ready' ? containers.data : undefined
   // On a live ledger the tree, its marks and the containers follow what arrives.
   useContainerFreshness(container, list)
@@ -193,10 +197,11 @@ export function TreePage() {
 
   return (
     <>
-      <PageHeader seal={<SectionSeal char="見" size={32} />} title="Process tree">
+      <PageHeader seal={<SectionSeal icon="watch" size={32} />} title="Process tree">
+        <AssistLink section="tree" entry={selectedEntry?.id} />
         {list !== undefined && <ContainerSelect containers={list} current={known?.id ?? container} />}
       </PageHeader>
-      {container !== undefined && <TreeBody key={container} container={container} name={name} />}
+      {container !== undefined && <TreeBody key={container} container={container} name={name} entries={entries} />}
       {container === undefined && containers.status === 'ready' && <StatePanel state="empty">{NO_CONTAINER}</StatePanel>}
       {container === undefined && containers.status !== 'ready' && <Blocked read={containers} />}
     </>

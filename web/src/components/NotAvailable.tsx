@@ -3,7 +3,7 @@ import type { Area, Why } from '../domain/sentence'
 import { AppLink } from './AppLink'
 import { PageHeader } from './PageHeader'
 import { Panel } from './Panel'
-import { SectionSeal, type SectionChar } from './SectionSeal'
+import { SectionSeal, type SectionIcon } from './SectionSeal'
 
 /** An area with a screen of its own. */
 export type Screen = Exclude<Area, 'agent'>
@@ -16,10 +16,10 @@ const NOT_CONFIGURED = 'Not configured'
  * panel with the server's heading and what to set, and a way back to the ledger. It renders the
  * page's content, so it sits where the page's content goes.
  */
-export function NotAvailable({ area, why, seal, title }: { area: Screen; why: Why; seal: SectionChar; title: string }) {
+export function NotAvailable({ area, why, seal, title }: { area: Screen; why: Why; seal: SectionIcon; title: string }) {
   return (
     <>
-      <PageHeader seal={<SectionSeal char={seal} size={32} />} title={title} />
+      <PageHeader seal={<SectionSeal icon={seal} size={32} />} title={title} />
       <Panel data-area={area} className="flex flex-col items-start gap-[12px] p-[48px]">
         <span className={LABEL}>{NOT_CONFIGURED}</span>
         <h2 className="m-0 font-display text-display text-balance">{printable(why.heading)}</h2>

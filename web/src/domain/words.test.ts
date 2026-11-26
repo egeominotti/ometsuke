@@ -99,7 +99,7 @@ describe('words', () => {
   })
 
   it('names where a case stands, and an unknown or inherited status by its own word in the neutral tone', () => {
-    expect(caseStatusLook('waiting')).toEqual({ words: 'Waiting for your seal', tone: 'warning' })
+    expect(caseStatusLook('waiting')).toEqual({ words: 'Awaiting review', tone: 'warning' })
     expect(caseStatusLook('sealed')).toEqual({ words: 'Sealed', tone: 'info' })
     expect(caseStatusLook('escalated')).toEqual({ words: 'escalated', tone: 'info' })
     expect(caseStatusLook('toString')).toEqual({ words: 'toString', tone: 'info' })

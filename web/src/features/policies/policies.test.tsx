@@ -83,8 +83,8 @@ describe('Policies', () => {
     expect(within(second).getByText('5 of 5')).toHaveClass('text-success')
     expect(within(rows()[3] as HTMLElement).getByText('4 of 5')).toHaveClass('text-warning')
     expect(within(rows()[4] as HTMLElement).getByText('0 of 2')).toHaveClass('text-danger')
-    expect(screen.getByText('These policies do not survive a restart of Tetragon by themselves.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'How that works' })).toHaveAttribute('href', '/settings')
+    expect(screen.getByText('Policy recovery after a restart')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View settings' })).toHaveAttribute('href', '/settings')
   })
 
   it('opens the watch-mode load form from the policy list', async () => {
@@ -261,7 +261,7 @@ describe('without the policies backend', () => {
     expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     await waitFor(() => expect(document.title).toBe(`${title} · Ometsuke`))
-    expect(screen.queryByRole('button', { name: /Load a policy|Seal and enforce|Edit a copy/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Load a policy|Confirm enforcement|Edit a copy/ })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Switch to enforce' })).toBeNull()
   })
 })

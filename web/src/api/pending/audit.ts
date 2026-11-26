@@ -3,7 +3,7 @@
 // one. Every word is the server's: a screen prints it through printable().
 
 /**
- * Who decided: a person approved (可) or rejected (否), or Ometsuke did it by itself, which never
+ * Who decided: a person approved or rejected the proposal, or Ometsuke did it by itself, which never
  * includes killing, isolating or enforcing (AuditLog:57). Only a person seals.
  */
 export type AuditVerdict = 'approved' | 'rejected' | 'machine'

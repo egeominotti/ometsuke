@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#8db9f7}a:hover{color:#e9e9ec}
@@ -23,12 +23,13 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">機</span>
+<span data-mark="settings" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M4 7h9M17 7h3M13 5h4v4h-4zM4 17h3M11 17h9M7 15h4v4H7z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Settings</h1>
+<a href="ModelProviders.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border: 1px solid #74767e; border-radius: 2px; color: #e9e9ec; font-weight: 600; text-decoration: none">Model providers</a>
 </div>
 
-<section aria-label="What Ometsuke talks to" style="background: #1a1b1e; border: 1px solid #2a2b30">
-<div style="padding: 14px 20px; border-bottom: 1px solid #2a2b30"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">What Ometsuke talks to</h2></div>
+<section aria-label="Service connections" style="background: #1a1b1e; border: 1px solid #2a2b30">
+<div style="padding: 14px 20px; border-bottom: 1px solid #2a2b30"><h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Service connections</h2></div>
 <sc-for list="{{ links }}" as="l" hint-placeholder-count="4">
 <div style="display: grid; grid-template-columns: 180px minmax(0, 1fr) 150px; gap: 4px 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid #2a2b30">
 <div style="display: flex; flex-direction: column"><span style="font-weight: 600">{{ l.name }}</span><span style="font-size: 12px; line-height: 16px; color: #a3a4ab">{{ l.role }}</span></div>
@@ -36,7 +37,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <div style="display: flex; align-items: center; gap: 8px; color: {{ l.fg }}; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase"><span aria-hidden="true" style="width: 7px; height: 7px; background: {{ l.fg }}"></span>{{ l.state }}</div>
 </div>
 </sc-for>
-<div style="padding: 12px 20px; font-size: 12px; line-height: 16px; color: #a3a4ab">A judge, jev or d1-ultra, puts a number on a question the graph asks; thresholds are tuned per judge, so replay recorded events before switching. The language model explains what happened in plain words, investigates the uncertain cases and answers your questions. Neither can act: every action needs a seal. Entries sent to either are screened first and can carry command lines, so keep secrets out of arguments or turn on redaction below.</div>
+<div style="padding: 12px 20px; font-size: 12px; line-height: 16px; color: #a3a4ab">The judge estimates a probability for each graph question. The language model explains cases using ledger evidence. Ometsuke screens outbound data for common secrets. Keep credentials out of process arguments.</div>
 </section>
 
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
@@ -67,7 +68,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 </section>
 
 <section aria-label="Access and retention" style="flex: 1 1 400px; min-width: 0; padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 14px">
-<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Access and keeping</h2>
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Access and retention</h2>
 <dl style="margin: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 12px">
 <dt style="color: #a3a4ab">Listening on</dt><dd style="margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">127.0.0.1:7070</dd>
 <dt style="color: #a3a4ab">Reach from elsewhere</dt><dd style="margin: 0">Off. Turning it on requires sign-in first.</dd>

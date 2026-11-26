@@ -61,6 +61,7 @@ components:
         intro: {type: string}
         steps: {type: array, items: {$ref: '#/components/schemas/GraphStep'}}
         question: {$ref: '#/components/schemas/GraphQuestion'}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
         answers: {$ref: '#/components/schemas/GraphAnswers'}
     AnswerPartTone: {type: string, enum: [muted, warning, live]}
     GraphReplay:
@@ -76,3 +77,53 @@ components:
         isolate: {type: integer, minimum: 0, description: Routes proposing container isolation.}
         kill: {type: integer, minimum: 0, description: Routes proposing process termination.}
         unavailable: {type: integer, minimum: 0, description: Routes requiring an unavailable recorded judgment.}
+    GraphTopology:
+      type: object
+      required: [name, revision, enter, start, nodes, edges]
+      properties:
+        name: {type: string}
+        revision: {type: integer, minimum: 1}
+        enter: {type: string, description: Entry predicate from the installed graph.}
+        start: {type: string, description: Identifier of the first graph step.}
+        judge: {$ref: '#/components/schemas/GraphPin'}
+        nodes: {type: array, items: {$ref: '#/components/schemas/GraphNode'}}
+        edges: {type: array, items: {$ref: '#/components/schemas/GraphEdge'}}
+        recorded: {$ref: '#/components/schemas/GraphRecordedRoute'}
+    GraphPin:
+      type: object
+      required: [name, version]
+      properties:
+        name: {type: string}
+        version: {type: string}
+    GraphNode:
+      type: object
+      required: [id, kind, label, rule]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [read, judged, check, action, close]}
+        label: {type: string}
+        rule: {type: string}
+    GraphBranch: {type: string, enum: [yes, no, uncertain]}
+    GraphEdge:
+      type: object
+      required: [from, to, answer, label]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        answer: {$ref: '#/components/schemas/GraphBranch'}
+        label: {type: string, description: The graph's description of this answer when supplied.}
+    GraphRecordedHop:
+      type: object
+      required: [from, to, answer]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        answer: {$ref: '#/components/schemas/GraphBranch'}
+    GraphRecordedRoute:
+      type: object
+      required: [case_id, to, nodes, edges]
+      properties:
+        case_id: {type: string}
+        to: {type: string, description: Link to the case.}
+        nodes: {type: array, items: {type: string}}
+        edges: {type: array, items: {$ref: '#/components/schemas/GraphRecordedHop'}}

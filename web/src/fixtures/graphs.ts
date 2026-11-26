@@ -1,5 +1,7 @@
 import type { GraphExit, GraphsApi, GraphStep, GraphsView } from '../api/pending/graphs'
 
+import { SAMPLE_TOPOLOGY } from './graph-topology'
+
 const step = (kind: string, question: string, rule: string, onward: string, exits: GraphExit[], selected = false, action = false): GraphStep => ({
   kind,
   question,
@@ -12,13 +14,14 @@ const step = (kind: string, question: string, rule: string, onward: string, exit
 
 /** The graph exec-in-container and its judged question, as the Graphs mockup draws them (Graphs:107-130). */
 export const GRAPHS_VIEW: GraphsView = {
+  topology: SAMPLE_TOPOLOGY,
   graphs: [
     { name: 'exec-in-container', to: '/graphs?graph=exec-in-container', note: 'revision 7, in use, 212 events in 7 days', selected: true },
     { name: 'sensitive-file-write', to: '/graphs?graph=sensitive-file-write', note: 'revision 2, in use, 19 events', selected: false },
     { name: 'outbound-connect', to: '/graphs?graph=outbound-connect', note: 'revision 3, draft, not in use', selected: false },
   ],
   intro:
-    'Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.',
+    'When a program starts in a container, the graph checks whether it came with the image. If the program is missing from the image, the graph looks for evidence that it was downloaded and run.',
   steps: [
     step('Read from the event', 'Is the binary part of the container image?', '!image.files.contains(process.binary)', 'no', [
       { when: 'yes', then: 'ask about the parent shell' },
@@ -83,5 +86,5 @@ export const fixtureGraphs: GraphsApi = {
     graph, revision: graph === 'exec-in-container' ? 7 : graph === 'sensitive-file-write' ? 2 : 3,
     sampled: 0, skipped: 0, closed: 0, review: 0, isolate: 0, kill: 0, unavailable: 0,
   }),
-  view: (graph) => Promise.resolve(graph ? { ...GRAPHS_VIEW, graphs: GRAPHS_VIEW.graphs.map((tab) => ({ ...tab, selected: tab.name === graph })) } : GRAPHS_VIEW),
+  view: (graph) => Promise.resolve(graph ? { ...GRAPHS_VIEW, topology: graph === SAMPLE_TOPOLOGY.name ? SAMPLE_TOPOLOGY : undefined, graphs: GRAPHS_VIEW.graphs.map((tab) => ({ ...tab, selected: tab.name === graph })) } : GRAPHS_VIEW),
 }

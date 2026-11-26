@@ -30,7 +30,7 @@ The first graph, as shipped:
 ```yaml
 graph: exec-in-container
 revision: 1
-about: Every program started inside a container enters here. The graph asks the cheap questions first and calls a judgment only when it has to.
+about: This graph checks programs started inside containers. For executables under /tmp, /var/tmp or /dev/shm, it asks whether the same session placed the program there and ran it.
 judge: {name: jev, version: jev-1.14.0}
 enter:
   when: event.kind == "exec" && process.container_id != ""

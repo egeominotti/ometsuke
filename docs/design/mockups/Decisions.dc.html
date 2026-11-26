@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#8db9f7}a:hover{color:#e9e9ec}
@@ -23,14 +23,14 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">判</span>
+<span data-mark="decision" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12zM9 9h6v6H9z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Decisions</h1>
 </div>
 
-<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Two cases are waiting for your seal. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.</p>
+<p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Two cases are awaiting review. In the last 7 days, 212 events reached a graph: 201 were closed by the graph alone and 11 came to a person.</p>
 
 <section aria-label="Waiting" style="display: flex; flex-direction: column; gap: 12px">
-<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Waiting</h2>
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Awaiting review</h2>
 <sc-for list="{{ waiting }}" as="c" hint-placeholder-count="2">
 <article style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 16px 20px; background: #1a1b1e; border: 1px solid #2a2b30">
 <div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; width: 92px">
@@ -57,14 +57,14 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 
 <section aria-label="Sealed" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
 <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
-<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Sealed in the last 7 days</h2>
+<h2 style="margin: 0; flex-grow: 1; font-size: 15px; line-height: 22px; font-weight: 600">Decisions recorded in the last 7 days</h2>
 <a href="AuditLog.dc.html" style="font-size: 13px; line-height: 20px">Full audit log</a>
 </div>
 <div style="background: #1a1b1e; border: 1px solid #2a2b30; overflow-x: auto">
 <div role="table" aria-label="Sealed cases" style="min-width: 860px">
 <sc-for list="{{ sealed }}" as="s" hint-placeholder-count="7">
 <div role="row" style="display: grid; grid-template-columns: 36px 60px 120px minmax(0, 1fr) 220px 110px; gap: 0 16px; align-items: center; min-height: 48px; padding: 0 20px; border-bottom: 1px solid #2a2b30">
-<div role="cell"><span lang="ja" role="img" aria-label="{{ s.verdict }}" style="width: 30px; height: 30px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; background: {{ s.sealBg }}; color: {{ s.sealInk }}; font-family: 'Noto Sans JP', sans-serif; font-size: 16px; line-height: 1; transform: rotate(-3deg)">{{ s.seal }}</span></div>
+<div role="cell"><span data-mark="{{ s.mark }}" role="img" aria-label="{{ s.verdict }}" style="width: 30px; height: 30px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; background: {{ s.sealBg }}; color: {{ s.sealInk }}; font-size: 16px; line-height: 1; transform: rotate(-3deg)">{{ s.seal }}</span></div>
 <div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px">{{ s.id }}</div>
 <div role="cell" style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab">{{ s.when }}</div>
 <div role="cell" style="min-width: 0; display: flex; flex-direction: column">
@@ -77,7 +77,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 </sc-for>
 </div>
 </div>
-<p style="margin: 0; font-size: 12px; line-height: 16px; color: #a3a4ab"><span lang="ja">可</span> approved, <span lang="ja">否</span> rejected. A filled seal means the action was carried out.</p>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #a3a4ab"><span data-mark="approved" aria-hidden="true">✓</span> approved, <span data-mark="rejected" aria-hidden="true">×</span> rejected. The audit log records the operator’s decision and reason.</p>
 </section>
 
 </main>
@@ -89,9 +89,10 @@ class Component extends DCLogic {
 renderVals() {
 const sealed = (seal, id, when, title, reason, action, who) => ({
 seal, id, when, title, reason, action, who,
-verdict: seal === '可' ? 'Approved' : 'Rejected',
-sealBg: seal === '可' ? '#e9e9ec' : 'transparent',
-sealInk: seal === '可' ? '#151619' : '#e9e9ec'
+mark: seal === '✓' ? 'approved' : 'rejected',
+verdict: seal === '✓' ? 'Approved' : 'Rejected',
+sealBg: seal === '✓' ? '#e9e9ec' : 'transparent',
+sealInk: seal === '✓' ? '#151619' : '#e9e9ec'
 });
 return {
 waiting: [
@@ -99,12 +100,12 @@ waiting: [
 { id: 'Case 0141', time: '14:00:37Z', sev: 'medium', fg: '#e9a23b', bg: 'transparent', ink: '#e9a23b', title: 'Someone opened an interactive shell in a container', proc: '/bin/bash -il', action: 'Keep observing', conf: '0.52, uncertain' }
 ],
 sealed: [
-sealed('可', '0140', '24 Nov 22:18Z', 'A package manager ran inside payments-db', 'Not expected in a database container.', 'Isolated payments-db', 'Operator'),
-sealed('否', '0139', '24 Nov 16:02Z', 'An SSH private key was read by a backup job', 'Known job. Drafted a policy instead.', 'Nothing done', 'Operator'),
-sealed('可', '0137', '23 Nov 09:40Z', 'A shell started from the web server', 'Matches the same campaign as 0131.', 'Killed pid 40112', 'Operator'),
-sealed('否', '0136', '22 Nov 19:25Z', 'Outbound connection to an unlisted port', 'Health probe of the new load balancer.', 'Nothing done', 'Night shift'),
-sealed('可', '0133', '21 Nov 11:03Z', 'A setuid binary appeared under /tmp', 'No legitimate reason for it.', 'Isolated build-runner', 'Operator'),
-sealed('否', '0131', '20 Nov 03:51Z', 'A shell started from the web server', 'Evidence was thin at the time.', 'Kept observing', 'Night shift')
+sealed('✓', '0140', '24 Nov 22:18Z', 'A package manager ran inside payments-db', 'Not expected in a database container.', 'Isolated payments-db', 'Operator'),
+sealed('×', '0139', '24 Nov 16:02Z', 'An SSH private key was read by a backup job', 'Known job. Drafted a policy instead.', 'Nothing done', 'Operator'),
+sealed('✓', '0137', '23 Nov 09:40Z', 'A shell started from the web server', 'Matches the same campaign as 0131.', 'Killed pid 40112', 'Operator'),
+sealed('×', '0136', '22 Nov 19:25Z', 'Outbound connection to an unlisted port', 'Health probe of the new load balancer.', 'Nothing done', 'Night shift'),
+sealed('✓', '0133', '21 Nov 11:03Z', 'A setuid binary appeared under /tmp', 'No legitimate reason for it.', 'Isolated build-runner', 'Operator'),
+sealed('×', '0131', '20 Nov 03:51Z', 'A shell started from the web server', 'Evidence was thin at the time.', 'Kept observing', 'Night shift')
 ]
 };
 }

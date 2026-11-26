@@ -41,7 +41,11 @@ var modelProviders = map[string]modelProvider{
 	"ollama":           {"http://localhost:11434", "", ""},
 }
 
-func (s sources) resolveModel() (ModelConfig, error) {
+type missingModelKey string
+
+func (e missingModelKey) Error() string { return string(e) }
+
+func (s sources) resolveModelEndpoint(allowUnconfigured bool) (ModelConfig, error) {
 	provider, name, explicitProvider := s.get("", llmProviderSetting)
 	if !explicitProvider {
 		provider = anthropicProvider
@@ -97,13 +101,13 @@ func (s sources) resolveModel() (ModelConfig, error) {
 			return ModelConfig{}, err
 		}
 	}
-	if explicitBase && base != spec.base && !local && !key.Set() {
-		return ModelConfig{}, fmt.Errorf("%s is required for a custom remote %s", llmKeySetting, llmBaseSetting)
-	}
-
-	return ModelConfig{
+	config := ModelConfig{
 		Provider: provider, BaseURL: base, Model: model, Format: format, Key: key,
 		keyless: explicitProvider && local && !key.Set(),
 		legacy:  legacy,
-	}, nil
+	}
+	if !allowUnconfigured && explicitBase && base != spec.base && !local && !key.Set() {
+		return config, missingModelKey(llmKeySetting + " is required for a custom remote " + llmBaseSetting)
+	}
+	return config, nil
 }

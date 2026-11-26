@@ -8,6 +8,7 @@ import { diffLines } from './text.ts'
 
 /** A seal or a filled capital tag as drawn. */
 export interface Mark {
+  symbol?: string
   text: string
   color: string
   background: string

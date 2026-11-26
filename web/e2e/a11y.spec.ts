@@ -38,7 +38,7 @@ async function audit(page: Page, info: TestInfo, path: string, prepare?: (page: 
 
 const TREE = `/tree/${CHECKOUT_CONTAINER}?process=${encodeURIComponent(KWORKERD_EXEC)}`
 const ROUTES = ['/', '/events', `/tree/${CHECKOUT_CONTAINER}`, TREE, '/decisions', '/decisions/9999', '/graphs', '/policies']
-  .concat(['/policies/no-such-policy', '/policies/no-such-policy/enforce', '/health', '/audit', '/settings', '/no-such-page'])
+  .concat(['/policies/no-such-policy', '/policies/no-such-policy/enforce', '/health', '/audit', '/settings', '/settings/providers', '/no-such-page'])
 
 test.describe('on the checkout story', () => {
   for (const path of ROUTES) {
@@ -61,8 +61,8 @@ test.describe('on the checkout story', () => {
   test('a held stream and a filtered ledger are accessible', async ({ page }, info) => {
     await replayed(page, 11)
     const hold = async (p: Page) => {
-      await p.getByRole('button', { name: 'Hold the stream' }).click()
-      await expect(p.getByRole('button', { name: 'Resume the stream' })).toBeVisible()
+      await p.getByRole('button', { name: 'Pause live updates' }).click()
+      await expect(p.getByRole('button', { name: 'Resume live updates' })).toBeVisible()
     }
     expect(await audit(page, info, '/events?severity=medium', hold)).toEqual([])
   })

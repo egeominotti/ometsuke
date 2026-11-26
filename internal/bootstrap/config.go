@@ -81,6 +81,10 @@ type Config struct {
 	// WhenBudgetOut is "person" (a person decides) or "record" (the entry is
 	// only recorded) once the day's budget is spent.
 	WhenBudgetOut string
+
+	// A missing startup key can be overridden only by a committed dashboard
+	// configuration. The provider journal makes the final decision under lock.
+	missingProviderKey string
 }
 
 // FileReader returns a file's mode and, for a regular file only, its content.

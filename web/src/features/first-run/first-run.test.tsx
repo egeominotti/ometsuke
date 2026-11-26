@@ -29,7 +29,7 @@ describe('the first run', () => {
     expect(screen.getByRole('img', { name: 'ometsuke' })).toBeInTheDocument()
     expect(screen.getByText('no agent connected')).toHaveClass('text-warning')
     expect(screen.getByRole('img', { name: 'The Ometsuke inspector standing in front of the moon' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'No kernel to watch yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Connect to Tetragon' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Tetragon socket' })).toHaveValue('unix:///var/run/tetragon/tetragon.sock')
     expect(screen.getByRole('button', { name: 'Connect' })).toHaveAttribute('type', 'submit')
     expect(screen.getByRole('link', { name: 'Replay a recorded ledger instead' })).toHaveAttribute('href', '/first-run?guide=replay')
@@ -146,7 +146,7 @@ describe('the first run', () => {
     const { client } = emptyLedger()
     const rendered = await renderAt('/', client)
     await waitFor(() => expect(rendered.location().pathname).toBe('/first-run'))
-    expect(screen.getByRole('heading', { level: 1, name: 'No kernel to watch yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Connect to Tetragon' })).toBeInTheDocument()
   })
 
   it('asks for the newest entry once for the top bar and the overview', async () => {

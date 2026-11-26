@@ -37,7 +37,7 @@ export const fixtureDesk: DeskApi = {
   seal: (id) => (id === CASE_0142.id ? Promise.resolve() : notFound()),
   ask: (id, question) => (id === CASE_0142.id ? Promise.resolve(answerFor(question)) : notFound()),
   // The desk's clause of the watch and its cases (Main:32, 60-104).
-  overview: () => Promise.resolve({ clause: [{ link: 'Two are waiting for your seal.', to: '/decisions' }], cases: CASES }),
+  overview: () => Promise.resolve({ clause: [{ link: 'Two cases are awaiting review.', to: '/decisions' }], cases: CASES }),
   // What the language model says of the selected entry of Events (Events:95, 112-116, 123).
   forEntry: (entryId) =>
     Promise.resolve(

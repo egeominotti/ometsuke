@@ -69,7 +69,7 @@ func TestEmbeddedBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"theme-boot.js", "licenses/jost-OFL.txt", "licenses/ibm-plex-sans-OFL.txt", "licenses/ibm-plex-mono-OFL.txt", "licenses/noto-sans-jp-OFL.txt"} {
+	for _, name := range []string{"theme-boot.js", "licenses/jost-OFL.txt", "licenses/ibm-plex-sans-OFL.txt", "licenses/ibm-plex-mono-OFL.txt"} {
 		if _, err := fs.Stat(sub, name); err != nil {
 			t.Errorf("the build lacks %s", name)
 		}

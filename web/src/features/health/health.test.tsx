@@ -32,7 +32,7 @@ describe('Health', () => {
 
   it('lists the five stages in order, each with its loss in its tone', async () => {
     await open()
-    expect(screen.getByRole('heading', { level: 2, name: 'Where an event can be lost on its way here' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Event loss by collection stage' })).toBeInTheDocument()
     // The rail is hidden, so the stage is the first cell a reader meets.
     expect(stages().map((r) => within(r).getAllByRole('cell')[0]?.textContent)).toEqual([
       'Kernel ring buffer',

@@ -57,7 +57,7 @@ describe('the overview', () => {
     await renderAt('/', createFixtureClient())
     await shown()
     expect(sentence()).toHaveTextContent(
-      'In the last 15 minutes the kernel reported 6,180 events through 5 policies. None were lost. Two are waiting for your seal.',
+      'In the last 15 minutes the kernel reported 6,180 events through 5 policies. None were lost. Two cases are awaiting review.',
     )
     // Main:32: one text node per run of words, the count in mono, the loss in success, the desk a link.
     const nodes = [...sentence().childNodes].map((n) => n.textContent)
@@ -67,11 +67,11 @@ describe('the overview', () => {
       ' events through 5 policies. ',
       'None were lost.',
       ' ',
-      'Two are waiting for your seal.',
+      'Two cases are awaiting review.',
     ])
     expect(within(sentence()).getByText('6,180')).toHaveClass('font-mono')
     expect(within(sentence()).getByText('None were lost.')).toHaveClass('text-success')
-    expect(within(sentence()).getByRole('link', { name: 'Two are waiting for your seal.' })).toHaveAttribute('href', '/decisions')
+    expect(within(sentence()).getByRole('link', { name: 'Two cases are awaiting review.' })).toHaveAttribute('href', '/decisions')
     expect(document.title).toBe('Overview · Ometsuke')
   })
 
@@ -88,7 +88,7 @@ describe('the overview', () => {
   it('puts the two cases on the desk, the first framed with the primary action', async () => {
     await renderAt('/', createFixtureClient())
     await shown()
-    const desk = screen.getByRole('region', { name: 'On your desk' })
+    const desk = screen.getByRole('region', { name: 'Cases awaiting review' })
     const cases = within(desk).getAllByRole('article')
     expect(cases).toHaveLength(2)
     expect(cases.map((c) => c.getAttribute('data-ticks'))).toEqual(['true', 'false'])
@@ -168,7 +168,7 @@ describe('the overview', () => {
     client.desk.overview = () => new Promise(() => {})
     client.policies.overview = () => new Promise(() => {})
     await renderAt('/', client)
-    const desk = screen.getByRole('region', { name: 'On your desk' })
+    const desk = screen.getByRole('region', { name: 'Cases awaiting review' })
     const policies = screen.getByRole('region', { name: 'Policies' })
     expect(within(desk).getByRole('status')).toHaveTextContent('Reading the cases')
     expect(within(policies).getByRole('status')).toHaveTextContent('Reading the policies')
@@ -207,7 +207,7 @@ describe('the overview', () => {
     await shown()
     expect(sentence()).toHaveTextContent(/^In the 15 minutes before 14:02 UTC the kernel reported 11 events\.$/)
     expect(within(watch()).getByText('Each column is 30 seconds, each square one event.')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'On your desk' })).getByText('Desk unavailable.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Cases awaiting review' })).getByText('Desk unavailable.')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: /^Policies$/ })).getByText('Not connected to Tetragon.')).toBeInTheDocument()
     expect(screen.getAllByText('Not configured')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'All decisions' })).toBeInTheDocument()
@@ -251,7 +251,7 @@ describe('the overview', () => {
     const client = createFixtureClient()
     client.desk.overview = () => Promise.reject(new Error('offline'))
     await renderAt('/', client)
-    const desk = screen.getByRole('region', { name: 'On your desk' })
+    const desk = screen.getByRole('region', { name: 'Cases awaiting review' })
     expect(await within(desk).findByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
   })
 })

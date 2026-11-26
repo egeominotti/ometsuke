@@ -36,7 +36,7 @@ describe('renderMockup', () => {
   it('renders every file on disk with nothing of the component format left', () => {
     const files = readdirSync(MOCKUPS).filter((f) => f.endsWith('.dc.html'))
     const names = mockupNames()
-    expect(names).toHaveLength(15)
+    expect(names).toHaveLength(17)
     expect(names.flatMap((n) => THEMES.map((t) => boardFile(n, t))).sort()).toEqual(files.sort())
     for (const name of names) {
       for (const theme of THEMES) {

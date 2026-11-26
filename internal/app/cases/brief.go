@@ -83,11 +83,11 @@ func modelText(text string, limit int) string {
 	return string(chars[:min(len(chars), limit)])
 }
 
-func (s *Service) reserve(ctx context.Context, b port.Brief, question string) (func(budget.Usage), error) {
+func (s *Service) reserve(ctx context.Context, b port.Brief, question, model string) (func(budget.Usage), error) {
 	if s.o.Meter == nil {
 		return nil, errs.Unavailable("Today's language model budget is unavailable", "")
 	}
-	price := s.o.Prices.Model(s.o.Explainer.Model())
+	price := s.o.Prices.Model(model)
 	chars := len(b.Document) + len(b.Proposal) + len(question)
 	for _, hop := range b.Route {
 		chars += len(hop) + 1
@@ -101,8 +101,8 @@ func (s *Service) reserve(ctx context.Context, b port.Brief, question string) (f
 	return func(used budget.Usage) { settle(price.Cost(used)) }, nil
 }
 
-func (s *Service) validated(title string, claims []casework.Claim, b caseBrief) (casework.Explanation, error) {
-	x, err := casework.NewExplanation(title, claims, b.Evidence, s.o.Explainer.Model(), s.clock())
+func (s *Service) validated(title string, claims []casework.Claim, b caseBrief, model string) (casework.Explanation, error) {
+	x, err := casework.NewExplanation(title, claims, b.Evidence, model, s.clock())
 	if err != nil {
 		return x, err
 	}

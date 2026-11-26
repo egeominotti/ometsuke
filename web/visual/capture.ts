@@ -33,7 +33,7 @@ async function settle(page: Page): Promise<void> {
 }
 
 /**
- * The seals (`lang="ja"`) and the filled tags (own text in capitals on a ground of their own) of a
+ * The section icons, decision marks and filled tags (own uppercase text on a coloured ground) of a
  * page, in order, with their computed colours. A wrong colour on a seal chip or a filled tag can
  * stay under the pixel limit (pre-flight D2), so these are compared on their own.
  */
@@ -44,9 +44,10 @@ export async function marks(page: Page): Promise<Mark[]> {
       const s = getComputedStyle(el)
       const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
       const filledTag = ownText && s.textTransform === 'uppercase' && s.backgroundColor !== 'rgba(0, 0, 0, 0)'
-      if (el.getAttribute('lang') !== 'ja' && !filledTag) return []
+      const symbol = el.dataset.mark
+      if (symbol === undefined && !filledTag) return []
       const text = el.innerText.replace(/\s+/g, ' ').trim().toUpperCase()
-      return [{ text, color: s.color, background: s.backgroundColor, border: s.borderTopColor }]
+      return [{ ...(symbol === undefined ? {} : { symbol }), text, color: s.color, background: s.backgroundColor, border: s.borderTopColor }]
     }),
   )
 }

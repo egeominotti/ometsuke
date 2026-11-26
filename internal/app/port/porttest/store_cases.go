@@ -3,9 +3,11 @@ package porttest
 import (
 	"cmp"
 	"context"
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"iter"
 	"slices"
 	"time"
 )
@@ -96,4 +98,19 @@ func (r caseRepo) WithEvidence(_ context.Context, id ledger.EntryID) (casework.C
 		return casework.Case{}, errs.ErrNotFound
 	}
 	return cs[0], nil
+}
+
+func (r caseRepo) GraphRoutes(ctx context.Context, graph string, revision int) iter.Seq2[port.CaseRoute, error] {
+	return func(yield func(port.CaseRoute, error) bool) {
+		cases := r.find(func(c casework.Case) bool { return c.Graph == graph && c.Revision == revision }, false)
+		for _, c := range cases {
+			if err := ctx.Err(); err != nil {
+				yield(port.CaseRoute{}, err)
+				return
+			}
+			if !yield(port.CaseRoute{ID: c.ID, Propose: c.Propose, Route: c.Route}, nil) {
+				return
+			}
+		}
+	}
 }

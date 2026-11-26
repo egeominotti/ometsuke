@@ -26,7 +26,8 @@ var deepSeekTestKey string
 
 // The paid test uses a fixed, hand-written replay, a loopback judge and the
 // canonical DeepSeek endpoint. No live agent, Docker or operator data is read.
-func TestDeepSeekFlashLive(t *testing.T) {
+func enableDeepSeek(t *testing.T) string {
+	t.Helper()
 	if os.Getenv("OMETSUKE_TEST_DEEPSEEK") != "1" {
 		t.Skip("set OMETSUKE_TEST_DEEPSEEK=1 to run the paid synthetic replay")
 	}
@@ -35,12 +36,17 @@ func TestDeepSeekFlashLive(t *testing.T) {
 		t.Fatal("set DEEPSEEK_API_KEY for the live test")
 	}
 	localDecisionEnv(t)
-	judgeStub(t, .94)
 	t.Setenv("OMETSUKE_LLM_PROVIDER", "openai-chat")
 	t.Setenv("OMETSUKE_LLM_BASE_URL", "https://api.deepseek.com")
 	t.Setenv("OMETSUKE_LLM_MODEL", "deepseek-flash")
 	t.Setenv("OMETSUKE_LLM_FORMAT", "json")
 	t.Setenv("OMETSUKE_LLM_API_KEY", key)
+	return key
+}
+
+func TestDeepSeekFlashLive(t *testing.T) {
+	key := enableDeepSeek(t)
+	judgeStub(t, .94)
 	root, err := repoRoot()
 	if err != nil {
 		t.Fatal(err)

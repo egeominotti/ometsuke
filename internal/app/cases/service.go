@@ -50,3 +50,21 @@ func New(uow port.UnitOfWork, clock func() time.Time, operator string, log *slog
 	return &Service{uow: uow, clock: clock, operator: operator, log: log, o: o,
 		recovered: make(chan struct{}), wake: make(chan struct{}, 1), writing: make(map[int]chan struct{}), insight: make(chan ledger.EntryID, 1)}
 }
+
+// SetExplainer switches future model calls and resumes any durable drafts left
+// while there was no model. A running call keeps its original provider.
+func (s *Service) SetExplainer(explainer port.Explainer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.o.Explainer == nil && explainer != nil {
+		s.restore = true
+		s.signal()
+	}
+	s.o.Explainer = explainer
+}
+
+func (s *Service) explainer() port.Explainer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.o.Explainer
+}

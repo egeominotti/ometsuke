@@ -19,7 +19,7 @@ describe('NotAvailable', () => {
   it('shows the label, the heading and the text it was given, and the way back', () => {
     const { container } = render(
       <MemoryRouter>
-        <NotAvailable area="policies" why={WHY} seal="令" title="Policies" />
+        <NotAvailable area="policies" why={WHY} seal="enforce" title="Policies" />
       </MemoryRouter>,
     )
     expect(screen.getByText('Not configured')).toBeInTheDocument()
@@ -34,7 +34,7 @@ describe('NotAvailable', () => {
     const why = { heading: '<img src=x onerror=alert(1)>', text: 'Set \u202Egnp.exe now' }
     const { container } = render(
       <MemoryRouter>
-        <NotAvailable area="health" why={why} seal="機" title="Health" />
+        <NotAvailable area="health" why={why} seal="settings" title="Health" />
       </MemoryRouter>,
     )
     expect(container.querySelector('img')).toBeNull()
@@ -89,7 +89,7 @@ describe('StatePanel', () => {
 describe('PageStates', () => {
   const page = (view: PageState<string>) => (
     <MemoryRouter>
-      <PageStates view={view} area="health" seal="機" title="Health" header={<h1>Health</h1>} reading="Reading the health">
+      <PageStates view={view} area="health" seal="settings" title="Health" header={<h1>Health</h1>} reading="Reading the health">
         {(data) => <p>{`Ready: ${data}`}</p>}
       </PageStates>
     </MemoryRouter>

@@ -18,6 +18,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
+	"github.com/egeominotti/ometsuke/internal/app/assist"
 	"github.com/egeominotti/ometsuke/internal/app/audits"
 	"github.com/egeominotti/ometsuke/internal/app/cases"
 	"github.com/egeominotti/ometsuke/internal/app/healths"
@@ -96,6 +97,11 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		}
 	}()
 
+	providers, err := openProviderStore(ctx, cfg, store)
+	if err != nil {
+		return err
+	}
+	cfg = providers.config()
 	decisions, err := wireDecide(cfg, store, log)
 	if err != nil {
 		return err
@@ -115,7 +121,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}
 	viewer := view.New(store)
 	desk := cases.NewDesk(decisions.cases, decisions.graphs, decisions.configured)
-	settings := wireSettings(cfg, ln.Addr().String(), events, decisions)
+	settings := wireSettings(providers, ln.Addr().String(), events, decisions)
+	providers.prepare = decisions.providerChange(desk, log)
 	health, err = wireHealth(cfg, events.agent, store, viewer, policyService.Enforcing, log, desk.Status)
 	if err != nil {
 		return err
@@ -136,8 +143,9 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
-			Desk: desk, Graphs: decisions.evaluation, Settings: settings,
+			Assistant: assist.New(store, decisions.cases, time.Now),
+			Viewer:    viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
+			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
 	})

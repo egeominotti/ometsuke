@@ -61,7 +61,7 @@ function Recorded({ status, sealed }: { status: string; sealed: RecordedSeal | u
 }
 
 /**
- * Your seal (DecisionDetail:141-158): the person's decision on the case, with the reason the audit
+ * Your decision (DecisionDetail:141-158): the person's decision on the case, with the reason the audit
  * log keeps. Only a person seals: nothing here acts until one of the two buttons is pressed with a
  * reason, and then it records the seal and opens the audit log.
  */
@@ -82,10 +82,10 @@ function OpenSeal({ view }: { view: CaseView }) {
     )
 
   return (
-    <Panel as="section" ticks aria-label="Your seal" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-[2_1_360px] flex-col gap-[14px] p-[20px]">
+    <Panel as="section" ticks aria-label="Your decision" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-[2_1_360px] flex-col gap-[14px] p-[20px]">
       <div className="flex items-start gap-[16px]">
         <div className="flex grow flex-col gap-[6px]">
-          <h2 className="m-0 text-subtitle">Your seal</h2>
+          <h2 className="m-0 text-subtitle">Your decision</h2>
           <p className="m-0 text-ink-muted">{printable(view.seal.note)}</p>
         </div>
         <Seal verdict="owed" size={64} className="shrink-0" />
@@ -104,10 +104,10 @@ function OpenSeal({ view }: { view: CaseView }) {
       </Field>
       {/* While the seal is recorded the buttons keep the focus but do nothing (aria-disabled, not disabled). */}
       <div className="flex flex-wrap gap-[8px]">
-        <Button variant="primary" seal="可" aria-disabled={busy ? true : undefined} onClick={() => seal('approved')}>
+        <Button variant="primary" seal="approved" aria-disabled={busy ? true : undefined} onClick={() => seal('approved')}>
           {printable(view.seal.approveLabel)}
         </Button>
-        <Button variant="outline" seal="否" aria-disabled={busy ? true : undefined} onClick={() => seal('rejected')}>
+        <Button variant="outline" seal="rejected" aria-disabled={busy ? true : undefined} onClick={() => seal('rejected')}>
           Reject
         </Button>
       </div>

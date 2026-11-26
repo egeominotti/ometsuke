@@ -44,7 +44,7 @@ describe('one case', () => {
   it('names the case, its status and where it belongs', async () => {
     await openCase()
     expect(screen.getByRole('heading', { level: 1, name: 'Case 0142' })).toBeInTheDocument()
-    expect(screen.getByText('Waiting for your seal')).toHaveAttribute('data-tone', 'warning')
+    expect(screen.getByText('Awaiting review')).toHaveAttribute('data-tone', 'warning')
     expect(screen.getByRole('link', { name: 'Decisions' })).toHaveAttribute('href', '/decisions')
     expect(screen.getByText('opened 14:02:11.482Z, container checkout-api on lab-vm-01')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'A downloaded binary was executed and called out' })).toBeInTheDocument()
@@ -90,7 +90,7 @@ describe('one case', () => {
     const seal = vi.spyOn(client.desk, 'seal')
     await openCase(client)
     await userEvent.clear(reason())
-    await userEvent.click(screen.getByRole('button', { name: 'Approve and isolate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(NO_REASON)
     expect(reason()).toHaveFocus()
@@ -107,7 +107,7 @@ describe('one case', () => {
     const seal = vi.spyOn(client.desk, 'seal')
     const rendered = await openCase(client)
     expect(reason()).toHaveValue(REASON)
-    await userEvent.click(screen.getByRole('button', { name: 'Approve and isolate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(seal).toHaveBeenCalledExactlyOnceWith('0142', 'approved', REASON)
     await waitFor(() => expect(rendered.location().pathname).toBe('/audit'))
   })
@@ -128,10 +128,10 @@ describe('one case', () => {
     const pending = deferred()
     const seal = vi.spyOn(client.desk, 'seal').mockReturnValue(pending.promise)
     const rendered = await openCase(client)
-    const approve = screen.getByRole('button', { name: 'Approve and isolate' })
+    const approve = screen.getByRole('button', { name: 'Approve' })
     await userEvent.click(approve)
     expect(screen.getByText('Recording the seal. It is kept even if you leave this page.')).toHaveAttribute('role', 'status')
-    for (const name of ['Approve and isolate', 'Reject']) {
+    for (const name of ['Approve', 'Reject']) {
       const button = screen.getByRole('button', { name })
       expect(button).toHaveAttribute('aria-disabled', 'true')
       expect(button).not.toBeDisabled()
@@ -149,7 +149,7 @@ describe('one case', () => {
     const pending = deferred()
     const seal = vi.spyOn(client.desk, 'seal').mockReturnValue(pending.promise)
     const rendered = await openCase(client)
-    const approve = screen.getByRole('button', { name: 'Approve and isolate' })
+    const approve = screen.getByRole('button', { name: 'Approve' })
     const reject = screen.getByRole('button', { name: 'Reject' })
     await userEvent.click(approve)
     await act(async () => {
@@ -200,12 +200,12 @@ describe('one case', () => {
     const client = createFixtureClient()
     vi.spyOn(client.desk, 'seal').mockRejectedValue(new Error('down'))
     const rendered = await openCase(client)
-    await userEvent.click(screen.getByRole('button', { name: 'Approve and isolate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
     expect(rendered.location().pathname).toBe('/decisions/0142')
     // A failure is not the reason's fault: the field is not marked invalid.
     expect(reason()).not.toHaveAttribute('aria-invalid')
-    expect(screen.getByRole('button', { name: 'Approve and isolate' })).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByRole('button', { name: 'Approve' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('draws the status from its word: sealed and unknown words in the neutral tone', async () => {
@@ -286,6 +286,6 @@ describe('one case', () => {
     await renderAt('/decisions/0142', client)
     expect(await screen.findByRole('heading', { name: NOT_CONNECTED.heading })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Case 0142' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Approve and isolate' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 })

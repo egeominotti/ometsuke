@@ -1,3 +1,4 @@
+import { fixtureAssist } from './assist'
 import type { ConsoleClient } from '../api/client'
 import { fixtureAgent } from './agent'
 import { fixtureAudit } from './audit'
@@ -19,6 +20,8 @@ const NOW = '2026-11-25T14:02:30Z'
 export function createFixtureClient(): ConsoleClient {
   return {
     now: () => new Date(NOW),
+    canOperate: () => Promise.resolve(true),
+    assist: fixtureAssist,
     ledger: { ...fixtureLedger },
     status: { ...fixtureStatus },
     desk: { ...fixtureDesk },
@@ -26,7 +29,7 @@ export function createFixtureClient(): ConsoleClient {
     policies: { ...fixturePolicies },
     health: { ...fixtureHealth },
     audit: { ...fixtureAudit },
-    settings: { ...fixtureSettings },
+    settings: fixtureSettings(),
     agent: { ...fixtureAgent },
   }
 }

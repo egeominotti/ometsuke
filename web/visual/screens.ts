@@ -39,4 +39,6 @@ export const screens: ScreenCase[] = [
   { mockup: 'Health.dc.html', path: '/health' },
   { mockup: 'AuditLog.dc.html', path: '/audit' },
   { mockup: 'Settings.dc.html', path: '/settings' },
+  { mockup: 'Assistant.dc.html', path: '/assist?section=policies&draft=1' },
+  { mockup: 'ModelProviders.dc.html', path: '/settings/providers' },
 ]

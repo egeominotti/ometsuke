@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#8db9f7}a:hover{color:#e9e9ec}
@@ -23,14 +23,15 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">機</span>
+<span data-mark="settings" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M4 7h9M17 7h3M13 5h4v4h-4zM4 17h3M11 17h9M7 15h4v4H7z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Health</h1>
+<a href="Assistant.dc.html">Ask assistant</a>
 </div>
 
 <p style="margin: 0; max-width: 78ch; font-size: 15px; line-height: 22px">Tetragon is connected and keeping up. <span style="color: #e9a23b; font-weight: 600">3 events were lost at 13:41</span>, when the kernel buffer filled for a moment. What you see for that minute is incomplete.</p>
 
 <section aria-label="Where events can be lost" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
-<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Where an event can be lost on its way here</h2>
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Event loss by collection stage</h2>
 <div style="background: #1a1b1e; border: 1px solid #2a2b30; overflow-x: auto">
 <div role="table" aria-label="Loss by stage" style="min-width: 820px">
 <sc-for list="{{ stages }}" as="s" hint-placeholder-count="5">
@@ -48,7 +49,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 
 <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
 <section aria-label="Kernel" style="flex: 1 1 380px; min-width: 0; padding: 20px; background: #1a1b1e; border: 1px solid #2a2b30; display: flex; flex-direction: column; gap: 12px">
-<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">What this kernel can do</h2>
+<h2 style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600">Kernel capabilities</h2>
 <span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; line-height: 16px; color: #a3a4ab">Linux 6.8.0, arm64, BTF present</span>
 <sc-for list="{{ probes }}" as="p" hint-placeholder-count="6">
 <div style="display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline">

@@ -100,7 +100,7 @@ describe('light mockups', () => {
   it('uses only light tokens and light figure colours in every light file', () => {
     const allowed = allowedLightColours()
     const names = mockupNames()
-    expect(names).toHaveLength(15)
+    expect(names).toHaveLength(17)
     const others = names.flatMap((name) =>
       [...new Set(coloursOf(light(name)))].filter((c) => !allowed.has(c)).map((c) => `${name}Light: ${c}`),
     )

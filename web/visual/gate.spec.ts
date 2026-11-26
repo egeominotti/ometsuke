@@ -38,7 +38,7 @@ const MAIN: [string, string][] = [
   ['sidebar group heads with a 12px gap instead of 10px', `all(groupHeads).forEach((e) => { e.style.gap = '12px' })`],
   ['the heading row with a 16px gap instead of 12px', `one('main > div').style.gap = '16px'`],
   ['the h1 in IBM Plex Sans instead of Jost', `one('h1').style.fontFamily = "'IBM Plex Sans'"`],
-  ['one h2 at 14px instead of 15px', `byText('h2', 'On your desk').style.fontSize = '14px'`],
+  ['one h2 at 14px instead of 15px', `byText('h2', 'Cases awaiting review').style.fontSize = '14px'`],
   ['sidebar labels at 0.06em letter-spacing instead of 0.08em', `all(groupHeads + ' > span:last-child').forEach((e) => { e.style.letterSpacing = '0.06em' })`],
   ['the axis text in ink instead of ink-muted', `one('section[aria-label="The watch"] > div:nth-of-type(2)').style.color = colourOf('h1')`],
   ['the blue mark of the active item removed', `active().style.boxShadow = 'none'`],
@@ -136,14 +136,15 @@ test('Topbar, dark: the bottom rule, which lies below the 48px board, removed fa
   expect(await mutated(page, 'Topbar', 'dark', `one('header').style.borderBottomColor = 'transparent'`)).toContain('pixels')
 })
 
-test('DecisionDetail, light: a seal chip and a filled tag drawn in the ground colour fail on their marks', async ({ page }) => {
-  // Pre-flight D2: the glyph of the chip and the text of a filled tag in bg instead of white.
-  const body = `
-    const ground = getComputedStyle(document.documentElement).backgroundColor
-    one('a span[lang="ja"]').style.color = ground
-    byText('span', 'Critical').style.color = ground`
-  expect(await mutated(page, 'DecisionDetail', 'light', body)).toContain('marks')
-})
+for (const [name, target] of [
+  ['approval mark', `one('a [data-mark="approved"]')`],
+  ['filled severity tag', `byText('span', 'Critical')`],
+]) {
+  test(`DecisionDetail, light: a ${name} drawn in the ground colour fails on its marks`, async ({ page }) => {
+    const body = `${target}.style.color = getComputedStyle(document.documentElement).backgroundColor`
+    expect(await mutated(page, 'DecisionDetail', 'light', body)).toContain('marks')
+  })
+}
 
 test('ProcessTree, dark: a well with a select is named by the chosen option alone, not by every option', async ({ page }) => {
   await prepare(page, 'ProcessTree', 'dark')
@@ -161,8 +162,8 @@ test('ProcessTree, dark: a well that holds a select with a 4px radius instead of
 // Final review: these two passed the gate when anti-aliased pixels were left out and up to 8 in a
 // cluster could differ. The Pause icon swapped for Resume differs by 17 pixels, mostly anti-aliased;
 // the primary action is unbordered, so the corner check never named it.
-test('Events, dark: the Pause icon of "Hold the stream" swapped for the Resume icon fails', async ({ page }) => {
-  const body = `byText('button', 'Hold the stream').querySelector('svg path').setAttribute('d', 'M7 5l12 7-12 7z')`
+test('Events, dark: the Pause icon of "Pause live updates" swapped for the Resume icon fails', async ({ page }) => {
+  const body = `byText('button', 'Pause live updates').querySelector('svg path').setAttribute('d', 'M7 5l12 7-12 7z')`
   expect(await mutated(page, 'Events', 'dark', body)).toContain('pixels')
 })
 

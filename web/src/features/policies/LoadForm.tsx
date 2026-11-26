@@ -89,7 +89,7 @@ export function LoadForm({ keptText, copy, guided, onSettings }: {
       {reasonProblem && <SealAlert message={reasonProblem.message} />}
     </Field>
     <div className="flex flex-wrap items-center gap-[12px]">
-      <Button variant="primary" seal="可" aria-disabled={seal.busy || undefined} onClick={load}>Seal and load</Button>
+      <Button variant="primary" seal="approved" aria-disabled={seal.busy || undefined} onClick={load}>Seal and load</Button>
       <ButtonLink variant="outline" href="/policies" size={36}>Cancel</ButtonLink>
       {validation && <span className="text-caption text-ink-muted">Sealed as {printable(validation.sealedAs)}</span>}
     </div>

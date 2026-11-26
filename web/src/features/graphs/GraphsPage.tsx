@@ -1,3 +1,4 @@
+import { AssistLink } from '@/features/assistant/AssistLink'
 import { useSearchParams } from 'react-router'
 import { usePending } from '@/api/hooks/usePending'
 import type { GraphsView } from '@/api/pending/graphs'
@@ -9,6 +10,7 @@ import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
 import { printable } from '@/domain/ids'
 import { AnswersPanel } from './AnswersPanel'
+import { DecisionDiagram } from './DecisionDiagram'
 import { GraphSteps } from './GraphSteps'
 import { GraphTabs } from './GraphTabs'
 import { QuestionPanel } from './QuestionPanel'
@@ -17,20 +19,26 @@ const TITLE = 'Decision graphs'
 const NO_GRAPH = 'No decision graph is defined yet.'
 
 function Header({ children }: { children?: ReactNode }) {
-  return <PageHeader seal={<SectionSeal char="判" size={32} />} title={TITLE}>{children}</PageHeader>
+  return <PageHeader seal={<SectionSeal icon="decision" size={32} />} title={TITLE}><AssistLink section="graphs" />{children}</PageHeader>
 }
 
 function Graph({ view }: { view: GraphsView }) {
   const shown = view.graphs.find((g) => g.selected)
+  const readings = <div className="flex flex-wrap items-start gap-[16px]">
+    <QuestionPanel question={view.question} title={view.topology ? 'Pinned judge and thresholds' : undefined} />
+    <AnswersPanel answers={view.answers} />
+  </div>
   return (
     <>
       <GraphTabs graphs={view.graphs} />
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">{printable(view.intro)}</p>
-      <GraphSteps name={printable(shown?.name ?? '')} steps={view.steps} />
-      <div className="flex flex-wrap items-start gap-[16px]">
-        <QuestionPanel question={view.question} />
-        <AnswersPanel answers={view.answers} />
-      </div>
+      {view.topology ? <DecisionDiagram key={view.topology.name + '/' + String(view.topology.revision)} graph={view.topology} />
+        : <GraphSteps name={printable(shown?.name ?? '')} steps={view.steps} />}
+      {view.topology ? view.question.judge && <section aria-label="Judgment history" className="flex flex-col gap-[12px]">
+        <div><p className="m-0 text-label text-ink-muted uppercase">Judgment history</p>
+          <h2 className="m-0 text-subtitle">{printable(view.question.title)}</h2></div>
+        {readings}
+      </section> : readings}
     </>
   )
 }
@@ -44,7 +52,7 @@ export function GraphsPage() {
   const graph = params.get('graph') ?? undefined
   const view = usePending(['graphs', 'view', graph], (c) => c.graphs.view(graph))
   return (
-    <PageStates view={view} area="graphs" seal="判" title={TITLE} header={<Header />} reading="Reading the graphs">
+    <PageStates view={view} area="graphs" seal="decision" title={TITLE} header={<Header />} reading="Reading the graphs">
       {(data) =>
         data.graphs.length === 0 ? (
           <>

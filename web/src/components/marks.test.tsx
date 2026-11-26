@@ -60,41 +60,42 @@ describe('Mark', () => {
 })
 
 describe('Seal', () => {
-  it('is an image named Approved and shows 可', () => {
+  it('uses a check mark for an approval and names it in English', () => {
     render(<Seal verdict="approved" size={30} glyph={16} />)
     const seal = screen.getByRole('img', { name: 'Approved' })
-    expect(seal).toHaveTextContent('可')
-    expect(seal).toHaveAttribute('lang', 'ja')
+    expect(seal).toHaveTextContent('✓')
+    expect(seal).not.toHaveAttribute('lang')
   })
 
-  it('is an image named Rejected and shows 否', () => {
+  it('uses a cross for a rejection and names it in English', () => {
     render(<Seal verdict="rejected" size={30} />)
-    expect(screen.getByRole('img', { name: 'Rejected' })).toHaveTextContent('否')
+    expect(screen.getByRole('img', { name: 'Rejected' })).toHaveTextContent('×')
   })
 
   it('is named Done by Ometsuke when the machine did it, and shows no character', () => {
     render(<Seal verdict="machine" size={30} glyph={15} />)
     const seal = screen.getByRole('img', { name: 'Done by Ometsuke' })
     expect(seal).toHaveTextContent('')
-    expect(seal).toHaveAttribute('lang', 'ja')
+    expect(seal).not.toHaveAttribute('lang')
   })
 
   it('has no accessible name when it is owed', () => {
     const { container } = render(<Seal verdict="owed" size={64} />)
     expect(screen.queryByRole('img')).toBeNull()
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
-    // An empty place holds no Japanese text (Main:78, Decisions:52, DecisionDetail:147).
+    // The empty place is decorative (Main:78, Decisions:52, DecisionDetail:147).
     expect(container.firstElementChild).not.toHaveAttribute('lang')
   })
 })
 
 describe('SectionSeal', () => {
-  it('is hidden from assistive technology and carries lang ja', () => {
-    const { container } = render(<SectionSeal char="見" size={32} />)
+  it('shows the section icon without repeating its label to assistive technology', () => {
+    const { container } = render(<SectionSeal icon="watch" size={32} />)
     const seal = container.firstElementChild
     expect(seal).toHaveAttribute('aria-hidden', 'true')
-    expect(seal).toHaveAttribute('lang', 'ja')
-    expect(seal).toHaveTextContent('見')
+    expect(seal).not.toHaveAttribute('lang')
+    expect(seal?.querySelector('svg')).toHaveAttribute('width', '20')
+    expect(seal?.textContent).toBe('')
   })
 })
 

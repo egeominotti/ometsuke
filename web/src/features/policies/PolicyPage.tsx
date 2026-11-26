@@ -63,7 +63,7 @@ function Policy({ view }: { view: PolicyView }) {
 export function PolicyPage({ name }: { name: string }) {
   const view = usePending(['policies', 'policy', name], (c) => c.policies.policy(name))
   return (
-    <PageStates view={view} area="policies" seal="令" title={`Policy ${printable(name)}`} header={<Header name={name} />} reading="Reading the policy">
+    <PageStates view={view} area="policies" seal="enforce" title={`Policy ${printable(name)}`} header={<Header name={name} />} reading="Reading the policy">
       {(data) => <Policy view={data} />}
     </PageStates>
   )

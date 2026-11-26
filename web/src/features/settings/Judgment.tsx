@@ -33,7 +33,7 @@ function WhenOut({ choices }: { choices: JudgmentSettings['whenOut'] }) {
       <label htmlFor="st-cap" className="mt-[6px] text-label text-ink-muted uppercase">
         When the budget runs out
       </label>
-      <Select id="st-cap" className="disabled:opacity-100" disabled value={value} title="Set OMETSUKE_BUDGET_WHEN_OUT before starting Ometsuke.">
+      <Select id="st-cap" className="disabled:opacity-100" disabled value={value} title="Change the daily budget and its exhaustion policy in Model providers.">
         {unclear !== undefined && (
           <option value="" disabled>
             {unclear}

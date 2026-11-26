@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;family=Noto+Sans+JP:wght@500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
 <style>
 body{margin:0}
 a{color:#8db9f7}a:hover{color:#e9e9ec}
@@ -23,15 +23,16 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
 
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<span lang="ja" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec; font-family: 'Noto Sans JP', sans-serif; font-size: 18px; line-height: 1; font-weight: 500">見</span>
+<span data-mark="watch" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M4 4h16v16H4zM7 12l5-4 5 4-5 4zM11 11h2v2h-2z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Events</h1>
+<a href="Assistant.dc.html">Ask assistant</a>
 <span style="display: inline-flex; align-items: center; gap: 6px; color: #8db9f7; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px"><span style="width: 7px; height: 7px; background: #8db9f7"></span>live, 412 a minute</span>
-<button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 2px; border: 1px solid #74767e; background: #151619; color: #e9e9ec; font-family: inherit; font-size: 14px; line-height: 20px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg>Hold the stream</button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 2px; border: 1px solid #74767e; background: #151619; color: #e9e9ec; font-family: inherit; font-size: 14px; line-height: 20px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg>Pause live updates</button>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 12px 16px; background: #1a1b1e; border: 1px solid #2a2b30">
 <div style="flex: 3 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
-<label for="ev-filter" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">Filter, evaluated inside Tetragon</label>
+<label for="ev-filter" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab">Tetragon collection filter (read-only)</label>
 <div style="display: flex; align-items: center; gap: 8px; height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid #74767e; border-radius: 2px; background: #111113">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a4ab" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16l-6 7v7l-4-2v-5z"></path></svg>
 <input id="ev-filter" type="text" value="process.docker.startsWith('9c41') &amp;&amp; process.in_init_tree" style="flex-grow: 1; min-width: 0; height: 28px; padding: 0; border: 0; outline: 0; background: transparent; color: #e9e9ec; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px; line-height: 20px">
@@ -115,7 +116,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <a href="DecisionDetail.dc.html" style="font-size: 13px; line-height: 20px">Ask the model about it</a>
 </div>
 <div style="padding: 12px 14px; background: #2c2412; display: flex; flex-direction: column; gap: 4px">
-<div style="color: #e9a23b; font-weight: 600">How far to trust this entry</div>
+<div style="color: #e9a23b; font-weight: 600">Limits of this evidence</div>
 <div>Credentials were recorded when the process started and may have changed since. The command line is written by the process itself and can be forged.</div>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
