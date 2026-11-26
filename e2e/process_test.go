@@ -52,14 +52,30 @@ type proc struct {
 // syncBuffer is the standard error of a process, safe to read while the
 // process writes it: a test reads the console's link from it.
 type syncBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
+	mu      sync.Mutex
+	buf     bytes.Buffer
+	changed chan struct{}
 }
 
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.Write(p)
+	n, err := b.buf.Write(p)
+	if b.changed != nil {
+		close(b.changed)
+		b.changed = nil
+	}
+	return n, err
+}
+
+// snapshot pairs the current bytes with the next write under the same lock.
+func (b *syncBuffer) snapshot() (string, <-chan struct{}) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.changed == nil {
+		b.changed = make(chan struct{})
+	}
+	return b.buf.String(), b.changed
 }
 
 func (b *syncBuffer) String() string {
@@ -82,7 +98,7 @@ func spawn(t *testing.T, args ...string) *proc {
 	t.Cleanup(func() {
 		p.stop(5 * time.Second)
 		if t.Failed() {
-			t.Logf("ometsuke stderr:\n%s", p.stderr.String())
+			t.Logf("ometsuke stderr:\n%s", consoleLink.ReplaceAllString(p.stderr.String(), "Open the console: ${1}/#k=[redacted]\n"))
 		}
 	})
 	return p

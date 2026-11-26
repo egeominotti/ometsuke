@@ -19,11 +19,35 @@ var consoleLink = regexp.MustCompile(`Open the console: (http://[^/\s]+)/#k=([A-
 // for its own address.
 func (p *proc) token() string {
 	p.t.Helper()
-	links := consoleLink.FindAllStringSubmatch(p.stderr.String(), -1)
-	if len(links) != 1 || links[0][1] != p.base {
-		p.t.Fatalf("want one console link for %s on standard error, got %q", p.base, links)
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	for {
+		stderr, changed := p.stderr.snapshot()
+		links := consoleLink.FindAllStringSubmatch(stderr, -1)
+		if len(links) > 0 {
+			if len(links) != 1 || links[0][1] != p.base {
+				p.t.Fatalf("expected one console link for %s; received %d", p.base, len(links))
+			}
+			return links[0][2]
+		}
+		select {
+		case <-changed:
+		case <-deadline.C:
+			p.t.Fatalf("the console link for %s did not reach stderr within 5 seconds", p.base)
+		}
 	}
-	return links[0][2]
+}
+
+// The child's stderr pipe may reach the parent after the first successful HTTP response.
+func TestConsoleLinkWaitsForStderr(t *testing.T) {
+	p := &proc{t: t, base: "http://127.0.0.1:12345", stderr: new(syncBuffer), exited: make(chan struct{})}
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		_, _ = p.stderr.Write([]byte("Open the console: " + p.base + "/#k=abcdefghijklmnop\n"))
+	}()
+	if got := p.token(); got != "abcdefghijklmnop" {
+		t.Fatal("wrong token")
+	}
 }
 
 // post sends a POST of {} to path with the given headers and returns the

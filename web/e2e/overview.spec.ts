@@ -25,9 +25,9 @@ test('the overview counts the recording', async ({ page }) => {
   await expect(latest.first().getByRole('cell').first()).toHaveText('14:02:11.483Z')
   await expect(latest.nth(1).getByRole('cell', { name: 'tmp-binary-connect' })).toBeVisible()
 
-  // The areas not built yet say so in the client's words (contract section 2).
+  // The desk and policy regions report the availability of their own sources.
   await expect(page.getByRole('region', { name: 'On your desk' })).toContainText('Not configuredNot built yet.')
-  await expect(page.getByRole('region', { name: 'Policies', exact: true })).toContainText('Not configuredNot built yet.')
+  await expect(page.getByRole('region', { name: 'Policies', exact: true })).toContainText('Not configuredThis instance replays a recording.')
 
   // The top bar: the host from the events, Tetragon replaying, and three instruments without a
   // source: nothing is lost from a recording, and policies and the budget arrive with later tasks.

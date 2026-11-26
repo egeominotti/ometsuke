@@ -91,7 +91,7 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
   - **Docs:** professional documentation.
   
   A change that lowers any of these is not done.
-- **Test for real on Linux.** Anything touching Tetragon or the binary's behaviour is tested on the lab VM with real Tetragon and realistic, monitor-only scenarios, not only on recordings made by hand. macOS cannot run eBPF.
+- **Run every test on the Proxmox lab VM through Tailscale.** Use the Debian guest `ometsuke-lab` (VMID 140) for Go unit, race and end-to-end tests, frontend unit tests, visual checks, Chromium end-to-end tests and release verification. For Tetragon and binary behaviour also run realistic monitor-only scenarios on the guest's real agent. Develop on macOS and transfer the exact source revision to the guest before testing.
 - **End-to-end tests are required.** Every plan that changes what the binary does adds tests in `e2e/` that build the real binary, run it as a separate process on recorded events, and check it only from outside, as a user or an agent would.
 
 ## Working conventions
@@ -99,7 +99,7 @@ The maintainer asked for a solid clean architecture, DRY code, and files of at m
 - **Language:** talk to the maintainer in Italian. Write everything in the repository (code, docs, commit messages) in English.
 - **Git:** work happens on feature branches, merged to `main` after CI passes. Commit and push only when the maintainer asks.
 - **Research notes:** if you find a note wrong or out of date, correct it in the same change and update its provenance.
-- **Environment:** the maintainer develops on an Apple Silicon Mac. The lab VM (`ometsuke-lab`: Debian 13, kernel 6.12, Tetragon v1.8.0) is where Tetragon runs for real tests.
+- **Environment:** the maintainer develops on an Apple Silicon Mac. Reach the Proxmox guest `ometsuke-lab` (Debian 13, kernel 6.12, Tetragon v1.8.0) through the Tailscale jump host for every test run.
 
 ## Commands
 
