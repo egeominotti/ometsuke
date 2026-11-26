@@ -42,6 +42,23 @@ Deprecated: `EnableTracingPolicy`, `DisableTracingPolicy` (use `ConfigureTracing
 
 The `monitor_*` counters answer "what would this policy have blocked?" before it is switched to enforce.
 
+## Policy calls, as run on v1.8.0
+
+On 2026-11-26 the Debian lab VM initially listed zero policies. Both project fixtures passed validation against the tagged v1.8.0 schema and were added with the CLI's monitor option. An unfiltered list then returned both in domain `grpc`, also through the gateway's empty list request. Both had state `ENABLED`, one loaded kprobe and zero action counters. The post-only fixture was `MONITOR_ONLY`. The fixture containing a signal action was `MONITOR`. List order varied between requests.
+
+The CLI reported the following gRPC results. The gateway matches the full missing-name message for the requested policy.
+
+| Request | Result |
+|---|---|
+| Add the loaded watch fixture again | `Unknown`, `failed to add tracing policy {ometsuke-lab-watch  grpc}, a sensor collection with the key already exists` |
+| Set the missing policy to monitor, or delete it | `Unknown`, `tracing policy {ometsuke-lab-absent-probe-9  grpc} does not exist` |
+| Set the post-only fixture to monitor | `Unknown`, `cannot set policy mode on a policy that is monitor only` |
+| Delete each fixture added by the test | Success. The final unfiltered list was empty. |
+
+After reading back both modes and hook states, a different file and a connection from the system shell left both counters at zero. Reading the synthetic marker succeeded and yielded one `KPROBE_ACTION_SIGKILL` event with `monitor_signal=1`, `post=1` and `signal=0`. A loopback connection from the synthetic probe yielded `post=1` on the post-only policy.
+
+The live run issued no enforce request. From v1.8.0 `pkg/policyconf/policyconf.go`, `SetPolicyMode` checks the current mode and rejects a monitor-only policy before writing a new mode. The expected refusal for an enforce target on that policy comes from this source. The API mapping follows `api/v1/tetragon/sensors.proto` and `pkg/sensors/handler.go` at the same tag.
+
 ## Event stream
 
 `GetEventsRequest`: `allow_list` (1), `deny_list` (2) (result is allow minus deny; within a list, filters are ORed), `aggregation_options` (3; v1.8.0: only `process_accept` and `process_connect` are aggregated, and only when set), `field_filters` (4).

@@ -147,13 +147,11 @@ func TestEveryRequestIsRecorded(t *testing.T) {
 	}
 }
 
-func TestPolicyCallsAreNotServedYet(t *testing.T) {
+func TestPolicyListStartsEmpty(t *testing.T) {
 	c := client(t, tetragontest.Start(t, tetragontest.Options{}))
-	if _, err := c.AddTracingPolicy(call(t), &tetragon.AddTracingPolicyRequest{Yaml: "x"}); status.Code(err) != codes.Unimplemented {
-		t.Errorf("AddTracingPolicy = %v, want UNIMPLEMENTED", err)
-	}
-	if _, err := c.ListTracingPolicies(call(t), &tetragon.ListTracingPoliciesRequest{}); status.Code(err) != codes.Unimplemented {
-		t.Errorf("ListTracingPolicies = %v, want UNIMPLEMENTED", err)
+	list, err := c.ListTracingPolicies(call(t), &tetragon.ListTracingPoliciesRequest{})
+	if err != nil || len(list.GetPolicies()) != 0 {
+		t.Fatalf("initial policy list = %v, %v", list, err)
 	}
 }
 

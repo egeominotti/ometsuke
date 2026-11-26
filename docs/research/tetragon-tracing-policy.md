@@ -134,7 +134,7 @@ Ways to set, lowest to highest priority:
 
 - **Default:** `enforce` if the policy has enforcement actions, otherwise `monitor_only`.
 - **In monitor mode** the BPF side skips Signal, Sigkill, Override, NotifyEnforcer and Set and counts them as `monitor_*`. Post, rate limiting, TrackSock, UpdateState, GetUrl and DnsLookup still run.
-- Events still carry the action code *(inferred)*.
+- On v1.8.0 the lab marker read completed in monitor mode. Its event carried `KPROBE_ACTION_SIGKILL`, with one held-back signal and zero signals delivered. This was observed for this action on 2026-11-26. [Policy call measurements](tetragon-api.md#policy-calls-as-run-on-v180).
 
 ## 7. Scoping
 

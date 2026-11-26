@@ -26,14 +26,15 @@ var (
 type Agent struct {
 	*Conn
 
-	mu      sync.Mutex
-	es      []ledger.Entry
-	ending  bool
-	refusal error
-	info    health.AgentInfo
-	infoErr error
-	conns   []*Conn
-	streams map[*fakeStream]struct{}
+	mu       sync.Mutex
+	es       []ledger.Entry
+	ending   bool
+	refusal  error
+	info     health.AgentInfo
+	infoErr  error
+	policies policyStore
+	conns    []*Conn
+	streams  map[*fakeStream]struct{}
 }
 
 // Conn is one connection to the fake agent. Closing it ends only its own

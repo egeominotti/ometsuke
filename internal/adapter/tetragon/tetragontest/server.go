@@ -13,6 +13,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/app/port/porttest"
+
 	"github.com/cilium/tetragon/api/v1/tetragon"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -44,8 +47,9 @@ type Options struct {
 	// list holds this CEL expression fail with UNKNOWN before any event, as
 	// Tetragon does with a filter it cannot compile.
 	RefuseFilter string
-	// PoliciesDir holds the policies the server keeps. It is not read yet:
-	// the policy calls answer UNIMPLEMENTED.
+	// PolicySchema reads policy text for the in-memory policy calls.
+	PolicySchema port.PolicySchema
+	// PoliciesDir is reserved for preloading policies in process-based tests.
 	PoliciesDir string
 }
 
@@ -61,6 +65,8 @@ type Server struct {
 	grpc      *grpc.Server
 	done      chan struct{}
 	stopOnce  sync.Once
+	policies  *porttest.Agent
+	holds     map[string]<-chan struct{}
 
 	mu       sync.Mutex
 	streams  map[*stream]struct{}
@@ -80,6 +86,9 @@ func Serve(ctx context.Context, socket string, o Options) (*Server, error) {
 		done:    make(chan struct{}),
 		streams: map[*stream]struct{}{},
 	}
+	s.policies = porttest.NewAgent()
+	s.policies.SetPolicySchema(o.PolicySchema)
+	s.holds = make(map[string]<-chan struct{})
 	var err error
 	if s.info = o.Info; s.info == nil {
 		if s.info, err = Capture(); err != nil {

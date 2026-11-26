@@ -15,6 +15,7 @@ import (
 // reader reconnects; only a recording ends for good.
 type Agent interface {
 	EventSource
+	PolicyGateway
 	// Info asks the agent for its version, health, probes and configuration.
 	Info(ctx context.Context) (health.AgentInfo, error)
 	// Stream counts what this connection's streams carried since it opened.
