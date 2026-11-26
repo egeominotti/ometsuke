@@ -45,22 +45,34 @@ func (r lossRepo) Since(ctx context.Context, from time.Time) ([]health.LossEvent
 	return out, nil
 }
 
-func (r lossRepo) Totals(ctx context.Context, from time.Time) ([]health.LossTotal, error) {
-	rows, err := r.tx.QueryContext(ctx, `SELECT stage, SUM(lost), MAX(at) FROM loss_events WHERE at >= ? GROUP BY stage`, nanos(from))
+func (r lossRepo) Totals(ctx context.Context, from, until time.Time) ([]health.LossTotal, error) {
+	// Split each count into two integer sums. Each part needs at most 27
+	// bits, so neither subtotal can overflow in a retained history.
+	const base = 1 << 27
+	q := `SELECT stage, SUM(lost / ?2), SUM(lost % ?2), MAX(at)
+		FROM (SELECT stage, MIN(lost, ?3) AS lost, at FROM loss_events WHERE at >= ?1`
+	args := []any{nanos(from), base, int64(health.MaxLossCount)}
+	if !until.IsZero() {
+		q += ` AND at < ?4`
+		args = append(args, nanos(until))
+	}
+	rows, err := r.tx.QueryContext(ctx, q+`) GROUP BY stage`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("total the losses: %w", err)
 	}
 	defer rows.Close()
 	var out []health.LossTotal
 	for rows.Next() {
-		var (
-			stage    string
-			lost, at int64
-		)
-		if err := rows.Scan(&stage, &lost, &at); err != nil {
+		var stage string
+		var high, low, at int64
+		if err := rows.Scan(&stage, &high, &low, &at); err != nil {
 			return nil, fmt.Errorf("read a loss total: %w", err)
 		}
-		out = append(out, health.LossTotal{Stage: health.Stage(stage), Lost: uint64(max(lost, 0)), Last: fromNanos(at)})
+		lost := uint64(health.MaxLossCount)
+		if high <= health.MaxLossCount/base {
+			lost = health.AddLossCounts(uint64(high)*base, uint64(low))
+		}
+		out = append(out, health.LossTotal{Stage: health.Stage(stage), Lost: lost, Last: fromNanos(at)})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("total the losses: %w", err)

@@ -77,10 +77,10 @@ type LossRepository interface {
 	// Since returns the events with At at or after from, oldest first by At
 	// and then in the order they were added.
 	Since(ctx context.Context, from time.Time) ([]health.LossEvent, error)
-	// Totals returns, for each stage that lost any at or after from, the
-	// sum lost and the newest At, in no particular order: one row per
-	// stage, whatever the number of events.
-	Totals(ctx context.Context, from time.Time) ([]health.LossTotal, error)
+	// Totals returns, for each stage in [from, until), the sum lost (capped
+	// at health.MaxLossCount) and the newest At. A zero until sets no upper
+	// bound. It returns one row per stage, in no particular order.
+	Totals(ctx context.Context, from, until time.Time) ([]health.LossTotal, error)
 	// Prune removes the events with At before before, and returns how many.
 	Prune(ctx context.Context, before time.Time) (int, error)
 }

@@ -21,8 +21,8 @@ import (
 // web/src/app/shell/useInstruments.ts).
 const DefaultInterval = 15 * time.Second
 
-// Retention is how long a loss is kept: older ones are pruned once an hour,
-// so a connection older than that counts only its last 30 days of loss.
+// Retention is how long an individual loss sample is kept. Older samples
+// are pruned once an hour, but the current connection still counts them.
 const Retention = 30 * 24 * time.Hour
 
 // pruneEvery is how often the sampler prunes.
@@ -78,8 +78,12 @@ type Service struct {
 	base      *baseline  // the counters of the last sample, nil before any
 	info      cachedInfo // what the agent said of itself, per connection
 	meterDown bool       // the last scrape failed, so its failure was logged
-	pruned    time.Time  // when the losses were last pruned
 	wake      chan struct{}
+
+	lossMu    sync.RWMutex // keeps pruning and its in-memory totals atomic with reads
+	pruned    time.Time
+	oldSince  time.Time
+	oldLosses map[health.Stage]lossOf
 }
 
 // connected is a connection by its socket and since when it is connected.
@@ -125,29 +129,6 @@ func (s *Service) observe(conn health.Connection) (from time.Time, connectedOnce
 		s.last = connected{socket: conn.Socket, since: conn.Since}
 	}
 	return s.last.since, !s.last.since.IsZero()
-}
-
-// losses returns what each stage lost since from, and in all: one row per
-// stage from the store, whatever the number of losses.
-func (s *Service) losses(ctx context.Context, from time.Time) (map[health.Stage]lossOf, lossOf, error) {
-	var ts []health.LossTotal
-	err := s.uow.Read(ctx, func(r port.Repos) (err error) {
-		ts, err = r.Loss().Totals(ctx, from)
-		return err
-	})
-	if err != nil {
-		return nil, lossOf{}, err
-	}
-	by := make(map[health.Stage]lossOf, len(ts))
-	var all lossOf
-	for _, t := range ts {
-		by[t.Stage] = lossOf{lost: t.Lost, at: t.Last}
-		all.lost += t.Lost
-		if t.Last.After(all.at) {
-			all.at = t.Last
-		}
-	}
-	return by, all, nil
 }
 
 // agentInfo asks a for its information once per connection; a failure is

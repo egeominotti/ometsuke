@@ -69,9 +69,9 @@ func (s *Service) Wake() {
 // Sample reads the meter and the connection's counts once, while connected,
 // and stores one health.LossEvent per stage whose lost count rose since the
 // last sample of the same connection, at the time of this one. The first
-// sample of a connection only sets the baseline, so what was lost before
-// Ometsuke connected is not claimed. A counter the meter could not read is
-// left as it was, and read again next time.
+// sample of a connection sets the baseline for Tetragon's metrics. The
+// stream's own counters start at zero when Ometsuke opens it. A counter
+// the meter could not read is left as it was, and read again next time.
 func (s *Service) Sample(ctx context.Context) {
 	conn := s.agents.State()
 	if conn.State != health.ConnConnected {
@@ -84,21 +84,23 @@ func (s *Service) Sample(ctx context.Context) {
 	s.observe(conn)
 	counts := s.counts(ctx, a)
 	at := s.o.Clock()
-	s.prune(ctx, at)
+	s.prune(ctx, conn.Since, at)
 
 	s.mu.Lock()
 	base := s.base
 	if base == nil || !base.conn.of(conn) {
-		s.base = &baseline{conn: connected{socket: conn.Socket, since: conn.Since}, counts: counts}
-		s.mu.Unlock()
-		return
+		before := maps.Clone(counts)
+		before[rateLimited], before[refused] = 0, 0
+		base = &baseline{conn: connected{socket: conn.Socket, since: conn.Since}, counts: before}
+		s.base = base
 	}
 	rose := map[health.Stage]uint64{}
 	next := maps.Clone(base.counts)
 	for c, n := range counts {
 		if before, ok := base.counts[c]; ok {
 			if d := health.Delta(before, n); d > 0 {
-				rose[counterStage[c]] += d
+				stage := counterStage[c]
+				rose[stage] = health.AddLossCounts(rose[stage], d)
 			}
 		}
 		next[c] = n
@@ -117,30 +119,6 @@ func (s *Service) Sample(ctx context.Context) {
 		base.counts = next
 	}
 	s.mu.Unlock()
-}
-
-// prune removes the losses older than Retention, at most once an hour.
-func (s *Service) prune(ctx context.Context, now time.Time) {
-	s.mu.Lock()
-	due := s.pruned.IsZero() || now.Sub(s.pruned) >= pruneEvery
-	if due {
-		s.pruned = now
-	}
-	s.mu.Unlock()
-	if !due {
-		return
-	}
-	var n int
-	err := s.uow.Do(ctx, func(r port.Repos) (err error) {
-		n, err = r.Loss().Prune(ctx, now.Add(-Retention))
-		return err
-	})
-	switch {
-	case err != nil:
-		s.log.Warn("health: could not prune the losses", "err", err)
-	case n > 0:
-		s.log.Info("health: pruned old losses", "removed", n, "older than", Retention)
-	}
 }
 
 // counts reads every counter it can: the connection's always, the meter's

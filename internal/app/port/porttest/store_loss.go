@@ -32,21 +32,23 @@ func (r lossRepo) Since(_ context.Context, from time.Time) ([]health.LossEvent, 
 	return out, nil
 }
 
-func (r lossRepo) Totals(ctx context.Context, from time.Time) ([]health.LossTotal, error) {
-	es, _ := r.Since(ctx, from)
-	var out []health.LossTotal
-	at := map[health.Stage]int{}
-	for _, e := range es {
-		i, ok := at[e.Stage]
-		if !ok {
-			i = len(out)
-			at[e.Stage] = i
-			out = append(out, health.LossTotal{Stage: e.Stage})
+func (r lossRepo) Totals(_ context.Context, from, until time.Time) ([]health.LossTotal, error) {
+	by := map[health.Stage]health.LossTotal{}
+	for _, e := range r.d.loss {
+		if e.At.Before(from) || (!until.IsZero() && !e.At.Before(until)) {
+			continue
 		}
-		out[i].Lost += e.Lost
-		if e.At.After(out[i].Last) {
-			out[i].Last = e.At
+		t := by[e.Stage]
+		t.Stage = e.Stage
+		t.Lost = health.AddLossCounts(t.Lost, e.Lost)
+		if e.At.After(t.Last) {
+			t.Last = e.At
 		}
+		by[e.Stage] = t
+	}
+	out := make([]health.LossTotal, 0, len(by))
+	for _, t := range by {
+		out = append(out, t)
 	}
 	return out, nil
 }

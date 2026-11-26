@@ -14,10 +14,21 @@ import (
 func TestTheFirstSampleOnlySetsTheBaseline(t *testing.T) {
 	r := newRig(t, rigOptions{})
 	r.ring(100, 7)
-	r.fake.SetStream(health.Stream{Received: 100, Refused: 2, RateLimited: 1})
 	r.svc.Sample(context.Background())
 	if es := r.losses(t); len(es) != 0 {
 		t.Fatalf("the first sample stored %+v; what was lost before Ometsuke connected is not its to claim", es)
+	}
+}
+
+func TestStreamLossBeforeTheFirstSampleIsCounted(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	r.ring(100, 7)
+	r.fake.SetStream(health.Stream{Received: 100, Refused: 2, RateLimited: 1})
+	at := r.clock.add(time.Second)
+	r.svc.Sample(context.Background())
+	es := r.losses(t)
+	if len(es) != 2 || es[0] != (health.LossEvent{At: at, Stage: health.StageStream, Lost: 1}) || es[1] != (health.LossEvent{At: at, Stage: health.StageLedger, Lost: 2}) {
+		t.Fatalf("losses = %+v, want the new stream's single rate-limited event and two refused ledger entries", es)
 	}
 }
 
@@ -57,10 +68,9 @@ func TestTheStreamAndTheLedgerAreSampledFromTheConnection(t *testing.T) {
 	r := newRig(t, rigOptions{})
 	ctx := context.Background()
 	r.meter.Set(health.Loss{Readings: []health.Reading{{Stage: health.StageStream, Lost: 1}, {Stage: health.StageAgentQueue, Lost: 5}}})
-	r.fake.SetStream(health.Stream{RateLimited: 2, Refused: 3})
 	r.svc.Sample(ctx)
 	r.meter.Set(health.Loss{Readings: []health.Reading{{Stage: health.StageStream, Lost: 2}, {Stage: health.StageAgentQueue, Lost: 6}}})
-	r.fake.SetStream(health.Stream{RateLimited: 5, Refused: 7})
+	r.fake.SetStream(health.Stream{RateLimited: 3, Refused: 4})
 	at := r.clock.add(15 * time.Second)
 	r.svc.Sample(ctx)
 	got := map[health.Stage]uint64{}

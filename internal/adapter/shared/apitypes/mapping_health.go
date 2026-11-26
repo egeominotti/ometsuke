@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/healths"
+	"github.com/egeominotti/ometsuke/internal/domain/health"
 )
 
 // FromReport maps the Health screen; every list is present, [] when empty.
@@ -57,4 +58,4 @@ func FromInstruments(in healths.Instruments) Status {
 func FromClause(c healths.Clause) HealthOverview { return HealthOverview{Clause: FromSentence(c)} }
 
 // count is n as a wire integer, kept at the bound past it.
-func count(n uint64) int { return int(min(n, math.MaxInt)) }
+func count(n uint64) int { return int(min(n, math.MaxInt, health.MaxLossCount)) }

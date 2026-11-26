@@ -13,7 +13,7 @@ export interface Guard {
   check(): Promise<void>
 }
 
-/** What Chromium writes for an answer of 400 or more; the URL is the message's location. */
+/** Chromium also reports a 503 on the console, with the request URL as its location. */
 const FAILED_LOAD = /^Failed to load resource: the server responded with a status of 503 \(Service Unavailable\) \((.+)\)$/
 
 const REPORT = '__ometsukeViolation'
@@ -30,27 +30,27 @@ export async function guardPage(page: Page, origin: string): Promise<Guard> {
   const violations: string[] = []
   const foreign: string[] = []
   const allowed: RegExp[] = []
-  // Chromium writes every answer of 400 or more to the console. A GET of the API answered 503 with a
-  // problem whose code is `not_configured` is a state the page draws (contract section 2), not an
-  // error: its console line passes. Any other 503 fails the test unless the test allows it.
-  const notConfigured = new Set<string>()
-  const reading: Promise<void>[] = []
+  // Judge every 503 response directly. Chromium's console line only identifies the URL,
+  // so two requests to the same URL can have the same line and different outcomes.
+  const responses = new Map<string, number>()
+  const reading: Promise<string | undefined>[] = []
   page.on('response', (response) => {
-    const request = response.request()
-    if (response.status() !== 503 || request.method() !== 'GET' || !response.url().startsWith(`${origin}/api/v1/`)) return
+    if (response.status() !== 503) return
+    const url = response.url()
+    const method = response.request().method()
+    const error = `${method} ${url} answered 503 (Service Unavailable)`
+    responses.set(url, (responses.get(url) ?? 0) + 1)
+    if (method !== 'GET' || !url.startsWith(`${origin}/api/v1/`)) {
+      reading.push(Promise.resolve(error))
+      return
+    }
     reading.push(
       response
         .json()
-        .then((body: unknown) => {
-          if ((body as { code?: unknown } | null)?.code === 'not_configured') notConfigured.add(response.url())
-        })
-        .catch(() => undefined),
+        .then((body: unknown) => ((body as { code?: unknown } | null)?.code === 'not_configured' ? undefined : error))
+        .catch(() => error),
     )
   })
-  const isNotConfigured = (error: string) => {
-    const url = FAILED_LOAD.exec(error)?.[1]
-    return url !== undefined && notConfigured.has(url)
-  }
 
   await page.exposeFunction(REPORT, (text: string) => violations.push(text))
   await page.addInitScript(listen, REPORT)
@@ -67,12 +67,21 @@ export async function guardPage(page: Page, origin: string): Promise<Guard> {
     allow: (pattern) => allowed.push(pattern),
     take: () => violations.splice(0),
     async check() {
-      await Promise.all(reading)
+      const responsesWithErrors = (await Promise.all(reading)).filter((error) => error !== undefined)
+      const duplicates = new Map(responses)
+      const consoleErrors = errors.filter((error) => {
+        const url = FAILED_LOAD.exec(error)?.[1]
+        if (url === undefined) return true
+        const count = duplicates.get(url) ?? 0
+        if (count === 0) return true
+        duplicates.set(url, count - 1)
+        return false
+      })
       expect(violations, 'Content-Security-Policy violations').toEqual([])
       expect(foreign, 'requests to another origin').toEqual([])
       expect(
-        errors.filter((e) => !isNotConfigured(e) && !allowed.some((p) => p.test(e))),
-        'console errors',
+        [...consoleErrors, ...responsesWithErrors].filter((e) => !allowed.some((p) => p.test(e))),
+        'console errors and unexpected 503 responses',
       ).toEqual([])
     },
   }

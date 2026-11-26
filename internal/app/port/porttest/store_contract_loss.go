@@ -19,8 +19,30 @@ var lossCases = []struct {
 	{"LossAddInsideReadFails", lossAddInsideReadFails},
 	{"LossRollsBack", lossRollsBack},
 	{"LossTotalsByStage", lossTotalsByStage},
+	{"LossTotalsAreExactAndSaturate", lossTotalsAreExactAndSaturate},
 	{"LossPruneDropsTheOlder", lossPruneDropsTheOlder},
 	{"LossPruneInsideReadFails", lossPruneInsideReadFails},
+}
+
+func lossTotalsAreExactAndSaturate(t *testing.T, u port.UnitOfWork) {
+	last := lossBase.Add(time.Second)
+	addLosses(t, u,
+		health.LossEvent{At: lossBase, Stage: health.StageRingBuffer, Lost: 9_007_199_254_740_987},
+		health.LossEvent{At: last, Stage: health.StageRingBuffer, Lost: 2},
+		health.LossEvent{At: lossBase, Stage: health.StageLedger, Lost: 9_223_372_036_854_775_807},
+		health.LossEvent{At: last, Stage: health.StageLedger, Lost: 5},
+	)
+	got := lossTotals(t, u, lossBase, time.Time{})
+	want := map[health.Stage]uint64{health.StageRingBuffer: 9_007_199_254_740_989, health.StageLedger: 9_007_199_254_740_991}
+	for _, g := range got {
+		if g.Lost != want[g.Stage] || !g.Last.Equal(last) {
+			t.Errorf("total = %+v, want %d at %v", g, want[g.Stage], last)
+		}
+		delete(want, g.Stage)
+	}
+	if len(want) != 0 {
+		t.Errorf("missing stage totals: %v", want)
+	}
 }
 
 // lossSince reads the events since from in a Read.
@@ -100,12 +122,12 @@ func lossRollsBack(t *testing.T, u port.UnitOfWork) {
 }
 
 // lossTotals reads the totals since from in a Read.
-func lossTotals(t *testing.T, u port.UnitOfWork, from time.Time) []health.LossTotal {
+func lossTotals(t *testing.T, u port.UnitOfWork, from, until time.Time) []health.LossTotal {
 	t.Helper()
 	ctx := context.Background()
 	var ts []health.LossTotal
 	if err := u.Read(ctx, func(r port.Repos) (err error) {
-		ts, err = r.Loss().Totals(ctx, from)
+		ts, err = r.Loss().Totals(ctx, from, until)
 		return err
 	}); err != nil {
 		t.Fatalf("Totals: %v", err)
@@ -132,7 +154,7 @@ func lossTotalsByStage(t *testing.T, u port.UnitOfWork) {
 		health.LossEvent{At: lossBase.Add(30 * time.Second), Stage: health.StageRingBuffer, Lost: 2},
 		health.LossEvent{At: lossBase.Add(15 * time.Second), Stage: health.StageLedger, Lost: 1},
 	)
-	got := lossTotals(t, u, lossBase)
+	got := lossTotals(t, u, lossBase, time.Time{})
 	want := []health.LossTotal{
 		{Stage: health.StageRingBuffer, Lost: 5, Last: lossBase.Add(30 * time.Second)},
 		{Stage: health.StageLedger, Lost: 1, Last: lossBase.Add(15 * time.Second)},
@@ -154,8 +176,12 @@ func lossTotalsByStage(t *testing.T, u port.UnitOfWork) {
 			t.Errorf("no total of %s in %+v", w.Stage, got)
 		}
 	}
-	if got := lossTotals(t, u, lossBase.Add(time.Hour)); len(got) != 0 {
+	if got := lossTotals(t, u, lossBase.Add(time.Hour), time.Time{}); len(got) != 0 {
 		t.Errorf("Totals after every loss = %+v, want none", got)
+	}
+	upper := lossBase.Add(15 * time.Second)
+	if got := lossTotals(t, u, lossBase, upper); len(got) != 1 || got[0] != (health.LossTotal{Stage: health.StageRingBuffer, Lost: 3, Last: lossBase}) {
+		t.Errorf("Totals before %v = %+v, want just the first ring-buffer loss", upper, got)
 	}
 }
 

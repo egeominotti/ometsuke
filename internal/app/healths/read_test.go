@@ -139,6 +139,54 @@ func TestALossShowsOnItsStageTheSummaryAndTheTopBar(t *testing.T) {
 	}
 }
 
+func TestTheCurrentConnectionsLossesSurviveRawRetention(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	ctx := context.Background()
+	r.add(t,
+		health.LossEvent{At: t0.Add(-time.Second), Stage: health.StageLedger, Lost: 100},
+		health.LossEvent{At: t0, Stage: health.StageLedger, Lost: 2},
+	)
+	r.clock.add(healths.Retention + time.Second)
+	r.svc.Sample(ctx)
+	if raw := r.losses(t); len(raw) != 0 {
+		t.Fatalf("raw losses = %+v, want the two expired rows pruned", raw)
+	}
+	rep, err := r.svc.Report(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledger := rep.Stages[len(rep.Stages)-1]
+	if ledger.Lost != 2 || !ledger.LostAt.Equal(t0) || ledger.Tone != words.Warning {
+		t.Errorf("ledger = %+v, want the current connection's two expired losses", ledger)
+	}
+	if len(rep.Summary) < 2 || rep.Summary[1] != words.At(t0, "2 events were lost, the last at {at}", words.Warning) {
+		t.Errorf("summary = %+v, want the last loss since this connection opened", rep.Summary)
+	}
+	if got := r.svc.Status(ctx).Lost; got == nil || *got != (healths.Reading{Text: "2", Tone: words.Warning}) {
+		t.Errorf("top bar lost = %+v, want 2", got)
+	}
+	if c := r.svc.Overview(ctx); len(c) != 1 || c[0] != words.Toned(words.Warning, "2 were lost.") {
+		t.Errorf("overview = %+v, want 2 losses", c)
+	}
+	since := r.clock.add(time.Second)
+	r.agents.set(health.Connection{State: health.ConnConnected, Socket: socket, Since: since}, r.fake.Connect())
+	if got := r.svc.Status(ctx).Lost; got == nil || *got != (healths.Reading{Text: "0", Tone: words.Success}) {
+		t.Errorf("new connection's top bar lost = %+v, want 0", got)
+	}
+}
+
+func TestLossCountsSaturateAcrossStages(t *testing.T) {
+	r := newRig(t, rigOptions{})
+	ctx := context.Background()
+	r.add(t,
+		health.LossEvent{At: t0, Stage: health.StageLedger, Lost: 9_007_199_254_740_991},
+		health.LossEvent{At: t0, Stage: health.StageRingBuffer, Lost: 5},
+	)
+	if got := r.svc.Status(ctx).Lost; got == nil || got.Text != "9,007,199,254,740,991" {
+		t.Errorf("top bar lost = %+v, want the largest safe count", got)
+	}
+}
+
 func TestWithoutAMetricsAddressOnlyTheLedgerIsListed(t *testing.T) {
 	r := newRig(t, rigOptions{noMeter: true})
 	rep, err := r.svc.Report(context.Background())

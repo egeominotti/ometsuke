@@ -3,6 +3,7 @@
    screen of it passes axe in both themes. */
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './binary.ts'
+import { guardPage } from './guard.ts'
 import { open } from './screens.ts'
 
 test.use({ replay: { live: true } })
@@ -56,14 +57,28 @@ test('the connected Health page is accessible in both themes', async ({ page }, 
 test.describe('the guard', () => {
   test.use({ replay: {} })
 
-  // A 503 that is not `not_configured` is a failure the guard reports, unlike the state the
-  // not-configured page draws.
-  test('fails a test on a 503 that is not "not configured"', async ({ page }) => {
-    test.fail()
-    await page.route('**/api/v1/health', (route) =>
-      route.fulfill({ status: 503, contentType: 'application/problem+json', body: JSON.stringify({ status: 503, title: 'Down', code: 'unavailable' }) }),
-    )
-    await open(page, '/health')
-    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Health')
+  test('reports an unexpected 503 after an allowed response at the same URL', async ({ page, console }) => {
+    const probe = await page.context().newPage()
+    try {
+      const guard = await guardPage(probe, console.base)
+      const url = `${console.base}/api/v1/health`
+      let code = 'not_configured'
+      await probe.route(url, (route) => route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        json: { status: 503, code, title: 'No live agent', detail: 'Connect to Tetragon to see Health.' },
+      }))
+      await open(probe, '/health')
+      await expect(probe.getByRole('main').getByRole('heading', { name: 'No live agent' })).toBeVisible()
+      await guard.check()
+
+      code = 'unavailable'
+      const failed = probe.waitForEvent('console', (message) => message.type() === 'error' && message.location().url === url)
+      await probe.evaluate(async (u) => (await fetch(u)).text(), url)
+      await failed
+      await expect(guard.check()).rejects.toThrow(`GET ${url} answered 503`)
+    } finally {
+      await probe.close()
+    }
   })
 })

@@ -77,6 +77,15 @@ type LossTotal struct {
 	Last  time.Time
 }
 
+// MaxLossCount is the largest count the console can represent as a JSON
+// number without losing integer precision.
+const MaxLossCount = 1<<53 - 1
+
+// AddLossCounts sums counts without wrapping or exceeding MaxLossCount.
+func AddLossCounts(a, b uint64) uint64 {
+	return min(MaxLossCount, min(a, MaxLossCount)+min(b, MaxLossCount))
+}
+
 // Delta returns what was lost between two readings of one stage; a counter
 // that went down (the agent restarted) counts from zero.
 func Delta(before, after uint64) uint64 {
