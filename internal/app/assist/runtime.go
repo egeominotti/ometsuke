@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/egeominotti/ometsuke/internal/app/alerts"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
@@ -14,6 +15,7 @@ import (
 
 // Runtime supplies read-only context alongside the stored ledger.
 type Runtime struct {
+	Alerts          func(context.Context) (alerts.Overview, error)
 	Autonomy        func(context.Context) (AutonomyStatus, error)
 	Usage           func(context.Context, string, string) (budget.UsageReport, error)
 	ProtectionState func(context.Context) (string, error)
@@ -38,8 +40,11 @@ type ProviderState struct {
 	BudgetMicros                        int64
 }
 
-func (s *Service) runtimeFacts(ctx context.Context, q Request) ([]fact, error) {
+func (s *Service) runtimeFacts(ctx context.Context, q *Request) ([]fact, error) {
 	var facts []fact
+	if q.Section == "alerts" && s.runtime.Alerts != nil {
+		return s.alertFacts(ctx, q)
+	}
 	if (q.Section == "providers" || q.Section == "settings") && s.runtime.Providers != nil {
 		v := s.runtime.Providers()
 		enabled := "disabled"
@@ -78,7 +83,7 @@ func (s *Service) runtimeFacts(ctx context.Context, q Request) ([]fact, error) {
 		facts = append(facts, reading("The most recent verified kernel readings reported %d blocked socket connections across the delegated targets.", v.Blocked))
 	}
 	if q.Topic == "model-usage" && s.runtime.Usage != nil {
-		local, err := usageFacts(ctx, s.runtime.Usage, q)
+		local, err := usageFacts(ctx, s.runtime.Usage, *q)
 		return append(facts, local...), err
 	}
 	if q.Topic == "protection" && s.runtime.ProtectionState != nil {
@@ -122,6 +127,7 @@ func (s *Service) selectedPolicy(ctx context.Context, name string) ([]fact, erro
 
 func policyFacts(p policy.Policy) []fact {
 	var facts []fact
+
 	if p.Copy != nil {
 		facts = append(facts, reading("A local policy copy is available. It declares %d hooks and has %d recorded validation problems.", len(p.Copy.Spec.Hooks), len(p.Copy.Problems)))
 	}

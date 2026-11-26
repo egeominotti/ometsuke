@@ -13,6 +13,7 @@ import (
 )
 
 var sectionGuide = map[string]string{
+	"alerts":     "Alert records anomalies in the background. Open the linked ledger entries to investigate a finding. To notify another service, configure a webhook using the operator link and review each delivery status here.",
 	"threats":    "Threats lists signals found in local records. Inspect the cited evidence before drawing a conclusion or proposing a monitor-only policy.",
 	"overview":   "Overview shows activity across the selected time window. Inspect the event density and open a recent entry to see its recorded details.",
 	"events":     "Events lists the ledger. Filter by kind, policy or minimum severity and select a row to inspect its process, operation and reported gaps.",
@@ -25,7 +26,7 @@ var sectionGuide = map[string]string{
 	"settings":   "Settings shows service connections, access, judgment and budget. Open Model providers to edit the language model, the judge and spending settings.",
 	"providers":  "Model providers configures the explanatory language model, judge credentials, active judge and daily budget. Saved changes apply to future calls. Graph revisions pin their judge and version.",
 	"onboarding": "First run connects Ometsuke to a running Tetragon agent by its local Unix socket. Replay reads a recording. Health shows the current connection state.",
-	"navigation": "Use Overview for trends, Events for individual records, Process tree for ancestry, Decisions for cases, Decision graphs for routing, Policies for monitoring rules, Health for collection, Audit log for changes, and Settings for connections and models.",
+	"navigation": "Use Overview for trends, Events for individual records, Alert for anomaly notifications and delivery status, Process tree for ancestry, Decisions for cases, Decision graphs for routing, Policies for monitoring rules, Health for collection, Audit log for changes, and Settings for connections and models.",
 }
 
 var observedSections = map[string]bool{"overview": true, "events": true, "tree": true, "policies": true, "graphs": true, "health": true}
@@ -66,6 +67,9 @@ func (q Request) checkContext() error {
 	if q.SignalID != "" && (q.Section != "threats" && !(q.Section == "policies" && q.DraftPolicy) || len(q.SignalID) > 80 || strings.ContainsFunc(q.SignalID, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) })) {
 		return errs.Invalid("Invalid signal selection", "Choose a signal in Threats or its watch policy draft.")
 	}
+	if q.AlertID != "" && (q.Section != "alerts" || !validAlertID(q.AlertID)) {
+		return errs.Invalid("Invalid alert selection", "Choose an alert from the local list.")
+	}
 	if q.CaseID != "" {
 		id, err := strconv.Atoi(q.CaseID)
 		if q.Section != "decisions" || err != nil || id < 1 || words.CaseID(id) != q.CaseID {
@@ -78,12 +82,22 @@ func (q Request) checkContext() error {
 // Selection identifiers are local lookup keys. A repeated key in the
 // operator's question should also stay out of the outbound brief.
 func (q *Request) aliasSelection() {
+	q.aliasValues([]questionAlias{
+		{q.AlertID, "the selected alert"}, {q.SignalID, "the selected signal"}, {q.PolicyName, "the selected policy"}, {q.CaseID, "the selected case"},
+		{string(q.Entry), "the selected entry"}, {q.GraphName, "the selected graph"}, {q.GraphStep, "the selected step"},
+	})
+}
+
+type questionAlias struct{ value, alias string }
+
+func (q *Request) aliasValues(values []questionAlias) {
 	aliases := map[string]string{}
 	var patterns []string
-	for _, item := range []struct{ value, alias string }{
-		{q.SignalID, "the selected signal"}, {q.PolicyName, "the selected policy"}, {q.CaseID, "the selected case"},
-		{string(q.Entry), "the selected entry"}, {q.GraphName, "the selected graph"}, {q.GraphStep, "the selected step"},
-	} {
+	lower := strings.ToLower(q.Question)
+	for _, item := range values {
+		if !strings.Contains(lower, strings.ToLower(item.value)) {
+			continue
+		}
 		if item.value == "" || len(item.value) > len(q.Question) || !utf8.ValidString(item.value) {
 			continue
 		}

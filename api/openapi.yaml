@@ -97,6 +97,38 @@ paths:
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/alerts:
+    get:
+      operationId: getAlerts
+      summary: Read recent defensive alerts and the webhook delivery settings.
+      responses:
+        '200':
+          description: Up to 100 recent observations, newest first, with local ledger references.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertOverview'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/alerts/settings:
+    put:
+      operationId: updateAlertSettings
+      summary: Configure webhook delivery for new alerts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertSettingsUpdate'}
+      responses:
+        '200':
+          description: Saved delivery state and destination hostname.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertSettings'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/assist:
     post:
       operationId: assist
@@ -694,16 +726,60 @@ components:
       required: [socket]
       properties:
         socket: {type: string, description: '`unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.'}
+    AlertOverview:
+      type: object
+      required: [settings, alerts]
+      properties:
+        settings: {$ref: '#/components/schemas/AlertSettings'}
+        alerts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AlertRecord'}}
+    AlertSettings:
+      type: object
+      required: [enabled, destination_host, revision]
+      properties:
+        enabled: {type: boolean}
+        revision: {type: string, description: Opaque revision of the saved settings.}
+        destination_host: {type: string, description: Hostname of the saved endpoint. Empty until a destination is configured.}
+    AlertRecord:
+      type: object
+      required: [id, kind, title, severity, observed_at, evidence_ids, delivery_state, attempts]
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        title: {type: string}
+        severity: {$ref: '#/components/schemas/Severity'}
+        observed_at: {type: string, format: date-time}
+        evidence_ids: {type: array, items: {type: string}}
+        delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
+        attempts: {type: integer, minimum: 0}
+    AlertSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        expected_revision:
+          type: string
+          description: Save only if the settings still have this revision. A stale revision returns HTTP 409.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        webhook_url:
+          type: string
+          description: >-
+            HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint.
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
     AssistRequest:
       type: object
       additionalProperties: false
       required: [section, question]
       properties:
-        section: {type: string, enum: [policies, overview, events, tree, graphs, health, decisions, audit, settings, providers, onboarding, navigation, threats]}
+        section: {type: string, enum: [policies, overview, events, tree, graphs, health, decisions, audit, settings, providers, onboarding, navigation, threats, alerts]}
         question: {type: string, minLength: 1, maxLength: 500}
         topic: {type: string, enum: [case-detail, policy-detail, policy-load, policy-enforce, policy-watch, install, provider-setup, protection, model-usage, autonomy], description: The open screen or dialog within the selected section.}
         usage_from: {type: string, description: First UTC date selected in Model usage.}
         usage_to: {type: string, description: Last UTC date selected in Model usage.}
+        alert_id: {type: string, minLength: 1, maxLength: 100, description: Local alert selected in Alerts.}
         signal_id: {type: string, minLength: 1, maxLength: 80, description: Local signal selection for threat analysis or a requested policy draft.}
         graph_name: {type: string, description: Name of the installed graph selected in Decision graphs.}
         graph_step: {type: string, description: ID of the selected step in the installed graph.}

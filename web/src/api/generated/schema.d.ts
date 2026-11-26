@@ -40,6 +40,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read recent defensive alerts and the webhook delivery settings. */
+        get: operations["getAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Configure webhook delivery for new alerts. */
+        put: operations["updateAlertSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assist": {
         parameters: {
             query?: never;
@@ -682,9 +716,39 @@ export interface components {
             /** @description `unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`. */
             socket: string;
         };
+        AlertOverview: {
+            settings: components["schemas"]["AlertSettings"];
+            alerts: components["schemas"]["AlertRecord"][];
+        };
+        AlertSettings: {
+            enabled: boolean;
+            /** @description Opaque revision of the saved settings. */
+            revision: string;
+            /** @description Hostname of the saved endpoint. Empty until a destination is configured. */
+            destination_host: string;
+        };
+        AlertRecord: {
+            id: string;
+            kind: string;
+            title: string;
+            severity: components["schemas"]["Severity"];
+            /** Format: date-time */
+            observed_at: string;
+            evidence_ids: string[];
+            /** @enum {string} */
+            delivery_state: "pending" | "delivered" | "failed" | "disabled";
+            attempts: number;
+        };
+        AlertSettingsUpdate: {
+            enabled: boolean;
+            /** @description Save only if the settings still have this revision. A stale revision returns HTTP 409. */
+            expected_revision?: string;
+            /** @description HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint. */
+            webhook_url?: string;
+        };
         AssistRequest: {
             /** @enum {string} */
-            section: "policies" | "overview" | "events" | "tree" | "graphs" | "health" | "decisions" | "audit" | "settings" | "providers" | "onboarding" | "navigation" | "threats";
+            section: "policies" | "overview" | "events" | "tree" | "graphs" | "health" | "decisions" | "audit" | "settings" | "providers" | "onboarding" | "navigation" | "threats" | "alerts";
             question: string;
             /**
              * @description The open screen or dialog within the selected section.
@@ -695,6 +759,8 @@ export interface components {
             usage_from?: string;
             /** @description Last UTC date selected in Model usage. */
             usage_to?: string;
+            /** @description Local alert selected in Alerts. */
+            alert_id?: string;
             /** @description Local signal selection for threat analysis or a requested policy draft. */
             signal_id?: string;
             /** @description Name of the installed graph selected in Decision graphs. */
@@ -1831,6 +1897,57 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];
             502: components["responses"]["Unavailable"];
+        };
+    };
+    getAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 100 recent observations, newest first, with local ledger references. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertOverview"];
+                };
+            };
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    updateAlertSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved delivery state and destination hostname. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            503: components["responses"]["NotConfigured"];
         };
     };
     assist: {

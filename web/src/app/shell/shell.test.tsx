@@ -81,6 +81,7 @@ describe('the sidebar', () => {
     expect(links.map(labelOf)).toEqual([
       'Overview',
       'Events',
+      'Alert',
       'Process tree',
       'Decisions',
       'Decision graphs',
@@ -93,6 +94,7 @@ describe('the sidebar', () => {
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/',
       '/events',
+      '/alerts',
       '/tree',
       '/decisions',
       '/graphs',

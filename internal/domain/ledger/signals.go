@@ -82,6 +82,28 @@ type observedProcess struct {
 	executable string
 }
 
+// SignalCandidate identifies the role an entry can play in ThreatSignals.
+// SignalTemporaryTCP denotes a connection observation that still needs a start.
+func SignalCandidate(e Entry) SignalKind {
+	activity, target := WatchTarget(e)
+	if target == "" || e.Node == "" || e.Process.ExecID == "" || slices.Contains(e.Gaps, GapFromProcfs) {
+		return ""
+	}
+	if activity == "files" {
+		if target == "/etc/shadow" || target == "/etc/gshadow" {
+			return SignalCredentialOpen
+		}
+		return ""
+	}
+	if !temporaryBinary(target) {
+		return ""
+	}
+	if e.Kind == KindExec {
+		return SignalTemporaryExec
+	}
+	return SignalTemporaryTCP
+}
+
 // ThreatSignals correlates recorded observations by host, execution identity,
 // binary and order. The newest matching connection is enough to support a
 // lead. No inferred connection success or file contents are part of the rule.
@@ -89,24 +111,18 @@ func ThreatSignals(entries []Entry) []ThreatSignal {
 	connections := make(map[observedProcess]Entry)
 	var starts, files []Entry
 	for _, e := range entries {
-		activity, target := WatchTarget(e)
-		if target == "" || e.Node == "" || e.Process.ExecID == "" || slices.Contains(e.Gaps, GapFromProcfs) {
+		switch SignalCandidate(e) {
+		case SignalCredentialOpen:
+			files = append(files, e)
 			continue
-		}
-		if activity == "files" {
-			if target == "/etc/shadow" || target == "/etc/gshadow" {
-				files = append(files, e)
-			}
-			continue
-		}
-		if !temporaryBinary(target) {
-			continue
-		}
-		if e.Kind == KindExec {
+		case SignalTemporaryExec:
 			starts = append(starts, e)
 			continue
+		case SignalTemporaryTCP:
+		default:
+			continue
 		}
-		k := observedProcess{e.Node, e.Process.ExecID, target}
+		k := observedProcess{e.Node, e.Process.ExecID, e.Process.Binary}
 		last, ok := connections[k]
 		if !ok || e.At.After(last.At) || e.At.Equal(last.At) && e.ID > last.ID {
 			connections[k] = e

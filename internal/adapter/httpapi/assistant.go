@@ -39,6 +39,9 @@ func (s *server) Assist(ctx context.Context, q apitypes.AssistRequestObject) (ap
 	if b.UsageTo != nil {
 		req.UsageTo = *b.UsageTo
 	}
+	if b.AlertID != nil {
+		req.AlertID = *b.AlertID
+	}
 	if b.SignalID != nil {
 		req.SignalID = *b.SignalID
 	}

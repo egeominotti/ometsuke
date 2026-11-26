@@ -10,6 +10,8 @@ The seven prototype plans are complete, following the version convention for 0.1
 
 ### Added
 
+- Alert records supported anomalies as the ledger is ingested. A configurable webhook delivers them in the background with retries and a stable notification ID. The console links findings to their evidence and shows delivery receipts. [Alert guide](docs/alerts.md)
+
 - Overview offers 1, 5, 15, 30 and 60 minutes of recorded data and a real-time view of the current minute. Events shows the active Tetragon filter or why there is no live filter.
 - A user-local installer works from source and extracted release archives. The first-run guide opens a private example with `ometsuke demo`.
 - Live Unix gRPC, first-run connection and reconnect, with Docker enrichment and sampled event loss by stage. [Tetragon operations research](docs/research/tetragon-operations.md)

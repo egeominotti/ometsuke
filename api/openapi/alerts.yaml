@@ -1,0 +1,80 @@
+paths:
+  /api/v1/alerts:
+    get:
+      operationId: getAlerts
+      summary: Read recent defensive alerts and the webhook delivery settings.
+      responses:
+        '200':
+          description: Up to 100 recent observations, newest first, with local ledger references.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertOverview'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/alerts/settings:
+    put:
+      operationId: updateAlertSettings
+      summary: Configure webhook delivery for new alerts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertSettingsUpdate'}
+      responses:
+        '200':
+          description: Saved delivery state and destination hostname.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertSettings'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+components:
+  schemas:
+    AlertOverview:
+      type: object
+      required: [settings, alerts]
+      properties:
+        settings: {$ref: '#/components/schemas/AlertSettings'}
+        alerts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AlertRecord'}}
+    AlertSettings:
+      type: object
+      required: [enabled, destination_host, revision]
+      properties:
+        enabled: {type: boolean}
+        revision: {type: string, description: Opaque revision of the saved settings.}
+        destination_host: {type: string, description: Hostname of the saved endpoint. Empty until a destination is configured.}
+    AlertRecord:
+      type: object
+      required: [id, kind, title, severity, observed_at, evidence_ids, delivery_state, attempts]
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        title: {type: string}
+        severity: {$ref: '#/components/schemas/Severity'}
+        observed_at: {type: string, format: date-time}
+        evidence_ids: {type: array, items: {type: string}}
+        delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
+        attempts: {type: integer, minimum: 0}
+    AlertSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        expected_revision:
+          type: string
+          description: Save only if the settings still have this revision. A stale revision returns HTTP 409.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        webhook_url:
+          type: string
+          description: >-
+            HTTPS destination or HTTP at a literal loopback address.
+            Omit to retain the saved endpoint. Send an empty string with
+            enabled set to false to remove the saved endpoint.
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}

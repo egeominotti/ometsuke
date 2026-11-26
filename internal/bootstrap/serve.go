@@ -18,6 +18,8 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
+	"github.com/egeominotti/ometsuke/internal/adapter/webhook"
+	"github.com/egeominotti/ometsuke/internal/app/alerts"
 	"github.com/egeominotti/ometsuke/internal/app/assist"
 	"github.com/egeominotti/ometsuke/internal/app/audits"
 	"github.com/egeominotti/ometsuke/internal/app/cases"
@@ -109,6 +111,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err := decisions.meter.RecoverCalls(ctx); err != nil {
 		return err
 	}
+	alertService := alerts.New(store, webhook.New(), cfg.Operator, log)
 	hub := live.NewHub(hubBuffer)
 	// The sampler takes a new connection's baseline at once; health is set
 	// before the supervisor runs, so the hook always finds it.
@@ -154,7 +157,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated),
+			Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
 			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
@@ -169,6 +172,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	// Keep evaluating until the HTTP server stops, then join before closing the store.
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
+	workers.Go(func() { alertService.Run(workerCtx) })
 	workers.Go(func() { decisions.meter.RunRetention(workerCtx) })
 	workers.Go(func() { policyService.RunProtection(workerCtx) })
 	workers.Go(func() { delegated.Run(workerCtx) })

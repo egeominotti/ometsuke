@@ -5,6 +5,10 @@ interface PageGuide {
 }
 
 export const HELP = {
+  alerts: {
+    title: 'Alert', guide: 'Open an alert’s ledger entries to investigate its evidence. Check the delivery status and attempt count. Operators can change the webhook used for notifications.',
+    prompts: ['Which alerts are awaiting delivery?', 'Where can I check the evidence for an alert?'],
+  },
   threats: {
     title: 'Threats', guide: 'Inspect a finding and follow its linked evidence. Check whether the observations support a targeted watch before reviewing any suggested policy.',
     prompts: ['What evidence supports this finding?', 'How can I monitor this activity with a targeted watch?'],

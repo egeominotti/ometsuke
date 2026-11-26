@@ -8,7 +8,7 @@ interface HelpRoute {
   request: HelpRequest
 }
 
-const SECTIONS = ['events', 'threats', 'graphs', 'decisions', 'policies', 'health', 'audit', 'settings'] as const
+const SECTIONS = ['events', 'alerts', 'threats', 'graphs', 'decisions', 'policies', 'health', 'audit', 'settings'] as const
 
 /** Only recognized route fields enter a request. Fragments, unrelated query parameters and form values never do. */
 export function helpRoute(path: string, query: URLSearchParams, firstRun = false): HelpRoute {
@@ -40,7 +40,7 @@ export function helpRoute(path: string, query: URLSearchParams, firstRun = false
   for (const section of SECTIONS) {
     if (matchPath('/' + section, path)) {
       const entry = section === 'events' ? query.get('entry') : null
-      return { guide: section, request: { section, ...selectedAnchors(section, query), ...(entry && /^[\w-]{1,128}$/u.test(entry) && { entry_id: entry }) } }
+      return { guide: section, request: { section, ...(section !== 'alerts' && selectedAnchors(section, query)), ...(entry && /^[\w-]{1,128}$/u.test(entry) && { entry_id: entry }) } }
     }
   }
   return { guide: 'navigation', request: { section: 'navigation' } }
@@ -57,8 +57,9 @@ export function selectedAnchors(section: AssistRequest['section'], query: URLSea
     const value = query.get(name)
     return value && /^[a-zA-Z0-9_.:-]{1,128}$/u.test(value) ? value : undefined
   }
+  const alert = section === 'alerts' ? query.get('alert_id') : null
   const signal = section === 'threats' || (section === 'policies' && draft) ? valid('signal_id') : undefined
   const graph = section === 'graphs' ? valid('graph_name') : undefined
   const step = graph ? valid('graph_step') : undefined
-  return { ...(signal && { signal_id: signal }), ...(graph && { graph_name: graph }), ...(step && { graph_step: step }) }
+  return { ...(alert && /^[a-f0-9]{64}$/iu.test(alert) && { alert_id: alert }), ...(signal && { signal_id: signal }), ...(graph && { graph_name: graph }), ...(step && { graph_step: step }) }
 }

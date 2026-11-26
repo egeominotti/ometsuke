@@ -19,12 +19,12 @@ import (
 )
 
 type Request struct {
-	Section, Topic, Question     string
-	CaseID, PolicyName, SignalID string
-	GraphName, GraphStep         string
-	UsageFrom, UsageTo           string
-	Entry                        ledger.EntryID
-	DraftPolicy                  bool
+	Section, Topic, Question              string
+	CaseID, PolicyName, SignalID, AlertID string
+	GraphName, GraphStep                  string
+	UsageFrom, UsageTo                    string
+	Entry                                 ledger.EntryID
+	DraftPolicy                           bool
 }
 type Source struct {
 	N     int
@@ -90,7 +90,7 @@ func (s *Service) Ask(ctx context.Context, q Request) (Response, error) {
 		if len(facts) == 0 && observedSections[q.Section] && q.PolicyName == "" {
 			facts = append(facts, reading("No recorded evidence is available for this section's sample."))
 		}
-		local, err := s.runtimeFacts(ctx, q)
+		local, err := s.runtimeFacts(ctx, &q)
 		if err != nil {
 			return out, err
 		}

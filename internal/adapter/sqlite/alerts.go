@@ -1,0 +1,109 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/alert"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+)
+
+type alertRepo struct{ tx querier }
+
+func (r alertRepo) Peer(ctx context.Context, e ledger.Entry) (ledger.Entry, error) {
+	const selectPeer = "SELECT " + entryColumns + " FROM entries WHERE node=? AND proc_exec_id=? AND proc_binary=? AND "
+	const newest = " ORDER BY at DESC,id DESC"
+	var filter string
+	switch ledger.SignalCandidate(e) {
+	case ledger.SignalTemporaryExec:
+		filter = "kind='kprobe' AND hook='tcp_connect' AND at>?"
+	case ledger.SignalTemporaryTCP:
+		filter = "kind='exec' AND at<?"
+	default:
+		return ledger.Entry{}, errs.ErrNotFound
+	}
+	rows, err := r.tx.QueryContext(ctx, selectPeer+filter+newest, e.Node, e.Process.ExecID, e.Process.Binary, nanos(e.At))
+	if err != nil {
+		return ledger.Entry{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		candidate, err := scanEntry(rows)
+		if err != nil {
+			return candidate, err
+		}
+		if ledger.SignalCandidate(candidate) != "" {
+			return candidate, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return ledger.Entry{}, err
+	}
+	return ledger.Entry{}, errs.ErrNotFound
+}
+
+const alertColumns = "id,kind,observed_at,evidence,state,attempts,next_attempt"
+
+func (r alertRepo) Add(ctx context.Context, a alert.Record) error {
+	evidence, err := toJSON(a.EvidenceIDs)
+	if err != nil {
+		return err
+	}
+	_, err = r.tx.ExecContext(ctx, "INSERT INTO alerts ("+alertColumns+") VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", a.ID, string(a.Kind), nanos(a.ObservedAt), evidence, string(a.State), a.Attempts, nanos(a.NextAttempt))
+	return err
+}
+func scanAlert(s scanner) (alert.Record, error) {
+	var a alert.Record
+	var observed, next int64
+	var evidence string
+	err := s.Scan(&a.ID, &a.Kind, &observed, &evidence, &a.State, &a.Attempts, &next)
+	if errors.Is(err, sql.ErrNoRows) {
+		return a, errs.ErrNotFound
+	}
+	if err != nil {
+		return a, err
+	}
+	a.ObservedAt, a.NextAttempt = fromNanos(observed), fromNanos(next)
+	a.EvidenceIDs, err = fromJSON[ledger.EntryID](evidence)
+	return a, err
+}
+func (r alertRepo) Newest(ctx context.Context, limit int) ([]alert.Record, error) {
+	if limit < 1 {
+		return nil, errs.ErrInvalid
+	}
+	rows, err := r.tx.QueryContext(ctx, "SELECT "+alertColumns+" FROM alerts ORDER BY observed_at DESC,id DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var records []alert.Record
+	for rows.Next() {
+		a, err := scanAlert(rows)
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, a)
+	}
+	return records, rows.Err()
+}
+func (r alertRepo) Due(ctx context.Context, at time.Time) (alert.Record, error) {
+	return scanAlert(r.tx.QueryRowContext(ctx, "SELECT "+alertColumns+" FROM alerts WHERE state='pending' AND next_attempt<=? ORDER BY next_attempt,observed_at,id LIMIT 1", nanos(at)))
+}
+func (r alertRepo) Settle(ctx context.Context, a alert.Record) error {
+	res, err := r.tx.ExecContext(ctx, "UPDATE alerts SET state=?, attempts=?, next_attempt=? WHERE id=? AND state='pending'", a.State, a.Attempts, nanos(a.NextAttempt), a.ID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err == nil && n != 1 {
+		return errs.ErrConflict
+	}
+	return err
+}
+func (r alertRepo) DisablePending(ctx context.Context) error {
+	_, err := r.tx.ExecContext(ctx, "UPDATE alerts SET state='disabled',next_attempt=0 WHERE state='pending'")
+	return err
+}

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './binary.ts'
 import { CHECKOUT_TIMES, ledgerRow, ledgerRows, open, replayed, selectedEntry, treeRow } from './screens.ts'
 
-const SIDEBAR = ['Overview', 'Events', 'Process tree', 'Decisions', 'Decision graphs', 'Policies', 'Audit log', 'Health', 'Settings']
+const SIDEBAR = ['Overview', 'Events', 'Alert', 'Process tree', 'Decisions', 'Decision graphs', 'Policies', 'Audit log', 'Health', 'Settings']
 
 /** The accessible text of the focused element. */
 const focused = (page: Page): Promise<string> =>

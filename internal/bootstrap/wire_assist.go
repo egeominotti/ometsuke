@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/alerts"
 	"github.com/egeominotti/ometsuke/internal/app/assist"
 	"github.com/egeominotti/ometsuke/internal/app/policies"
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -11,9 +12,10 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 )
 
-func wireAssistant(store port.UnitOfWork, providers *providerStore, events wired, decisions decisionServices, policyService *policies.Service, delegated *policies.Autonomy) *assist.Service {
+func wireAssistant(store port.UnitOfWork, providers *providerStore, events wired, decisions decisionServices, policyService *policies.Service, delegated *policies.Autonomy, alertService *alerts.Service) *assist.Service {
 	return assist.NewLive(store, decisions.cases, time.Now, assist.Runtime{
 		ProtectionState: policyService.ProtectionState,
+		Alerts:          alertService.Overview,
 		Autonomy: func(ctx context.Context) (assist.AutonomyStatus, error) {
 			v, err := delegated.View(ctx)
 			out := assist.AutonomyStatus{State: v.State, Capacity: v.Capacity, Targets: len(v.Targets)}

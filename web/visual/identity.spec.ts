@@ -96,5 +96,5 @@ test('contact sheet', async ({ page }, info) => {
       written.push(path)
     }
   }
-  expect(written.filter((path) => statSync(path).size > 0)).toHaveLength(46)
+  expect(written.filter((path) => statSync(path).size > 0)).toHaveLength(screens.length * THEMES.length)
 })

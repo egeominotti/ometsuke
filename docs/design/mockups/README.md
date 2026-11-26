@@ -20,6 +20,7 @@ The original boards came from the maintainer's [private canvas](https://claude.a
 | `Settings.dc.html` | Settings |
 | `ModelUsage.dc.html` | Provider activity, token sources, costs and calls over a UTC date range |
 | `ModelProviders.dc.html` | Model provider settings |
+| `Alert.dc.html` | Alert history, linked ledger evidence and webhook settings |
 | `Threats.dc.html` | Threat signals with links to evidence and a watch draft |
 | `ExecutableReview.dc.html` | Exact executable, assessed evidence and human confirmation for a proposed socket block |
 | `Autonomous.dc.html` | Directory-scoped monitoring and individually approved socket protection |

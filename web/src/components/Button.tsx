@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { isAppHref } from '../domain/links'
 import { AppLink } from './AppLink'
 import { cx } from './cx'
@@ -74,7 +74,7 @@ function Content({ seal, icon, variant, children }: Look & { children?: ReactNod
   )
 }
 
-export type ButtonProps = Look & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { type?: 'button' | 'submit' }
+export type ButtonProps = Look & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { type?: 'button' | 'submit'; ref?: Ref<HTMLButtonElement> }
 
 export function Button({ variant, size, seal, icon, strong, className, type = 'button', children, ...props }: ButtonProps) {
   return (

@@ -87,3 +87,5 @@ func (r repos) Cases() port.CaseRepository             { return caseRepo(r) }
 func (r repos) Evaluations() port.EvaluationRepository { return evaluationRepo(r) }
 
 func (r repos) Explanations() port.ExplanationRepository { return explanationRepo(r) }
+
+func (r repos) Alerts() port.AlertRepository { return alertRepo(r) }

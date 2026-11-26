@@ -3,7 +3,9 @@ package ingest
 import (
 	"context"
 	"errors"
+	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/alerts"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -36,7 +38,7 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 				return err
 			}
 		}
-		return nil
+		return alerts.Observe(ctx, r, fresh, time.Now())
 	})
 	if err != nil {
 		return storeFailed(err)

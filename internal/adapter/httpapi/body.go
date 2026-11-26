@@ -52,29 +52,29 @@ func checkBody(body []byte, t reflect.Type) error {
 	if err := json.Unmarshal(body, reflect.New(t).Interface(), json.RejectUnknownMembers(true)); err != nil {
 		return errs.Invalid(invalidTitle, wrongProperty)
 	}
-	for _, name := range required(t) {
-		if _, ok := members[name]; !ok {
-			return errs.Invalid(invalidTitle, name+" is required.")
-		}
-	}
-	return nil
+	return checkMembers(members, t)
 }
 
-// required lists the JSON names of t's required properties: the generated
-// types give an optional property omitempty, and a required one none.
-func required(t reflect.Type) []string {
+// checkMembers validates required fields and schema fields explicitly tagged
+// nonnull. JSON null otherwise decodes into a Go scalar's zero value.
+func checkMembers(members map[string]jsontext.Value, t reflect.Type) error {
 	if t.Kind() != reflect.Struct {
 		return nil
 	}
-	var out []string
 	for f := range t.Fields() {
 		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
-		if name == "" || name == "-" || strings.Contains(opts, "omitempty") {
+		if name == "" || name == "-" {
 			continue
 		}
-		out = append(out, name)
+		value, present := members[name]
+		if !present && !strings.Contains(opts, "omitempty") {
+			return errs.Invalid(invalidTitle, name+" is required.")
+		}
+		if present && f.Tag.Get("nonnull") == "true" && value.Kind() == 'n' {
+			return errs.Invalid(invalidTitle, name+" cannot be null.")
+		}
 	}
-	return out
+	return nil
 }
 
 const (

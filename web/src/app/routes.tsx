@@ -5,6 +5,7 @@ import { AppLink } from '@/components/AppLink'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { printable } from '@/domain/ids'
+import { AlertsPage } from '@/features/alerts/AlertsPage'
 import { AssistantPage } from '@/features/assistant/AssistantPage'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
@@ -132,6 +133,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/policies', element: titled('Policies', <PoliciesPage />) },
       { path: '/policies/:name', element: <PolicyDetail /> },
       { path: '/assist', element: titled('Assistant', <AssistantPage />) },
+      { path: '/alerts', element: titled('Alert', <AlertsPage />) },
       { path: '/threats', element: titled('Threat signals', <ThreatsPage />) },
       { path: '/protection/autonomous', element: titled('Autonomous investigation', <AutonomyPage />) },
       { path: '/protection', element: titled('Protection mode', <ProtectionPage />) },

@@ -1,3 +1,4 @@
+import { fixtureAlerts } from './alerts'
 import { fixtureAutonomy, fixtureReview } from './autonomy'
 import { fixtureModelUsage } from './usage'
 import { fixtureThreats } from './threats'
@@ -36,6 +37,7 @@ export function createFixtureClient(options: { reviewExecutable?: boolean } = {}
     assist: fixtureAssist,
     modelUsage: fixtureModelUsage,
     threats: () => Promise.resolve(fixtureThreats),
+    alerts: fixtureAlerts(),
     protection,
     autonomy: fixtureAutonomy(options.reviewExecutable ? fixtureReview : undefined),
     ledger: { ...fixtureLedger },

@@ -33,6 +33,10 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     async modelUsage(from, to, filters) {
       return unwrap(undefined, await http.GET('/api/v1/model-usage', { params: { query: { from, to, ...filters } } }))
     },
+    alerts: {
+      async read() { return unwrap(undefined, await http.GET('/api/v1/alerts')) },
+      async update(body) { return unwrap(undefined, await http.PUT('/api/v1/alerts/settings', { body })) },
+    },
     async threats() { return unwrap(undefined, await http.GET('/api/v1/threat-signals')) },
     autonomy: {
       async read() { return unwrap(undefined, await http.GET('/api/v1/autonomy')) },

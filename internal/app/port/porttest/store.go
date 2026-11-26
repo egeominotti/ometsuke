@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
@@ -19,6 +20,7 @@ import (
 
 // data is the whole state of the fake store.
 type data struct {
+	alerts       map[string]alert.Record
 	calls        []budget.Call
 	explanations explanationData
 	cases        map[int]casework.Case
@@ -37,6 +39,7 @@ type data struct {
 
 func (d data) clone() data {
 	return data{
+		alerts:       maps.Clone(d.alerts),
 		calls:        slices.Clone(d.calls),
 		explanations: d.explanations.clone(),
 		cases:        maps.Clone(d.cases), evals: maps.Clone(d.evals), judgments: slices.Clip(d.judgments), drops: maps.Clone(d.drops),
@@ -70,6 +73,7 @@ type store struct {
 func NewStore() port.UnitOfWork {
 	s := &store{writer: make(chan struct{}, 1)}
 	s.committed.Store(&data{
+		alerts:       map[string]alert.Record{},
 		explanations: newExplanationData(),
 		cases:        map[int]casework.Case{}, evals: map[evaluationKey]port.Evaluation{}, drops: map[string]int{},
 		entries:    map[ledger.EntryID]ledger.Entry{},
@@ -128,3 +132,5 @@ func (r repos) Cases() port.CaseRepository             { return caseRepo(r) }
 func (r repos) Evaluations() port.EvaluationRepository { return evaluationRepo(r) }
 
 func (r repos) Explanations() port.ExplanationRepository { return explanationRepo(r) }
+
+func (r repos) Alerts() port.AlertRepository { return alertRepo(r) }

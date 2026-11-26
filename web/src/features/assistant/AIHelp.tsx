@@ -62,6 +62,7 @@ function RouteHelp({ id, firstRun, close }: { id: string; firstRun?: boolean; cl
     request.usage_from = selected.usage_from
     request.usage_to = selected.usage_to
   }
+  if (request.section === 'alerts' && selected.alert_id) request.alert_id = selected.alert_id
   if (request.section === 'tree' && selected.entry_id) request.entry_id = selected.entry_id
   if (request.section === 'graphs' && selected.graph_name) {
     request.graph_name = selected.graph_name

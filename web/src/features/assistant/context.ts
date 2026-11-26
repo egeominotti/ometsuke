@@ -1,6 +1,7 @@
 import type { SectionIcon } from '@/components/SectionSeal'
 
 export const CONTEXTS = {
+  alerts: { title: 'Alert', path: '/alerts', icon: 'watch', example: 'Which observations support this alert?' },
   threats: { title: 'Threats', path: '/threats', icon: 'decision', example: 'Which evidence supports this finding?' },
   overview: { title: 'Overview', path: '/', icon: 'watch', example: 'Which recent activity warrants a closer look?' },
   events: { title: 'Events', path: '/events', icon: 'watch', example: 'What does this event show, and what evidence is missing?' },

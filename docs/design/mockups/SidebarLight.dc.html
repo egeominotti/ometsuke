@@ -32,7 +32,7 @@ body{margin:0}
 </sc-for>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","tree","decisions","graphs","policies","health","audit","settings","model-usage"]},"$preview":{"width":232,"height":952}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","alerts","tree","decisions","graphs","policies","health","audit","settings","model-usage"]},"$preview":{"width":232,"height":952}}'>
 class Component extends DCLogic {
 renderVals() {
 const active = this.props.active ?? 'overview';
@@ -47,6 +47,7 @@ return { groups: [
 { mark: 'watch', path: 'M4 4h16v16H4zM7 12l5-4 5 4-5 4zM11 11h2v2h-2z', label: 'Watch', items: [
 item('overview', 'Overview', 'MainLight.dc.html'),
 item('events', 'Events', 'EventsLight.dc.html'),
+item('alerts', 'Alert', 'AlertLight.dc.html'),
 item('tree', 'Process tree', 'ProcessTreeLight.dc.html')
 ] },
 { mark: 'decision', path: 'M12 2l10 10-10 10L2 12zM9 9h6v6H9z', label: 'Judge', items: [

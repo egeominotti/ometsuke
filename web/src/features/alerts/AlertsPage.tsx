@@ -1,0 +1,64 @@
+import { useSearchParams } from 'react-router'
+import { useHelpSelection } from '@/features/assistant/helpSelection'
+import { Button } from '@/components/Button'
+import type { components } from '@/api/generated/schema'
+import { usePending } from '@/api/hooks/usePending'
+import { AppLink } from '@/components/AppLink'
+import { PageHeader } from '@/components/PageHeader'
+import { Panel } from '@/components/Panel'
+import { SectionSeal } from '@/components/SectionSeal'
+import { StatePanel } from '@/components/StatePanel'
+import { SeverityTag } from '@/components/Tag'
+import { count, printable } from '@/domain/ids'
+import { daySecond } from '@/domain/time'
+import { DeliverySettings } from './DeliverySettings'
+
+type AlertRecord = components['schemas']['AlertRecord']
+const DELIVERY = { pending: 'Pending', delivered: 'Delivered', failed: 'Failed', disabled: 'Disabled' } satisfies Record<AlertRecord['delivery_state'], string>
+
+function AlertEntry({ record, selected, review }: { record: AlertRecord; selected: boolean; review: () => void }) {
+  const delivery = DELIVERY[record.delivery_state] + ' · ' + count(record.attempts) + (record.attempts === 1 ? ' attempt' : ' attempts')
+  return <Panel as="article" ticks={selected} aria-label={printable(record.title)} className="flex flex-col items-start gap-[12px] p-[20px]">
+    <div className="flex flex-wrap items-center gap-[12px]">
+      <SeverityTag severity={record.severity} />
+      <h3 className="m-0 text-subtitle wrap-anywhere">{printable(record.title)}</h3>
+    </div>
+    <div className="flex flex-wrap items-baseline gap-[12px]">
+      <span className="text-label text-ink-muted uppercase">Observed</span>
+      <time dateTime={record.observed_at} className="font-mono text-code-sm">{daySecond(record.observed_at)}</time>
+      <span className="text-label text-ink-muted uppercase">Delivery</span><span>{delivery}</span>
+    </div>
+    <Button variant="outline" aria-expanded={selected} onClick={review}>{selected ? 'Hide evidence' : 'Review evidence'}</Button>
+    {selected && <>
+      <div className="flex max-w-full flex-wrap items-baseline gap-[12px]">
+        <span className="text-label text-ink-muted uppercase">Ledger evidence</span>
+        {record.evidence_ids.map((id) => <AppLink key={id} className="wrap-anywhere" href={'/events?entry=' + encodeURIComponent(id)}>{printable(id)}</AppLink>)}
+      </div>
+      <AppLink href={'/assist?section=alerts&alert_id=' + encodeURIComponent(record.id)}>Explain this alert</AppLink>
+    </>}
+  </Panel>
+}
+
+export function AlertsPage() {
+  const view = usePending(['alerts'], (client) => client.alerts.read(), true, 5_000)
+  const [params, setParams] = useSearchParams()
+  const selected = view.status === 'ready' ? view.data.alerts.find((record) => record.id === params.get('alert_id'))?.id : undefined
+  useHelpSelection({ alert_id: selected })
+  return <>
+    <PageHeader title="Alert" seal={<SectionSeal icon="watch" size={32} />} />
+    {view.status === 'loading' && <StatePanel state="loading">Reading alerts</StatePanel>}
+    {view.status === 'unavailable' && <StatePanel state="empty">{view.why.text}</StatePanel>}
+    {view.status === 'error' && <StatePanel state="error" onRetry={() => view.retry()}>{view.message}</StatePanel>}
+    {view.status === 'ready' && <>
+      {view.failure && <StatePanel state="error" onRetry={() => view.failure?.retry()}>{view.failure.message}</StatePanel>}
+      <DeliverySettings settings={view.data.settings} />
+      <h2 className="m-0 text-subtitle">Recent alerts</h2>
+      {view.data.alerts.length === 0 && <Panel className="flex flex-col items-start gap-[12px] p-[20px]">
+        <p className="m-0">No alerts recorded</p>
+        <AppLink href="/events">Open the ledger</AppLink>
+      </Panel>}
+      {view.data.alerts.map((record) => <AlertEntry key={record.id} record={record} selected={record.id === selected}
+        review={() => setParams(record.id === selected ? {} : { alert_id: record.id }, { preventScrollReset: true })} />)}
+    </>}
+  </>
+}

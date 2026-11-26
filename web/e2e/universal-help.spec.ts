@@ -7,7 +7,7 @@ test.use({ liveAgent: true })
 
 const areas = [
   ['Overview', '/', 'overview'], ['Events', '/events', 'events'], ['Process tree', '/tree', 'tree'],
-  ['Threat signals', '/threats', 'threats'], ['Decisions', '/decisions', 'decisions'], ['Decision graphs', '/graphs', 'graphs'], ['Policies', '/policies', 'policies'],
+  ['Alert', '/alerts', 'alerts'], ['Threat signals', '/threats', 'threats'], ['Decisions', '/decisions', 'decisions'], ['Decision graphs', '/graphs', 'graphs'], ['Policies', '/policies', 'policies'],
   ['Health', '/health', 'health'], ['Audit log', '/audit', 'audit'], ['Settings', '/settings', 'settings'],
 ] as const
 

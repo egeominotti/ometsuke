@@ -20,18 +20,15 @@ type SignalReport struct {
 }
 
 func signalView(s ledger.ThreatSignal) SignalView {
-	v := SignalView{ThreatSignal: s}
+	v := SignalView{ThreatSignal: s, Title: ledger.SignalTitle(s.Kind)}
 	switch s.Kind {
 	case ledger.SignalTemporaryTCP:
-		v.Title = "Temporary executable followed by a TCP connection attempt"
 		v.Detail = "The ledger recorded a program start in a temporary directory and a later TCP connect hook for the same execution on the same host. Verify the program’s origin and expected network use. The hook alone does not establish a successful connection."
 		v.Labels = []string{"Program start", "TCP connect observation"}
 	case ledger.SignalCredentialOpen:
-		v.Title = "File-open observation for a protected account database"
 		v.Detail = "A file-open hook named a system credential database. Identify the process and check whether its access was expected. Legitimate account services can produce this observation."
 		v.Labels = []string{"File-open observation"}
 	case ledger.SignalTemporaryExec:
-		v.Title = "Program started from a temporary directory"
 		v.Detail = "The ledger recorded a program start under a temporary directory. Check its parent and origin. This signal alone does not establish malicious activity or network use."
 		v.Labels = []string{"Program start"}
 	}

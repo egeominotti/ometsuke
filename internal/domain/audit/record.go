@@ -34,7 +34,8 @@ const (
 
 // The actions.
 const (
-	ActProviders Action = "provider-settings"
+	ActAlertSettings Action = "alert-settings"
+	ActProviders     Action = "provider-settings"
 	// ActConnect: Ometsuke connected to Tetragon, asked for by the operator
 	// (README, decision 2). Subject: the socket.
 	ActConnect Action = "connect"
@@ -117,9 +118,9 @@ func (r Record) Check() error {
 	if !r.Action.accepts(r.Verdict) {
 		return fmt.Errorf("%w: cannot record %q with verdict %q", errs.ErrInvalid, r.Action, r.Verdict)
 	}
-	if r.Action == ActProviders {
+	if r.Action == ActProviders || r.Action == ActAlertSettings {
 		if r.Actor.Kind != KindOperator || strings.TrimSpace(r.Actor.Name) == "" || r.Source != FromSettings || r.Reason == "" {
-			return fmt.Errorf("%w: provider settings require an attributed operator request", errs.ErrInvalid)
+			return fmt.Errorf("%w: settings changes require an attributed operator request", errs.ErrInvalid)
 		}
 		return checkTime(r.At)
 	}
@@ -139,7 +140,7 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
+	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
@@ -173,4 +174,14 @@ func ParseCaseDetail(d string) (graph string, revision int, ok bool) {
 // ProviderChange records the operator request without copying configuration values.
 func ProviderChange(at time.Time, operator, groups string) Record {
 	return Record{At: at, Actor: Operator(operator), Verdict: Approved, Action: ActProviders, Subject: groups, Reason: "Saved from Model providers.", Source: FromSettings}
+}
+
+// AlertSettingsChange records delivery state while keeping the destination private.
+func AlertSettingsChange(at time.Time, operator string, enabled bool) Record {
+	state := "disabled"
+	if enabled {
+		state = "enabled"
+	}
+	return Record{At: at, Actor: Operator(operator), Verdict: Approved, Action: ActAlertSettings,
+		Subject: "Webhook delivery", Reason: "Saved from Alert. Delivery is " + state + ".", Source: FromSettings}
 }

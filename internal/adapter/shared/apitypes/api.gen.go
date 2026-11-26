@@ -44,6 +44,30 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AlertRecordDeliveryState.
+const (
+	AlertRecordDeliveryStateDelivered AlertRecordDeliveryState = "delivered"
+	AlertRecordDeliveryStateDisabled  AlertRecordDeliveryState = "disabled"
+	AlertRecordDeliveryStateFailed    AlertRecordDeliveryState = "failed"
+	AlertRecordDeliveryStatePending   AlertRecordDeliveryState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the AlertRecordDeliveryState enum.
+func (e AlertRecordDeliveryState) Valid() bool {
+	switch e {
+	case AlertRecordDeliveryStateDelivered:
+		return true
+	case AlertRecordDeliveryStateDisabled:
+		return true
+	case AlertRecordDeliveryStateFailed:
+		return true
+	case AlertRecordDeliveryStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnswerPartTone.
 const (
 	AnswerPartToneLive    AnswerPartTone = "live"
@@ -100,6 +124,7 @@ func (e AssistDraftScope) Valid() bool {
 
 // Defines values for AssistRequestSection.
 const (
+	AssistRequestSectionAlerts     AssistRequestSection = "alerts"
 	AssistRequestSectionAudit      AssistRequestSection = "audit"
 	AssistRequestSectionDecisions  AssistRequestSection = "decisions"
 	AssistRequestSectionEvents     AssistRequestSection = "events"
@@ -118,6 +143,8 @@ const (
 // Valid indicates whether the value is a known member of the AssistRequestSection enum.
 func (e AssistRequestSection) Valid() bool {
 	switch e {
+	case AssistRequestSectionAlerts:
+		return true
 	case AssistRequestSectionAudit:
 		return true
 	case AssistRequestSectionDecisions:
@@ -807,6 +834,50 @@ type AgentRow struct {
 // AgentState defines model for AgentState.
 type AgentState string
 
+// AlertOverview defines model for AlertOverview.
+type AlertOverview struct {
+	Alerts   []AlertRecord `json:"alerts"`
+	Settings AlertSettings `json:"settings"`
+}
+
+// AlertRecord defines model for AlertRecord.
+type AlertRecord struct {
+	Attempts      int                      `json:"attempts"`
+	DeliveryState AlertRecordDeliveryState `json:"delivery_state"`
+	EvidenceIds   []string                 `json:"evidence_ids"`
+	ID            string                   `json:"id"`
+	Kind          string                   `json:"kind"`
+	ObservedAt    time.Time                `json:"observed_at"`
+
+	// Severity How serious an entry is, lowest first.
+	Severity Severity `json:"severity"`
+	Title    string   `json:"title"`
+}
+
+// AlertRecordDeliveryState defines model for AlertRecord.DeliveryState.
+type AlertRecordDeliveryState string
+
+// AlertSettings defines model for AlertSettings.
+type AlertSettings struct {
+	// DestinationHost Hostname of the saved endpoint. Empty until a destination is configured.
+	DestinationHost string `json:"destination_host"`
+	Enabled         bool   `json:"enabled"`
+
+	// Revision Opaque revision of the saved settings.
+	Revision string `json:"revision"`
+}
+
+// AlertSettingsUpdate defines model for AlertSettingsUpdate.
+type AlertSettingsUpdate struct {
+	Enabled bool `json:"enabled" nonnull:"true"`
+
+	// ExpectedRevision Save only if the settings still have this revision. A stale revision returns HTTP 409.
+	ExpectedRevision *string `json:"expected_revision,omitempty" nonnull:"true"`
+
+	// WebhookURL HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint.
+	WebhookURL *string `json:"webhook_url,omitempty" nonnull:"true"`
+}
+
 // AnswerPartTone defines model for AnswerPartTone.
 type AnswerPartTone string
 
@@ -834,6 +905,9 @@ type AssistDraftScope string
 
 // AssistRequest defines model for AssistRequest.
 type AssistRequest struct {
+	// AlertID Local alert selected in Alerts.
+	AlertID *string `json:"alert_id,omitempty"`
+
 	// CaseID Public case number for a local lookup in Decisions.
 	CaseID *string `json:"case_id,omitempty"`
 
@@ -2152,6 +2226,9 @@ type GetEnforcePreviewParams struct {
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
 
+// UpdateAlertSettingsJSONRequestBody defines body for UpdateAlertSettings for application/json ContentType.
+type UpdateAlertSettingsJSONRequestBody = AlertSettingsUpdate
+
 // AssistJSONRequestBody defines body for Assist for application/json ContentType.
 type AssistJSONRequestBody = AssistRequest
 
@@ -2193,6 +2270,12 @@ type ServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(w http.ResponseWriter, r *http.Request)
+	// GetAlerts Read recent defensive alerts and the webhook delivery settings.
+	// (GET /api/v1/alerts)
+	GetAlerts(w http.ResponseWriter, r *http.Request)
+	// UpdateAlertSettings Configure webhook delivery for new alerts.
+	// (PUT /api/v1/alerts/settings)
+	UpdateAlertSettings(w http.ResponseWriter, r *http.Request)
 	// Assist Ask the configured language model about a bounded local snapshot.
 	// (POST /api/v1/assist)
 	Assist(w http.ResponseWriter, r *http.Request)
@@ -2337,6 +2420,34 @@ func (siw *ServerInterfaceWrapper) ConnectAgent(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConnectAgent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAlerts operation middleware
+func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAlerts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAlertSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAlertSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAlertSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3386,6 +3497,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/alerts", wrapper.GetAlerts)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/alerts/settings", wrapper.UpdateAlertSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/assist", wrapper.Assist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
@@ -3577,6 +3690,161 @@ func (response ConnectAgent502ApplicationProblemPlusJSONResponse) VisitConnectAg
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAlertsRequestObject struct {
+}
+
+type GetAlertsResponseObject interface {
+	VisitGetAlertsResponse(w http.ResponseWriter) error
+}
+
+type GetAlerts200JSONResponse AlertOverview
+
+func (response GetAlerts200JSONResponse) VisitGetAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAlerts503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetAlerts503ApplicationProblemPlusJSONResponse) VisitGetAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettingsRequestObject struct {
+	Body *UpdateAlertSettingsJSONRequestBody
+}
+
+type UpdateAlertSettingsResponseObject interface {
+	VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateAlertSettings200JSONResponse AlertSettings
+
+func (response UpdateAlertSettings200JSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertSettings400ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertSettings403ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertSettings409ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettings413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertSettings413ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettings415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertSettings415ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertSettings503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertSettings503ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6000,6 +6268,12 @@ type StrictServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(ctx context.Context, request ConnectAgentRequestObject) (ConnectAgentResponseObject, error)
+	// GetAlerts Read recent defensive alerts and the webhook delivery settings.
+	// (GET /api/v1/alerts)
+	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
+	// UpdateAlertSettings Configure webhook delivery for new alerts.
+	// (PUT /api/v1/alerts/settings)
+	UpdateAlertSettings(ctx context.Context, request UpdateAlertSettingsRequestObject) (UpdateAlertSettingsResponseObject, error)
 	// Assist Ask the configured language model about a bounded local snapshot.
 	// (POST /api/v1/assist)
 	Assist(ctx context.Context, request AssistRequestObject) (AssistResponseObject, error)
@@ -6206,6 +6480,61 @@ func (sh *strictHandler) ConnectAgent(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConnectAgentResponseObject); ok {
 		if err := validResponse.VisitConnectAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAlerts operation middleware
+func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
+	var request GetAlertsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAlerts(ctx, request.(GetAlertsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAlerts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAlertsResponseObject); ok {
+		if err := validResponse.VisitGetAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAlertSettings operation middleware
+func (sh *strictHandler) UpdateAlertSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateAlertSettingsRequestObject
+
+	var body UpdateAlertSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAlertSettings(ctx, request.(UpdateAlertSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAlertSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAlertSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateAlertSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

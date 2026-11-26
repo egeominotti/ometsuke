@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { helpRoute } from './helpRoute'
+import { helpRoute, selectedAnchors } from './helpRoute'
 
 it.each([
   ['/', 'overview', undefined], ['/events', 'events', undefined], ['/health', 'health', undefined],
@@ -36,4 +36,11 @@ it('keeps selected policies with dotted names and normalizes the public case num
   const external = Array.from({ length: 4 }, (_, i) => 'a'.repeat(i < 3 ? 63 : 61)).join('.')
   expect(context('/policies/' + external).policy_name).toBe(external)
   expect(context('/policies/' + external + 'x').policy_name).toBeUndefined()
+})
+
+it('accepts an alert record ID in the assistant and ignores unrelated address text', () => {
+  const id = '34ab'.repeat(16)
+  expect(selectedAnchors('alerts', new URLSearchParams({ alert_id: id }))).toEqual({ alert_id: id })
+  expect(selectedAnchors('alerts', new URLSearchParams({ alert_id: 'private-URL-fragment' }))).toEqual({})
+  expect(selectedAnchors('events', new URLSearchParams({ alert_id: id }))).toEqual({})
 })

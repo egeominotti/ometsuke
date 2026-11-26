@@ -9,6 +9,7 @@ The v0.1.0 prototype runs beside a live agent or on a recording and connects eve
 | [decision-graph.md](decision-graph.md) | How an event becomes a proposed action: the kinds of step, the file format, the rules |
 | [installation.md](installation.md) | Install for one user and start the isolated demo |
 | [language-models.md](language-models.md) | Connect local or hosted language models and choose their output format |
+| [alerts.md](alerts.md) | Investigate a finding, configure a webhook and verify delivery without keeping the console open |
 | [autonomous-protection.md](autonomous-protection.md) | Run a directory investigation, review exact socket responses and revoke the delegation |
 | [threat-investigation.md](threat-investigation.md) | Follow a signal to its ledger evidence, review a policy for that executable and verify what the kernel observed |
 | [operations.md](operations.md) | Start beside Tetragon on Linux, configure local sockets, metrics, Docker and credentials |

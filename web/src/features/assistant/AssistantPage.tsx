@@ -20,6 +20,7 @@ function Question({ section, entry, suggest, anchors }: { section: Section; entr
   const { access, pending, question, setQuestion, answer, failure, submit } = useAssistantQuestion({ section, ...anchors, ...(entry && { entry_id: entry }), ...(suggest && { draft_policy: true }) })
   let crumb = { label: context.title, to: context.path }
   if (section === 'events' && entry) crumb = { label: context.title, to: '/events?entry=' + encodeURIComponent(entry) }
+  if (anchors.alert_id) crumb = { label: context.title, to: '/alerts?alert_id=' + encodeURIComponent(anchors.alert_id) }
   if (anchors.signal_id) crumb = { label: 'Threats', to: '/threats' }
   if (anchors.graph_name) {
     const params = new URLSearchParams({ graph: anchors.graph_name })
@@ -31,6 +32,7 @@ function Question({ section, entry, suggest, anchors }: { section: Section; entr
     <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">{suggest
       ? 'Ask for a watch policy based on activity recorded on this host. Review its evidence and observation settings before loading it.'
       : 'Ask about the evidence available for this section. The assistant cites the host records used in its answer.'}</p>
+    {anchors.alert_id && <p className="m-0 text-caption text-ink-muted">Selected alert · <span className="font-mono wrap-anywhere">{printable(anchors.alert_id)}</span></p>}
     {anchors.signal_id && <p className="m-0 text-caption text-ink-muted">Selected finding · <span className="font-mono">{printable(anchors.signal_id)}</span></p>}
     {anchors.graph_name && <p className="m-0 text-caption text-ink-muted">Selected graph · <span className="font-mono">{printable(anchors.graph_name)}{anchors.graph_step && ' / ' + printable(anchors.graph_step)}</span></p>}
     {access.isPending ? <StatePanel state="loading">Checking operator access</StatePanel>

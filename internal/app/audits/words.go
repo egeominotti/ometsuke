@@ -88,6 +88,8 @@ func rowOf(r audit.Record) Row {
 		} else {
 			row.Target = r.Detail
 		}
+	case audit.ActAlertSettings:
+		row.What = "Updated alert delivery settings"
 	case audit.ActProviders:
 		row.What = "Updated model provider settings"
 	case audit.ActCaseSeal:

@@ -28,6 +28,7 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 |---|---|
 | Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger, live updates, process lineage and container names when Docker is available |
 | Threat signals | Local correlation of temporary executable starts, TCP connect attempts and credential-file observations, with links to each supporting entry and a scoped policy draft |
+| Alert | Background anomaly notifications with local evidence, delivery receipts and an optional webhook that runs while the console is closed. [Configure delivery](docs/alerts.md) |
 | Decisions and graphs | Interactive maps of installed graph revisions, labeled outcomes, a recorded case route when available, case evidence and a local preview on up to 200 recent entries |
 | Protection | Automatic review of one verified load, or AI-assisted investigation and individually approved socket responses in a named temporary directory |
 | Policies and Health | Evidence-based AI suggestions and guided setup for file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
@@ -40,7 +41,7 @@ Use **AI help** in the current view, including first run, the audit log and prov
 
 ## Screenshots
 
-All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Threat signals and Decision graphs show the findings, installed graph and recorded route for a hand-written three-event case. Case, Policies and Health show a live monitor-only session on the Proxmox guest. Model usage shows actual DeepSeek Flash requests on synthetic evidence. The console follows the operating system theme unless the operator selects one.
+All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Threat signals and Decision graphs show the findings, installed graph and recorded route for a hand-written three-event case. Alert shows the notification history for the synthetic triage controls. Case, Policies and Health show a live monitor-only session on the Proxmox guest. Model usage shows actual DeepSeek Flash requests on synthetic evidence. The console follows the operating system theme unless the operator selects one.
 
 | | Dark | Light |
 |---|---|---|
@@ -49,6 +50,7 @@ All screenshots show the embedded binary at 1440×1000. Overview and Events use 
 | Process tree | [<img src="docs/screenshots/process-tree-dark.png" alt="Process tree of the lab container, dark theme" width="420">](docs/screenshots/process-tree-dark.png) | [<img src="docs/screenshots/process-tree-light.png" alt="Process tree of the lab container, light theme" width="420">](docs/screenshots/process-tree-light.png) |
 | Case | [<img src="docs/screenshots/case-dark.png" alt="Case, dark theme" width="420">](docs/screenshots/case-dark.png) | [<img src="docs/screenshots/case-light.png" alt="Case, light theme" width="420">](docs/screenshots/case-light.png) |
 | Threat signals | [<img src="docs/screenshots/threats-dark.png" alt="Evidence and policy actions for a temporary executable, dark theme" width="420">](docs/screenshots/threats-dark.png) | [<img src="docs/screenshots/threats-light.png" alt="Evidence and policy actions for a temporary executable, light theme" width="420">](docs/screenshots/threats-light.png) |
+| Alert | [<img src="docs/screenshots/alert-dark.png" alt="Alert with two linked ledger entries, dark theme" width="420">](docs/screenshots/alert-dark.png) | [<img src="docs/screenshots/alert-light.png" alt="Alert with two linked ledger entries, light theme" width="420">](docs/screenshots/alert-light.png) |
 | Decision graphs | [<img src="docs/screenshots/graphs-dark.png" alt="Decision graph with a recorded case route, dark theme" width="420">](docs/screenshots/graphs-dark.png) | [<img src="docs/screenshots/graphs-light.png" alt="Decision graph with a recorded case route, light theme" width="420">](docs/screenshots/graphs-light.png) |
 | Policy | [<img src="docs/screenshots/policy-dark.png" alt="Policy, dark theme" width="420">](docs/screenshots/policy-dark.png) | [<img src="docs/screenshots/policy-light.png" alt="Policy, light theme" width="420">](docs/screenshots/policy-light.png) |
 | Health | [<img src="docs/screenshots/health-dark.png" alt="Health, dark theme" width="420">](docs/screenshots/health-dark.png) | [<img src="docs/screenshots/health-light.png" alt="Health, light theme" width="420">](docs/screenshots/health-light.png) |

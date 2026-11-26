@@ -20,6 +20,8 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		name string
 		run  func(*testing.T, port.UnitOfWork)
 	}{
+		{"AlertOutbox", alertOutbox},
+		{"AlertPeer", alertPeer},
 		{"AddIgnoresDuplicates", addIgnoresDuplicates},
 		{"ListNewestFirstAndPaginates", listPaginates},
 		{"ListFilters", listFilters},
