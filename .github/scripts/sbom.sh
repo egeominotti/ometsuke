@@ -32,7 +32,9 @@ goroot="$(go env GOROOT)"
 go_licence="$goroot/LICENSE"
 [ -f "$go_licence" ] || go_licence="$goroot/../LICENSE"
 mcp_module=github.com/modelcontextprotocol/go-sdk
-mcp_dir="$(go list -m -f '{{.Dir}}' "$mcp_module")"
+# A fresh release runner has module metadata before the SDK source is present.
+# Download the version selected by go.mod before asking jq to read its license.
+mcp_dir="$(go mod download -json "$mcp_module" | jq -er '.Dir | select(type == "string" and length > 0)')"
 
 for target in "${targets[@]}"; do
   os="${target%/*}"
