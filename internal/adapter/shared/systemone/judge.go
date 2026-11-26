@@ -2,6 +2,7 @@ package systemone
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -65,8 +66,8 @@ func (j Judge) Judge(ctx context.Context, model, proposition, document string) (
 		if quotable(ans.Model, j.client.Key()) {
 			as = ans.Model
 		}
-		return decision.Judgment{}, ans.Usage, errs.Unavailable("The judge answered as another model",
-			fmt.Sprintf("asked %s, answered as %s", model, as))
+		return decision.Judgment{}, ans.Usage, errors.Join(port.ErrInvalidResponse, errs.Unavailable("The judge answered as another model",
+			fmt.Sprintf("asked %s, answered as %s", model, as)))
 	}
 	return decision.Judgment{Judged: true, Probability: ans.Probability, Pin: decision.JudgePin{Name: j.name, Version: model}}, ans.Usage, nil
 }

@@ -120,6 +120,14 @@ components:
       properties:
         reason: {type: string}
         confirm: {type: string}
+    PolicyEnforceConfirm:
+      type: object
+      additionalProperties: false
+      required: [reason, confirm]
+      properties:
+        reason: {type: string}
+        confirm: {type: string}
+        protection_revision: {type: string, minLength: 1, description: Match a specific pending human review to its current proven load.}
     PolicyText:
       type: object
       additionalProperties: false

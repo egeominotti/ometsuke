@@ -11,7 +11,7 @@ import (
 
 func TestOllamaOutputModes(t *testing.T) {
 	for _, format := range []string{"schema", "json", "prompt"} {
-		_, body, err := ollamaRequest(wireInput{Model: "custom/test:1", Format: format, Schema: outputSchema(true)})
+		_, body, err := ollamaRequest(wireInput{Model: "custom/test:1", Format: format, Schema: answerOutput.schema()})
 		f, ok := body.(map[string]any)["format"]
 		_, schema := f.(map[string]any)
 		if err != nil || ok != (format != "prompt") || schema != (format == "schema") || format == "json" && f != "json" {

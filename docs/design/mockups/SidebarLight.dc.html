@@ -32,7 +32,7 @@ body{margin:0}
 </sc-for>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","tree","decisions","graphs","policies","health","audit","settings"]},"$preview":{"width":232,"height":952}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","tree","decisions","graphs","policies","health","audit","settings","model-usage"]},"$preview":{"width":232,"height":952}}'>
 class Component extends DCLogic {
 renderVals() {
 const active = this.props.active ?? 'overview';
@@ -61,7 +61,8 @@ item('audit', 'Audit log', 'AuditLogLight.dc.html')
 ] },
 { mark: 'settings', path: 'M4 7h9M17 7h3M13 5h4v4h-4zM4 17h3M11 17h9M7 15h4v4H7z', label: 'System', items: [
 item('health', 'Health', 'HealthLight.dc.html'),
-item('settings', 'Settings', 'SettingsLight.dc.html')
+item('settings', 'Settings', 'SettingsLight.dc.html'),
+item('model-usage', 'Model usage', 'ModelUsageLight.dc.html')
 ] }
 ] };
 }

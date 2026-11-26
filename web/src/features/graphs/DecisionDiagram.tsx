@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import type { GraphTopology } from '@/api/pending/graphs'
+import { useHelpSelection } from '../assistant/helpSelection'
 import { AppLink } from '@/components/AppLink'
 import { graphLayout, NODE_HEIGHT, NODE_WIDTH } from '@/domain/graphLayout'
 import { printable } from '@/domain/ids'
@@ -34,6 +36,7 @@ function StepDetails({ node, graph, choose }: { node: Node; graph: GraphTopology
         {edge.label && <span className="text-caption text-ink-muted">{printable(edge.label)}</span>}
       </li>)}
     </ul>}
+    <div><AppLink href={'/assist?' + new URLSearchParams({ section: 'graphs', graph_name: graph.name, graph_step: node.id }).toString()}>Explain this step</AppLink></div>
   </section>
 }
 
@@ -42,7 +45,9 @@ function isRecorded(edge: Edge, graph: GraphTopology) {
 }
 
 export function DecisionDiagram({ graph }: { graph: GraphTopology }) {
-  const [selected, choose] = useState(graph.start)
+  const [params] = useSearchParams()
+  const [selected, choose] = useState(() => graph.nodes.find((node) => node.id === params.get('step'))?.id ?? graph.start)
+  useHelpSelection({ graph_name: graph.name, graph_step: selected })
   const layout = useMemo(() => graphLayout(graph), [graph])
   const arrow = useId()
   const canvas = useRef<HTMLDivElement>(null)

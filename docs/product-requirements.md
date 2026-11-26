@@ -46,6 +46,8 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 
 ### Watch
 
+**Implemented in v0.1.0.** Threat signals link the observations behind a lead and carry the selected evidence into a watch draft. The operator can trace a temporary executable from its start to a later TCP hook on the same execution. Contextual AI help is available during investigation, setup and review. [Operator workflow](threat-investigation.md)
+
 | ID | Requirement | Priority | v0.1.0 |
 |---|---|---|---|
 | W-1 | Show a live ledger of events with time, severity, kind, process, PID and container, filterable by a CEL expression evaluated inside Tetragon | P0 | Implemented. CEL filter is set at startup and shown read-only |
@@ -70,6 +72,8 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 | J-9 | Edit a graph from the interface | P1 | Deferred |
 
 ### Enforce
+
+The operator may choose manual control, proposal-only monitoring or autonomous investigation of one temporary directory. The controller gathers current kernel evidence and a closed model assessment for each exact executable. A kernel block requires a separate operator seal for that path. **Model usage** exposes the accounting for model and judge operations. [Delegated operation](autonomous-protection.md)
 
 | ID | Requirement | Priority | v0.1.0 |
 |---|---|---|---|

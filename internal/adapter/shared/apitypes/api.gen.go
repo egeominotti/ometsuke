@@ -100,28 +100,91 @@ func (e AssistDraftScope) Valid() bool {
 
 // Defines values for AssistRequestSection.
 const (
-	AssistRequestSectionEvents   AssistRequestSection = "events"
-	AssistRequestSectionGraphs   AssistRequestSection = "graphs"
-	AssistRequestSectionHealth   AssistRequestSection = "health"
-	AssistRequestSectionOverview AssistRequestSection = "overview"
-	AssistRequestSectionPolicies AssistRequestSection = "policies"
-	AssistRequestSectionTree     AssistRequestSection = "tree"
+	AssistRequestSectionAudit      AssistRequestSection = "audit"
+	AssistRequestSectionDecisions  AssistRequestSection = "decisions"
+	AssistRequestSectionEvents     AssistRequestSection = "events"
+	AssistRequestSectionGraphs     AssistRequestSection = "graphs"
+	AssistRequestSectionHealth     AssistRequestSection = "health"
+	AssistRequestSectionNavigation AssistRequestSection = "navigation"
+	AssistRequestSectionOnboarding AssistRequestSection = "onboarding"
+	AssistRequestSectionOverview   AssistRequestSection = "overview"
+	AssistRequestSectionPolicies   AssistRequestSection = "policies"
+	AssistRequestSectionProviders  AssistRequestSection = "providers"
+	AssistRequestSectionSettings   AssistRequestSection = "settings"
+	AssistRequestSectionThreats    AssistRequestSection = "threats"
+	AssistRequestSectionTree       AssistRequestSection = "tree"
 )
 
 // Valid indicates whether the value is a known member of the AssistRequestSection enum.
 func (e AssistRequestSection) Valid() bool {
 	switch e {
+	case AssistRequestSectionAudit:
+		return true
+	case AssistRequestSectionDecisions:
+		return true
 	case AssistRequestSectionEvents:
 		return true
 	case AssistRequestSectionGraphs:
 		return true
 	case AssistRequestSectionHealth:
 		return true
+	case AssistRequestSectionNavigation:
+		return true
+	case AssistRequestSectionOnboarding:
+		return true
 	case AssistRequestSectionOverview:
 		return true
 	case AssistRequestSectionPolicies:
 		return true
+	case AssistRequestSectionProviders:
+		return true
+	case AssistRequestSectionSettings:
+		return true
+	case AssistRequestSectionThreats:
+		return true
 	case AssistRequestSectionTree:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistRequestTopic.
+const (
+	AssistRequestTopicAutonomy      AssistRequestTopic = "autonomy"
+	AssistRequestTopicCaseDetail    AssistRequestTopic = "case-detail"
+	AssistRequestTopicInstall       AssistRequestTopic = "install"
+	AssistRequestTopicModelUsage    AssistRequestTopic = "model-usage"
+	AssistRequestTopicPolicyDetail  AssistRequestTopic = "policy-detail"
+	AssistRequestTopicPolicyEnforce AssistRequestTopic = "policy-enforce"
+	AssistRequestTopicPolicyLoad    AssistRequestTopic = "policy-load"
+	AssistRequestTopicPolicyWatch   AssistRequestTopic = "policy-watch"
+	AssistRequestTopicProtection    AssistRequestTopic = "protection"
+	AssistRequestTopicProviderSetup AssistRequestTopic = "provider-setup"
+)
+
+// Valid indicates whether the value is a known member of the AssistRequestTopic enum.
+func (e AssistRequestTopic) Valid() bool {
+	switch e {
+	case AssistRequestTopicAutonomy:
+		return true
+	case AssistRequestTopicCaseDetail:
+		return true
+	case AssistRequestTopicInstall:
+		return true
+	case AssistRequestTopicModelUsage:
+		return true
+	case AssistRequestTopicPolicyDetail:
+		return true
+	case AssistRequestTopicPolicyEnforce:
+		return true
+	case AssistRequestTopicPolicyLoad:
+		return true
+	case AssistRequestTopicPolicyWatch:
+		return true
+	case AssistRequestTopicProtection:
+		return true
+	case AssistRequestTopicProviderSetup:
 		return true
 	default:
 		return false
@@ -143,6 +206,90 @@ func (e AuditVerdict) Valid() bool {
 	case AuditVerdictMachine:
 		return true
 	case AuditVerdictRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutonomyChangeAction.
+const (
+	AutonomyChangeActionApprove AutonomyChangeAction = "approve"
+	AutonomyChangeActionArm     AutonomyChangeAction = "arm"
+	AutonomyChangeActionDisarm  AutonomyChangeAction = "disarm"
+)
+
+// Valid indicates whether the value is a known member of the AutonomyChangeAction enum.
+func (e AutonomyChangeAction) Valid() bool {
+	switch e {
+	case AutonomyChangeActionApprove:
+		return true
+	case AutonomyChangeActionArm:
+		return true
+	case AutonomyChangeActionDisarm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutonomyTargetState.
+const (
+	AutonomyTargetStateAssessing AutonomyTargetState = "assessing"
+	AutonomyTargetStateEnforcing AutonomyTargetState = "enforcing"
+	AutonomyTargetStatePaused    AutonomyTargetState = "paused"
+	AutonomyTargetStateProving   AutonomyTargetState = "proving"
+	AutonomyTargetStateReview    AutonomyTargetState = "review"
+)
+
+// Valid indicates whether the value is a known member of the AutonomyTargetState enum.
+func (e AutonomyTargetState) Valid() bool {
+	switch e {
+	case AutonomyTargetStateAssessing:
+		return true
+	case AutonomyTargetStateEnforcing:
+		return true
+	case AutonomyTargetStatePaused:
+		return true
+	case AutonomyTargetStateProving:
+		return true
+	case AutonomyTargetStateReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutonomyViewState.
+const (
+	AutonomyViewStateAssessing AutonomyViewState = "assessing"
+	AutonomyViewStateCleanup   AutonomyViewState = "cleanup"
+	AutonomyViewStateEnforcing AutonomyViewState = "enforcing"
+	AutonomyViewStateObserving AutonomyViewState = "observing"
+	AutonomyViewStateOff       AutonomyViewState = "off"
+	AutonomyViewStatePaused    AutonomyViewState = "paused"
+	AutonomyViewStateProving   AutonomyViewState = "proving"
+	AutonomyViewStateReview    AutonomyViewState = "review"
+)
+
+// Valid indicates whether the value is a known member of the AutonomyViewState enum.
+func (e AutonomyViewState) Valid() bool {
+	switch e {
+	case AutonomyViewStateAssessing:
+		return true
+	case AutonomyViewStateCleanup:
+		return true
+	case AutonomyViewStateEnforcing:
+		return true
+	case AutonomyViewStateObserving:
+		return true
+	case AutonomyViewStateOff:
+		return true
+	case AutonomyViewStatePaused:
+		return true
+	case AutonomyViewStateProving:
+		return true
+	case AutonomyViewStateReview:
 		return true
 	default:
 		return false
@@ -320,6 +467,48 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeTooLarge:
 		return true
 	case ProblemCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProtectionChangeMode.
+const (
+	ProtectionChangeModeAutomatic ProtectionChangeMode = "automatic"
+	ProtectionChangeModeManual    ProtectionChangeMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the ProtectionChangeMode enum.
+func (e ProtectionChangeMode) Valid() bool {
+	switch e {
+	case ProtectionChangeModeAutomatic:
+		return true
+	case ProtectionChangeModeManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProtectionViewState.
+const (
+	ProtectionViewStateArmed  ProtectionViewState = "armed"
+	ProtectionViewStateManual ProtectionViewState = "manual"
+	ProtectionViewStatePaused ProtectionViewState = "paused"
+	ProtectionViewStateReview ProtectionViewState = "review"
+)
+
+// Valid indicates whether the value is a known member of the ProtectionViewState enum.
+func (e ProtectionViewState) Valid() bool {
+	switch e {
+	case ProtectionViewStateArmed:
+		return true
+	case ProtectionViewStateManual:
+		return true
+	case ProtectionViewStatePaused:
+		return true
+	case ProtectionViewStateReview:
 		return true
 	default:
 		return false
@@ -518,6 +707,45 @@ func (e Severity) Valid() bool {
 	}
 }
 
+// Defines values for ThreatSignalActivity.
+const (
+	ThreatSignalActivityConnections ThreatSignalActivity = "connections"
+	ThreatSignalActivityFiles       ThreatSignalActivity = "files"
+)
+
+// Valid indicates whether the value is a known member of the ThreatSignalActivity enum.
+func (e ThreatSignalActivity) Valid() bool {
+	switch e {
+	case ThreatSignalActivityConnections:
+		return true
+	case ThreatSignalActivityFiles:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TokenSource.
+const (
+	TokenSourceEstimated TokenSource = "estimated"
+	TokenSourceReported  TokenSource = "reported"
+	TokenSourceUnknown   TokenSource = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the TokenSource enum.
+func (e TokenSource) Valid() bool {
+	switch e {
+	case TokenSourceEstimated:
+		return true
+	case TokenSourceReported:
+		return true
+	case TokenSourceUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Tone.
 const (
 	ToneDanger  Tone = "danger"
@@ -606,17 +834,44 @@ type AssistDraftScope string
 
 // AssistRequest defines model for AssistRequest.
 type AssistRequest struct {
+	// CaseID Public case number for a local lookup in Decisions.
+	CaseID *string `json:"case_id,omitempty"`
+
 	// DraftPolicy Ask for a suggested watch on the Policies page.
 	DraftPolicy *bool `json:"draft_policy,omitempty"`
 
 	// EntryID Optional selected entry for Events or Process tree.
-	EntryID  *string              `json:"entry_id,omitempty"`
-	Question string               `json:"question"`
-	Section  AssistRequestSection `json:"section"`
+	EntryID *string `json:"entry_id,omitempty"`
+
+	// GraphName Name of the installed graph selected in Decision graphs.
+	GraphName *string `json:"graph_name,omitempty"`
+
+	// GraphStep ID of the selected step in the installed graph.
+	GraphStep *string `json:"graph_step,omitempty"`
+
+	// PolicyName Exact policy name for a local lookup in Policies.
+	PolicyName *string              `json:"policy_name,omitempty"`
+	Question   string               `json:"question"`
+	Section    AssistRequestSection `json:"section"`
+
+	// SignalID Local signal selection for threat analysis or a requested policy draft.
+	SignalID *string `json:"signal_id,omitempty"`
+
+	// Topic The open screen or dialog within the selected section.
+	Topic *AssistRequestTopic `json:"topic,omitempty"`
+
+	// UsageFrom First UTC date selected in Model usage.
+	UsageFrom *string `json:"usage_from,omitempty"`
+
+	// UsageTo Last UTC date selected in Model usage.
+	UsageTo *string `json:"usage_to,omitempty"`
 }
 
 // AssistRequestSection defines model for AssistRequest.Section.
 type AssistRequestSection string
+
+// AssistRequestTopic The open screen or dialog within the selected section.
+type AssistRequestTopic string
 
 // AssistResponse defines model for AssistResponse.
 type AssistResponse struct {
@@ -663,6 +918,64 @@ type AuditRow struct {
 
 // AuditVerdict A person approved or rejected, or Ometsuke acted by itself (`machine`).
 type AuditVerdict string
+
+// AutonomyChange defines model for AutonomyChange.
+type AutonomyChange struct {
+	Action       AutonomyChangeAction `json:"action"`
+	ConfirmScope string               `json:"confirm_scope"`
+
+	// ConfirmTarget Exact executable typed by the approving operator.
+	ConfirmTarget *string `json:"confirm_target,omitempty"`
+	Reason        string  `json:"reason"`
+	Revision      string  `json:"revision"`
+	Scope         string  `json:"scope"`
+
+	// Target Exact reviewed executable required for approval.
+	Target *string `json:"target,omitempty"`
+}
+
+// AutonomyChangeAction defines model for AutonomyChange.Action.
+type AutonomyChangeAction string
+
+// AutonomyTarget defines model for AutonomyTarget.
+type AutonomyTarget struct {
+	Blocked           uint64              `json:"blocked"`
+	Detail            string              `json:"detail"`
+	EnforcementPolicy string              `json:"enforcement_policy"`
+	Model             string              `json:"model"`
+	MonitorPolicy     string              `json:"monitor_policy"`
+	State             AutonomyTargetState `json:"state"`
+	Target            string              `json:"target"`
+	Withheld          uint64              `json:"withheld"`
+}
+
+// AutonomyTargetState defines model for AutonomyTarget.State.
+type AutonomyTargetState string
+
+// AutonomyView defines model for AutonomyView.
+type AutonomyView struct {
+	AgentConnected    bool              `json:"agent_connected"`
+	Blocked           uint64            `json:"blocked"`
+	Capacity          int               `json:"capacity"`
+	Detail            string            `json:"detail"`
+	EnforcementPolicy string            `json:"enforcement_policy"`
+	Model             string            `json:"model"`
+	MonitorPolicy     string            `json:"monitor_policy"`
+	ObserverPolicy    string            `json:"observer_policy"`
+	Operator          string            `json:"operator"`
+	OperatorAvailable bool              `json:"operator_available"`
+	Reason            string            `json:"reason"`
+	Revision          string            `json:"revision"`
+	Saturated         bool              `json:"saturated"`
+	Scope             string            `json:"scope"`
+	State             AutonomyViewState `json:"state"`
+	Target            string            `json:"target"`
+	Targets           []AutonomyTarget  `json:"targets"`
+	Withheld          uint64            `json:"withheld"`
+}
+
+// AutonomyViewState defines model for AutonomyView.State.
+type AutonomyViewState string
 
 // BudgetChoice defines model for BudgetChoice.
 type BudgetChoice struct {
@@ -1176,6 +1489,61 @@ type ModelProviderView struct {
 	Provider string `json:"provider"`
 }
 
+// ModelUsageAttempt defines model for ModelUsageAttempt.
+type ModelUsageAttempt struct {
+	CostComplete        bool        `json:"cost_complete"`
+	DurationKnown       bool        `json:"duration_known"`
+	DurationMs          int64       `json:"duration_ms"`
+	EstimatedCostMicros int64       `json:"estimated_cost_micros"`
+	HTTPAttempts        int64       `json:"http_attempts"`
+	InputSource         TokenSource `json:"input_source"`
+	InputTokens         int64       `json:"input_tokens"`
+	Model               string      `json:"model"`
+	Operation           string      `json:"operation"`
+	Outcome             string      `json:"outcome"`
+	OutputSource        TokenSource `json:"output_source"`
+	OutputTokens        int64       `json:"output_tokens"`
+	Protocol            string      `json:"protocol"`
+	Retries             int64       `json:"retries"`
+	StartedAt           time.Time   `json:"started_at"`
+}
+
+// ModelUsageGroup defines model for ModelUsageGroup.
+type ModelUsageGroup struct {
+	Model     string           `json:"model"`
+	Operation string           `json:"operation"`
+	Protocol  string           `json:"protocol"`
+	Totals    ModelUsageTotals `json:"totals"`
+}
+
+// ModelUsageReport defines model for ModelUsageReport.
+type ModelUsageReport struct {
+	From          string              `json:"from"`
+	Groups        []ModelUsageGroup   `json:"groups"`
+	Recent        []ModelUsageAttempt `json:"recent"`
+	RetentionDays int                 `json:"retention_days"`
+	To            string              `json:"to"`
+	Totals        ModelUsageTotals    `json:"totals"`
+}
+
+// ModelUsageTotals defines model for ModelUsageTotals.
+type ModelUsageTotals struct {
+	Calls                 int64 `json:"calls"`
+	DurationMs            int64 `json:"duration_ms"`
+	EstimatedCostMicros   int64 `json:"estimated_cost_micros"`
+	EstimatedInputTokens  int64 `json:"estimated_input_tokens"`
+	EstimatedOutputTokens int64 `json:"estimated_output_tokens"`
+	Failures              int64 `json:"failures"`
+	HTTPAttempts          int64 `json:"http_attempts"`
+	IncompleteCostCalls   int64 `json:"incomplete_cost_calls"`
+	LatencySamples        int64 `json:"latency_samples"`
+	ReportedInputTokens   int64 `json:"reported_input_tokens"`
+	ReportedOutputTokens  int64 `json:"reported_output_tokens"`
+	Retries               int64 `json:"retries"`
+	UnknownInputCalls     int64 `json:"unknown_input_calls"`
+	UnknownOutputCalls    int64 `json:"unknown_output_calls"`
+}
+
 // Policies defines model for Policies.
 type Policies struct {
 	Rows    []PolicyRow `json:"rows"`
@@ -1192,6 +1560,15 @@ type PoliciesOverview struct {
 type PolicyConfirm struct {
 	Confirm string `json:"confirm"`
 	Reason  string `json:"reason"`
+}
+
+// PolicyEnforceConfirm defines model for PolicyEnforceConfirm.
+type PolicyEnforceConfirm struct {
+	Confirm string `json:"confirm"`
+
+	// ProtectionRevision Match a specific pending human review to its current proven load.
+	ProtectionRevision *string `json:"protection_revision,omitempty"`
+	Reason             string  `json:"reason"`
 }
 
 // PolicyEnforcePreview defines model for PolicyEnforcePreview.
@@ -1398,6 +1775,46 @@ type ProcessTree struct {
 	Truncated bool `json:"truncated"`
 }
 
+// ProtectionCandidate defines model for ProtectionCandidate.
+type ProtectionCandidate struct {
+	// Binding Opaque fingerprint of the current live load.
+	Binding string `json:"binding"`
+	Effect  string `json:"effect"`
+	Name    string `json:"name"`
+	Scope   string `json:"scope"`
+}
+
+// ProtectionChange defines model for ProtectionChange.
+type ProtectionChange struct {
+	// Binding Required when arming a new profile.
+	Binding *string `json:"binding,omitempty"`
+
+	// ConfirmName The exact policy name typed by the operator.
+	ConfirmName string               `json:"confirm_name"`
+	Mode        ProtectionChangeMode `json:"mode"`
+	PolicyName  string               `json:"policy_name"`
+	Reason      string               `json:"reason"`
+	Revision    string               `json:"revision"`
+}
+
+// ProtectionChangeMode defines model for ProtectionChange.Mode.
+type ProtectionChangeMode string
+
+// ProtectionView defines model for ProtectionView.
+type ProtectionView struct {
+	Candidates []ProtectionCandidate `json:"candidates"`
+	Detail     string                `json:"detail"`
+	Operator   string                `json:"operator"`
+	PolicyName string                `json:"policy_name"`
+	Reason     string                `json:"reason"`
+	Revision   string                `json:"revision"`
+	State      ProtectionViewState   `json:"state"`
+	Trigger    string                `json:"trigger"`
+}
+
+// ProtectionViewState defines model for ProtectionView.State.
+type ProtectionViewState string
+
 // ProviderConfiguration defines model for ProviderConfiguration.
 type ProviderConfiguration struct {
 	// BudgetUsd Daily spending cap in US dollars.
@@ -1543,6 +1960,12 @@ type SettingsTone string
 // Severity How serious an entry is, lowest first.
 type Severity string
 
+// SignalResponsePolicy Reviewable exact-executable socket response. Load in monitor mode before considering enforcement.
+type SignalResponsePolicy struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
 // StageLost defines model for StageLost.
 type StageLost struct {
 	// At The sample that first showed the newest loss; null when it lost none.
@@ -1571,6 +1994,44 @@ type Status struct {
 	Waiting *int `json:"waiting,omitempty"`
 }
 
+// ThreatReference defines model for ThreatReference.
+type ThreatReference struct {
+	EntryID string `json:"entry_id"`
+	Label   string `json:"label"`
+}
+
+// ThreatSignal defines model for ThreatSignal.
+type ThreatSignal struct {
+	Activity   ThreatSignalActivity `json:"activity"`
+	Detail     string               `json:"detail"`
+	Evidence   []ThreatReference    `json:"evidence"`
+	ID         string               `json:"id"`
+	ObservedAt time.Time            `json:"observed_at"`
+
+	// ResponsePolicy Reviewable exact-executable socket response. Load in monitor mode before considering enforcement.
+	ResponsePolicy *SignalResponsePolicy `json:"response_policy,omitempty"`
+
+	// Target Observed path displayed locally.
+	Target string `json:"target"`
+	Title  string `json:"title"`
+}
+
+// ThreatSignalActivity defines model for ThreatSignal.Activity.
+type ThreatSignalActivity string
+
+// ThreatSignals defines model for ThreatSignals.
+type ThreatSignals struct {
+	Scanned int            `json:"scanned"`
+	Signals []ThreatSignal `json:"signals"`
+
+	// Total Number of signals before the result display limit.
+	Total  int `json:"total"`
+	Window int `json:"window"`
+}
+
+// TokenSource defines model for TokenSource.
+type TokenSource string
+
 // Tone The colour role of a reading, a row or a part of a sentence.
 type Tone string
 
@@ -1596,6 +2057,9 @@ type WaitingCase struct {
 	Uncertain  bool      `json:"uncertain"`
 }
 
+// AutonomyState defines model for AutonomyState.
+type AutonomyState = AutonomyView
+
 // BadRequest defines model for BadRequest.
 type BadRequest = Problem
 
@@ -1613,6 +2077,9 @@ type NotFound = Problem
 
 // NotJSON defines model for NotJSON.
 type NotJSON = Problem
+
+// ProtectionState defines model for ProtectionState.
+type ProtectionState = ProtectionView
 
 // TooLarge defines model for TooLarge.
 type TooLarge = Problem
@@ -1658,11 +2125,38 @@ type GetProcessInsightParams struct {
 	ExecID string `form:"exec_id" json:"exec_id"`
 }
 
+// GetModelUsageParams defines parameters for GetModelUsage.
+type GetModelUsageParams struct {
+	// From First UTC date (YYYY-MM-DD).
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last UTC date (YYYY-MM-DD).
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+
+	// Protocol Match one provider protocol.
+	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+
+	// Model Match one model ID.
+	Model *string `form:"model,omitempty" json:"model,omitempty"`
+
+	// Operation Match one operation.
+	Operation *string `form:"operation,omitempty" json:"operation,omitempty"`
+}
+
+// GetEnforcePreviewParams defines parameters for GetEnforcePreview.
+type GetEnforcePreviewParams struct {
+	// ProtectionRevision Bind the preview to the selected active protection review and its original policy load.
+	ProtectionRevision *string `form:"protection_revision,omitempty" json:"protection_revision,omitempty"`
+}
+
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
 
 // AssistJSONRequestBody defines body for Assist for application/json ContentType.
 type AssistJSONRequestBody = AssistRequest
+
+// ChangeAutonomyJSONRequestBody defines body for ChangeAutonomy for application/json ContentType.
+type ChangeAutonomyJSONRequestBody = AutonomyChange
 
 // AskCaseJSONRequestBody defines body for AskCase for application/json ContentType.
 type AskCaseJSONRequestBody = CaseQuestion
@@ -1677,10 +2171,13 @@ type LoadPolicyJSONRequestBody = PolicyLoad
 type ValidatePolicyJSONRequestBody = PolicyText
 
 // EnforcePolicyJSONRequestBody defines body for EnforcePolicy for application/json ContentType.
-type EnforcePolicyJSONRequestBody = PolicyConfirm
+type EnforcePolicyJSONRequestBody = PolicyEnforceConfirm
 
 // WatchPolicyJSONRequestBody defines body for WatchPolicy for application/json ContentType.
 type WatchPolicyJSONRequestBody = PolicyConfirm
+
+// ChangeProtectionJSONRequestBody defines body for ChangeProtection for application/json ContentType.
+type ChangeProtectionJSONRequestBody = ProtectionChange
 
 // CheckSessionJSONRequestBody defines body for CheckSession for application/json ContentType.
 type CheckSessionJSONRequestBody = SessionCheck
@@ -1705,6 +2202,12 @@ type ServerInterface interface {
 	// ExportAudit Every record of the audit log, oldest first, as JSON lines.
 	// (GET /api/v1/audit/export)
 	ExportAudit(w http.ResponseWriter, r *http.Request)
+	// GetAutonomy Read the delegated directory, selected executables and observed policy effects.
+	// (GET /api/v1/autonomy)
+	GetAutonomy(w http.ResponseWriter, r *http.Request)
+	// ChangeAutonomy Start or stop observation, or seal one exact executable for socket rejection.
+	// (PUT /api/v1/autonomy)
+	ChangeAutonomy(w http.ResponseWriter, r *http.Request)
 	// ListContainers List the containers the ledger has seen.
 	// (GET /api/v1/containers)
 	ListContainers(w http.ResponseWriter, r *http.Request)
@@ -1753,6 +2256,9 @@ type ServerInterface interface {
 	// GetProcessInsight Cases related to one process.
 	// (GET /api/v1/insights/process)
 	GetProcessInsight(w http.ResponseWriter, r *http.Request, params GetProcessInsightParams)
+	// GetModelUsage Read observed provider calls and local cost estimates for an inclusive UTC date range.
+	// (GET /api/v1/model-usage)
+	GetModelUsage(w http.ResponseWriter, r *http.Request, params GetModelUsageParams)
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(w http.ResponseWriter, r *http.Request)
@@ -1770,13 +2276,19 @@ type ServerInterface interface {
 	GetPolicy(w http.ResponseWriter, r *http.Request, name string)
 	// GetEnforcePreview Read the effect of enforcing the policy.
 	// (GET /api/v1/policies/{name}/enforce)
-	GetEnforcePreview(w http.ResponseWriter, r *http.Request, name string)
+	GetEnforcePreview(w http.ResponseWriter, r *http.Request, name string, params GetEnforcePreviewParams)
 	// EnforcePolicy Seal a switch to enforce.
 	// (POST /api/v1/policies/{name}/enforce)
 	EnforcePolicy(w http.ResponseWriter, r *http.Request, name string)
 	// WatchPolicy Seal a return to watch mode.
 	// (POST /api/v1/policies/{name}/watch)
 	WatchPolicy(w http.ResponseWriter, r *http.Request, name string)
+	// GetProtection Read the operator's response profile and eligible live policy loads.
+	// (GET /api/v1/protection)
+	GetProtection(w http.ResponseWriter, r *http.Request)
+	// ChangeProtection Start or stop monitoring one proven policy load for an operator review proposal.
+	// (PUT /api/v1/protection)
+	ChangeProtection(w http.ResponseWriter, r *http.Request)
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(w http.ResponseWriter, r *http.Request)
@@ -1792,6 +2304,9 @@ type ServerInterface interface {
 	// GetStatus The top bar's readings.
 	// (GET /api/v1/status)
 	GetStatus(w http.ResponseWriter, r *http.Request)
+	// ListThreatSignals Find defensive review signals in a bounded local ledger sample.
+	// (GET /api/v1/threat-signals)
+	ListThreatSignals(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1864,6 +2379,34 @@ func (siw *ServerInterfaceWrapper) ExportAudit(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportAudit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAutonomy operation middleware
+func (siw *ServerInterfaceWrapper) GetAutonomy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAutonomy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAutonomy operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAutonomy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAutonomy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2348,6 +2891,91 @@ func (siw *ServerInterfaceWrapper) GetProcessInsight(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetModelUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetModelUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetModelUsageParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "protocol" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "protocol", r.URL.Query(), &params.Protocol, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protocol"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protocol", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "model" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "model", r.URL.Query(), &params.Model, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "model"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "model", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "operation" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "operation", r.URL.Query(), &params.Operation, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "operation"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operation", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelUsage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPolicies operation middleware
 func (siw *ServerInterfaceWrapper) ListPolicies(w http.ResponseWriter, r *http.Request) {
 
@@ -2445,8 +3073,24 @@ func (siw *ServerInterfaceWrapper) GetEnforcePreview(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEnforcePreviewParams
+
+	// ------------- Optional query parameter "protection_revision" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "protection_revision", r.URL.Query(), &params.ProtectionRevision, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protection_revision"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protection_revision", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetEnforcePreview(w, r, name)
+		siw.Handler.GetEnforcePreview(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2499,6 +3143,34 @@ func (siw *ServerInterfaceWrapper) WatchPolicy(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WatchPolicy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProtection operation middleware
+func (siw *ServerInterfaceWrapper) GetProtection(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProtection(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeProtection operation middleware
+func (siw *ServerInterfaceWrapper) ChangeProtection(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeProtection(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2569,6 +3241,20 @@ func (siw *ServerInterfaceWrapper) GetStatus(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListThreatSignals operation middleware
+func (siw *ServerInterfaceWrapper) ListThreatSignals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListThreatSignals(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2703,6 +3389,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/assist", wrapper.Assist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/autonomy", wrapper.GetAutonomy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/autonomy", wrapper.ChangeAutonomy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions", wrapper.ListDecisions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/overview", wrapper.GetDeskOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}", wrapper.GetCase)
@@ -2720,6 +3408,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers", wrapper.ListContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers/{id}/tree", wrapper.GetContainerTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/density", wrapper.GetDensity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/model-usage", wrapper.GetModelUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies", wrapper.ListPolicies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies/overview", wrapper.GetPoliciesOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies/{name}", wrapper.GetPolicy)
@@ -2728,13 +3417,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/{name}/watch", wrapper.WatchPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/validate", wrapper.ValidatePolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/load", wrapper.LoadPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/protection", wrapper.GetProtection)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/protection", wrapper.ChangeProtection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/session", wrapper.CheckSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/providers", wrapper.GetProviderConfiguration)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/providers", wrapper.UpdateProviderConfiguration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/threat-signals", wrapper.ListThreatSignals)
 
 	return m
 }
+
+type AutonomyStateJSONResponse AutonomyView
 
 type BadRequestApplicationProblemPlusJSONResponse Problem
 
@@ -2747,6 +3441,8 @@ type NotConfiguredApplicationProblemPlusJSONResponse Problem
 type NotFoundApplicationProblemPlusJSONResponse Problem
 
 type NotJSONApplicationProblemPlusJSONResponse Problem
+
+type ProtectionStateJSONResponse ProtectionView
 
 type TooLargeApplicationProblemPlusJSONResponse Problem
 
@@ -3118,6 +3814,177 @@ func (response ExportAudit200ApplicationXNdjsonResponse) VisitExportAuditRespons
 			return err
 		}
 	}
+}
+
+type GetAutonomyRequestObject struct {
+}
+
+type GetAutonomyResponseObject interface {
+	VisitGetAutonomyResponse(w http.ResponseWriter) error
+}
+
+type GetAutonomy200JSONResponse struct{ AutonomyStateJSONResponse }
+
+func (response GetAutonomy200JSONResponse) VisitGetAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AutonomyStateJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAutonomy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetAutonomy503ApplicationProblemPlusJSONResponse) VisitGetAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomyRequestObject struct {
+	Body *ChangeAutonomyJSONRequestBody
+}
+
+type ChangeAutonomyResponseObject interface {
+	VisitChangeAutonomyResponse(w http.ResponseWriter) error
+}
+
+type ChangeAutonomy200JSONResponse struct{ AutonomyStateJSONResponse }
+
+func (response ChangeAutonomy200JSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AutonomyStateJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy400ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy403ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy409ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy413ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy415ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy502ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAutonomy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAutonomy503ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListContainersRequestObject struct {
@@ -3895,6 +4762,44 @@ func (response GetProcessInsight400ApplicationProblemPlusJSONResponse) VisitGetP
 	return err
 }
 
+type GetModelUsageRequestObject struct {
+	Params GetModelUsageParams
+}
+
+type GetModelUsageResponseObject interface {
+	VisitGetModelUsageResponse(w http.ResponseWriter) error
+}
+
+type GetModelUsage200JSONResponse ModelUsageReport
+
+func (response GetModelUsage200JSONResponse) VisitGetModelUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelUsage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetModelUsage400ApplicationProblemPlusJSONResponse) VisitGetModelUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPoliciesRequestObject struct {
 }
 
@@ -4308,7 +5213,8 @@ func (response GetPolicy503ApplicationProblemPlusJSONResponse) VisitGetPolicyRes
 }
 
 type GetEnforcePreviewRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params GetEnforcePreviewParams
 }
 
 type GetEnforcePreviewResponseObject interface {
@@ -4357,6 +5263,22 @@ func (response GetEnforcePreview404ApplicationProblemPlusJSONResponse) VisitGetE
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEnforcePreview409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetEnforcePreview409ApplicationProblemPlusJSONResponse) VisitGetEnforcePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4683,6 +5605,193 @@ func (response WatchPolicy503ApplicationProblemPlusJSONResponse) VisitWatchPolic
 	return err
 }
 
+type GetProtectionRequestObject struct {
+}
+
+type GetProtectionResponseObject interface {
+	VisitGetProtectionResponse(w http.ResponseWriter) error
+}
+
+type GetProtection200JSONResponse struct{ ProtectionStateJSONResponse }
+
+func (response GetProtection200JSONResponse) VisitGetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProtectionStateJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProtection502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetProtection502ApplicationProblemPlusJSONResponse) VisitGetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProtection503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetProtection503ApplicationProblemPlusJSONResponse) VisitGetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtectionRequestObject struct {
+	Body *ChangeProtectionJSONRequestBody
+}
+
+type ChangeProtectionResponseObject interface {
+	VisitChangeProtectionResponse(w http.ResponseWriter) error
+}
+
+type ChangeProtection200JSONResponse struct{ ProtectionStateJSONResponse }
+
+func (response ChangeProtection200JSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProtectionStateJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection400ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection403ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection409ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection413ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection415ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection502ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeProtection503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeProtection503ApplicationProblemPlusJSONResponse) VisitChangeProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CheckSessionRequestObject struct {
 	Body *CheckSessionJSONRequestBody
 }
@@ -4862,6 +5971,27 @@ func (response GetStatus200JSONResponse) VisitGetStatusResponse(w http.ResponseW
 	return err
 }
 
+type ListThreatSignalsRequestObject struct {
+}
+
+type ListThreatSignalsResponseObject interface {
+	VisitListThreatSignalsResponse(w http.ResponseWriter) error
+}
+
+type ListThreatSignals200JSONResponse ThreatSignals
+
+func (response ListThreatSignals200JSONResponse) VisitListThreatSignalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetAgent Where the connection to the Tetragon agent stands.
@@ -4879,6 +6009,12 @@ type StrictServerInterface interface {
 	// ExportAudit Every record of the audit log, oldest first, as JSON lines.
 	// (GET /api/v1/audit/export)
 	ExportAudit(ctx context.Context, request ExportAuditRequestObject) (ExportAuditResponseObject, error)
+	// GetAutonomy Read the delegated directory, selected executables and observed policy effects.
+	// (GET /api/v1/autonomy)
+	GetAutonomy(ctx context.Context, request GetAutonomyRequestObject) (GetAutonomyResponseObject, error)
+	// ChangeAutonomy Start or stop observation, or seal one exact executable for socket rejection.
+	// (PUT /api/v1/autonomy)
+	ChangeAutonomy(ctx context.Context, request ChangeAutonomyRequestObject) (ChangeAutonomyResponseObject, error)
 	// ListContainers List the containers the ledger has seen.
 	// (GET /api/v1/containers)
 	ListContainers(ctx context.Context, request ListContainersRequestObject) (ListContainersResponseObject, error)
@@ -4927,6 +6063,9 @@ type StrictServerInterface interface {
 	// GetProcessInsight Cases related to one process.
 	// (GET /api/v1/insights/process)
 	GetProcessInsight(ctx context.Context, request GetProcessInsightRequestObject) (GetProcessInsightResponseObject, error)
+	// GetModelUsage Read observed provider calls and local cost estimates for an inclusive UTC date range.
+	// (GET /api/v1/model-usage)
+	GetModelUsage(ctx context.Context, request GetModelUsageRequestObject) (GetModelUsageResponseObject, error)
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(ctx context.Context, request ListPoliciesRequestObject) (ListPoliciesResponseObject, error)
@@ -4951,6 +6090,12 @@ type StrictServerInterface interface {
 	// WatchPolicy Seal a return to watch mode.
 	// (POST /api/v1/policies/{name}/watch)
 	WatchPolicy(ctx context.Context, request WatchPolicyRequestObject) (WatchPolicyResponseObject, error)
+	// GetProtection Read the operator's response profile and eligible live policy loads.
+	// (GET /api/v1/protection)
+	GetProtection(ctx context.Context, request GetProtectionRequestObject) (GetProtectionResponseObject, error)
+	// ChangeProtection Start or stop monitoring one proven policy load for an operator review proposal.
+	// (PUT /api/v1/protection)
+	ChangeProtection(ctx context.Context, request ChangeProtectionRequestObject) (ChangeProtectionResponseObject, error)
 	// CheckSession Check a console token, changing nothing.
 	// (POST /api/v1/session)
 	CheckSession(ctx context.Context, request CheckSessionRequestObject) (CheckSessionResponseObject, error)
@@ -4966,6 +6111,9 @@ type StrictServerInterface interface {
 	// GetStatus The top bar's readings.
 	// (GET /api/v1/status)
 	GetStatus(ctx context.Context, request GetStatusRequestObject) (GetStatusResponseObject, error)
+	// ListThreatSignals Find defensive review signals in a bounded local ledger sample.
+	// (GET /api/v1/threat-signals)
+	ListThreatSignals(ctx context.Context, request ListThreatSignalsRequestObject) (ListThreatSignalsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -5137,6 +6285,61 @@ func (sh *strictHandler) ExportAudit(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportAuditResponseObject); ok {
 		if err := validResponse.VisitExportAuditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAutonomy operation middleware
+func (sh *strictHandler) GetAutonomy(w http.ResponseWriter, r *http.Request) {
+	var request GetAutonomyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAutonomy(ctx, request.(GetAutonomyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAutonomy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAutonomyResponseObject); ok {
+		if err := validResponse.VisitGetAutonomyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAutonomy operation middleware
+func (sh *strictHandler) ChangeAutonomy(w http.ResponseWriter, r *http.Request) {
+	var request ChangeAutonomyRequestObject
+
+	var body ChangeAutonomyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeAutonomy(ctx, request.(ChangeAutonomyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAutonomy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAutonomyResponseObject); ok {
+		if err := validResponse.VisitChangeAutonomyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5564,6 +6767,32 @@ func (sh *strictHandler) GetProcessInsight(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetModelUsage operation middleware
+func (sh *strictHandler) GetModelUsage(w http.ResponseWriter, r *http.Request, params GetModelUsageParams) {
+	var request GetModelUsageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModelUsage(ctx, request.(GetModelUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelUsageResponseObject); ok {
+		if err := validResponse.VisitGetModelUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPolicies operation middleware
 func (sh *strictHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
 	var request ListPoliciesRequestObject
@@ -5701,10 +6930,11 @@ func (sh *strictHandler) GetPolicy(w http.ResponseWriter, r *http.Request, name 
 }
 
 // GetEnforcePreview operation middleware
-func (sh *strictHandler) GetEnforcePreview(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) GetEnforcePreview(w http.ResponseWriter, r *http.Request, name string, params GetEnforcePreviewParams) {
 	var request GetEnforcePreviewRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetEnforcePreview(ctx, request.(GetEnforcePreviewRequestObject))
@@ -5785,6 +7015,61 @@ func (sh *strictHandler) WatchPolicy(w http.ResponseWriter, r *http.Request, nam
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WatchPolicyResponseObject); ok {
 		if err := validResponse.VisitWatchPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProtection operation middleware
+func (sh *strictHandler) GetProtection(w http.ResponseWriter, r *http.Request) {
+	var request GetProtectionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProtection(ctx, request.(GetProtectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProtection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProtectionResponseObject); ok {
+		if err := validResponse.VisitGetProtectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeProtection operation middleware
+func (sh *strictHandler) ChangeProtection(w http.ResponseWriter, r *http.Request) {
+	var request ChangeProtectionRequestObject
+
+	var body ChangeProtectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeProtection(ctx, request.(ChangeProtectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeProtection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeProtectionResponseObject); ok {
+		if err := validResponse.VisitChangeProtectionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5919,6 +7204,30 @@ func (sh *strictHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStatusResponseObject); ok {
 		if err := validResponse.VisitGetStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListThreatSignals operation middleware
+func (sh *strictHandler) ListThreatSignals(w http.ResponseWriter, r *http.Request) {
+	var request ListThreatSignalsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListThreatSignals(ctx, request.(ListThreatSignalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListThreatSignals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListThreatSignalsResponseObject); ok {
+		if err := validResponse.VisitListThreatSignalsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

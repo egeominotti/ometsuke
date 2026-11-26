@@ -8,7 +8,13 @@
 
 # Ometsuke
 
-Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon), the eBPF runtime security agent. It brings live kernel events, process lineage, policy status and an audit log into one console. A decision graph can open a case with numbered evidence, a judge can assign probabilities to graph questions and a language model can explain the case.
+Ometsuke helps a Linux operator investigate possible intrusions using events from Tetragon, the eBPF runtime security agent. For example, if a program starts under `/var/tmp` and the same execution later reaches a TCP connect hook, **Threat signals** links both events. Open the process history, ask the AI to explain what the evidence supports, or prepare a policy scoped to the observed executable. [Threat investigation guide](docs/threat-investigation.md) · [Tetragon](https://github.com/cilium/tetragon)
+
+In a controlled test, an unapproved deployment and a legitimate maintenance job produced equivalent kernel observations. DeepSeek Flash correctly left intent open in both cases. The same test checks which observations can support a scoped policy. [Defensive evaluation and controls](docs/research/defensive-evaluation.md)
+
+The live console combines a local event ledger, process lineage, decision graphs, policy status and audit history. A judge can assign probabilities to specific graph questions. **AI help** explains the current page or selection and cites the facts used in its answer.
+
+Choose **Manual control** to investigate each lead yourself. **Automatic monitoring** watches one reviewed policy for a new intervention it would have taken, then opens a proposal and records the evidence. An operator can inspect that proposal and approve a kernel mode change. **Autonomous investigation** monitors a temporary directory, correlates activity and asks the configured model to assess each exact response. The operator reviews the evidence and approves connection blocking for a specific executable. [Autonomous protection](docs/autonomous-protection.md) · [Protection workflow](docs/threat-investigation.md#operating-the-protection-profile)
 
 Operator-initiated policy loads and mode changes require a reason and seal. Sealing a case records the decision. The operator carries out any proposed process or container action separately. [Runtime and security model](docs/architecture/runtime.md)
 
@@ -21,18 +27,20 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 | Area | Available |
 |---|---|
 | Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger, live updates, process lineage and container names when Docker is available |
+| Threat signals | Local correlation of temporary executable starts, TCP connect attempts and credential-file observations, with links to each supporting entry and a scoped policy draft |
 | Decisions and graphs | Interactive maps of installed graph revisions, labeled outcomes, a recorded case route when available, case evidence and a local preview on up to 200 recent entries |
+| Protection | Automatic review of one verified load, or AI-assisted investigation and individually approved socket responses in a named temporary directory |
 | Policies and Health | Evidence-based AI suggestions and guided setup for file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
-| Audit log and Settings | Append-only application audit with NDJSON export, current settings and credential sources |
+| Audit log, Settings and Model usage | Append-only audit and NDJSON export, provider settings, token counts, HTTP attempts, errors, latency and estimated cost over a selected UTC period |
 | MCP | Nine read-only tools on the same loopback listener, disabled by default |
 
 Open **Settings → Model providers** with the operator link to select an LLM or judge, set its endpoint and credential, and adjust the daily budget. Changes apply to new calls and survive restart. Sections that need a live agent or a configured provider say what is missing. The [roadmap](docs/superpowers/plans/README.md) lists the actions and controls still deferred. The scope of real-kernel verification is recorded in the [lab report](docs/research/lab-validation-v0.1.0.md).
 
-Open **Decision graphs** to follow a question to each possible outcome. Select a step to inspect its rule. When a case followed that revision, its highlighted route links to the recorded evidence. In **Policies**, choose **Suggest a watch policy**, describe what you want to observe, and review the cited activity and exact target before approving a load. [Model configuration and assistance](docs/language-models.md)
+Use **AI help** in the current view, including first run, the audit log and provider configuration. The local guide is available before a model is configured. Open **Decision graphs** to follow a question to each possible outcome. Select a step to inspect its rule. When a case followed that revision, its highlighted route links to the recorded evidence. In **Policies**, choose **Suggest a watch policy**, describe what you want to observe, and review the cited activity and exact target before approving a load. [Model configuration and assistance](docs/language-models.md)
 
 ## Screenshots
 
-All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Decision graphs shows the installed graph and the route of a synthetic case. Case, Policies and Health show a live monitor-only session on the Proxmox guest. The console follows the operating system theme unless the operator selects one.
+All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Threat signals and Decision graphs show the findings, installed graph and recorded route for a hand-written three-event case. Case, Policies and Health show a live monitor-only session on the Proxmox guest. Model usage shows actual DeepSeek Flash requests on synthetic evidence. The console follows the operating system theme unless the operator selects one.
 
 | | Dark | Light |
 |---|---|---|
@@ -40,9 +48,11 @@ All screenshots show the embedded binary at 1440×1000. Overview and Events use 
 | Events | [<img src="docs/screenshots/events-dark.png" alt="Events with a kprobe entry selected, dark theme" width="420">](docs/screenshots/events-dark.png) | [<img src="docs/screenshots/events-light.png" alt="Events with a kprobe entry selected, light theme" width="420">](docs/screenshots/events-light.png) |
 | Process tree | [<img src="docs/screenshots/process-tree-dark.png" alt="Process tree of the lab container, dark theme" width="420">](docs/screenshots/process-tree-dark.png) | [<img src="docs/screenshots/process-tree-light.png" alt="Process tree of the lab container, light theme" width="420">](docs/screenshots/process-tree-light.png) |
 | Case | [<img src="docs/screenshots/case-dark.png" alt="Case, dark theme" width="420">](docs/screenshots/case-dark.png) | [<img src="docs/screenshots/case-light.png" alt="Case, light theme" width="420">](docs/screenshots/case-light.png) |
+| Threat signals | [<img src="docs/screenshots/threats-dark.png" alt="Evidence and policy actions for a temporary executable, dark theme" width="420">](docs/screenshots/threats-dark.png) | [<img src="docs/screenshots/threats-light.png" alt="Evidence and policy actions for a temporary executable, light theme" width="420">](docs/screenshots/threats-light.png) |
 | Decision graphs | [<img src="docs/screenshots/graphs-dark.png" alt="Decision graph with a recorded case route, dark theme" width="420">](docs/screenshots/graphs-dark.png) | [<img src="docs/screenshots/graphs-light.png" alt="Decision graph with a recorded case route, light theme" width="420">](docs/screenshots/graphs-light.png) |
 | Policy | [<img src="docs/screenshots/policy-dark.png" alt="Policy, dark theme" width="420">](docs/screenshots/policy-dark.png) | [<img src="docs/screenshots/policy-light.png" alt="Policy, light theme" width="420">](docs/screenshots/policy-light.png) |
 | Health | [<img src="docs/screenshots/health-dark.png" alt="Health, dark theme" width="420">](docs/screenshots/health-dark.png) | [<img src="docs/screenshots/health-light.png" alt="Health, light theme" width="420">](docs/screenshots/health-light.png) |
+| Model usage | [<img src="docs/screenshots/model-usage-dark.png" alt="DeepSeek calls and token accounting in the dark theme" width="420">](docs/screenshots/model-usage-dark.png) | [<img src="docs/screenshots/model-usage-light.png" alt="DeepSeek calls and token accounting in the light theme" width="420">](docs/screenshots/model-usage-light.png) |
 
 ## Install and try it
 

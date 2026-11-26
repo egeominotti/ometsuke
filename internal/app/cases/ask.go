@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -27,6 +28,7 @@ func (s *Service) Ask(ctx context.Context, id int, question string) ([]casework.
 	if err != nil {
 		return nil, err
 	}
+	b.Operation = "case-question"
 	x, err := s.answer(ctx, model, b, question)
 	if err != nil {
 		return nil, err
@@ -51,23 +53,33 @@ func (s *Service) AnswerBrief(ctx context.Context, brief port.Brief, question st
 
 func (s *Service) answer(ctx context.Context, model port.Explainer, b caseBrief, question string) (casework.Explanation, error) {
 	name := model.Model()
-	settle, err := s.reserve(ctx, b.Brief, question, name)
+	key := budget.CallKey{Protocol: model.Protocol(), Model: port.UsageModel(model, name), Operation: b.Operation}
+	price := s.o.Prices.ModelForUsage(name, key.Model)
+	settle, err := s.reserve(ctx, b.Brief, question, price)
 	if err != nil {
 		return casework.Explanation{}, err
 	}
 	call, cancel := context.WithTimeout(ctx, modelDeadline)
 	defer cancel()
+	call, done := s.o.Meter.StartCall(call, key, price)
 	claims, usage, err := model.Answer(call, b.Brief, question)
 	settle(usage)
+	defer func() { done(usage, err) }()
 	if errors.Is(err, port.ErrDeclined) {
-		return casework.Explanation{}, errs.Unavailable("The model declined to answer", "You can still inspect the original evidence.")
+		return casework.Explanation{}, errors.Join(errs.Unavailable("The model declined to answer", "You can still inspect the original evidence."), port.ErrDeclined)
 	}
 	if err != nil {
 		return casework.Explanation{}, err
 	}
-	x, err := s.validated("Answer", claims, b, name)
+	x, err := s.validated("Answer", claims, b, key.Model)
 	if err != nil {
-		return casework.Explanation{}, errs.Unavailable("The model did not give a usable answer", "Its references must be drawn from the supplied evidence.")
+		return casework.Explanation{}, errors.Join(errs.Unavailable("The model did not give a usable answer", "Its references must be drawn from the supplied evidence."), port.ErrInvalidResponse)
+	}
+	if b.ValidateAnswer != nil {
+		if err = b.ValidateAnswer(x.Claims); err != nil {
+			err = errors.Join(port.ErrInvalidResponse, err)
+			return casework.Explanation{}, err
+		}
 	}
 	return x, nil
 }

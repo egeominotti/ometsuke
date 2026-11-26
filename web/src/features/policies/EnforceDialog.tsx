@@ -88,14 +88,16 @@ export function RefusedSwitch({ view, back, watching = false }: { view: EnforceV
  * "Confirm enforcement" with a reason and the policy's name typed exactly (AGENTS.md hard rule 3): no
  * form, so no key submits it, and no default fills either field.
  */
-export function SealedSwitch({ view, back, watching = false }: { view: EnforceView; back: string; watching?: boolean }) {
+export function SealedSwitch({ view, back, watching = false, confirmProposal }: {
+  view: EnforceView; back: string; watching?: boolean; confirmProposal?: (reason: string) => Promise<void>
+}) {
   const client = useClient()
   const navigate = useNavigate()
   const reasonField = useRef<HTMLTextAreaElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const [reason, setReason] = useState('')
   const [typed, setTyped] = useState('')
-  const sealing = useSeal<'reason' | 'name'>({ invalidate: [['pending', 'policies'], ['pending', 'audit'], ['instruments']] })
+  const sealing = useSeal<'reason' | 'name'>({ invalidate: [['pending', 'policies'], ['pending', 'audit'], ['instruments'], ['protection-mode']] })
   const busy = sealing.busy
   const reasonProblem = sealing.problemOf('reason')
   const nameProblem = sealing.problemOf('name')
@@ -108,7 +110,10 @@ export function SealedSwitch({ view, back, watching = false }: { view: EnforceVi
         // Exactly: no trimming, no case folding. A name with hidden characters cannot be typed, so it cannot be switched.
         { kind: 'name', ok: typed === view.name, message: `Type ${name} exactly to confirm.`, field: nameField },
       ],
-      () => watching ? client.policies.returnToWatching(view.name, reason.trim()) : client.policies.switchToEnforce(view.name, reason.trim()),
+      () => {
+        if (confirmProposal) return confirmProposal(reason.trim())
+        return watching ? client.policies.returnToWatching(view.name, reason.trim()) : client.policies.switchToEnforce(view.name, reason.trim())
+      },
       () => void navigate('/audit'),
     )
 
@@ -153,7 +158,7 @@ export function SealedSwitch({ view, back, watching = false }: { view: EnforceVi
         </Button>
         {/* Leaving while the seal is on its way does not take it back, so the link no longer offers to keep watching. */}
         <ButtonLink variant="outline" size={36} href={back}>
-          {busy ? 'Back to the policy' : watching ? 'Keep enforcing' : 'Keep watching'}
+          {confirmProposal ? 'Return to protection' : busy ? 'Back to the policy' : watching ? 'Keep enforcing' : 'Keep watching'}
         </ButtonLink>
         <span className="grow" />
         <span className="text-caption text-ink-muted">{`Sealed as ${printable(view.sealedAs)}`}</span>

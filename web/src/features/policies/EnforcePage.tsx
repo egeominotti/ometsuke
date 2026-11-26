@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { usePending } from '@/api/hooks/usePending'
 import { NotAvailable } from '@/components/NotAvailable'
 import { PageHeader } from '@/components/PageHeader'
 import { StatePanel } from '@/components/StatePanel'
 import { printable } from '@/domain/ids'
+import { BoundProposal } from './BoundProposal'
 import { RefusedSwitch, SealedSwitch } from './EnforceDialog'
 import { policyPath } from './policyWords'
 
@@ -39,8 +40,18 @@ function Frame({ children }: { children: ReactNode }) {
  * policy" while a seal is on its way and when the API refuses the switch. `name` comes from the address.
  */
 export function EnforcePage({ name, watching = false }: { name: string; watching?: boolean }) {
-  const back = policyPath(name)
+  const [params] = useSearchParams()
+  const revisions = params.getAll('protection_revision')
+  const back = revisions.length ? '/protection' : policyPath(name)
   useEscapeTo(back)
+  if (revisions.length) {
+    const revision = revisions.length === 1 && !watching ? revisions[0] ?? '' : ''
+    return <BoundProposal key={JSON.stringify([name, revision])} name={name} revision={revision} />
+  }
+  return <ManualEnforcement name={name} watching={watching} back={back} />
+}
+
+function ManualEnforcement({ name, watching, back }: { name: string; watching: boolean; back: string }) {
   const view = usePending(['policies', 'enforce', name], (c) => c.policies.enforcePreview(name))
   if (view.status === 'ready') {
     // The API decides whether the policy may be switched now; without its yes there is nothing to seal.

@@ -11,7 +11,8 @@ import { createLinkRefusals, type LinkRefusals } from './LinkRefused'
 async function start(): Promise<{ client: ConsoleClient; extra: RouteObject[]; refusals?: LinkRefusals }> {
   if (import.meta.env.MODE === 'fixtures') {
     const [{ createFixtureClient }, { boardRoutes }] = await Promise.all([import('@/fixtures/client'), import('./boards')])
-    return { client: createFixtureClient(), extra: boardRoutes }
+    const reviewExecutable = location.pathname === '/protection/autonomous' && new URLSearchParams(location.search).get('board') === 'review'
+    return { client: createFixtureClient({ reviewExecutable }), extra: boardRoutes }
   }
   // Before the router reads the address: the link's fragment holds the token, and leaves the address
   // here; a link opened later on this tab only changes the fragment. A token the API refuses is not

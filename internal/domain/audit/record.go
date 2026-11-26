@@ -14,6 +14,24 @@ import (
 // "Audit").
 type Action string
 
+const (
+	ActAutonomyApprove    Action = "autonomy-approve"
+	ActAutonomyArm        Action = "autonomy-arm"
+	ActAutonomyDisarm     Action = "autonomy-disarm"
+	ActAutonomyObserve    Action = "autonomy-observe"
+	ActAutonomyProve      Action = "autonomy-prove"
+	ActAutonomyAssess     Action = "autonomy-assess"
+	ActAutonomyApply      Action = "autonomy-apply"
+	ActAutonomyEffect     Action = "autonomy-effect"
+	ActAutonomyPause      Action = "autonomy-pause"
+	ActAutonomyRemoved    Action = "autonomy-removed"
+	ActProtectionArm      Action = "protection-arm"
+	ActProtectionDisarm   Action = "protection-disarm"
+	ActProtectionTrigger  Action = "protection-trigger"
+	ActProtectionPaused   Action = "protection-paused"
+	ActProtectionResolved Action = "protection-resolved"
+)
+
 // The actions.
 const (
 	ActProviders Action = "provider-settings"
@@ -121,11 +139,12 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders:
+	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
-	case ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen:
+	case ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
+		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved:
 		return v == Machine
 	}
 	return false

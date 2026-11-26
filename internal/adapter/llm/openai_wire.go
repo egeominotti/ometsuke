@@ -52,14 +52,14 @@ func chatResponse(raw []byte) (string, budget.Usage, error) {
 			}
 		}
 		Usage struct {
-			Input  int64 `json:"prompt_tokens"`
-			Output int64 `json:"completion_tokens"`
+			Input  *int64 `json:"prompt_tokens"`
+			Output *int64 `json:"completion_tokens"`
 		}
 	}
-	if err := json.Unmarshal(raw, &r); err != nil || r.Usage.Input < 0 || r.Usage.Output < 0 {
+	if err := json.Unmarshal(raw, &r); err != nil || negative(r.Usage.Input, r.Usage.Output) {
 		return "", budget.Usage{}, badReply()
 	}
-	u := budget.Usage{InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output}
+	u := budget.Reported(r.Usage.Input, r.Usage.Output)
 	if len(r.Choices) != 1 {
 		return "", u, badReply()
 	}
@@ -85,14 +85,14 @@ func responsesResponse(raw []byte) (string, budget.Usage, error) {
 			Content            []struct{ Type, Text string }
 		}
 		Usage struct {
-			Input  int64 `json:"input_tokens"`
-			Output int64 `json:"output_tokens"`
+			Input  *int64 `json:"input_tokens"`
+			Output *int64 `json:"output_tokens"`
 		}
 	}
-	if err := json.Unmarshal(raw, &r); err != nil || r.Usage.Input < 0 || r.Usage.Output < 0 {
+	if err := json.Unmarshal(raw, &r); err != nil || negative(r.Usage.Input, r.Usage.Output) {
 		return "", budget.Usage{}, badReply()
 	}
-	u := budget.Usage{InputTokens: r.Usage.Input, OutputTokens: r.Usage.Output}
+	u := budget.Reported(r.Usage.Input, r.Usage.Output)
 	if r.Incomplete.Reason == "content_filter" {
 		return "", u, port.ErrDeclined
 	}

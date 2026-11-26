@@ -5,6 +5,7 @@ import { usePending } from '@/api/hooks/usePending'
 import { StatePanel } from '@/components/StatePanel'
 import { useEscapeTo } from './EnforcePage'
 import { GuidedSetup } from './GuidedSetup'
+import { SignalPolicy } from './SignalPolicy'
 import { LoadForm } from './LoadForm'
 
 function suggestedSettings(state: unknown): WatchSettings | undefined {
@@ -22,10 +23,12 @@ function suggestedSettings(state: unknown): WatchSettings | undefined {
 export function LoadPage() {
   const state: unknown = useLocation().state
   const [search] = useSearchParams()
+  const signal = search.get('signal')
   const copy = search.get('copy')
   const name = copy ?? search.get('name')
   useEscapeTo('/policies')
-  const kept = usePending(['policies', 'kept', name], (c) => c.policies.policy(name ?? ''), name !== null)
+  const kept = usePending(['policies', 'kept', name], (c) => c.policies.policy(name ?? ''), signal === null && name !== null)
+  if (signal !== null) return <SignalPolicy key={signal} id={signal} />
   if (name !== null) {
     if (kept.status === 'ready') {
       if (copy === null) return <LoadForm key={'kept-' + name} keptText={kept.data.text} />

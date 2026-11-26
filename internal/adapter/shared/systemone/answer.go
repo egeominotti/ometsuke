@@ -2,6 +2,8 @@ package systemone
 
 import (
 	"encoding/json"
+	"errors"
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"math"
 	"regexp"
 	"strings"
@@ -75,18 +77,22 @@ func usage(raw json.RawMessage, estimate budget.Usage) budget.Usage {
 		InputTokens  *int64 `json:"input_tokens"`
 		OutputTokens *int64 `json:"output_tokens"`
 	}
-	if len(raw) == 0 || json.Unmarshal(raw, &u) != nil || u.InputTokens == nil || *u.InputTokens < 0 {
+	if len(raw) == 0 || json.Unmarshal(raw, &u) != nil {
 		return estimate
 	}
-	out := budget.Usage{InputTokens: *u.InputTokens}
-	if u.OutputTokens != nil {
-		out.OutputTokens = max(*u.OutputTokens, 0)
+	counts := budget.Reported(u.InputTokens, u.OutputTokens)
+	if u.InputTokens == nil || *u.InputTokens < 0 {
+		// Preserve the existing input reservation estimate; capture a reported output independently.
+		if u.OutputTokens != nil && *u.OutputTokens >= 0 {
+			estimate.OutputObservation = budget.TokenCount{Value: *u.OutputTokens, Source: "reported"}
+		}
+		return estimate
 	}
-	return out
+	return counts
 }
 
 func notUnderstood(why string) error {
-	return errs.Unavailable("The judge's answer was not understood", why)
+	return errors.Join(port.ErrInvalidResponse, errs.Unavailable("The judge's answer was not understood", why))
 }
 
 // tooManyTokens reports whether a 400's detail is an object whose

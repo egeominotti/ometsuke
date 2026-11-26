@@ -31,6 +31,7 @@ func observed(t *testing.T, model *reader) (*assist.Service, ledger.EntryID) {
 	store := porttest.NewStore()
 	now := time.Now()
 	open := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindKprobe, Exec: "local-process", Hook: "security_file_open", At: now})
+	open.ResolvedFileOpen = true
 	open.Args = []string{"/private/tenant/database"}
 	connect := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindKprobe, Exec: "private-exec", Hook: "tcp_connect", Binary: "/opt/private/customer", At: now.Add(-time.Second)})
 	if err := store.Do(t.Context(), func(r port.Repos) error { return porttest.AddEntries(t.Context(), r.Entries(), open, connect) }); err != nil {
@@ -77,13 +78,22 @@ func TestAssistantRejectsUnusableCitationsBeforeChoosingAWatch(t *testing.T) {
 	}
 }
 
-func TestEmptySectionsDoNotCallModel(t *testing.T) {
-	for _, section := range []string{"overview", "events", "tree", "policies", "graphs", "health"} {
-		m := &reader{}
-		s := assist.New(porttest.NewStore(), m, time.Now)
-		if _, err := s.Ask(t.Context(), assist.Request{Section: section, Question: "What was observed?"}); !errors.Is(err, errs.ErrConflict) || m.question != "" {
-			t.Fatalf("empty %s called model or gave wrong error: %v", section, err)
-		}
+func TestEmptySectionsCiteConsoleGuidanceAndIdentifyMissingObservations(t *testing.T) {
+	for _, section := range []string{"overview", "events", "tree", "policies", "graphs", "health", "decisions", "audit", "settings", "providers", "onboarding", "navigation"} {
+		t.Run(section, func(t *testing.T) {
+			m := &reader{claims: []casework.Claim{{Text: "See console guidance.", Refs: []int{1}}}}
+			s := assist.New(porttest.NewStore(), m, time.Now)
+			out, err := s.Ask(t.Context(), assist.Request{Section: section, Question: "How do I use this page?"})
+			if err != nil || !strings.Contains(m.brief.Document, "Console guide") || len(out.Sources) == 0 || out.Draft != nil {
+				t.Fatalf("guidance unavailable: %v", err)
+			}
+			switch section {
+			case "overview", "events", "tree", "policies", "graphs", "health":
+				if !strings.Contains(m.brief.Document, "No recorded") {
+					t.Fatal("empty evidence was not distinguished from guidance")
+				}
+			}
+		})
 	}
 }
 

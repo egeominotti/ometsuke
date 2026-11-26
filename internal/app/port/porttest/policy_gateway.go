@@ -81,6 +81,9 @@ func (c *Conn) AddPolicy(ctx context.Context, text string) error {
 	mode := policy.WatchOnly
 	if spec.Enforces() {
 		mode = policy.Watch
+		if spec.DeclaredMode == policy.Enforce {
+			mode = policy.Enforce
+		}
 	}
 	s.nextID++
 	p := policy.Status{ID: s.nextID, Name: spec.Name, Domain: "grpc", State: policy.Enabled, Mode: mode}

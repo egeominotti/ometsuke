@@ -40,6 +40,12 @@ func fields(ev *tetragon.GetEventsResponse) (f ledger.EntryFields, ok bool) {
 		k := e.ProcessKprobe
 		f = base(ledger.KindKprobe, k.GetProcess(), k.GetParent())
 		f.Hook = k.GetFunctionName()
+		if f.Hook == "security_file_open" && len(k.GetArgs()) != 0 {
+			// Tetragon v1.8 serializes both struct path and dentry values as
+			// path_arg. A dentry can stop at a mount boundary.
+			file := k.GetArgs()[0].GetFileArg()
+			f.ResolvedFileOpen = file.GetFlags() == "" && file.GetPath() != ""
+		}
 		policy(&f, k.GetPolicyName(), k.GetTags(), k.GetAction(), k.GetArgs())
 	case *tetragon.GetEventsResponse_ProcessTracepoint:
 		t := e.ProcessTracepoint

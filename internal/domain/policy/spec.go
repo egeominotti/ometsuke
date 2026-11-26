@@ -15,8 +15,25 @@ var validName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$`)
 // ValidName reports whether Ometsuke can keep and address a policy by this name.
 func ValidName(name string) bool { return validName.MatchString(name) }
 
+var dnsLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+
+// LookupName accepts a loaded policy's DNS-subdomain name, including those
+// authored outside Ometsuke. New managed copies retain their shorter limit.
+func LookupName(name string) bool {
+	if len(name) > 253 {
+		return false
+	}
+	for label := range strings.SplitSeq(name, ".") {
+		if len(label) > 63 || !dnsLabel.MatchString(label) {
+			return false
+		}
+	}
+	return true
+}
+
 type HookDecl struct{ Section, Call string }
 type Spec struct {
+	DeclaredMode            Mode
 	Name, Text, Description string
 	Hooks                   []HookDecl
 	Actions                 []string

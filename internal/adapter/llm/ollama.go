@@ -33,15 +33,15 @@ func ollamaResponse(raw []byte) (string, budget.Usage, error) {
 		}
 		Done            bool
 		DoneReason      string `json:"done_reason"`
-		PromptEvalCount int64  `json:"prompt_eval_count"`
-		EvalCount       int64  `json:"eval_count"`
+		PromptEvalCount *int64 `json:"prompt_eval_count"`
+		EvalCount       *int64 `json:"eval_count"`
 		Error           json.RawMessage
 	}
 	var u budget.Usage
-	if json.Unmarshal(raw, &res) != nil || res.PromptEvalCount < 0 || res.EvalCount < 0 {
+	if json.Unmarshal(raw, &res) != nil || negative(res.PromptEvalCount, res.EvalCount) {
 		return "", u, badReply()
 	}
-	u = budget.Usage{InputTokens: res.PromptEvalCount, OutputTokens: res.EvalCount}
+	u = budget.Reported(res.PromptEvalCount, res.EvalCount)
 	if len(res.Error) > 0 {
 		return "", u, badReply()
 	}

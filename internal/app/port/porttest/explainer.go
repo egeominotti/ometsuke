@@ -16,6 +16,7 @@ type Explainer struct {
 	AnswerFunc func(context.Context, port.Brief, string) ([]casework.Claim, budget.Usage, error)
 }
 
+func (e Explainer) Protocol() string { return "test" }
 func (e Explainer) Model() string {
 	if e.ModelName != "" {
 		return e.ModelName

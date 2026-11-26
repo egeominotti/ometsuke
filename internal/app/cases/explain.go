@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -129,17 +130,21 @@ func (s *Service) generateExplanation(ctx context.Context, id int, model port.Ex
 
 func (s *Service) generate(ctx context.Context, b caseBrief, model port.Explainer) (casework.Explanation, string, error) {
 	name := model.Model()
-	settle, err := s.reserve(ctx, b.Brief, "", name)
+	key := budget.CallKey{Protocol: model.Protocol(), Model: port.UsageModel(model, name), Operation: b.Operation}
+	price := s.o.Prices.ModelForUsage(name, key.Model)
+	settle, err := s.reserve(ctx, b.Brief, "", price)
 	if err != nil {
 		return casework.Explanation{}, "", err
 	}
 	call, cancel := context.WithTimeout(ctx, modelDeadline)
 	defer cancel()
+	call, done := s.o.Meter.StartCall(call, key, price)
 	draft, usage, err := model.Explain(call, b.Brief)
 	settle(usage)
+	defer func() { done(usage, err) }()
 	if err != nil {
 		return casework.Explanation{}, "", err
 	}
-	x, err := s.validated(draft.Title, draft.Claims, b, name)
+	x, err := s.validated(draft.Title, draft.Claims, b, key.Model)
 	return x, modelText(draft.Reason, 300), err
 }

@@ -7,6 +7,8 @@ export type ScreenCase = {
   mockup: string
   /** The route in the fixtures build. */
   path: string
+  /** Render the shared help dialog open over this screen. */
+  helpOpen?: boolean
   /** Overrides of the mockup's `data-props`. */
   props?: Record<string, unknown>
 }
@@ -40,5 +42,11 @@ export const screens: ScreenCase[] = [
   { mockup: 'AuditLog.dc.html', path: '/audit' },
   { mockup: 'Settings.dc.html', path: '/settings' },
   { mockup: 'Assistant.dc.html', path: '/assist?section=policies&draft=1' },
+  { mockup: 'Threats.dc.html', path: '/threats' },
+  { mockup: 'ExecutableReview.dc.html', path: '/protection/autonomous?board=review' },
+  { mockup: 'Autonomous.dc.html', path: '/protection/autonomous' },
+  { mockup: 'Protection.dc.html', path: '/protection' },
+  { mockup: 'PageHelp.dc.html', path: '/health', helpOpen: true },
+  { mockup: 'ModelUsage.dc.html', path: '/model-usage' },
   { mockup: 'ModelProviders.dc.html', path: '/settings/providers' },
 ]

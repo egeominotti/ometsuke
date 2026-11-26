@@ -53,6 +53,16 @@ The [language model guide](language-models.md) lists local and hosted protocols,
 
 The Settings screen shows the active source, model choices, credential provenance and budget. A graph pins its judge and version. Configure service credentials only where external processing is intended. The [security model](../SECURITY.md) describes the outbound data boundary.
 
+## Investigate an observation
+
+Open **Threat signals**, select an observation and follow its evidence links. Compare its host, executable and process ancestry with the activity you expected. **AI help** explains the selected evidence. For a temporary executable with a correlated TCP connect observation, review the prepared response and its executable selector before sealing a load in watch mode. The procedure includes a positive control, a negative control and the policy status to inspect. [Threat investigation](threat-investigation.md)
+
+In **Protection**, arm automatic monitoring for one eligible policy after reviewing its selectors. The baseline begins at arming time. A later increase in its withheld intervention counters opens a review, which can be inspected in **Audit log**. If the profile pauses after reconnection or a changed load, verify the live policy before arming again. Disarming the profile leaves the policy in its current kernel mode. [Operating the protection profile](threat-investigation.md#operating-the-protection-profile)
+
+For unattended investigation, open **Autonomous investigation** and specify the directory whose executables must not initiate socket connections. Once a proposal is ready, review its exact pathname and effect, then enter the path and your reason to authorize connection blocking. Inspect its scope, target state and kernel counters as separate facts. A model refusal, an outage or missing evidence can leave a target in monitor mode. [Autonomous protection](autonomous-protection.md)
+
+Open **Model usage** to inspect language-model and judge consumption for a UTC interval. Separate provider-reported counts from estimates and look for calls with missing usage before comparing the local estimate with a provider invoice. [Model accounting](language-models.md)
+
 ## Policies, cases and MCP
 
 In **Policies → Guided setup**, choose file opens or TCP connections. For file opens, enter a file or directory. For connections, enter the path to an executable or a directory of executables. Directory matching includes descendants. Give the policy a name and select **Review policy**. The console shows the generated YAML and its schema validation. Use **Change settings** to revise it. Enter a reason and choose **Seal and load** to start collecting matches. The detail page reports whether the hook loaded. These presets only record events. For other hooks, use **Load a policy** to enter YAML. Switching an eligible policy to enforcement requires its exact name and a new human seal. After reconnection Ometsuke reconciles its kept copies in monitor mode. Review the audit history before resealing. A case seal records the operator's decision. It does not itself change a kernel policy.

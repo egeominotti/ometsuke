@@ -1,3 +1,4 @@
+import { useHelpSelection } from '@/features/assistant/helpSelection'
 import { AssistLink } from '@/features/assistant/AssistLink'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -185,6 +186,7 @@ export function TreePage() {
   const selected = params.get('process')
   const entries = useContainerEntries(container)
   const selectedEntry = selected ? entries.entries.find((entry) => entry.process.exec_id === selected) : undefined
+  useHelpSelection({ entry_id: selectedEntry?.id })
   const list = containers.status === 'ready' ? containers.data : undefined
   // On a live ledger the tree, its marks and the containers follow what arrives.
   useContainerFreshness(container, list)

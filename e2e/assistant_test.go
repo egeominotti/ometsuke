@@ -1,8 +1,10 @@
 package e2e
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,10 +31,24 @@ func TestContextualAssistantUsesLocalEvidenceAndAnExplicitDraftRequest(t *testin
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	req, err := http.NewRequest(http.MethodPost, p.base+"/api/v1/assist", strings.NewReader(`{"section":"providers","topic":"provider-setup","question":"How do I configure the model?"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", p.base)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden || calls.count() != 0 {
+		t.Fatalf("provider help without the operator token: %d", resp.StatusCode)
+	}
 	if calls.count() != 0 {
 		t.Fatal("viewing the console must not trigger contextual assistance")
 	}
-	if status := p.casePost("/api/v1/assist", map[string]string{"section": "settings", "question": "What is recorded?"}, nil); status != 400 {
+	if status := p.casePost("/api/v1/assist", map[string]string{"section": "unknown", "question": "What is recorded?"}, nil); status != 400 {
 		t.Fatalf("unsupported context: got %d, want 400", status)
 	}
 	type response struct {
@@ -47,11 +63,52 @@ func TestContextualAssistantUsesLocalEvidenceAndAnExplicitDraftRequest(t *testin
 		}
 		Draft *struct{ Activity, Scope, Path string }
 	}
-	for _, section := range []string{"overview", "events", "tree", "graphs", "health", "policies"} {
+	for _, section := range []string{"overview", "events", "tree", "graphs", "health", "policies", "decisions", "audit", "settings", "providers", "onboarding", "navigation"} {
 		q := map[string]any{"section": section, "question": "What is recorded?"}
 		var out response
 		if status := p.casePost("/api/v1/assist", q, &out); status != 200 || out.Model == "" || len(out.Sources) == 0 || len(out.Claims) != 1 || out.Draft != nil {
 			t.Fatalf("%s report status %d, sources %d, claims %d", section, status, len(out.Sources), len(out.Claims))
+		}
+	}
+	for _, tc := range []struct{ section, topic, want string }{
+		{"onboarding", "install", "replay"},
+		{"providers", "provider-setup", "daily budget"},
+		{"policies", "policy-load", "watch mode"},
+		{"policies", "policy-enforce", "approval"},
+		{"policies", "policy-watch", "watch mode"},
+		{"decisions", "case-detail", "seal"},
+	} {
+		var out response
+		status := p.casePost("/api/v1/assist", map[string]string{"section": tc.section, "topic": tc.topic, "question": "How can I use this view?"}, &out)
+		found := false
+		for _, src := range out.Sources {
+			found = found || strings.Contains(src.Label, tc.want)
+		}
+		if status != 200 || !found {
+			t.Errorf("%s/%s: status %d, expected source present %t", tc.section, tc.topic, status, found)
+		}
+	}
+	for _, step := range []struct{ id, want string }{{"dropped", "no threshold"}, {"close", "without opening a case"}, {"propose-kill", "A person reviews"}} {
+		var out response
+		q := map[string]string{"section": "graphs", "graph_name": "exec-in-container", "graph_step": step.id, "question": "How does this step use evidence?"}
+		code := p.casePost("/api/v1/assist", q, &out)
+		found := false
+		for _, source := range out.Sources {
+			found = found || strings.Contains(source.Label, step.want)
+		}
+		if code != 200 || !found {
+			t.Errorf("selected step %s: HTTP %d, expected explanation present %t", step.id, code, found)
+		}
+	}
+	beforeLookups := calls.count()
+	for _, q := range []map[string]string{
+		{"section": "graphs", "graph_name": "exec-in-container", "graph_step": "unknown"},
+		{"section": "decisions", "case_id": "0123", "topic": "case-detail"},
+		{"section": "policies", "policy_name": "private-missing", "topic": "policy-detail"},
+	} {
+		q["question"] = "What is selected?"
+		if status := p.casePost("/api/v1/assist", q, nil); status != 404 || calls.count() != beforeLookups {
+			t.Errorf("unknown local selection: %d", status)
 		}
 	}
 	var suggestion response

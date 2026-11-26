@@ -4,6 +4,8 @@ Install to your own account on Linux or macOS. The default destination is
 `$HOME/.local/bin/ometsuke`. The installer takes no administrative privileges
 and starts no service. It leaves system configuration and sockets alone.
 
+After first run, **AI help** can explain the available connection and provider settings. For the live investigation workflow, including a sample signal and how to check the resulting policy, see the [threat investigation guide](threat-investigation.md).
+
 ## From a release archive
 
 Verify the archive against the checksums and provenance published with the

@@ -1,0 +1,106 @@
+interface PageGuide {
+  title: string
+  guide: string
+  prompts: [string, string]
+}
+
+export const HELP = {
+  threats: {
+    title: 'Threats', guide: 'Inspect a finding and follow its linked evidence. Check whether the observations support a targeted watch before reviewing any suggested policy.',
+    prompts: ['What evidence supports this finding?', 'How can I monitor this activity with a targeted watch?'],
+  },
+  overview: {
+    title: 'Overview', guide: 'Choose a watch window to compare recent activity. Open a case awaiting review to read its evidence, or open Events to inspect individual records.',
+    prompts: ['How should I choose a watch window?', 'Which recent activity warrants a closer look?'],
+  },
+  events: {
+    title: 'Events', guide: 'Filter the ledger by kind, policy or severity. Select a row for its evidence and collection limits. Pause live updates to keep the current rows in view.',
+    prompts: ['What does the selected event establish?', 'Which filter would narrow this investigation?'],
+  },
+  tree: {
+    title: 'Process tree', guide: 'Choose a container and select a process. Follow its parents to see what started it, then use the recorded events to check what it did.',
+    prompts: ['What can the selected process tell me about its parent?', 'Where are there gaps in the recorded lineage?'],
+  },
+  graphs: {
+    title: 'Decision graphs', guide: 'Select a graph and follow its labeled branches from the starting step. Select a judgment to read its question and thresholds. A recorded path links to its case.',
+    prompts: ['What makes a judgment uncertain?', 'How do I compare a recorded path with the other branches?'],
+  },
+  decisions: {
+    title: 'Decisions', guide: 'Open a case awaiting review to inspect the proposal and its supporting ledger entries. Completed reviews record the operator’s decision and reason.',
+    prompts: ['Which cases are waiting for review?', 'What evidence should I check before recording a decision?'],
+  },
+  case: {
+    title: 'Case review', guide: 'Follow this case’s decision path and open the referenced ledger entries. Compare the proposed action with the evidence before recording your decision and reason.',
+    prompts: ['What evidence supports the proposal in this case?', 'Which parts of this case remain uncertain?'],
+  },
+  autonomy: {
+    title: 'Autonomous investigation', guide: 'Choose a directory where programs should never connect to sockets. Review the monitor evidence and model assessment for each executable. An operator must type its exact path and record a reason before the kernel blocks connections.',
+    prompts: ['What evidence should I check before approving a block for an executable?', 'How do I revoke this delegation and verify cleanup?'],
+  },
+  protection: {
+    title: 'Protection mode', guide: 'Review the monitored policy, its selectors, enforcement effect and trigger. Automatic protection needs an operator confirmation. You can return the profile to manual control from this page.',
+    prompts: ['What should I check before activating automatic protection?', 'How do I return this policy to monitoring?'],
+  },
+  policies: {
+    title: 'Policies', guide: 'Open a policy to check its mode and recorded activity. Use Suggest a watch policy for an evidence-based draft, or start a watch policy from the setup form.',
+    prompts: ['Which policies are watching activity on this host?', 'What should I compare before reviewing a mode change?'],
+  },
+  policy: {
+    title: 'Policy details', guide: 'Check the policy’s current mode, recorded activity and saved definition. Its mode change has a separate confirmation screen.',
+    prompts: ['What does this policy currently observe?', 'What evidence is available for reviewing this policy?'],
+  },
+  load: {
+    title: 'Load a policy', guide: 'Validate the definition and review any reported field errors. Check the resulting policy and affected activity before choosing to load it in watch mode.',
+    prompts: ['How do I investigate a policy validation error?', 'What should I verify before loading a policy in watch mode?'],
+  },
+  guided: {
+    title: 'Guided policy setup', guide: 'Choose the activity, match and absolute path, then name the policy. Review the generated definition and validation result before loading it in watch mode.',
+    prompts: ['When should I use an exact path match?', 'What should I check in the generated policy before loading it?'],
+  },
+  enforce: {
+    title: 'Confirm enforcement', guide: 'Read the proposed effect, matching activity and warnings. To confirm the change, enter the policy name and a reason. You can keep watching while you investigate.',
+    prompts: ['What should I review before switching this policy to enforce?', 'How can I check the likely impact on running programs?'],
+  },
+  watch: {
+    title: 'Return to watch mode', guide: 'Read the effect of the change and check the policy name. Enter a reason and confirm only when you are ready to return this policy to observing activity.',
+    prompts: ['What changes when this policy returns to watch mode?', 'Where will the mode change be recorded?'],
+  },
+  health: {
+    title: 'Health', guide: 'Inspect event loss by collection stage, the agent connection and kernel capabilities. Compare missing records with the reported collection gaps.',
+    prompts: ['Where might this host be losing events?', 'How should I interpret a gap in collection?'],
+  },
+  audit: {
+    title: 'Audit log', guide: 'Read entries from newest to oldest. Check the actor, change and reason, then follow any link to the related case or policy.',
+    prompts: ['Which kinds of changes appear in the audit log?', 'How can I trace a decision back to its case?'],
+  },
+  usage: {
+    title: 'Model usage', guide: 'Choose a UTC date range. Compare provider-reported tokens with local estimates and check which calls lack counts. AI help summarizes all providers and operations in the selected period.',
+    prompts: ['Which operations account for the most tokens in this period?', 'How do missing token counts affect the cost estimate?'],
+  },
+  settings: {
+    title: 'Settings', guide: 'Review service connections, judgment thresholds, access and retention. Open Model providers to configure the language model, decision judges and daily budget.',
+    prompts: ['How does the daily budget affect judgments?', 'Where can I check which services are configured?'],
+  },
+  providers: {
+    title: 'Model providers', guide: 'Choose a provider and model, verify the endpoint and set its credential. Review the decision judge and daily limit before saving. Keep API keys in the credential fields.',
+    prompts: ['When does a new endpoint require new credentials?', 'What happens when the daily budget runs out?'],
+  },
+  onboarding: {
+    title: 'Connect to Tetragon', guide: 'Confirm that Tetragon is running and the Ometsuke account can open its local socket. Enter the socket address and connect. Use the replay guide to explore a recorded ledger.',
+    prompts: ['How do I check access to the Tetragon socket?', 'How can I try the console with recorded events?'],
+  },
+  replay: {
+    title: 'Replay guide', guide: 'Run ometsuke demo in a terminal on the host and open its printed link. Select an event, then follow its process to see the recorded history.',
+    prompts: ['What can I explore in the recorded demo?', 'How do I switch from a demo to the local Tetragon socket?'],
+  },
+  navigation: {
+    title: 'Console navigation', guide: 'Open Overview for recent activity, Events for individual records or Decisions for cases awaiting review. Health shows whether events are reaching the console.',
+    prompts: ['Where should I start investigating an event?', 'Where can I find the history of an operator decision?'],
+  },
+  assistant: {
+    title: 'Using the assistant', guide: 'Use the question field on this page for the selected section. Follow the numbered sources to verify an answer. A suggested policy opens for review before it can be loaded.',
+    prompts: ['How can I verify an answer against its sources?', 'What happens when I review a suggested policy?'],
+  },
+} satisfies Record<string, PageGuide>
+
+export type GuideKey = keyof typeof HELP

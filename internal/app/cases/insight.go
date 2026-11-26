@@ -137,7 +137,7 @@ func (s *Service) makeInsight(ctx context.Context, id ledger.EntryID) error {
 		return err
 	}
 	doc := disclosure.NewDocument(e.Node, c, entries, disclosure.Limits{Entries: insightEntries}, s.o.Screener.Screen)
-	b := caseBrief{Proposal: "Explain this recorded activity.", Document: doc.Text(), Evidence: len(doc.Lines)}
+	b := caseBrief{Operation: "entry-insight", Proposal: "Explain this recorded activity.", Document: doc.Text(), Evidence: len(doc.Lines)}
 	x, _, err := s.generate(ctx, b, model)
 	if err != nil {
 		return err

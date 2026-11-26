@@ -43,7 +43,7 @@ func TestAskSendsTheWire(t *testing.T) {
 	if string(body) != want {
 		t.Errorf("body = %s\nwant   %s", body, want)
 	}
-	if ans != (systemone.Answer{Probability: 0.94, Model: model, Usage: budget.Usage{InputTokens: 812}}) {
+	if ans != (systemone.Answer{Probability: 0.94, Model: model, Usage: budget.Usage{InputTokens: 812, OutputObservation: budget.TokenCount{Source: "reported"}}}) {
 		t.Errorf("Answer = %+v", ans)
 	}
 }

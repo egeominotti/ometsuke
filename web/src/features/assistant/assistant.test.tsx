@@ -56,3 +56,16 @@ it('keeps the selected event attached to the question and offers model settings 
   expect(await screen.findByRole('alert')).toHaveTextContent('Configure a language model.')
   expect(screen.getByRole('link', { name: 'Model provider settings' })).toHaveAttribute('href', '/settings/providers')
 })
+
+it.each([
+  ['/assist?section=threats&signal_id=temporary-exec-test', { section: 'threats', signal_id: 'temporary-exec-test' }],
+  ['/assist?section=policies&draft=1&signal_id=temporary-exec-test', { section: 'policies', draft_policy: true, signal_id: 'temporary-exec-test' }],
+  ['/assist?section=graphs&graph_name=exec-in-container&graph_step=dropped', { section: 'graphs', graph_name: 'exec-in-container', graph_step: 'dropped' }],
+] as const)('retains the selected evidence on %s', async (url, context) => {
+  const client = createFixtureClient()
+  const ask = vi.spyOn(client, 'assist')
+  await renderAt(url, client)
+  await userEvent.type(await screen.findByLabelText('Your question'), 'What should I check?')
+  await userEvent.click(screen.getByRole('button', { name: 'Ask assistant' }))
+  expect(ask).toHaveBeenCalledWith({ ...context, question: 'What should I check?' })
+})

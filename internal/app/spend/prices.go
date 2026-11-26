@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
+	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
 )
 
 // Prices are what each judge, by name, and each model, by its exact model
@@ -29,10 +30,15 @@ func DefaultPrices() Prices {
 }
 
 // Judge is the price of the judge named name.
-func (p Prices) Judge(name string) budget.Price { return p.lookup("judge", name, p.Judges) }
+func (p Prices) Judge(name string) budget.Price { return p.lookup("judge", name, name, p.Judges) }
 
 // Model is the price of the model named name.
-func (p Prices) Model(name string) budget.Price { return p.lookup("model", name, p.Models) }
+func (p Prices) Model(name string) budget.Price { return p.ModelForUsage(name, name) }
+
+// ModelForUsage looks up the real price while keeping unsafe identifiers out of logs.
+func (p Prices) ModelForUsage(name, label string) budget.Price {
+	return p.lookup("model", name, disclosure.ModelLabel(label), p.Models)
+}
 
 // warned holds the "kind/name" of each unknown price already logged, so
 // each is logged once per process.
@@ -42,7 +48,7 @@ var warned sync.Map
 // priced as the dearest entry, the highest input and the highest output
 // price in the table (in both tables when it is empty). The estimate can
 // differ from the provider invoice. The fallback is logged once per name.
-func (p Prices) lookup(kind, name string, table map[string]budget.Price) budget.Price {
+func (p Prices) lookup(kind, name, label string, table map[string]budget.Price) budget.Price {
 	if price, ok := table[name]; ok {
 		return price
 	}
@@ -59,9 +65,9 @@ func (p Prices) lookup(kind, name string, table map[string]budget.Price) budget.
 		dearest.InputPerMTok = max(dearest.InputPerMTok, price.InputPerMTok)
 		dearest.OutputPerMTok = max(dearest.OutputPerMTok, price.OutputPerMTok)
 	}
-	if _, seen := warned.LoadOrStore(kind+"/"+name, true); !seen {
+	if _, seen := warned.LoadOrStore(kind+"/"+label, true); !seen {
 		slog.Default().Warn("no price is known for this "+kind+"; estimating usage at the highest configured input and output rates",
-			kind, name, "input_micros_per_mtok", int64(dearest.InputPerMTok), "output_micros_per_mtok", int64(dearest.OutputPerMTok))
+			kind, label, "input_micros_per_mtok", int64(dearest.InputPerMTok), "output_micros_per_mtok", int64(dearest.OutputPerMTok))
 	}
 	return dearest
 }

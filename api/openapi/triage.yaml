@@ -1,0 +1,46 @@
+paths:
+  /api/v1/threat-signals:
+    get:
+      operationId: listThreatSignals
+      summary: Find defensive review signals in a bounded local ledger sample.
+      responses:
+        '200':
+          description: Observations and evidence references for operator review.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThreatSignals'}
+components:
+  schemas:
+    ThreatSignals:
+      type: object
+      required: [scanned, window, total, signals]
+      properties:
+        scanned: {type: integer, minimum: 0}
+        window: {type: integer, minimum: 1}
+        total: {type: integer, minimum: 0, description: Number of signals before the result display limit.}
+        signals: {type: array, items: {$ref: '#/components/schemas/ThreatSignal'}}
+    ThreatSignal:
+      type: object
+      required: [id, title, detail, activity, target, observed_at, evidence]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        detail: {type: string}
+        activity: {type: string, enum: [files, connections]}
+        target: {type: string, description: Observed path displayed locally.}
+        observed_at: {type: string, format: date-time}
+        response_policy: {$ref: '#/components/schemas/SignalResponsePolicy'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/ThreatReference'}}
+    SignalResponsePolicy:
+      type: object
+      required: [name, text]
+      description: Reviewable exact-executable socket response. Load in monitor mode before considering enforcement.
+      properties:
+        name: {type: string}
+        text: {type: string}
+    ThreatReference:
+      type: object
+      required: [entry_id, label]
+      properties:
+        entry_id: {type: string}
+        label: {type: string}

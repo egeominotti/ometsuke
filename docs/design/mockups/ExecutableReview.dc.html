@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Autonomous investigation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
+<style>
+.aut-target{display:flex;box-sizing:border-box;width:100%;min-width:0;flex-direction:column;gap:10px;border-top:1px solid #2a2b30;padding-top:12px}
+.aut-target h3{margin:0;font:600 13px/20px "IBM Plex Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.aut-target strong{font:400 13px/20px "IBM Plex Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.aut-confirm{display:flex;max-width:720px;flex-direction:column;align-items:flex-start;gap:12px}
+
+body{margin:0}
+a{color:#8db9f7}a:hover{color:#e9e9ec}
+.aut-status,.aut-controls{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:20px;background:#1a1b1e;border:1px solid #2a2b30}
+.aut-controls{max-width:740px;gap:16px}
+.aut-status h2,.aut-controls h2{margin:0;font-size:15px;line-height:22px;font-weight:600}
+.aut-status p,.aut-controls p{margin:0}
+.aut-status dl{margin:0;display:flex;flex-wrap:wrap;gap:12px 32px}
+.aut-status dl div,.aut-controls label{display:flex;flex-direction:column;gap:4px}
+.aut-status dt,.aut-label{font-size:11px;line-height:16px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#a3a4ab}
+.aut-status dd{margin:0}
+.aut-field{width:100%;display:flex;flex-direction:column;gap:4px}
+.aut-field input,.aut-field textarea{box-sizing:border-box;min-width:0;width:100%;border:1px solid #74767e;border-radius:2px;background:#111113;color:#e9e9ec}
+.aut-field input{height:32px;padding:0 10px;font:13px 'IBM Plex Mono',ui-monospace,monospace}
+.aut-field textarea{resize:vertical;padding:8px 10px;font:inherit}
+.aut-field small{font-size:12px;line-height:16px;color:#a3a4ab}
+.aut-controls button,.aut-confirm button{box-sizing:border-box;height:32px;padding:0 14px;border:0;border-radius:2px;background:#e9a23b;color:#151619;font:inherit;font-weight:600}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1100px; display: flex; flex-direction: column; background: #151619; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="Topbar" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #1a1b1e; border-right: 1px solid #2a2b30">
+<dc-import name="Sidebar" active="" hint-size="232px,1052px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span data-mark="enforce" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM8 12.5l3 3 5-6"></path></svg></span>
+<div style="display:flex; flex-grow:1; flex-direction:column"><a href="Protection.dc.html" style="font-size:12px; line-height:16px">Protection mode</a>
+<h1 style="margin: 0; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Autonomous investigation</h1></div>
+<a href="AuditLog.dc.html">Audit log</a>
+</div>
+<section class="aut-status" aria-label="Investigation status">
+<h2>Executable awaiting approval</h2><p>Review the proposed effect for this executable.</p>
+<dl><div><dt>Agent connection</dt><dd>Connected</dd></div><div><dt>Executables in use</dt><dd>1 of 4</dd></div><div><dt>Delegated directory</dt><dd>/tmp/review-tools</dd></div><div><dt>Operator</dt><dd>Operator</dd></div><div><dt>Recorded reason</dt><dd>Investigate unexpected connections.</dd></div><div><dt>Directory observer policy</dt><dd><a href="PolicyDetail.dc.html">observe-review-tools</a></dd></div></dl>
+<section class="aut-target" aria-label="Executable /tmp/review-tools/worker">
+<h3>/tmp/review-tools/worker</h3><p>The monitor recorded a connection it would have refused.</p>
+<dl><div><dt>Stage</dt><dd>Awaiting operator approval</dd></div><div><dt>Assessment model</dt><dd>local-analyst</dd></div><div><dt>Withheld in monitor mode</dt><dd>1</dd></div><div><dt>Connections blocked</dt><dd>0</dd></div><div><dt>Monitor policy</dt><dd><a href="PolicyDetail.dc.html">watch-worker</a></dd></div></dl>
+<div class="aut-confirm"><p>Approval will block future socket connections from <strong>/tmp/review-tools/worker</strong>, including connections to local services. The rule applies to any program that runs at that path.</p>
+<div class="aut-field"><label class="aut-label" for="review-path">Type the full executable path to confirm</label><input id="review-path" autocomplete="off"></div><div class="aut-field"><label class="aut-label" for="review-reason">Reason for approving this block</label><textarea id="review-reason" rows="2"></textarea></div><button type="button" disabled>Approve connection blocking</button></div></section></section>
+
+<section class="aut-controls" aria-label="Directory delegation"><h2>Revoke the directory delegation</h2>
+<p>Revocation stops new investigations and requests removal of the monitoring and enforcement policies owned by this delegation. Check the status above for verified cleanup.</p>
+<div class="aut-field"><label class="aut-label" for="au-confirm">Type the directory again to confirm</label><input id="au-confirm" autocomplete="off"></div><div class="aut-field"><label class="aut-label" for="au-reason">Reason for revocation</label><textarea id="au-reason" rows="2"></textarea></div><button type="button" style="background:#151619;padding:0 12px;font-weight:400;border:1px solid #74767e;color:#e9e9ec" disabled>Revoke delegation</button></section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

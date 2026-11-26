@@ -15,7 +15,7 @@ a{color:#1f5fbf}a:hover{color:#151619}
 </style>
 </helmet>
 <div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #f4f4f2; color: #151619; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
-<dc-import name="TopbarLight" hint-size="100%,48px"></dc-import>
+<dc-import name="TopbarLight" help="{{ help }}" hint-size="100%,48px"></dc-import>
 <div style="display: flex; flex-wrap: wrap; flex-grow: 1">
 <div style="flex: 1 0 232px; max-width: 232px; background: #ffffff; border-right: 1px solid #d6d6d2">
 <dc-import name="SidebarLight" active="health" hint-size="232px,952px"></dc-import>
@@ -82,11 +82,12 @@ a{color:#1f5fbf}a:hover{color:#151619}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"help":{"editor":"text","default":""},"$preview":{"width":1440,"height":1000}}'>
 class Component extends DCLogic {
 renderVals() {
 const ok = '#1b6f34', warn = '#7a5200', bad = '#b3391f';
 return {
+help: this.props.help,
 stages: [
 { stage: 'Kernel ring buffer', what: 'Programs in the kernel write here. When it is full the event is dropped.', load: '64 KiB per CPU, 4 CPUs', lost: '3 at 13:41', fg: warn },
 { stage: 'Agent queue', what: 'Tetragon reads the buffer into its own queue.', load: '65,535 slots', lost: '0', fg: ok },

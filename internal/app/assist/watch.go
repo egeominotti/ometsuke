@@ -5,11 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -102,28 +99,18 @@ func watchFacts(ctx context.Context, r port.Repos, q *Request) ([]fact, error) {
 			}
 			public = fmt.Sprintf("Watch candidate %d: %s for the same executable. A TCP watch would observe future connections, and no TCP connection is established by this observation.", i+1, strings.Join(evidence, " and "))
 		}
-		sum := sha256.Sum256([]byte(k.activity + "\x00" + k.path))
-		facts = append(facts, fact{public: public, label: public + " Local path: " + k.path, draft: &Draft{Activity: k.activity, Name: fmt.Sprintf("watch-%s-%x", k.activity, sum[:5]), Path: k.path}})
+
+		facts = append(facts, fact{public: public, label: public + " Local path: " + k.path, draft: watchDraft(k.activity, k.path)})
 	}
 	return append(facts, reading("Of the latest %d ledger entries, %d were executable observations or kernel probe entries. The request matched %d exact watch candidates.", len(page.Entries), eligible, len(keys))), nil
 }
 
 func watchTarget(e ledger.Entry) watchKey {
-	var k watchKey
-	maxBytes := 255
-	switch {
-	case e.Kind == ledger.KindExec || e.Hook == "tcp_connect":
-		k = watchKey{"connections", e.Process.Binary}
-	case e.Hook == "security_file_open" && len(e.Args) > 0:
-		k = watchKey{"files", e.Args[0]}
-		maxBytes = 4096
-	default:
-		return watchKey{}
-	}
-	if slices.ContainsFunc(e.Gaps, func(g ledger.Gap) bool {
-		return g == ledger.GapTruncated || g == ledger.GapProcessUnknown || g == ledger.GapReadError
-	}) || !path.IsAbs(k.path) || k.path == "/" || path.Clean(k.path) != k.path || len(k.path) > maxBytes || !utf8.ValidString(k.path) || strings.ContainsFunc(k.path, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return watchKey{}
-	}
-	return k
+	activity, target := ledger.WatchTarget(e)
+	return watchKey{activity, target}
+}
+
+func watchDraft(activity, path string) *Draft {
+	sum := sha256.Sum256([]byte(activity + "\x00" + path))
+	return &Draft{Activity: activity, Name: fmt.Sprintf("watch-%s-%x", activity, sum[:5]), Path: path}
 }

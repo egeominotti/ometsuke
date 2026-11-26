@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Protection mode, light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1f5fbf}a:hover{color:#151619}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #f4f4f2; color: #151619; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="TopbarLight" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #ffffff; border-right: 1px solid #d6d6d2">
+<dc-import name="SidebarLight" active="" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #d9d9d5 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span data-mark="enforce" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #151619"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM8 12.5l3 3 5-6"></path></svg></span>
+<div style="display:flex; flex-grow:1; flex-direction:column"><a href="PoliciesLight.dc.html" style="font-size:12px; line-height:16px">Policies</a>
+<h1 style="margin: 0; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Protection mode</h1>
+</div>
+<a href="AutonomousLight.dc.html">Autonomous investigation</a>
+<a href="ThreatsLight.dc.html">Threat signals</a>
+</div>
+<section aria-label="Current protection mode" style="display:flex; flex-direction:column; gap:12px; padding:20px; border:1px solid #d6d6d2; background:#ffffff; align-items:flex-start">
+<p style="margin:0; font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#55565c">Current mode</p>
+<h2 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Manual control</h2>
+<p style="margin:0; max-width:80ch">An operator reviews each proposed response.</p>
+</section>
+<section aria-label="Protection profile" style="display:flex; max-width:720px; flex-direction:column; align-items:flex-start; gap:16px; padding:20px; border:1px solid #d6d6d2; background:#ffffff">
+<h2 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Set up automatic monitoring</h2>
+<p style="margin:0">Choose a policy already proven in watch mode. When the policy records a new intervention it would have taken, a proposal opens for operator review. Enforcement requires separate confirmation.</p>
+<div><p style="margin:0; font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#55565c">Trigger</p><p style="margin:0">A new live intervention withheld in watch mode on this exact policy load.</p></div>
+<div style="display:flex; flex-direction:column; gap:4px; width:100%">
+<label for="profile-policy" style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#55565c">Monitored policy</label>
+<select id="profile-policy" style="box-sizing:border-box; height:32px; padding:0 8px; border:1px solid #7a7a76; border-radius:2px; background:#e9e9e6; color:#151619; font-family:inherit; font-size:14px">
+<option selected value="">Select a policy</option><option value="shadow-write-guard">shadow-write-guard</option>
+</select></div>
+<button type="button" disabled style="box-sizing:border-box; height:32px; padding:0 14px; border:0; border-radius:2px; background:#b9770e; color:#151619; font:inherit; font-weight:600">Activate automatic monitoring</button>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

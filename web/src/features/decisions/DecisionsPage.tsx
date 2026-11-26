@@ -14,7 +14,7 @@ const TITLE = 'Decisions'
 const NOTHING_WAITING = 'No cases are awaiting review'
 
 function Header() {
-  return <PageHeader seal={<SectionSeal icon="decision" size={32} />} title={TITLE} />
+  return <PageHeader seal={<SectionSeal icon="decision" size={32} />} title={TITLE}><AppLink href="/threats">Threat signals</AppLink></PageHeader>
 }
 
 function Waiting({ view }: { view: DecisionsView }) {

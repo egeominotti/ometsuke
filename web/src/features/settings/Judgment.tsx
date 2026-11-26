@@ -1,3 +1,4 @@
+import { AppLink } from '@/components/AppLink'
 import type { JudgmentSettings } from '@/api/pending/settings'
 import { Meter } from '@/components/Bars'
 import { cx } from '@/components/cx'
@@ -72,6 +73,7 @@ export function Judgment({ judgment }: { judgment: JudgmentSettings }) {
           </span>
         </div>
         <Meter percent={judgment.budgetPercent} label={budget.label} />
+        <AppLink href="/model-usage" className="self-start">View model usage</AppLink>
         <WhenOut choices={judgment.whenOut} />
         <span className="text-caption text-ink-muted">{printable(judgment.whenOutNote)}</span>
       </div>

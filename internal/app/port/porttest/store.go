@@ -19,6 +19,7 @@ import (
 
 // data is the whole state of the fake store.
 type data struct {
+	calls        []budget.Call
 	explanations explanationData
 	cases        map[int]casework.Case
 	evals        map[evaluationKey]port.Evaluation
@@ -36,6 +37,7 @@ type data struct {
 
 func (d data) clone() data {
 	return data{
+		calls:        slices.Clone(d.calls),
 		explanations: d.explanations.clone(),
 		cases:        maps.Clone(d.cases), evals: maps.Clone(d.evals), judgments: slices.Clip(d.judgments), drops: maps.Clone(d.drops),
 		entries:    maps.Clone(d.entries),

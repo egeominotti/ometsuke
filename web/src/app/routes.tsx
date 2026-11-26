@@ -12,12 +12,16 @@ import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
 import { GraphsPage } from '@/features/graphs/GraphsPage'
+import { ThreatsPage } from '@/features/threats/ThreatsPage'
+import { AutonomyPage } from '@/features/autonomy/AutonomyPage'
+import { ProtectionPage } from '@/features/protection/ProtectionPage'
 import { HealthPage } from '@/features/health/HealthPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { EnforcePage } from '@/features/policies/EnforcePage'
 import { PoliciesPage } from '@/features/policies/PoliciesPage'
 import { LoadPage } from '@/features/policies/LoadPage'
 import { PolicyPage } from '@/features/policies/PolicyPage'
+import { ModelUsagePage } from '@/features/usage/ModelUsagePage'
 import { ProvidersPage } from '@/features/settings/ProvidersPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { TreePage } from '@/features/tree/TreePage'
@@ -128,8 +132,12 @@ export const appRoutes: RouteObject[] = [
       { path: '/policies', element: titled('Policies', <PoliciesPage />) },
       { path: '/policies/:name', element: <PolicyDetail /> },
       { path: '/assist', element: titled('Assistant', <AssistantPage />) },
+      { path: '/threats', element: titled('Threat signals', <ThreatsPage />) },
+      { path: '/protection/autonomous', element: titled('Autonomous investigation', <AutonomyPage />) },
+      { path: '/protection', element: titled('Protection mode', <ProtectionPage />) },
       { path: '/health', element: titled('Health', <HealthPage />) },
       { path: '/audit', element: titled('Audit log', <AuditPage />) },
+      { path: '/model-usage', element: titled('Model usage', <ModelUsagePage />) },
       { path: '/settings/providers', element: titled('Model providers', <ProvidersPage />) },
       { path: '/settings', element: titled('Settings', <SettingsPage />) },
       { path: '*', element: <NotFound /> },

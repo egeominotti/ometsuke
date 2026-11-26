@@ -117,7 +117,7 @@ export interface PoliciesApi {
   overview(): Promise<PoliciesOverview>
   list(): Promise<PoliciesView>
   policy(name: string): Promise<PolicyView>
-  enforcePreview(name: string): Promise<EnforceView>
+  enforcePreview(name: string, protectionRevision?: string): Promise<EnforceView>
   /**
    * Switches a watching policy to enforce. Only a person's seal calls it, with the reason the
    * audit log keeps (AGENTS.md hard rule 3); nothing in the interface calls it on its own.
@@ -125,7 +125,7 @@ export interface PoliciesApi {
   validate(text: string): Promise<PolicyValidation>
   load(text: string, reason: string): Promise<{ name: string }>
   returnToWatching(name: string, reason: string): Promise<void>
-  switchToEnforce(name: string, reason: string): Promise<void>
+  switchToEnforce(name: string, reason: string, protectionRevision?: string): Promise<void>
 }
 
 

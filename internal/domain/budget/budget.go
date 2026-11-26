@@ -39,6 +39,8 @@ const dateLayout = time.DateOnly
 type Usage struct {
 	InputTokens, OutputTokens int64
 	Estimated                 bool
+	// Optional observations preserve the wire counts when the spending estimate differs.
+	InputObservation, OutputObservation TokenCount
 }
 
 // Price is what a service charges per million input and output tokens.

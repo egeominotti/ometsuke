@@ -50,7 +50,7 @@ func (s *Service) brief(ctx context.Context, id int) (caseBrief, error) {
 	}
 	doc := disclosure.NewDocument(c.Node, container, entries, disclosure.Default, s.o.Screener.Screen)
 	// The target name is event data and belongs only inside the screened document.
-	b := caseBrief{Proposal: words.ProposalHop(c.Propose), Document: doc.Text(), Evidence: len(doc.Lines)}
+	b := caseBrief{Operation: "case-explanation", Proposal: words.ProposalHop(c.Propose), Document: doc.Text(), Evidence: len(doc.Lines)}
 	for _, hop := range c.Route.Hops {
 		b.Route = append(b.Route, modelText(hop.Step+": "+string(hop.Answer), 512))
 	}
@@ -83,11 +83,10 @@ func modelText(text string, limit int) string {
 	return string(chars[:min(len(chars), limit)])
 }
 
-func (s *Service) reserve(ctx context.Context, b port.Brief, question, model string) (func(budget.Usage), error) {
+func (s *Service) reserve(ctx context.Context, b port.Brief, question string, price budget.Price) (func(budget.Usage), error) {
 	if s.o.Meter == nil {
 		return nil, errs.Unavailable("Today's language model budget is unavailable", "")
 	}
-	price := s.o.Prices.Model(model)
 	chars := len(b.Document) + len(b.Proposal) + len(question)
 	for _, hop := range b.Route {
 		chars += len(hop) + 1

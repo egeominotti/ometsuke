@@ -13,7 +13,7 @@ import (
 
 func TestGeminiOutputModes(t *testing.T) {
 	for _, format := range []string{"schema", "json", "prompt"} {
-		_, body, err := geminiRequest(wireInput{Model: "custom@sandbox", Format: format, Schema: outputSchema(true)})
+		_, body, err := geminiRequest(wireInput{Model: "custom@sandbox", Format: format, Schema: answerOutput.schema()})
 		cfg := body.(map[string]any)["generationConfig"].(map[string]any)
 		_, hasSchema := cfg["responseJsonSchema"]
 		_, jsonType := cfg["responseMimeType"]

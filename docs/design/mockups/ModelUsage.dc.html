@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model usage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8db9f7}a:hover{color:#e9e9ec}
+
+.usage-filters {display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px}
+.usage-field {display:flex; flex-direction:column; gap:4px}
+.usage-field label,.usage-totals dt,.usage-table thead {font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab}
+.usage-field select {box-sizing:border-box; height:32px; padding:0 8px; border-radius:2px; border:1px solid #74767e; background:#111113; color:#e9e9ec; font:14px 'IBM Plex Sans',system-ui,sans-serif}
+.usage-date,.usage-model {font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:12px; line-height:16px; color:#a3a4ab}
+.usage-date {padding-bottom:6px}
+.usage-panel {min-width:0; background:#1a1b1e; border:1px solid #2a2b30}
+.usage-heading {display:flex; flex-direction:column; gap:4px; padding:12px 16px}
+.usage-heading h2 {margin:0; font-size:15px; line-height:22px; font-weight:600}
+.usage-heading p {margin:0; font-size:12px; line-height:16px; color:#a3a4ab}
+.usage-totals {margin:0; display:flex; flex-wrap:wrap; gap:12px 32px; padding:0 16px 16px}
+.usage-totals div {display:flex; flex-direction:column; gap:2px}
+.usage-totals dd {margin:0; font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:13px; line-height:20px}
+.usage-scroll {overflow-x:auto}
+.usage-table {width:100%; min-width:440px; border-collapse:collapse; text-align:left; font-size:13px; line-height:18px}
+.usage-table.wide {min-width:890px}
+.usage-table thead {background:#111113}
+.usage-table th {border-top:1px solid #2a2b30; border-bottom:1px solid #2a2b30; padding:8px 12px; font-weight:600}
+.usage-table td {border-bottom:1px solid #2a2b30; padding:10px 12px; vertical-align:top; overflow-wrap:anywhere}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #151619; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="Topbar" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #1a1b1e; border-right: 1px solid #2a2b30">
+<dc-import name="Sidebar" active="model-usage" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span data-mark="settings" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M4 7h9M17 7h3M13 5h4v4h-4zM4 17h3M11 17h9M7 15h4v4H7z"></path></svg></span>
+<h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Model usage</h1>
+<a href="ModelProviders.dc.html" style="display:inline-flex; align-items:center; height:32px; padding:0 14px; border-radius:2px; border:1px solid #74767e; color:#e9e9ec; font-weight:600; text-decoration:none">Model providers</a>
+</div>
+<p style="margin:0; max-width:80ch; font-size:15px; line-height:22px">Review provider calls, token counts and estimated spending for language models and decision judges.</p>
+<div class="usage-filters">
+<div class="usage-field"><label for="u-date">Date range</label><select id="u-date"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="custom">Custom dates</option></select></div>
+<div class="usage-field"><label for="u-provider">Provider protocol</label><select id="u-provider"><option value="" selected>All providers</option><option>OpenAI Chat Completions</option><option>jev</option></select></div>
+<div class="usage-field"><label for="u-model">Model</label><select id="u-model"><option value="" selected>All models</option><option>jev-1</option><option>local-analyst</option></select></div>
+<div class="usage-field"><label for="u-operation">Operation</label><select id="u-operation"><option value="" selected>All operations</option><option>Judgment</option><option>Section question</option></select></div>
+<span class="usage-date">2026-11-19 – 2026-11-25 UTC</span></div>
+<section class="usage-panel" aria-label="Period totals"><div class="usage-heading"><h2>Period totals</h2></div>
+<dl class="usage-totals"><div><dt>Calls</dt><dd>3</dd></div><div><dt>Failures</dt><dd>1</dd></div><div><dt>HTTP attempts</dt><dd>4</dd></div><div><dt>Retries</dt><dd>1</dd></div><div><dt>Average latency</dt><dd>150 ms</dd></div><div><dt>Estimated cost</dt><dd>$0.0011 (partial)</dd></div></dl>
+<div class="usage-scroll" role="region" aria-label="Token counts table" tabindex="0"><table class="usage-table" aria-label="Token counts"><thead><tr><th scope="col">Tokens</th><th scope="col">Provider-reported</th><th scope="col">Locally estimated</th><th scope="col">Calls with unknown count</th></tr></thead>
+<tbody>
+<tr><td>Input</td><td>120</td><td>64</td><td>1</td></tr>
+<tr><td>Output</td><td>36</td><td>1</td><td>1</td></tr></tbody></table></div>
+</section>
+<section class="usage-panel" aria-label="Usage by provider, model and operation"><div class="usage-heading"><h2>Usage by provider, model and operation</h2><p>Totals across the selected period. Costs are local estimates in USD. A partial cost excludes charges with unknown token counts.</p></div>
+<div class="usage-scroll" role="region" aria-label="Usage by provider, model and operation table" tabindex="0"><table class="usage-table wide" aria-label="Usage by provider, model and operation"><thead><tr><th scope="col">Provider protocol</th><th scope="col">Model</th><th scope="col">Operation</th><th scope="col">Calls</th><th scope="col">Failures</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Average latency</th><th scope="col">Est. cost</th></tr></thead>
+<tbody>
+<tr><td>OpenAI Chat Completions</td><td>local-analyst</td><td>Section question</td><td>2</td><td>1</td><td>120 reported · 1 unknown call</td><td>36 reported · 1 unknown call</td><td>180 ms</td><td>$0.00085 (partial)</td></tr>
+<tr><td>jev</td><td>jev-1</td><td>Judgment</td><td>1</td><td>0</td><td>64 estimated</td><td>1 estimated</td><td>90 ms</td><td>$0.00025</td></tr></tbody></table></div>
+</section>
+<section class="usage-panel" aria-label="Recent calls"><div class="usage-heading"><h2>Recent calls</h2><p>Up to 50 calls, newest first. Usage records are retained for 90 days.</p></div>
+<div class="usage-scroll" role="region" aria-label="Recent calls table" tabindex="0"><table class="usage-table wide" aria-label="Recent calls"><thead><tr><th scope="col">Started, UTC</th><th scope="col">Provider / model</th><th scope="col">Operation</th><th scope="col">Outcome</th><th scope="col">HTTP attempts</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Latency</th><th scope="col">Est. cost</th></tr></thead>
+<tbody>
+<tr><td>25 Nov 14:02:10Z</td><td><span style="display:block">OpenAI Chat Completions</span><span class="usage-model">local-analyst</span></td><td>Section question</td><td><span style="color:#6fcd83">Success</span></td><td>1</td><td>120 reported</td><td>36 reported</td><td>240 ms</td><td>$0.0006</td></tr>
+<tr><td>25 Nov 13:58:42Z</td><td><span style="display:block">jev</span><span class="usage-model">jev-1</span></td><td>Judgment</td><td><span style="color:#6fcd83">Success</span></td><td>1</td><td>64 estimated</td><td>1 estimated</td><td>90 ms</td><td>$0.00025</td></tr>
+<tr><td>25 Nov 13:46:23Z</td><td><span style="display:block">OpenAI Chat Completions</span><span class="usage-model">local-analyst</span></td><td>Section question</td><td><span style="color:#e9a23b">Upstream error</span></td><td>2</td><td>Unknown</td><td>Unknown</td><td>120 ms</td><td>$0.00025 (partial)</td></tr></tbody></table></div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

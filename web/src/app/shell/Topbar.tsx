@@ -5,6 +5,7 @@ import { AppLink } from '@/components/AppLink'
 import { cx } from '@/components/cx'
 import { fillTone, textTone } from '@/components/tone'
 import mark from '@brand/ometsuke-mark.svg'
+import { AIHelp } from '@/features/assistant/AIHelp'
 import { OperatorMenu } from './OperatorMenu'
 import { useInstruments } from './useInstruments'
 
@@ -69,7 +70,7 @@ export function Topbar() {
   return (
     <header
       aria-busy={loading}
-      className="box-border flex min-h-[48px] flex-wrap items-stretch gap-x-[16px] gap-y-0 border-b border-border bg-surface px-[16px] font-sans text-body text-ink"
+      className="sticky top-0 z-20 box-border flex min-h-[48px] flex-wrap items-stretch gap-x-[16px] gap-y-0 border-b border-border bg-surface px-[16px] font-sans text-body text-ink"
     >
       <AppLink href="/" className="flex min-h-[48px] items-center gap-[10px] text-ink no-underline">
         <img src={mark} alt="" className="size-[28px]" />
@@ -81,7 +82,8 @@ export function Topbar() {
       </div>
       <div className="grow" />
       <Readings instruments={instruments} loading={loading} />
-      <div className="flex items-center border-l border-border pl-[16px]">
+      <div className="flex items-center gap-[8px] border-l border-border pl-[16px]">
+        <AIHelp />
         <OperatorMenu />
       </div>
     </header>

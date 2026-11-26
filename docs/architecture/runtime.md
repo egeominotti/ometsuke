@@ -19,14 +19,27 @@ How the parts behave while running. Back to the [overview](README.md).
 4. Tetragon's mode RPC selects a policy by name, namespace and domain. It has no atomic policy-ID precondition. A separate caller with access to the socket can change the policy between the last identity check and the RPC. [Tetragon gRPC contract](../superpowers/plans/2026-11-26-every-section-works/external-apis.md)
 5. A case seal moves a waiting case to sealed and appends its audit record in one transaction. The record preserves whether the reason was written, accepted from a draft or edited. A case seal has no kernel side effect.
 
+The automatic monitoring profile binds its review to a verified monitor load and revision. A new withheld intervention opens a proposal. Replacing the load invalidates the proposal. In an autonomous investigation a cited positive assessment opens an exact proposal. The operator must approve its executable and revision before a kernel response can be applied. The controller verifies the exact single kprobe and mode before retaining its identity. It checks the name is free before adding an enforcement copy and verifies the result in a fresh agent read. Revocation checks ownership before removing rules, processes enforcement copies first and retains unresolved names for an operator. [Autonomous response](../autonomous-protection.md)
+
 ## 3. Concurrency and back-pressure
 
 - **Ingest** is a pipeline of goroutines joined by bounded channels. Entries are written in batches, by size or every 100 ms, whichever comes first.
 - **Storage:** one SQLite file in WAL mode, one connection that writes and a pool of four `query_only` connections that read beside it, so the API does not wait for ingest (reads during a 300,000-event ingest stay near 1 ms at p95). The write-ahead log is bounded: once a commit leaves it at 16 MB or more, a checkpoint runs behind a short gate in front of reads ([adapters.md](adapters.md) section 1).
 - **Evaluation** uses two workers and 10,000 admission slots by default. A slot holds an entry from publication through its last graph walk, including time spent settling. When all slots are in use, ingest continues and a counter records how many entries were skipped. The service persists the count every second. A stored entry and graph have at most one recorded evaluation. Pending work lives in memory and ends with the process.
 - **Explanations** have two case workers, up to 128 resident jobs and a durable `writing` backlog. Entry insights have one worker. Both explanation and evaluation workers join before the SQLite store closes. Provider reservations use the shared daily meter.
+- **Model usage** records a logical call before dispatch and counts each transport attempt separately. After restart, an unfinished call is marked interrupted. Missing usage and latency stay unknown. The register stores operational metadata and token provenance. [Model accounting](../language-models.md)
 - **Health** samples every 15 seconds while connected and starts a new baseline on connection. It keeps recent raw loss samples for 30 days and carries their aggregate for the current connection. The top bar polls at the same interval. [Tetragon counter definitions](../research/tetragon-operations.md)
 - **Live viewers** each get a bounded buffer. A viewer that falls behind is disconnected and told to reload, so a slow browser cannot slow ingest. Ometsuke must keep up with Tetragon, which drops events for a listener that does not.
+
+### Threat correlation and contextual help
+
+Threat signals read a bounded page from the ledger. The domain correlates host, execution ID, binary and event order. The response carries local links to the entries and a deterministic socket-policy template when both observations support it. The assistant resolves a selected signal again when asked, so an expired selection cannot silently draft for a different target. Graph help resolves the named step in the installed revision. Provider input uses screened facts and the interface retains source labels locally. [Operator workflow](../threat-investigation.md)
+
+### Automatic review profile
+
+The profile stores the operator's approval, load fingerprint, baseline intervention counters and revision. The worker reads the selected policy, opens a review once a withheld-intervention counter rises and records the transition in the same transaction as the audit record. A reset or changed load pauses the profile. An outdated operator form receives HTTP 409. The background worker reads kernel state. The policy-mode mutation remains in the operator's sealed policy workflow.
+
+The Tetragon v1.8.0 mode RPC addresses the name, namespace and domain. It offers no expected policy ID in that mutation. Ometsuke rechecks its binding around an operator mode change. Administrators sharing the socket should serialize external writes, because an external replacement can race the request. [Tetragon v1.8.0 protocol](https://github.com/cilium/tetragon/blob/v1.8.0/api/v1/tetragon/sensors.proto)
 
 ## 4. Errors
 

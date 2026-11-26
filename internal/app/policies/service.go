@@ -28,14 +28,15 @@ type Options struct {
 }
 
 type Service struct {
-	agent  func() (port.Agent, error)
-	schema port.PolicySchema
-	uow    port.UnitOfWork
-	clock  func() time.Time
-	o      Options
-	log    *slog.Logger
-	runID  string
-	mu     sync.Mutex
+	agent       func() (port.Agent, error)
+	schema      port.PolicySchema
+	uow         port.UnitOfWork
+	clock       func() time.Time
+	o           Options
+	log         *slog.Logger
+	profileWake chan struct{}
+	runID       string
+	mu          sync.Mutex
 }
 
 func New(agent func() (port.Agent, error), schema port.PolicySchema, uow port.UnitOfWork, clock func() time.Time, o Options, log *slog.Logger) *Service {
@@ -45,7 +46,7 @@ func New(agent func() (port.Agent, error), schema port.PolicySchema, uow port.Un
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Service{agent: agent, schema: schema, uow: uow, clock: clock, o: o, log: log, runID: rand.Text()}
+	return &Service{agent: agent, schema: schema, uow: uow, clock: clock, o: o, log: log, runID: rand.Text(), profileWake: make(chan struct{}, 1)}
 }
 
 func (s *Service) Validate(text string) (policy.Spec, []policy.Problem) { return s.schema.Parse(text) }

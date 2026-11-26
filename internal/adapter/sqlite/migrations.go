@@ -101,7 +101,12 @@ func applyMigration(ctx context.Context, db *sql.DB, m migration) error {
 	if applied > 0 {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, m.body); err != nil {
+	if m.name == "0014_model_call_lifecycle.sql" {
+		err = upgradeModelCalls(ctx, tx, m.body)
+	} else {
+		_, err = tx.ExecContext(ctx, m.body)
+	}
+	if err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version) VALUES (?)`, m.version); err != nil {

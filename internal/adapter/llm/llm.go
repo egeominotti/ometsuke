@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
@@ -29,7 +30,8 @@ type client struct {
 func New(key func() string, baseURL, model string, _ *slog.Logger) port.Explainer {
 	return &client{key, baseURL, model}
 }
-func (c *client) Model() string { return c.model }
+func (c *client) Protocol() string { return "anthropic" }
+func (c *client) Model() string    { return c.model }
 func (c *client) Explain(ctx context.Context, b port.Brief) (port.Draft, budget.Usage, error) {
 	return c.request(ctx, b, "", false)
 }
@@ -43,6 +45,7 @@ func (c *client) Answer(ctx context.Context, b port.Brief, question string) ([]c
 type boundedClient struct{ http.Client }
 
 func (c boundedClient) Do(r *http.Request) (*http.Response, error) {
+	port.ProviderHTTPAttempt(r.Context())
 	resp, err := c.Client.Do(r)
 	if err == nil {
 		resp.Body = http.MaxBytesReader(nil, resp.Body, 1<<20)
@@ -65,7 +68,9 @@ func (c *client) request(ctx context.Context, b port.Brief, question string, ans
 	}
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
+	var response *http.Response
 	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(key),
+		option.WithResponseInto(&response),
 		option.WithHeaderDel("Authorization"), option.WithHeader("X-Api-Key", key),
 		option.WithHTTPClient(boundedClient{http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}})}
 	if c.baseURL != "" {
@@ -76,15 +81,19 @@ func (c *client) request(ctx context.Context, b port.Brief, question string, ans
 		opts = append(opts, option.WithBaseURL(base))
 	}
 	sdk := anthropic.NewClient(opts...)
+	kind := outputFor(b.Operation, answer)
 	result, err := sdk.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
-		Model: anthropic.Model(c.model), MaxTokens: port.ModelMaxOutputTokens, System: []anthropic.BetaTextBlockParam{{Text: system}},
+		Model: anthropic.Model(c.model), MaxTokens: port.ModelMaxOutputTokens, System: []anthropic.BetaTextBlockParam{{Text: kind.systemPrompt()}},
 		Messages: []anthropic.BetaMessageParam{anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(userPrompt(b, question, answer)))},
 		Betas:    []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}, Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
-		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortMedium, Format: anthropic.BetaJSONOutputFormatParam{Schema: outputSchema(answer)}},
+		OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortMedium, Format: anthropic.BetaJSONOutputFormatParam{Schema: kind.schema()}},
 	})
 	if err != nil {
 		if ctx.Err() != nil {
 			return empty, usage, ctx.Err()
+		}
+		if response != nil && response.StatusCode >= 200 && response.StatusCode < 300 {
+			return empty, usage, errors.Join(port.ErrInvalidResponse, errs.Unavailable("The language model response could not be read", "The whole answer was discarded."))
 		}
 		detail := "Check the configured model and endpoint."
 		if e, ok := errors.AsType[*anthropic.Error](err); ok {
@@ -92,19 +101,41 @@ func (c *client) request(ctx context.Context, b port.Brief, question string, ans
 		}
 		return empty, usage, errs.Unavailable("The language model did not answer", detail)
 	}
-	usage = budget.Usage{InputTokens: result.Usage.InputTokens, OutputTokens: result.Usage.OutputTokens}
+	u := result.Usage
+	if u.InputTokens < 0 || u.OutputTokens < 0 || u.CacheReadInputTokens < 0 || u.CacheCreationInputTokens < 0 {
+		return empty, usage, badReply()
+	}
+	usage = budget.Usage{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens}
+	if u.JSON.InputTokens.Valid() || u.JSON.CacheReadInputTokens.Valid() || u.JSON.CacheCreationInputTokens.Valid() {
+		total := budget.Micros(u.InputTokens).Plus(budget.Micros(u.CacheReadInputTokens)).Plus(budget.Micros(u.CacheCreationInputTokens))
+		usage.InputObservation = budget.TokenCount{Value: int64(total), Source: "reported"}
+	}
+	if u.JSON.OutputTokens.Valid() {
+		usage.OutputObservation = budget.TokenCount{Value: u.OutputTokens, Source: "reported"}
+	}
 	switch result.StopReason {
 	case anthropic.BetaStopReasonRefusal:
 		return empty, usage, port.ErrDeclined
 	case anthropic.BetaStopReasonEndTurn: // The whole answer is available.
 	default:
-		return empty, usage, errs.Unavailable("The language model did not complete its answer", "The whole answer was discarded.")
+		return empty, usage, incomplete()
 	}
+	var content strings.Builder
+	found := false
 	for _, part := range result.Content {
 		if part.Type == "text" {
-			d, err := decode(part.Text, answer, b.Evidence, c.model)
-			return d, usage, err
+			found = true
+			content.WriteString(part.Text)
+			if kind != assessmentOutput {
+				break
+			}
+		} else if kind == assessmentOutput && part.Type != "thinking" && part.Type != "redacted_thinking" {
+			return empty, usage, errors.Join(port.ErrInvalidResponse, badReply())
 		}
 	}
-	return empty, usage, errs.Invalid("The model returned no text", "The whole answer was discarded.")
+	if !found {
+		return empty, usage, errs.Invalid("The model returned no text", "The whole answer was discarded.")
+	}
+	d, err := kind.decode(content.String(), b.Evidence, c.model)
+	return d, usage, err
 }

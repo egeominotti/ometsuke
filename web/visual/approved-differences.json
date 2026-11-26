@@ -18,17 +18,5 @@
       "height": 14
     },
     "reason": "The pixels of the digit above: the glyph \"3\" where the mockup draws \"4\" (the \"Depth\" row of the selected process). It covers that one digit, nothing else. One pixel of margin on every side: on Ubuntu (the CI runner) the glyph starts one column further left than on macOS and Debian."
-  },
-  {
-    "screen": "Settings.dc.html",
-    "theme": "both",
-    "kind": "region",
-    "region": {
-      "x": 866,
-      "y": 859,
-      "width": 16,
-      "height": 16
-    },
-    "reason": "The native checked box is disabled because outbound secret screening is mandatory. Chromium uses its disabled ink within the box. The Settings tests assert that the real control is checked and cannot be changed."
   }
 ]

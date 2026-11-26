@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -169,6 +170,7 @@ func (c Client) send(ctx context.Context, key string, body []byte) (reply, bool,
 	if hc == nil {
 		hc = noRedirect
 	}
+	port.ProviderHTTPAttempt(req.Context())
 	res, err := hc.Do(req)
 	if err != nil {
 		return reply{}, conn.Load(), err
@@ -190,7 +192,7 @@ func failed(parent, ctx context.Context, err error) error {
 	case parent.Err() != nil:
 		return fmt.Errorf("systemone: the question was cancelled: %w", context.Cause(parent))
 	case ctx.Err() != nil:
-		return errs.Unavailable("The judge did not answer", fmt.Sprintf("no answer within %v", Deadline))
+		return errors.Join(ctx.Err(), errs.Unavailable("The judge did not answer", fmt.Sprintf("no answer within %v", Deadline)))
 	}
 	if _, ok := errors.AsType[*net.DNSError](err); ok {
 		return errs.Unavailable("The judge did not answer", "its address did not resolve")

@@ -12,6 +12,7 @@ import type { StatusApi } from './pending/status'
 type S = components['schemas']
 export type AssistRequest = S['AssistRequest']
 export type AssistResponse = S['AssistResponse']
+export type UsageFilter = Partial<Pick<S['ModelUsageGroup'], 'protocol' | 'model' | 'operation'>>
 export type AssistSection = AssistRequest['section']
 
 export type { Area, Sentence, Why }
@@ -83,6 +84,10 @@ export interface ConsoleClient {
   now(): Date
   canOperate(): Promise<boolean>
   assist(request: AssistRequest): Promise<AssistResponse>
+  modelUsage(from: string, to: string, filters?: UsageFilter): Promise<S['ModelUsageReport']>
+  threats(): Promise<S['ThreatSignals']>
+  autonomy: { read: () => Promise<S['AutonomyView']>; update: (request: S['AutonomyChange']) => Promise<S['AutonomyView']> }
+  protection: { read: () => Promise<S['ProtectionView']>; update: (request: S['ProtectionChange']) => Promise<S['ProtectionView']> }
   ledger: LedgerApi
   status: StatusApi
   desk: DeskApi

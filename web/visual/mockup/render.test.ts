@@ -27,6 +27,25 @@ describe('renderMockup', () => {
     expect(doc.title).toBe('Overview')
   })
 
+  it('places one AI help button in the shared and first-run headers in both themes', () => {
+    for (const theme of THEMES) {
+      for (const name of ['Topbar', 'FirstRun']) {
+        const header = parse(renderMockup(name, { theme })).querySelector('header')
+        expect([...(header?.querySelectorAll('button') ?? [])].map((button) => button.textContent)).toEqual(
+          name === 'Topbar' ? ['AI help', 'Operator'] : ['AI help'],
+        )
+      }
+    }
+  })
+
+  it('keeps Model usage in the System group and marks it on its own screen', () => {
+    for (const theme of THEMES) {
+      const doc = parse(renderMockup('ModelUsage', { theme }))
+      expect(sidebarItem(doc, 'Model usage').style.fontWeight).toBe('600')
+      expect(doc.querySelector('table[aria-label="Recent calls"]')).toBeTruthy()
+    }
+  })
+
   it('marks Events on the Events screen instead', () => {
     const doc = parse(renderMockup('Events', { theme: 'dark' }))
     expect(sidebarItem(doc, 'Events').style.fontWeight).toBe('600')
@@ -36,7 +55,7 @@ describe('renderMockup', () => {
   it('renders every file on disk with nothing of the component format left', () => {
     const files = readdirSync(MOCKUPS).filter((f) => f.endsWith('.dc.html'))
     const names = mockupNames()
-    expect(names).toHaveLength(17)
+    expect(names).toHaveLength(23)
     expect(names.flatMap((n) => THEMES.map((t) => boardFile(n, t))).sort()).toEqual(files.sort())
     for (const name of names) {
       for (const theme of THEMES) {

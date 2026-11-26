@@ -50,6 +50,11 @@ paths:
         schema: {type: string}
     get:
       operationId: getEnforcePreview
+      parameters:
+        - name: protection_revision
+          in: query
+          schema: {type: string, minLength: 1}
+          description: Bind the preview to the selected active protection review and its original policy load.
       summary: Read the effect of enforcing the policy.
       responses:
         '200':
@@ -58,6 +63,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PolicyEnforcePreview'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '404': {$ref: '#/components/responses/NotFound'}
         '502': {$ref: '#/components/responses/Unavailable'}
         '503': {$ref: '#/components/responses/NotConfigured'}
@@ -68,7 +74,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/PolicyConfirm'}
+            schema: {$ref: '#/components/schemas/PolicyEnforceConfirm'}
       responses:
         '204': {description: The change was recorded and acknowledged.}
         '400': {$ref: '#/components/responses/BadRequest'}

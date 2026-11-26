@@ -39,17 +39,20 @@ type ProcessRef struct {
 
 // EntryFields is everything an entry carries except its derived ID and severity.
 type EntryFields struct {
-	At         time.Time
-	Node       string
-	Kind       Kind
-	Process    ProcessRef
-	Hook       string
-	Args       []string
-	Policy     string
-	Tags       []string
-	Action     Action
-	Gaps       []Gap
-	ExitSignal string
+	At      time.Time
+	Node    string
+	Kind    Kind
+	Process ProcessRef
+	Hook    string
+	Args    []string
+	// ResolvedFileOpen records that the file-open hook's first displayed
+	// argument was a resolved file. Older ledger rows lack this proof.
+	ResolvedFileOpen bool
+	Policy           string
+	Tags             []string
+	Action           Action
+	Gaps             []Gap
+	ExitSignal       string
 	// ExitStatus is the exit code of an exit entry, nil on other kinds.
 	ExitStatus *uint32
 

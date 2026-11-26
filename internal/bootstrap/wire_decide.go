@@ -69,8 +69,9 @@ func providerClients(cfg Config, log *slog.Logger) (map[string]port.Judge, port.
 	if err != nil {
 		return nil, nil, err
 	}
+	labels := modelLabels{secrets: []Secret{cfg.LLM.Key, cfg.TypesafeKey, cfg.LiquidKey}}
 	if j != nil {
-		judges[j.Name()] = j
+		judges[j.Name()] = labeledJudge{judgeClient: j, modelLabels: labels}
 	}
 	var ex port.Explainer
 	if m := cfg.LLM; m.enabled() {
@@ -80,12 +81,21 @@ func providerClients(cfg Config, log *slog.Logger) (map[string]port.Judge, port.
 			ex = llm.NewEndpoint(m.Provider, m.BaseURL, m.Model, m.Key.Reveal, m.Format)
 		}
 	}
+	if ex != nil {
+		ex = labeledExplainer{Explainer: ex, modelLabels: labels}
+	}
 	return judges, ex, nil
 }
 
-type decisionPublisher struct{ live, eval port.Publisher }
+type decisionPublisher struct{ live, eval, scoped port.Publisher }
 
-func (p decisionPublisher) Publish(e ledger.Entry) { p.live.Publish(e); p.eval.Publish(e) }
+func (p decisionPublisher) Publish(e ledger.Entry) {
+	p.live.Publish(e)
+	p.eval.Publish(e)
+	if p.scoped != nil {
+		p.scoped.Publish(e)
+	}
+}
 
 func (d decisionServices) providerChange(desk *cases.Desk, log *slog.Logger) func(Config, Config) (func(), error) {
 	return func(old, cfg Config) (func(), error) {

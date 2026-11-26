@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
-	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -18,13 +17,20 @@ func reading(format string, values ...any) fact {
 }
 
 func (s *Service) facts(ctx context.Context, r port.Repos, q *Request) ([]fact, error) {
+	if q.Section == "threats" || q.SignalID != "" {
+		return threatFacts(ctx, r, q)
+	}
 	query := ledger.Query{Limit: sampleLimit}
 	switch q.Section {
 	case "overview", "events", "tree", "graphs", "health":
 	case "policies":
 		return watchFacts(ctx, r, q)
+	case "decisions":
+		return s.decisionFacts(ctx, r, q.CaseID)
+	case "audit":
+		return auditFacts(ctx, r)
 	default:
-		return nil, errs.Invalid("Unknown assistant section", "Select Overview, Events, Process tree, Decision graphs, Policies or Health.")
+		return nil, nil
 	}
 	var selected *ledger.Entry
 	if q.Entry != "" {
@@ -59,10 +65,17 @@ func (s *Service) facts(ctx context.Context, r port.Repos, q *Request) ([]fact, 
 		// Drop counters are stored per UTC day, so use a shared midnight boundary.
 		since := s.clock().UTC().Truncate(24 * time.Hour)
 		reached, closed, toPerson, dropped, err := r.Evaluations().Counts(ctx, since)
-		if err != nil || (reached == 0 && dropped == 0 && len(es) == 0) {
+		if err != nil {
 			return nil, err
 		}
-		return []fact{reading("Since 00:00 UTC today, %d graph evaluations were recorded.", reached), reading("%d evaluations closed and %d were referred for human review in that period.", closed, toPerson), reading("%d evaluations were dropped in that period.", dropped)}, nil
+		var facts []fact
+		if reached == 0 && dropped == 0 {
+			facts = append(facts, reading("No recorded graph evaluations or drops since 00:00 UTC today."))
+		} else {
+			facts = append(facts, reading("Since 00:00 UTC today, %d graph evaluations were recorded.", reached), reading("%d evaluations closed and %d were referred for human review in that period.", closed, toPerson), reading("%d evaluations were dropped in that period.", dropped))
+		}
+		selected, err := s.graphHelp(q)
+		return append(facts, selected...), err
 	case "health":
 		totals, err := r.Loss().Totals(ctx, s.clock().Add(-24*time.Hour), time.Time{})
 		if err != nil {

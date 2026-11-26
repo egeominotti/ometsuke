@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import type { Capture, Corner, Mark } from './gate.ts'
 import { mockupPath, serveMockups } from './mockup/serve.ts'
 import { boardFile, canvasSize, type Theme } from './sources.ts'
+import type { ScreenCase } from './screens.ts'
 import { visibleText } from './text.ts'
 
 /** Sets the board's viewport and colour scheme and answers the reference pages. */
@@ -24,6 +25,16 @@ export async function open(page: Page, path: string, app = false): Promise<void>
     )
   }
   await settle(page)
+}
+
+/** Open the screen in the same interaction state as its reference board. */
+export async function openScreen(page: Page, screen: ScreenCase): Promise<void> {
+  await open(page, screen.path, true)
+  if (screen.helpOpen) {
+    await page.getByRole('button', { name: 'AI help', exact: true }).click()
+    const panel = page.getByRole('dialog', { name: 'AI help' })
+    await expect(panel.getByRole('button', { name: 'Ask AI' })).toBeVisible()
+  }
 }
 
 async function settle(page: Page): Promise<void> {

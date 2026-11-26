@@ -106,16 +106,27 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err != nil {
 		return err
 	}
+	if err := decisions.meter.RecoverCalls(ctx); err != nil {
+		return err
+	}
 	hub := live.NewHub(hubBuffer)
 	// The sampler takes a new connection's baseline at once; health is set
 	// before the supervisor runs, so the hook always finds it.
 	var health *healths.Service
 	var policyService *policies.Service
-	events := src.wire(store, decisionPublisher{hub, decisions.evaluation}, log, func(ctx context.Context, a port.Agent) {
+	observations := new(policies.AutonomyFeed)
+	publisher := decisionPublisher{live: hub, eval: decisions.evaluation}
+	if src.rec == nil {
+		publisher.scoped = observations
+	}
+	events := src.wire(store, publisher, log, func(ctx context.Context, a port.Agent) {
 		health.Wake()
 		policyService.Reconcile(ctx, a)
 	})
 	policyService = policies.New(events.agent.Agent, policyschema.New(), store, time.Now, policies.Options{Operator: cfg.Operator, Dir: cfg.PoliciesDir, Connection: events.agent.State}, log)
+	delegated := policies.NewAutonomy(policyService, observations, func(ctx context.Context) (assist.AutonomousAssessment, error) {
+		return assist.AssessAutonomous(ctx, decisions.cases)
+	})
 	if err := policyService.Import(ctx); err != nil {
 		return err
 	}
@@ -143,8 +154,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Assistant: assist.New(store, decisions.cases, time.Now),
-			Viewer:    viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
+			Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated),
+			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
@@ -158,6 +169,9 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	// Keep evaluating until the HTTP server stops, then join before closing the store.
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
+	workers.Go(func() { decisions.meter.RunRetention(workerCtx) })
+	workers.Go(func() { policyService.RunProtection(workerCtx) })
+	workers.Go(func() { delegated.Run(workerCtx) })
 	workers.Go(func() {
 		if err := decisions.evaluation.Run(workerCtx); err != nil && workerCtx.Err() == nil {
 			log.Error("graph evaluations stopped", "err", err)

@@ -1,3 +1,4 @@
+import { AppLink } from '@/components/AppLink'
 import { OPERATOR_ACCESS, useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
@@ -158,6 +159,7 @@ function Editor({ initial, editable }: { initial: ProviderSettings; editable: bo
               </Select>
             </Field>
           </div>
+          <AppLink href="/model-usage" className="self-start">View model usage</AppLink>
         </Group>
       </fieldset>
       {problem && <p role="alert" className="m-0 text-danger">{problem}</p>}

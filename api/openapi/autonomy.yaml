@@ -1,0 +1,79 @@
+paths:
+  /api/v1/autonomy:
+    get:
+      operationId: getAutonomy
+      summary: Read the delegated directory, selected executables and observed policy effects.
+      responses:
+        '200': {$ref: '#/components/responses/AutonomyState'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    put:
+      operationId: changeAutonomy
+      summary: Start or stop observation, or seal one exact executable for socket rejection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutonomyChange'}
+      responses:
+        '200': {$ref: '#/components/responses/AutonomyState'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+components:
+  responses:
+    AutonomyState:
+      description: Current delegation and latest verified kernel evidence.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AutonomyView'}
+  schemas:
+    AutonomyChange:
+      type: object
+      additionalProperties: false
+      required: [revision, action, scope, confirm_scope, reason]
+      properties:
+        revision: {type: string}
+        action: {type: string, enum: [arm, approve, disarm]}
+        scope: {type: string, maxLength: 254}
+        confirm_scope: {type: string, maxLength: 254}
+        target: {type: string, maxLength: 255, description: Exact reviewed executable required for approval.}
+        confirm_target: {type: string, maxLength: 255, description: Exact executable typed by the approving operator.}
+        reason: {type: string, maxLength: 2000}
+    AutonomyView:
+      type: object
+      required: [revision, state, scope, operator, reason, detail, target, observer_policy, monitor_policy, enforcement_policy, model, withheld, blocked, operator_available, agent_connected, capacity, saturated, targets]
+      properties:
+        revision: {type: string}
+        state: {type: string, enum: [off, observing, proving, assessing, review, enforcing, paused, cleanup]}
+        scope: {type: string}
+        operator: {type: string}
+        reason: {type: string}
+        detail: {type: string}
+        target: {type: string}
+        observer_policy: {type: string}
+        monitor_policy: {type: string}
+        enforcement_policy: {type: string}
+        model: {type: string}
+        withheld: {type: integer, format: uint64}
+        blocked: {type: integer, format: uint64}
+        operator_available: {type: boolean}
+        agent_connected: {type: boolean}
+        capacity: {type: integer}
+        saturated: {type: boolean}
+        targets: {type: array, items: {$ref: '#/components/schemas/AutonomyTarget'}}
+    AutonomyTarget:
+      type: object
+      required: [target, state, detail, monitor_policy, enforcement_policy, model, withheld, blocked]
+      properties:
+        target: {type: string}
+        state: {type: string, enum: [proving, assessing, review, enforcing, paused]}
+        detail: {type: string}
+        monitor_policy: {type: string}
+        enforcement_policy: {type: string}
+        model: {type: string}
+        withheld: {type: integer, format: uint64}
+        blocked: {type: integer, format: uint64}

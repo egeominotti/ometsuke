@@ -138,6 +138,10 @@ Comparing judges or graph revisions over a recording and tuning thresholds from 
 
 ## 7. From graph to kernel
 
+The operator may delegate a directory investigation and review each exact socket response. The graph's terminal proposals and case seals keep their own semantics. The independent controller uses the operator's stated directory rule and verifies the actual kernel evidence and model assessment before presenting a target for the operator’s seal.
+
+Threat signals provide a second entry point to investigation. Their local correlation rules link the original ledger entries directly. Selecting a step in Decision graphs explains the rule from the installed revision. Selecting a threat explains the observed sequence. Each view identifies its own evidence. [Threat investigation](threat-investigation.md)
+
 A branch made only of `read` steps over fields Tetragon can filter (binary, arguments, namespace, capabilities) can be written as a TracingPolicy, so the kernel does the work. This is a later step, and it is limited by Tetragon's own bounds: five selectors per hook, five arguments, three actions per selector, one kind of hook per policy.
 
 ## 8. Open questions

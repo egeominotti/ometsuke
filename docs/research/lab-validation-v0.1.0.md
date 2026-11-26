@@ -25,15 +25,43 @@ On 26 November 2026, the test runner reached the Proxmox host over Tailscale and
 
 `TestLabLive` passed first with the agent already running and again with restart and screenshots enabled. Its fixture names were reserved before use. It removed its own container, kernel policy and marker. The socket-access test removed its private configuration and runtime drop-in and restored the original root:root 0660 socket.
 
+## Threat signal to live policy
+
+On the Debian 13 Proxmox guest, `TestLabThreatToProtection` started a private executable under `/var/tmp` and sent a real HTTP request to a loopback listener. Ometsuke correlated its exec and TCP hook, resolved both ledger entries over HTTP and offered a scoped socket response. The test loaded that generated policy through the console API and verified the attached hook in Tetragon v1.8.0. Two requests from the normal system interpreter left its withheld override count at zero. A request from the selected executable succeeded in monitor mode, raised that count and opened the automatic review. A subsequent request still succeeded while the proposal awaited an operator. The profile returned to manual control. The run removed its own two policies and private executable.
+
+With `OMETSUKE_LAB_ALLOW_ENFORCE=private-loopback-client`, the test also issued a separate operator seal for the exact response. The selected client received `EPERM` on a new loopback connection, the unselected client received HTTP 204, and the selected client received HTTP 204 again after its return to watch mode. This run exercised the manual kernel switch independently of autonomous operation.
+
+The same journey passed in Chromium with the real guest, two kernel policies and a local Qwen model. The browser opened both evidence links, received a cited explanation with four local sources, validated and loaded the prepared policy, armed its profile, observed the review and disarmed it. Two control requests left the override count at zero. The selected executable produced one withheld override and zero applied overrides. The test verified the audit entries and removed its temporary policies. A separate complete-binary run asked Qwen thirteen questions across onboarding, the main sections, a selected graph step, a threat and its watch draft. Every answer cited a source present in that response.
+
+To repeat the browser journey on a disposable Linux host, set `OMETSUKE_LAB_BROWSER_PROTECTION=1` and run `pnpm --dir web e2e real-threat-journey.spec.ts --workers=1`. The lab account needs noninteractive access to `systemd-run`, `systemctl` and `tetra`. The test needs a live Tetragon Unix socket and an owner-only Ometsuke configuration for a loopback model. Set `OMETSUKE_LAB_MODEL_CONFIG` to the absolute path of that file and `OMETSUKE_LAB_MODEL_ID` to the expected model ID. The lab defaults are `/run/ometsuke-dashboard-preview/model.env` and `ometsuke-local-qwen`.
+
+## Autonomous investigation on real kernel events
+
+On the Proxmox guest, two distinct private executables contacted a local HTTP service under one directory investigation. The controller linked each execution to its TCP observation, verified an exact monitor and observed a later withheld intervention. DeepSeek Flash received only four process-independent facts. In this run one assessment produced a proposal for operator review. The other reported insufficient evidence and the executable remained monitored. The normal interpreter and both selected clients continued to return HTTP 204. The model usage register showed two hosted assessments. Revocation removed the investigation’s policies.
+
+The same binary and kernel, using a deterministic loopback model, placed both exact executables into operator review. Both could still connect. This control isolates the behavior of the controller from the variability seen with DeepSeek. A proposal remains valid for up to ten minutes and only while the original monitor, agent session and evidence still match.
+
+To repeat without blocking a connection, set `OMETSUKE_LAB_TETRAGON` to the lab socket, `OMETSUKE_LAB_TEST_PROTECTION=1` and run `go test -count=1 -v -run '^TestLabAutonomyReviewsTwoClientsOnOneDelegation$' ./e2e`. For the hosted variant also opt in with `OMETSUKE_TEST_DEEPSEEK=1`, provide `DEEPSEEK_API_KEY` to the test environment and select `TestLabDeepSeekAutonomousSocketProtection`.
+
+## Model accounting and resilience
+
+On the Proxmox guest a real binary saved a model request to SQLite, sent it to a loopback provider and was stopped while the request was in flight. After restart the call appeared as interrupted, with unknown token counts and latency. The provider observed one HTTP request in total. Separate binary tests exercised partial counts, estimated usage, upstream failures, a configured judge and model replacement. The hosted DeepSeek run used hand-written evidence. [Controlled comparison and observed results](defensive-evaluation.md)
+
+An upgrade of the running synthetic preview exposed three layouts of the version 13 accounting table. Migration 14 accepts all three and retains the token provenance. On the existing preview database, two calls still accounted for 724 reported input tokens and 2,412 reported output tokens after the upgrade. Two new successful DeepSeek calls brought the register to 1,448 input and 4,906 output tokens. The same smoke run opened the 17 built-in console routes in both the DeepSeek replay and the live Tetragon service.
+
 ## Replay and browser validation
 
 The scenario fixture is a synthetic reconstruction of 129 recorded events with preserved ordering and process relationships. The transformer read every source line on the guest, replacing raw event contents with an allowlisted vocabulary and synthetic identifiers. The replay produced one waiting case for `web-frontend` with the expected copy event and a local stub probability of 0.90.
 
 The 300,000-entry WAL run completed at 23,802 entries/s with a 21.4 MB peak WAL and 17.7 ms p99 reads. Neither candidate filter index met the ingest criterion. Detailed measurements and the decision appear in [architecture quality](../architecture/quality.md). With 20,000 publications, the native decision producer peaked at 7.96 µs in the recorded idle measurement. The instrumented build reached 2.588 ms. CI enforces the 1 ms production limit on the native build and checks queue counts, saturation and memory under the race detector.
 
-The HTTP and stdio MCP clients exercised nine read-only tools. The full synthetic journey compared the HTTP and MCP audit records and verified persistence after restart. Chromium exercised case questions, seals, policy monitoring, first-run connection, disabled sources and both themes. Recorded counts apply to the snapshot described by each run; hosted calibration and kernel enforcement are outside these results.
+The HTTP and stdio MCP clients exercised nine read-only tools. The full synthetic journey compared the HTTP and MCP audit records and verified persistence after restart. Chromium exercised case questions, seals, policy monitoring, first-run connection, disabled sources and both themes. Recorded counts apply to the snapshot described by each run; hosted judge calibration is outside those runs. The scoped socket enforcement test is documented above.
 
 The integrated candidate passed 700 frontend unit tests, all 106 Chromium end-to-end tests and 132 visual and accessibility checks on the guest. An independent iteration repeated the 106 browser tests three times. Against live Tetragon, all nine navigation destinations passed accessibility and 1024-pixel layout checks in dark and light themes. The browser observed the current-minute watch refresh on host activity.
+
+The final console run included Model usage, Autonomous investigation and the exact-executable approval in both themes. All 758 frontend unit tests, 181 visual and accessibility checks and 139 standard complete-binary Chromium tests passed. The opt-in live Qwen and Tetragon browser journey passed separately. The separate 300,000-entry WAL run reached 22,264 entries/s with a 21.7 MB peak WAL and 15.2 ms p99 reads.
+
+The universal help, threat signals and protection profile update passed 745 frontend unit tests, 134 complete-binary Chromium tests and 163 visual and accessibility checks on the Proxmox guest. The live-kernel browser journey above runs separately.
 
 The provider editor, section assistant and directed graph update passed 710 frontend tests, 114 complete-binary Chromium tests and 145 visual and accessibility checks on the guest. The graph interaction test follows a branch by keyboard, opens a terminal proposal, checks narrow-screen navigation and verifies that the installed revision’s questions fit in their nodes.
 

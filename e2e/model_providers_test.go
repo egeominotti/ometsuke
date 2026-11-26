@@ -86,6 +86,27 @@ func TestModelProvidersExplainAndAnswerThroughTheBinary(t *testing.T) {
 			if judge.count() == 0 || calls.count() != 2 || !calls.matches("Operator question:") {
 				t.Fatal("the selected judge and language model did not receive the expected calls")
 			}
+			telemetry := settingsBody(t, p, "/api/v1/model-usage", append(keys, questionSecret, base, "hunter2", "The first entry records it."))
+			var usage struct {
+				Totals struct{ Calls, Failures int }
+				Recent []struct {
+					Model, Protocol, Operation, Outcome string
+					Input                               int    `json:"input_tokens"`
+					InputSource                         string `json:"input_source"`
+				}
+			}
+			if err := json.Unmarshal([]byte(telemetry), &usage); err != nil {
+				t.Fatal(err)
+			}
+			ops := map[string]bool{}
+			for _, attempt := range usage.Recent {
+				if attempt.Protocol == tc.protocol && attempt.Model == suiteModel && attempt.Outcome == "success" && attempt.Input > 0 && attempt.InputSource == "reported" || attempt.Protocol == "jev" && attempt.Operation == "judgment" {
+					ops[attempt.Operation] = true
+				}
+			}
+			if !ops["case-explanation"] || !ops["case-question"] || !ops["judgment"] || usage.Totals.Calls != 3 || usage.Totals.Failures != 0 {
+				t.Fatalf("missing recorded operations or usage: %+v", usage)
+			}
 			body := settingsBody(t, p, "/api/v1/settings", keys)
 			for _, want := range []string{tc.protocol, base, suiteModel, tc.format} {
 				if !strings.Contains(body, want) {

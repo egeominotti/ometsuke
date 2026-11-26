@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './binary.ts'
+import { openHelp } from './help.ts'
 import { REPO } from './paths.ts'
 import { open } from './screens.ts'
 
@@ -79,6 +80,12 @@ test('both mode changes require a typed name and a keyboard seal on the in-memor
     await dialog.getByRole('button', { name: button }).press('Enter')
     await expect(confirmation).toBeFocused()
     await confirmation.fill(name)
+    const help = await openHelp(page)
+    await expect(help.getByText(mode === 'watch' ? 'Return to watch mode' : 'Confirm enforcement', { exact: true })).toBeVisible()
+    await help.getByRole('button', { name: 'Close help' }).press('Escape')
+    await expect(page).toHaveURL('/policies/' + name + '/' + mode)
+    await expect(confirmation).toHaveValue(name)
+    await expect(dialog.getByLabel('Reason, kept in the audit log')).toHaveValue(reason)
     for (const theme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: theme })
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])

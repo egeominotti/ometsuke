@@ -1,11 +1,22 @@
 package systemone
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestJudgeDeadlineReachesTelemetry(t *testing.T) {
+	expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	err := failed(t.Context(), expired, context.DeadlineExceeded)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("native provider timeout lost its cause: %v", err)
+	}
+}
 
 func TestBackoffHasJitterWithinAQuarter(t *testing.T) {
 	for attempt, base := range map[int]time.Duration{1: 500 * time.Millisecond, 2: time.Second, 3: 2 * time.Second, 9: 2 * time.Second} {

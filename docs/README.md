@@ -9,9 +9,12 @@ The v0.1.0 prototype runs beside a live agent or on a recording and connects eve
 | [decision-graph.md](decision-graph.md) | How an event becomes a proposed action: the kinds of step, the file format, the rules |
 | [installation.md](installation.md) | Install for one user and start the isolated demo |
 | [language-models.md](language-models.md) | Connect local or hosted language models and choose their output format |
+| [autonomous-protection.md](autonomous-protection.md) | Run a directory investigation, review exact socket responses and revoke the delegation |
+| [threat-investigation.md](threat-investigation.md) | Follow a signal to its ledger evidence, review a policy for that executable and verify what the kernel observed |
 | [operations.md](operations.md) | Start beside Tetragon on Linux, configure local sockets, metrics, Docker and credentials |
 | [design/](design/README.md) | The design language every screen follows, and the tokens it names |
 | [design/mockups/](design/mockups/README.md) | **The specification of every screen.** Read a screen's mockup (dark and light) before changing what it shows; the web interface must be identical to it |
+| [research/defensive-evaluation.md](research/defensive-evaluation.md) | Reproduce an incident-like sequence and a legitimate lookalike, compare operator evidence and review the real DeepSeek results |
 | [research/](research/README.md) | What Tetragon, eBPF and the two decision models actually do, with sources |
 | [research/lab-validation-v0.1.0.md](research/lab-validation-v0.1.0.md) | The tested kernel, commands, results and checks left pending |
 | [superpowers/plans/](superpowers/plans/README.md) | The roadmap of seven plans, and the detailed plan of each one built so far |

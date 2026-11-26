@@ -12,17 +12,24 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 )
 
 const providerPath = "/api/v1/settings/providers"
 
 func putProviders(t *testing.T, p *proc, body map[string]any, operator bool) (int, string) {
 	t.Helper()
+	return putJSON(t, p, providerPath, body, operator)
+}
+
+func putJSON(t *testing.T, p *proc, path string, body map[string]any, operator bool) (int, string) {
+	t.Helper()
 	raw, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := http.NewRequest(http.MethodPut, p.base+providerPath, bytes.NewReader(raw))
+	r, err := http.NewRequest(http.MethodPut, p.base+path, bytes.NewReader(raw))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,6 +169,10 @@ func TestDashboardSelectsEachPinnedJudge(t *testing.T) {
 					return
 				}
 				calls.record(nil)
+				if calls.count() == 1 {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprintf(w, `{"model":%q,"answers":{"q":{"type":"noul","noul":0.94}}}`, model)
 			}))
@@ -182,14 +193,19 @@ func TestDashboardSelectsEachPinnedJudge(t *testing.T) {
 				t.Fatalf("select judge: HTTP %d", code)
 			}
 			row := p.waitingDecision()
-			if calls.count() != 1 || row.Confidence != .94 {
+			if calls.count() != 2 || row.Confidence != .94 {
 				t.Fatalf("the running graph made %d judge calls, confidence %v", calls.count(), row.Confidence)
+			}
+			var report apitypes.ModelUsageReport
+			p.getJSON("/api/v1/model-usage?operation=judgment", &report)
+			if len(report.Recent) != 1 || report.Recent[0].Protocol != name || report.Recent[0].Model != model || report.Recent[0].HTTPAttempts != 2 || report.Recent[0].Retries != 1 || report.Recent[0].CostComplete || report.Totals.UnknownOutputCalls != 1 {
+				t.Fatalf("wrong retry or token accounting: %+v", report)
 			}
 			if err := p.stop(5 * time.Second); err != nil {
 				t.Fatal(err)
 			}
 			p = startSettingsIn(t, data, []string{key}, "-graphs", graphDir)
-			if after := p.waitingDecision(); after.ID != row.ID || after.Confidence != .94 || calls.count() != 1 {
+			if after := p.waitingDecision(); after.ID != row.ID || after.Confidence != .94 || calls.count() != 2 {
 				t.Fatal("restart changed the recorded judgment")
 			}
 		})

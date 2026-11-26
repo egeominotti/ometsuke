@@ -61,6 +61,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid #2a2b30">
 <div style="display: flex; align-items: baseline; gap: 12px"><span style="flex-grow: 1; font-weight: 600">Judgment budget for today</span><span style="font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 13px">12% used</span></div>
 <div role="img" aria-label="12 percent of the daily budget used" style="height: 8px; box-sizing: border-box; background: #111113; border: 1px solid #2a2b30"><div style="width: 12%; height: 100%; background: #8db9f7"></div></div>
+<a href="ModelUsage.dc.html" style="align-self:flex-start">View model usage</a>
 <label for="st-cap" style="font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #a3a4ab; margin-top: 6px">When the budget runs out</label>
 <select id="st-cap" style="height: 32px; padding: 0 8px; border-radius: 2px; border: 1px solid #74767e; background: #111113; color: #e9e9ec; font-family: inherit; font-size: 14px"><option>Stop judging and bring uncertain events to a person</option><option>Stop judging and only record</option></select>
 <span style="font-size: 12px; line-height: 16px; color: #a3a4ab">A flood of events cannot spend more than this. The kernel policies keep working either way.</span>
@@ -78,7 +79,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <dt style="color: #a3a4ab">Policies after a restart</dt><dd style="margin: 0">Reloaded from Ometsuke's own copies</dd>
 </dl>
 <div style="display: flex; align-items: flex-start; gap: 12px; padding-top: 14px; border-top: 1px solid #2a2b30">
-<input id="st-redact" type="checkbox" checked style="width: 16px; height: 16px; margin: 2px 0 0; accent-color: #e9e9ec">
+<input id="st-redact" type="checkbox" checked disabled style="width: 16px; height: 16px; margin: 2px 0 0; accent-color: #e9e9ec">
 <label for="st-redact" style="display: flex; flex-direction: column"><span style="font-weight: 600">Redact secrets in arguments before anything leaves this host</span><span style="font-size: 12px; line-height: 16px; color: #a3a4ab">Patterns for tokens, passwords and keys are replaced before an entry is sent for judgment.</span></label>
 </div>
 </section>

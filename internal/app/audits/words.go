@@ -30,6 +30,36 @@ func rowOf(r audit.Record) Row {
 		What: string(r.Action), Target: r.Subject, Reason: r.Reason, By: by(r),
 	}
 	switch r.Action {
+	case audit.ActAutonomyApprove:
+		row.What = "Approved socket rejection for one reviewed executable"
+	case audit.ActAutonomyArm:
+		row.What = "Delegated socket protection for a directory"
+	case audit.ActAutonomyDisarm:
+		row.What = "Revoked delegated socket protection"
+	case audit.ActAutonomyObserve:
+		row.What = "Verified the delegated observation policy"
+	case audit.ActAutonomyProve:
+		row.What = "Recorded the delegated monitor proof"
+	case audit.ActAutonomyAssess:
+		row.What = "Recorded a delegated response assessment"
+	case audit.ActAutonomyApply:
+		row.What = "Verified the delegated enforcement policy"
+	case audit.ActAutonomyEffect:
+		row.What = "Observed a socket rejection under the delegation"
+	case audit.ActAutonomyPause:
+		row.What = "Recorded a limit on delegated protection"
+	case audit.ActAutonomyRemoved:
+		row.What = "Verified delegated policies were removed"
+	case audit.ActProtectionArm:
+		row.What = "Armed automatic monitoring for policy review"
+	case audit.ActProtectionDisarm:
+		row.What = "Disarmed the policy review profile"
+	case audit.ActProtectionTrigger:
+		row.What = "Proposed a policy review after a new withheld intervention"
+	case audit.ActProtectionResolved:
+		row.What = "Closed the protection review after operator confirmation"
+	case audit.ActProtectionPaused:
+		row.What = "Paused automatic policy protection"
 	case audit.ActConnect:
 		row.What = "Connected to Tetragon"
 	case audit.ActPolicyLoad:

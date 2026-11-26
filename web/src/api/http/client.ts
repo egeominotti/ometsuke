@@ -30,6 +30,18 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     async assist(body) {
       return unwrap(undefined, await http.POST('/api/v1/assist', { body }))
     },
+    async modelUsage(from, to, filters) {
+      return unwrap(undefined, await http.GET('/api/v1/model-usage', { params: { query: { from, to, ...filters } } }))
+    },
+    async threats() { return unwrap(undefined, await http.GET('/api/v1/threat-signals')) },
+    autonomy: {
+      async read() { return unwrap(undefined, await http.GET('/api/v1/autonomy')) },
+      async update(body) { return unwrap(undefined, await http.PUT('/api/v1/autonomy', { body })) },
+    },
+    protection: {
+      async read() { return unwrap(undefined, await http.GET('/api/v1/protection')) },
+      async update(body) { return unwrap(undefined, await http.PUT('/api/v1/protection', { body })) },
+    },
     ledger,
     status: createHttpStatus(deps),
     desk: createHttpDesk(deps),

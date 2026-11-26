@@ -88,6 +88,7 @@ describe('the sidebar', () => {
       'Audit log',
       'Health',
       'Settings',
+      'Model usage',
     ])
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/',
@@ -99,6 +100,7 @@ describe('the sidebar', () => {
       '/audit',
       '/health',
       '/settings',
+      '/model-usage',
     ])
   })
 

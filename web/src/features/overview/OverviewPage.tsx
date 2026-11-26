@@ -1,5 +1,6 @@
 import { AssistLink } from '@/features/assistant/AssistLink'
 import { useSearchParams } from 'react-router'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Menu, MenuChoice, MenuChoiceItem } from '@/components/Menu'
 import { PageHeader } from '@/components/PageHeader'
@@ -39,6 +40,7 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader seal={<SectionSeal icon="watch" size={32} />} title="Overview">
+        <AppLink href="/threats">Threat signals</AppLink>
         <AssistLink section="overview" />
         <Menu label="Watch window" trigger={<Button variant="outline">{window.label}</Button>}>
           <MenuChoice label="Event window" value={window.seconds} onValueChange={selectWindow}>

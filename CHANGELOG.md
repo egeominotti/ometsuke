@@ -16,7 +16,11 @@ The seven prototype plans are complete, following the version convention for 0.1
 - Versioned decision graphs with bounded CEL, provider and version pins, the embedded `exec-in-container` revision and optional jev or Liquid AI adapters. A read-only preview walks the newest 200 local ledger entries at most and reports missing judgments separately.
 - Cases with numbered evidence, configurable explanations and answers over Anthropic Messages, OpenAI Chat Completions and Responses, Gemini and Ollama, entry insights and operator seals. Sealing records a decision and its reason provenance.
 - Decision graphs display the installed revision, its starting condition, directed branches and terminal outcomes. Operators can inspect each step and open a recorded case that followed the same revision.
-- The section assistant answers questions in Overview, Events, Process tree, Decision graphs and Health. In Policies it proposes monitoring for a locally observed target, with numbered evidence and a review step.
+- AI help throughout the console, including first run, audit, provider settings and individual graph steps. Local guidance remains available before a model is configured.
+- Threat signals correlate temporary executable starts with later TCP connect observations from the same execution, and surface monitored opens of account databases. Findings link to ledger evidence and offer a scoped watch. A correlated connection also offers a reviewable, monitor-first socket policy.
+- Autonomous protection supports a separately sealed temporary directory, automatic monitoring and a bounded, evidence-checked AI assessment for exact socket responses. Each proposed block requires its own operator seal. Operators can inspect withheld and applied counts and revoke the delegation.
+- Model usage lists recorded language-model and judge operations, reported and estimated token counts, missing usage, HTTP attempts and retries, request latency, outcomes and estimated cost. The report filters by UTC date, protocol, model and operation.
+- Protection profiles can monitor one verified policy load, open an audited review on a fresh withheld action and pause when its load or counters change. The operator can disarm the profile or open the existing enforcement review.
 - Guided policy setup for file opens or TCP connections by exact path or directory. Each draft shows its YAML and schema result before an operator can seal its load.
 - Policy schema validation, monitor-mode loading, live status, sealed mode changes and restore of absent managed copies in monitor mode. An operator can edit a kept policy as a new draft, validate its new name and seal its load in watch mode. [Policy research](docs/research/tetragon-tracing-policy.md)
 - An append-only application audit with NDJSON export. Operators can configure the language model, jev, Liquid AI, and the daily budget from Settings. Changes apply to new calls and persist in an owner-only file.
@@ -67,6 +71,8 @@ New OpenAPI operations:
 - Process tree: an arrow key moves the selection in the same frame on a slower machine too. The step waited for the address to change, which the router renders in slices, so a tree of 2,000 processes showed it a frame or two late.
 
 ### Security
+
+- Exact file watch candidates require a resolved Tetragon file argument. SQLite migration 0012 preserves previous entries for inspection. Use fresh evidence or replay the original recording to establish this property for a new file watch.
 
 - Mutations require the console's per-run token, a same-origin request and a schema-matching JSON body. The one-time link delivers the token in its fragment, and `checkSession` validates it before the console stores it.
 - A configured provider receives bounded, redacted and numbered evidence. References outside the supplied document are discarded. Model output cannot apply a policy or a case action.

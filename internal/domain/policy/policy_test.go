@@ -20,6 +20,21 @@ func watching() policy.Policy {
 	}, Status: &policy.Status{ID: 1, Domain: "grpc", Name: "watched", State: "enabled", Mode: "watch", Hooks: []policy.Hook{{State: "loaded"}}}}
 }
 
+func TestLookupUsesTheFullDNSName(t *testing.T) {
+	label := strings.Repeat("a", 63)
+	full := label + "." + label + "." + label + "." + strings.Repeat("a", 61)
+	for _, name := range []string{"owned.policy", label + ".department", full} {
+		if !policy.LookupName(name) {
+			t.Errorf("valid policy lookup rejected %q", name)
+		}
+	}
+	for _, name := range []string{"", "a..b", "namespace.-a", label + "a", full + "a"} {
+		if policy.LookupName(name) {
+			t.Errorf("invalid policy lookup accepted %q", name)
+		}
+	}
+}
+
 func TestStandingAndEnforcementProof(t *testing.T) {
 	for _, tt := range []struct {
 		name     string

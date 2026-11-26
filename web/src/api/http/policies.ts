@@ -22,8 +22,8 @@ export function createHttpPolicies(deps: { fetch?: typeof fetch } = {}): Policie
       const { can_enforce, why_not, ...view } = unwrap('policies', await http.GET('/api/v1/policies/{name}', { params: path(name) }))
       return { ...view, canEnforce: can_enforce, ...(why_not !== undefined && { whyNot: why_not }) }
     },
-    async enforcePreview(name) {
-      const { can_enforce, can_watch, why_not, sealed_as, ...view } = unwrap('policies', await http.GET('/api/v1/policies/{name}/enforce', { params: path(name) }))
+    async enforcePreview(name, protectionRevision) {
+      const { can_enforce, can_watch, why_not, sealed_as, ...view } = unwrap('policies', await http.GET('/api/v1/policies/{name}/enforce', { params: { ...path(name), query: { protection_revision: protectionRevision } } }))
       return { ...view, sealedAs: sealed_as, canWatch: can_watch, canEnforce: can_enforce, ...(why_not !== undefined && { whyNot: why_not }) }
     },
     async validate(text) {
@@ -33,8 +33,8 @@ export function createHttpPolicies(deps: { fetch?: typeof fetch } = {}): Policie
     async load(text, reason) {
       return unwrap('policies', await http.POST('/api/v1/policies/load', { body: { text, reason } }))
     },
-    async switchToEnforce(name, reason) {
-      const result = await http.POST('/api/v1/policies/{name}/enforce', { params: path(name), body: { reason, confirm: name } })
+    async switchToEnforce(name, reason, protectionRevision) {
+      const result = await http.POST('/api/v1/policies/{name}/enforce', { params: path(name), body: { reason, confirm: name, protection_revision: protectionRevision } })
       if (result.response.status !== 204) unwrap('policies', result)
     },
     async returnToWatching(name, reason) {

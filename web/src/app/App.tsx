@@ -5,6 +5,7 @@ import { ClientProvider } from '@/api/provider'
 import { NotYetProvider } from '@/components/NotYet'
 import { RootBoundary } from './boundaries'
 import { type LinkRefusals, LinkRefused } from './LinkRefused'
+import { HelpSelectionProvider } from '@/features/assistant/helpSelection'
 import { AppRoutes } from './routes'
 import { ThemeProvider } from './theme/ThemeProvider'
 
@@ -13,7 +14,7 @@ export function Providers({ client, children }: { client: ConsoleClient; childre
   return (
     <ClientProvider client={client}>
       <ThemeProvider>
-        <NotYetProvider>{children}</NotYetProvider>
+        <NotYetProvider><HelpSelectionProvider>{children}</HelpSelectionProvider></NotYetProvider>
       </ThemeProvider>
     </ClientProvider>
   )

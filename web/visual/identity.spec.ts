@@ -3,7 +3,7 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type TestInfo } from '@playwright/test'
 import { approvalCoverage, approvalsFor, loadApprovals } from './approvals.ts'
-import { capture, captureMockup, open, prepare } from './capture.ts'
+import { captureMockup, open, openScreen, prepare, snapshot } from './capture.ts'
 import { judge, type Capture, type Verdict } from './gate.ts'
 import { mockupPath, serveMockups } from './mockup/serve.ts'
 import { screens } from './screens.ts'
@@ -33,7 +33,8 @@ for (const screen of screens) {
       const name = nameOf(screen.mockup)
       await prepare(page, name, theme)
       const expected = await captureMockup(page, name, theme, screen.props)
-      const actual = await capture(page, screen.path, true)
+      await openScreen(page, screen)
+      const actual = await snapshot(page)
       const verdict = judge(expected, actual, approvalsFor(approvals, screen.mockup, theme))
       await attach(info, expected, actual, verdict)
       // The reference dataset is English. This also catches an old label copied into both views.
@@ -95,5 +96,5 @@ test('contact sheet', async ({ page }, info) => {
       written.push(path)
     }
   }
-  expect(written.filter((path) => statSync(path).size > 0)).toHaveLength(34)
+  expect(written.filter((path) => statSync(path).size > 0)).toHaveLength(46)
 })

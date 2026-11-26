@@ -18,6 +18,30 @@ func (s *server) Assist(ctx context.Context, q apitypes.AssistRequestObject) (ap
 	}
 	b := q.Body
 	req := assist.Request{Section: string(b.Section), Question: b.Question, DraftPolicy: b.DraftPolicy != nil && *b.DraftPolicy}
+	if b.Topic != nil {
+		req.Topic = string(*b.Topic)
+	}
+	if b.CaseID != nil {
+		req.CaseID = *b.CaseID
+	}
+	if b.PolicyName != nil {
+		req.PolicyName = *b.PolicyName
+	}
+	if b.GraphName != nil {
+		req.GraphName = *b.GraphName
+	}
+	if b.GraphStep != nil {
+		req.GraphStep = *b.GraphStep
+	}
+	if b.UsageFrom != nil {
+		req.UsageFrom = *b.UsageFrom
+	}
+	if b.UsageTo != nil {
+		req.UsageTo = *b.UsageTo
+	}
+	if b.SignalID != nil {
+		req.SignalID = *b.SignalID
+	}
 	if b.EntryID != nil {
 		req.Entry = ledger.EntryID(*b.EntryID)
 	}

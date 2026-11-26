@@ -16,6 +16,8 @@ The essentials:
 
 Before opening a pull request, run what CI runs (AGENTS.md, "Commands") and add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md). Code, comments, documents and commit messages are in English.
 
+For the threat-to-policy integration on a disposable Linux VM, run `OMETSUKE_LAB_TETRAGON=unix:///var/run/tetragon/tetragon.sock OMETSUKE_LAB_TEST_PROTECTION=1 go test -count=1 -run '^TestLabThreatToProtection$' ./e2e` with socket access, `python3` and `tetra`. The test uses a private executable, a loopback HTTP service and two uniquely scoped policies. It verifies both ledger links, the matched and unmatched controls, the automatic review, the unchanged watch mode and disarming. It removes its own resources. [Lab report](docs/research/lab-validation-v0.1.0.md)
+
 ## Lab verification
 
 Run verification on the Debian `ometsuke-lab` Proxmox guest through Tailscale. Transfer the exact revision there before running the checks. CI uses fakes and loopback stubs for external systems. The real Tetragon checks run only when their lab environment is supplied. [Lab report](docs/research/lab-validation-v0.1.0.md)

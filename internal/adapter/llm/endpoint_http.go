@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
@@ -63,6 +64,7 @@ func (e *endpoint) post(ctx context.Context, path string, body any) ([]byte, err
 			}
 		}
 	}
+	port.ProviderHTTPAttempt(req.Context())
 	resp, err := endpointHTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {

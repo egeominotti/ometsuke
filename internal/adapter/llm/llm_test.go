@@ -2,6 +2,7 @@ package llm_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,22 @@ func modelResponse(w http.ResponseWriter, stop, content string) {
 	b, _ := json.Marshal(content)
 	w.Header().Set("Content-Type", "application/json")
 	fmt.Fprintf(w, `{"id":"local","type":"message","role":"assistant","model":"model","content":[{"type":"text","text":%s}],"stop_reason":%q,"usage":{"input_tokens":5,"output_tokens":3}}`, b, stop)
+}
+
+func TestSDKRejectsMalformedSuccessEnvelopesAsInvalidResponses(t *testing.T) {
+	for _, contentType := range []string{"application/json", "text/plain"} {
+		t.Run(contentType, func(t *testing.T) {
+			stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", contentType)
+				_, _ = io.WriteString(w, "synthetic-private-reply")
+			}))
+			defer stub.Close()
+			_, _, err := llm.New(func() string { return "synthetic-key" }, stub.URL, "model", nil).Answer(t.Context(), port.Brief{}, "Explain.")
+			if !errors.Is(err, port.ErrInvalidResponse) || strings.Contains(err.Error(), "synthetic-private-reply") {
+				t.Fatal("malformed successful response was not classified privately")
+			}
+		})
+	}
 }
 
 func TestExplainer(t *testing.T) {
@@ -74,8 +91,9 @@ func TestRetryThenCheckReference(t *testing.T) {
 		modelResponse(w, "end_turn", `{"title":"A case","claims":[{"text":"Unknown","refs":[9]}],"reason":"Check."}`)
 	}))
 	defer srv.Close()
-	_, u, err := llm.New(func() string { return "synthetic" }, srv.URL, "model", nil).Explain(t.Context(), port.Brief{Document: "one entry", Evidence: 1})
-	if err == nil || calls.Load() != 2 || u.OutputTokens != 3 {
+	ctx, attempts := port.CountProviderAttempts(t.Context(), nil)
+	_, u, err := llm.New(func() string { return "synthetic" }, srv.URL, "model", nil).Explain(ctx, port.Brief{Document: "one entry", Evidence: 1})
+	if err == nil || calls.Load() != 2 || attempts() != 2 || u.OutputTokens != 3 {
 		t.Fatalf("calls=%d usage=%+v err=%v", calls.Load(), u, err)
 	}
 }

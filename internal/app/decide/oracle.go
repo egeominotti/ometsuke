@@ -78,11 +78,17 @@ func (o *oracle) ask(ctx context.Context, provider port.Judge, pin decision.Judg
 	}
 	call, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
+	label := port.UsageModel(provider, pin.Version)
+	call, done := o.s.meter.StartCall(call, budget.CallKey{Protocol: pin.Name, Model: label, Operation: "judgment"}, price)
 	answer, usage, err := provider.Judge(call, pin.Version, proposition, doc)
 	settle(price.Cost(usage))
+	defer func() { done(usage, err) }()
 	if err != nil || !answer.Judged || answer.Pin != pin || !(answer.Probability >= 0 && answer.Probability <= 1) {
+		if err == nil {
+			err = port.ErrInvalidResponse
+		}
 		if ctx.Err() == nil {
-			o.s.log.Warn("judge did not return a usable answer", "judge", pin.Name, "version", pin.Version)
+			o.s.log.Warn("judge did not return a usable answer", "judge", pin.Name, "version", label)
 		}
 		return j
 	}

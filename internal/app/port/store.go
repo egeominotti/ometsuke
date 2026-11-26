@@ -93,6 +93,11 @@ type LossRepository interface {
 // A date is written as budget.DateOf writes it; any other date, or a
 // negative cost, is errs.ErrInvalid.
 type BudgetRepository interface {
+	// RecordCall updates attempts and settlement by ID, preserving the initial start and model provenance.
+	RecordCall(context.Context, budget.Call) error
+	InterruptCalls(context.Context) error
+	PruneCalls(context.Context, time.Time) error
+	Calls(ctx context.Context, from, until time.Time, filter budget.CallKey) (budget.UsageReport, error)
 	// Day returns what was spent on date, 0 for a day without spending.
 	Day(ctx context.Context, date string) (spent budget.Micros, err error)
 	// Add adds cost to what was spent on date.

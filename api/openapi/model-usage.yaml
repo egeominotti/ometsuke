@@ -1,0 +1,78 @@
+paths:
+  /api/v1/model-usage:
+    get:
+      operationId: getModelUsage
+      summary: Read observed provider calls and local cost estimates for an inclusive UTC date range.
+      parameters:
+        - {in: query, name: from, schema: {type: string}, description: First UTC date (YYYY-MM-DD).}
+        - {in: query, name: to, schema: {type: string}, description: Last UTC date (YYYY-MM-DD).}
+        - {in: query, name: protocol, schema: {type: string}, description: Match one provider protocol.}
+        - {in: query, name: model, schema: {type: string}, description: Match one model ID.}
+        - {in: query, name: operation, schema: {type: string}, description: Match one operation.}
+      responses:
+        '200':
+          description: All calls and groups in the requested range and up to 50 recent calls.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelUsageReport'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+components:
+  schemas:
+    ModelUsageReport:
+      type: object
+      required: [from, to, retention_days, totals, groups, recent]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        retention_days: {type: integer}
+        totals: {$ref: '#/components/schemas/ModelUsageTotals'}
+        groups: {type: array, items: {$ref: '#/components/schemas/ModelUsageGroup'}}
+        recent: {type: array, items: {$ref: '#/components/schemas/ModelUsageAttempt'}}
+    ModelUsageTotals:
+      type: object
+      required: [calls, failures, http_attempts, retries, duration_ms, latency_samples, reported_input_tokens, reported_output_tokens, estimated_input_tokens, estimated_output_tokens, unknown_input_calls, unknown_output_calls, estimated_cost_micros, incomplete_cost_calls]
+      properties:
+        incomplete_cost_calls: {type: integer, format: int64, minimum: 0}
+        latency_samples: {type: integer, format: int64, minimum: 0}
+        calls: {type: integer, format: int64, minimum: 0}
+        failures: {type: integer, format: int64, minimum: 0}
+        http_attempts: {type: integer, format: int64}
+        retries: {type: integer, format: int64}
+        duration_ms: {type: integer, format: int64, minimum: 0}
+        reported_input_tokens: {type: integer, format: int64, minimum: 0}
+        reported_output_tokens: {type: integer, format: int64, minimum: 0}
+        estimated_input_tokens: {type: integer, format: int64, minimum: 0}
+        estimated_output_tokens: {type: integer, format: int64, minimum: 0}
+        unknown_input_calls: {type: integer, format: int64, minimum: 0}
+        unknown_output_calls: {type: integer, format: int64, minimum: 0}
+        estimated_cost_micros: {type: integer, format: int64, minimum: 0}
+    ModelUsageGroup:
+      type: object
+      required: [protocol, model, operation, totals]
+      properties:
+        protocol: {type: string}
+        model: {type: string}
+        operation: {type: string}
+        totals: {$ref: '#/components/schemas/ModelUsageTotals'}
+    TokenSource:
+      type: string
+      enum: [reported, estimated, unknown]
+    ModelUsageAttempt:
+      type: object
+      required: [started_at, http_attempts, retries, duration_ms, duration_known, protocol, model, operation, outcome, input_tokens, output_tokens, input_source, output_source, estimated_cost_micros, cost_complete]
+      properties:
+        duration_known: {type: boolean}
+        cost_complete: {type: boolean}
+        started_at: {type: string, format: date-time}
+        http_attempts: {type: integer, format: int64}
+        retries: {type: integer, format: int64}
+        duration_ms: {type: integer, format: int64}
+        protocol: {type: string}
+        model: {type: string}
+        operation: {type: string}
+        outcome: {type: string}
+        input_tokens: {type: integer, format: int64}
+        output_tokens: {type: integer, format: int64}
+        input_source: {$ref: '#/components/schemas/TokenSource'}
+        output_source: {$ref: '#/components/schemas/TokenSource'}
+        estimated_cost_micros: {type: integer, format: int64}

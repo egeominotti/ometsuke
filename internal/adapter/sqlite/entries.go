@@ -14,10 +14,10 @@ import (
 
 const entryColumns = `id, severity, at, node, kind, proc_exec_id, proc_parent, proc_pid, proc_uid,
 proc_binary, proc_args, container_id, proc_in_init_tree, proc_started, hook, args, policy, tags,
-action, gaps, exit_signal, proc_cwd, proc_auid, exit_status`
+action, gaps, exit_signal, proc_cwd, proc_auid, exit_status, resolved_file_open`
 
 const insertEntry = `INSERT OR IGNORE INTO entries (` + entryColumns + `)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 type entryRepo struct{ tx querier }
 
@@ -43,7 +43,7 @@ func (r entryRepo) Add(ctx context.Context, e ledger.Entry) (bool, error) {
 		string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
 		string(p.Container), p.InInitTree, nanos(p.Started),
 		e.Hook, args, e.Policy, tags, string(e.Action), gaps, e.ExitSignal,
-		p.Cwd, nullable(p.AUID), nullable(e.ExitStatus))
+		p.Cwd, nullable(p.AUID), nullable(e.ExitStatus), e.ResolvedFileOpen)
 	if err != nil {
 		return false, fmt.Errorf("add entry %q: %w", e.ID, err)
 	}
@@ -185,7 +185,7 @@ func scanEntry(s scanner) (ledger.Entry, error) {
 	err := s.Scan(&id, &severity, &at, &e.Node, &kind, &execID, &parent, &pid, &uid,
 		&e.Process.Binary, &e.Process.Args, &container, &e.Process.InInitTree, &started,
 		&e.Hook, &argsJSON, &e.Policy, &tagsJSON, &action, &gapsJSON, &e.ExitSignal,
-		&e.Process.Cwd, &auid, &status)
+		&e.Process.Cwd, &auid, &status, &e.ResolvedFileOpen)
 	if err != nil {
 		return ledger.Entry{}, err
 	}

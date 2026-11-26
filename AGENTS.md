@@ -4,7 +4,7 @@
 
 Ometsuke is an open web console for [Tetragon](https://github.com/cilium/tetragon) (eBPF runtime security). It combines the runtime ledger with a versioned decision graph, optional probabilities from a configured judge, and cases that show their route and evidence.
 
-**Status (v0.1.0): all console sections use the runtime API.** The binary runs beside Tetragon or on a recording, serves the ledger and case desk, validates and manages policies under seals, reports health and settings, and can expose read-only MCP tools. Provider-dependent features report when their source or key is missing. Settings applies provider, credential and budget edits to future calls. Graph editing and historical comparison remain deferred. Carrying out a sealed case action, investigated steps and agent proposals remain deferred. [Plan decisions](docs/superpowers/plans/2026-11-26-every-section-works/README.md)
+**Status (v0.1.0): all console sections use the runtime API.** The binary runs beside Tetragon or on a recording, serves the ledger and case desk, validates and manages policies under seals, reports health and settings, and can expose read-only MCP tools. Provider-dependent features report when their source or key is missing. Settings applies provider, credential and budget edits to future calls. Contextual AI help uses local evidence and guides. Threat signals correlate ledger observations and offer locally constructed policy drafts. [Investigation workflow](docs/threat-investigation.md) Graph editing and historical comparison remain deferred. Carrying out a sealed case action, investigated steps and agent proposals remain deferred. [Plan decisions](docs/superpowers/plans/2026-11-26-every-section-works/README.md)
 
 ## What is decided and what is not
 

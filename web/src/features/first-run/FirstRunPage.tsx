@@ -5,6 +5,7 @@ import { messageOf } from '@/api/hooks/loadable'
 import { useArrival, useNewest } from '@/api/hooks/useNewest'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
+import { AIHelp } from '@/features/assistant/AIHelp'
 import { Wordmark } from '@/components/brand/generated/Wordmark'
 import { TextInput } from '@/components/Field'
 import icon from '@brand/ometsuke-icon.svg'
@@ -111,13 +112,14 @@ export function FirstRunPage() {
   if (newest.status === 'ready' && newest.data !== null) return <Navigate to="/" replace />
   return (
     <div className="dot-grid box-border flex min-h-screen flex-col bg-bg font-sans text-body text-ink">
-      <header className="box-border flex min-h-[48px] items-center gap-[16px] border-b border-border bg-surface px-[24px]">
+      <header className="sticky top-0 z-20 box-border flex min-h-[48px] flex-wrap items-center gap-x-[16px] gap-y-[4px] border-b border-border bg-surface px-[24px]">
         <Wordmark />
         <div className="grow" />
         <span className="flex items-center gap-[6px] font-mono text-[13px] leading-[18px] text-warning">
           <span className="size-[7px] bg-warning" />
           {connected ? 'waiting for the first event' : 'no agent connected'}
         </span>
+        <AIHelp firstRun />
       </header>
       <main id="page" tabIndex={-1} className="mx-auto box-border flex w-full max-w-[1120px] grow flex-wrap items-center gap-[48px] px-[24px] py-[48px]">
         <img src={icon} alt="The Ometsuke inspector standing in front of the moon" className="h-auto w-[380px] max-w-full flex-[0_1_380px]" />

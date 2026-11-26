@@ -4,6 +4,8 @@ The [v0.1.0 lab report](lab-validation-v0.1.0.md) records the host, access paths
 
 Study notes taken before designing Ometsuke. They record what Tetragon and eBPF actually do, with the source of each claim, so design decisions rest on facts rather than memory.
 
+The [defensive evaluation](defensive-evaluation.md) compares an incident-like program with an authorized maintenance job, tests the correlation rules and records a real DeepSeek assessment on synthetic evidence.
+
 ## Provenance
 
 - **Tetragon source:** `cilium/tetragon`, branch `main`, commit `262aef5` (2026-11-24). The Helm chart and image at that commit are pinned to **1.8.0**.

@@ -32,14 +32,15 @@ func fullEntry(t *testing.T) ledger.Entry {
 			InInitTree: true,
 			Started:    at.Add(-time.Minute + 7*time.Nanosecond),
 		},
-		Hook:       "security_file_open",
-		Args:       []string{"/etc/shadow", "O_RDONLY"},
-		Policy:     "deny-shadow",
-		Tags:       []string{"severity:high", "credential-access"},
-		Action:     ledger.ActionSigkill,
-		Gaps:       []ledger.Gap{ledger.GapTruncated, ledger.GapParentMissing},
-		ExitSignal: "SIGKILL",
-		ExitStatus: new(uint32(137)),
+		ResolvedFileOpen: true,
+		Hook:             "security_file_open",
+		Args:             []string{"/etc/shadow", "O_RDONLY"},
+		Policy:           "deny-shadow",
+		Tags:             []string{"severity:high", "credential-access"},
+		Action:           ledger.ActionSigkill,
+		Gaps:             []ledger.Gap{ledger.GapTruncated, ledger.GapParentMissing},
+		ExitSignal:       "SIGKILL",
+		ExitStatus:       new(uint32(137)),
 	})
 	if err != nil {
 		t.Fatalf("NewEntry: %v", err)

@@ -3,6 +3,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -26,7 +27,8 @@ func NewEndpoint(protocol, baseURL, model string, key func() string, format stri
 	}
 	return &endpoint{protocol: protocol, baseURL: baseURL, model: model, format: format, key: key}
 }
-func (e *endpoint) Model() string { return e.model }
+func (e *endpoint) Protocol() string { return e.protocol }
+func (e *endpoint) Model() string    { return e.model }
 func (e *endpoint) Explain(ctx context.Context, b port.Brief) (port.Draft, budget.Usage, error) {
 	return e.call(ctx, b, "", false)
 }
@@ -80,7 +82,8 @@ func (e *endpoint) call(ctx context.Context, b port.Brief, q string, answer bool
 	if strings.TrimSpace(e.model) == "" {
 		return empty, usage, errs.Invalid("A model name is required", "Configure a model for this endpoint.")
 	}
-	in := wireInput{Model: e.model, User: userPrompt(b, q, answer), System: system + " Return one JSON object without Markdown.", Format: e.format, Schema: outputSchema(answer)}
+	kind := outputFor(b.Operation, answer)
+	in := wireInput{Model: e.model, User: userPrompt(b, q, answer), System: kind.systemPrompt() + " Return one JSON object without Markdown.", Format: e.format, Schema: kind.schema()}
 	switch e.format {
 	case "schema":
 	case "json", "prompt":
@@ -103,13 +106,21 @@ func (e *endpoint) call(ctx context.Context, b port.Brief, q string, answer bool
 	if usage.InputTokens == 0 && usage.OutputTokens == 0 {
 		// A compatible endpoint may omit usage. Retain a conservative allowance
 		// for the requested generation, including unreported reasoning tokens.
+		input, output := usage.Counts()
 		usage = budget.Estimate(len(in.System) + len(in.User))
+		if input.Source == "reported" {
+			usage.InputObservation = input
+		}
+		usage.OutputObservation = output
+		if output.Source == "unknown" && text != "" {
+			usage.OutputObservation = budget.TokenCount{Value: budget.Estimate(len(text)).InputTokens, Source: "estimated"}
+		}
 		usage.OutputTokens = port.ModelMaxOutputTokens
 	}
 	if err != nil {
 		return empty, usage, err
 	}
-	d, err := decode(text, answer, b.Evidence, e.model)
+	d, err := kind.decode(text, b.Evidence, e.model)
 	return d, usage, err
 }
 
@@ -117,5 +128,5 @@ func badReply() error {
 	return errs.Invalid("The model returned an invalid answer", "The whole answer was discarded.")
 }
 func incomplete() error {
-	return errs.Unavailable("The model did not complete its answer", "The whole answer was discarded.")
+	return errors.Join(port.ErrInvalidResponse, errs.Unavailable("The model did not complete its answer", "The whole answer was discarded."))
 }

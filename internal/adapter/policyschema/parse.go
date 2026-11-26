@@ -19,6 +19,12 @@ func describe(doc map[string]any, text string) (policy.Spec, []policy.Problem) {
 		Name: word(meta["name"]), Description: word(object(meta["annotations"])["ometsuke.io/description"]),
 		Text: text, Lines: strings.Count(strings.TrimSuffix(text, "\n"), "\n") + 1,
 	}
+	for _, item := range array(spec["options"]) {
+		option := object(item)
+		if word(option["name"]) == "policy-mode" && word(option["value"]) == "enforce" {
+			p.DeclaredMode = policy.Enforce
+		}
+	}
 	var ps []policy.Problem
 	if !policy.ValidName(p.Name) {
 		ps = append(ps, policy.Problem{Path: "/metadata/name", Message: "Use a lowercase policy name of 1 to 63 characters, starting and ending with a letter or digit."})

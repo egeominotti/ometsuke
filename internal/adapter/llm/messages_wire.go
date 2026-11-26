@@ -23,16 +23,16 @@ func messagesResponse(raw []byte) (string, budget.Usage, error) {
 		Stop    string `json:"stop_reason"`
 		Content []struct{ Type, Text string }
 		Usage   struct {
-			Input      int32 `json:"input_tokens"`
-			Output     int32 `json:"output_tokens"`
-			CacheRead  int32 `json:"cache_read_input_tokens"`
-			CacheWrite int32 `json:"cache_creation_input_tokens"`
+			Input      *int32 `json:"input_tokens"`
+			Output     *int32 `json:"output_tokens"`
+			CacheRead  *int32 `json:"cache_read_input_tokens"`
+			CacheWrite *int32 `json:"cache_creation_input_tokens"`
 		}
 	}
-	if err := json.Unmarshal(raw, &r); err != nil || r.Usage.Input < 0 || r.Usage.Output < 0 || r.Usage.CacheRead < 0 || r.Usage.CacheWrite < 0 {
+	if err := json.Unmarshal(raw, &r); err != nil || negative(r.Usage.Input, r.Usage.Output, r.Usage.CacheRead, r.Usage.CacheWrite) {
 		return "", budget.Usage{}, badReply()
 	}
-	u := budget.Usage{InputTokens: int64(r.Usage.Input) + int64(r.Usage.CacheRead) + int64(r.Usage.CacheWrite), OutputTokens: int64(r.Usage.Output)}
+	u := budget.Reported(sumCounts(r.Usage.Input, r.Usage.CacheRead, r.Usage.CacheWrite), sumCounts(r.Usage.Output))
 	if r.Stop == "refusal" {
 		return "", u, port.ErrDeclined
 	}

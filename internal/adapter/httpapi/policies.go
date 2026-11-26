@@ -2,17 +2,14 @@ package httpapi
 
 import (
 	"context"
-	"regexp"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
-// A loaded policy may have a DNS-subdomain name up to 253 bytes.
-var policyName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
-
 func (s *server) policyArea(name string) error {
-	if len(name) > 253 || !policyName.MatchString(name) {
+	if !policy.LookupName(name) {
 		return errs.Invalid("Invalid policy name", "Use a DNS-subdomain name.")
 	}
 	if s.policies == nil {
@@ -54,6 +51,16 @@ func (s *server) GetEnforcePreview(ctx context.Context, r apitypes.GetEnforcePre
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}
+	if revision := r.Params.ProtectionRevision; revision != nil {
+		if s.protection == nil {
+			return nil, notBuilt()
+		}
+		v, err := s.protection.ReviewPreview(ctx, r.Name, *revision)
+		if err != nil {
+			return nil, err
+		}
+		return apitypes.GetEnforcePreview200JSONResponse(apitypes.FromPreview(v)), nil
+	}
 	v, err := s.policies.EnforcePreview(ctx, r.Name)
 	if err != nil {
 		return nil, err
@@ -81,7 +88,16 @@ func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequ
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}
-	if err := s.policies.Enforce(ctx, r.Name, r.Body.Reason, r.Body.Confirm); err != nil {
+	var err error
+	if revision := r.Body.ProtectionRevision; revision != nil {
+		if s.protection == nil {
+			return nil, notBuilt()
+		}
+		err = s.protection.EnforceReview(ctx, r.Name, r.Body.Reason, r.Body.Confirm, *revision)
+	} else {
+		err = s.policies.Enforce(ctx, r.Name, r.Body.Reason, r.Body.Confirm)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return apitypes.EnforcePolicy204Response{}, nil

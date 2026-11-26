@@ -100,6 +100,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/autonomy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the delegated directory, selected executables and observed policy effects. */
+        get: operations["getAutonomy"];
+        /** Start or stop observation, or seal one exact executable for socket rejection. */
+        put: operations["changeAutonomy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/decisions": {
         parameters: {
             query?: never;
@@ -407,6 +425,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/model-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read observed provider calls and local cost estimates for an inclusive UTC date range. */
+        get: operations["getModelUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/policies": {
         parameters: {
             query?: never;
@@ -533,6 +568,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the operator's response profile and eligible live policy loads. */
+        get: operations["getProtection"];
+        /** Start or stop monitoring one proven policy load for an operator review proposal. */
+        put: operations["changeProtection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -588,6 +641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/threat-signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find defensive review signals in a bounded local ledger sample. */
+        get: operations["listThreatSignals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -614,8 +684,27 @@ export interface components {
         };
         AssistRequest: {
             /** @enum {string} */
-            section: "policies" | "overview" | "events" | "tree" | "graphs" | "health";
+            section: "policies" | "overview" | "events" | "tree" | "graphs" | "health" | "decisions" | "audit" | "settings" | "providers" | "onboarding" | "navigation" | "threats";
             question: string;
+            /**
+             * @description The open screen or dialog within the selected section.
+             * @enum {string}
+             */
+            topic?: "case-detail" | "policy-detail" | "policy-load" | "policy-enforce" | "policy-watch" | "install" | "provider-setup" | "protection" | "model-usage" | "autonomy";
+            /** @description First UTC date selected in Model usage. */
+            usage_from?: string;
+            /** @description Last UTC date selected in Model usage. */
+            usage_to?: string;
+            /** @description Local signal selection for threat analysis or a requested policy draft. */
+            signal_id?: string;
+            /** @description Name of the installed graph selected in Decision graphs. */
+            graph_name?: string;
+            /** @description ID of the selected step in the installed graph. */
+            graph_step?: string;
+            /** @description Public case number for a local lookup in Decisions. */
+            case_id?: string;
+            /** @description Exact policy name for a local lookup in Policies. */
+            policy_name?: string;
             /** @description Optional selected entry for Events or Process tree. */
             entry_id?: string;
             /** @description Ask for a suggested watch on the Policies page. */
@@ -691,6 +780,54 @@ export interface components {
             detail: string;
             reason: string;
             reason_source: components["schemas"]["ReasonSource"];
+        };
+        AutonomyChange: {
+            revision: string;
+            /** @enum {string} */
+            action: "arm" | "approve" | "disarm";
+            scope: string;
+            confirm_scope: string;
+            /** @description Exact reviewed executable required for approval. */
+            target?: string;
+            /** @description Exact executable typed by the approving operator. */
+            confirm_target?: string;
+            reason: string;
+        };
+        AutonomyView: {
+            revision: string;
+            /** @enum {string} */
+            state: "off" | "observing" | "proving" | "assessing" | "review" | "enforcing" | "paused" | "cleanup";
+            scope: string;
+            operator: string;
+            reason: string;
+            detail: string;
+            target: string;
+            observer_policy: string;
+            monitor_policy: string;
+            enforcement_policy: string;
+            model: string;
+            /** Format: uint64 */
+            withheld: number;
+            /** Format: uint64 */
+            blocked: number;
+            operator_available: boolean;
+            agent_connected: boolean;
+            capacity: number;
+            saturated: boolean;
+            targets: components["schemas"]["AutonomyTarget"][];
+        };
+        AutonomyTarget: {
+            target: string;
+            /** @enum {string} */
+            state: "proving" | "assessing" | "review" | "enforcing" | "paused";
+            detail: string;
+            monitor_policy: string;
+            enforcement_policy: string;
+            model: string;
+            /** Format: uint64 */
+            withheld: number;
+            /** Format: uint64 */
+            blocked: number;
         };
         DeskHop: {
             text: string;
@@ -1165,6 +1302,76 @@ export interface components {
             total: number;
             buckets: components["schemas"]["DensityBucket"][];
         };
+        ModelUsageReport: {
+            from: string;
+            to: string;
+            retention_days: number;
+            totals: components["schemas"]["ModelUsageTotals"];
+            groups: components["schemas"]["ModelUsageGroup"][];
+            recent: components["schemas"]["ModelUsageAttempt"][];
+        };
+        ModelUsageTotals: {
+            /** Format: int64 */
+            incomplete_cost_calls: number;
+            /** Format: int64 */
+            latency_samples: number;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            failures: number;
+            /** Format: int64 */
+            http_attempts: number;
+            /** Format: int64 */
+            retries: number;
+            /** Format: int64 */
+            duration_ms: number;
+            /** Format: int64 */
+            reported_input_tokens: number;
+            /** Format: int64 */
+            reported_output_tokens: number;
+            /** Format: int64 */
+            estimated_input_tokens: number;
+            /** Format: int64 */
+            estimated_output_tokens: number;
+            /** Format: int64 */
+            unknown_input_calls: number;
+            /** Format: int64 */
+            unknown_output_calls: number;
+            /** Format: int64 */
+            estimated_cost_micros: number;
+        };
+        ModelUsageGroup: {
+            protocol: string;
+            model: string;
+            operation: string;
+            totals: components["schemas"]["ModelUsageTotals"];
+        };
+        /** @enum {string} */
+        TokenSource: "reported" | "estimated" | "unknown";
+        ModelUsageAttempt: {
+            duration_known: boolean;
+            cost_complete: boolean;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: int64 */
+            http_attempts: number;
+            /** Format: int64 */
+            retries: number;
+            /** Format: int64 */
+            duration_ms: number;
+            protocol: string;
+            model: string;
+            operation: string;
+            outcome: string;
+            /** Format: int64 */
+            input_tokens: number;
+            /** Format: int64 */
+            output_tokens: number;
+            input_source: components["schemas"]["TokenSource"];
+            output_source: components["schemas"]["TokenSource"];
+            /** Format: int64 */
+            estimated_cost_micros: number;
+        };
         PolicyTarget: {
             label: string;
             to: string;
@@ -1255,6 +1462,12 @@ export interface components {
             reason: string;
             confirm: string;
         };
+        PolicyEnforceConfirm: {
+            reason: string;
+            confirm: string;
+            /** @description Match a specific pending human review to its current proven load. */
+            protection_revision?: string;
+        };
         PolicyText: {
             text: string;
         };
@@ -1288,6 +1501,35 @@ export interface components {
             /** @description Absent when the server cannot say more. */
             detail?: string;
             code?: components["schemas"]["ProblemCode"];
+        };
+        ProtectionView: {
+            revision: string;
+            /** @enum {string} */
+            state: "manual" | "armed" | "review" | "paused";
+            policy_name: string;
+            operator: string;
+            reason: string;
+            detail: string;
+            trigger: string;
+            candidates: components["schemas"]["ProtectionCandidate"][];
+        };
+        ProtectionCandidate: {
+            name: string;
+            /** @description Opaque fingerprint of the current live load. */
+            binding: string;
+            scope: string;
+            effect: string;
+        };
+        ProtectionChange: {
+            revision: string;
+            /** @enum {string} */
+            mode: "manual" | "automatic";
+            policy_name: string;
+            /** @description The exact policy name typed by the operator. */
+            confirm_name: string;
+            reason: string;
+            /** @description Required when arming a new profile. */
+            binding?: string;
         };
         /**
          * @description The colour role of a reading, a row or a part of a sentence.
@@ -1414,8 +1656,46 @@ export interface components {
             /** @enum {string} */
             when_out: "person" | "record";
         };
+        ThreatSignals: {
+            scanned: number;
+            window: number;
+            /** @description Number of signals before the result display limit. */
+            total: number;
+            signals: components["schemas"]["ThreatSignal"][];
+        };
+        ThreatSignal: {
+            id: string;
+            title: string;
+            detail: string;
+            /** @enum {string} */
+            activity: "files" | "connections";
+            /** @description Observed path displayed locally. */
+            target: string;
+            /** Format: date-time */
+            observed_at: string;
+            response_policy?: components["schemas"]["SignalResponsePolicy"];
+            evidence: components["schemas"]["ThreatReference"][];
+        };
+        /** @description Reviewable exact-executable socket response. Load in monitor mode before considering enforcement. */
+        SignalResponsePolicy: {
+            name: string;
+            text: string;
+        };
+        ThreatReference: {
+            entry_id: string;
+            label: string;
+        };
     };
     responses: {
+        /** @description Current delegation and latest verified kernel evidence. */
+        AutonomyState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AutonomyView"];
+            };
+        };
         /** @description The request is invalid. */
         BadRequest: {
             headers: {
@@ -1486,6 +1766,15 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Current operating state and policies eligible for a new profile. */
+        ProtectionState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ProtectionView"];
             };
         };
     };
@@ -1616,6 +1905,42 @@ export interface operations {
                     "application/x-ndjson": string;
                 };
             };
+        };
+    };
+    getAutonomy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AutonomyState"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    changeAutonomy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutonomyChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AutonomyState"];
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
         };
     };
     listDecisions: {
@@ -2027,6 +2352,38 @@ export interface operations {
             400: components["responses"]["BadRequest"];
         };
     };
+    getModelUsage: {
+        parameters: {
+            query?: {
+                /** @description First UTC date (YYYY-MM-DD). */
+                from?: string;
+                /** @description Last UTC date (YYYY-MM-DD). */
+                to?: string;
+                /** @description Match one provider protocol. */
+                protocol?: string;
+                /** @description Match one model ID. */
+                model?: string;
+                /** @description Match one operation. */
+                operation?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All calls and groups in the requested range and up to 50 recent calls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelUsageReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
     listPolicies: {
         parameters: {
             query?: never;
@@ -2099,7 +2456,10 @@ export interface operations {
     };
     getEnforcePreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Bind the preview to the selected active protection review and its original policy load. */
+                protection_revision?: string;
+            };
             header?: never;
             path: {
                 name: string;
@@ -2119,6 +2479,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             502: components["responses"]["Unavailable"];
             503: components["responses"]["NotConfigured"];
         };
@@ -2134,7 +2495,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PolicyConfirm"];
+                "application/json": components["schemas"]["PolicyEnforceConfirm"];
             };
         };
         responses: {
@@ -2246,6 +2607,43 @@ export interface operations {
             503: components["responses"]["NotConfigured"];
         };
     };
+    getProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ProtectionState"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    changeProtection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtectionChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ProtectionState"];
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
     checkSession: {
         parameters: {
             query?: never;
@@ -2341,6 +2739,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listThreatSignals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Observations and evidence references for operator review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatSignals"];
                 };
             };
         };

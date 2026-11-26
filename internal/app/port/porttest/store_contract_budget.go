@@ -15,6 +15,8 @@ var budgetCases = []struct {
 	name string
 	run  func(*testing.T, port.UnitOfWork)
 }{
+	{"ModelUsageRange", modelUsageRange},
+	{"ModelUsageLifecycle", modelUsageLifecycle},
 	{"BudgetDayWithoutSpendingIsZero", budgetDayWithoutSpendingIsZero},
 	{"BudgetAddAddsUp", budgetAddAddsUp},
 	{"BudgetDaysAreSeparate", budgetDaysAreSeparate},

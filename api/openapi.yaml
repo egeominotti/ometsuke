@@ -149,6 +149,30 @@ paths:
           content:
             application/x-ndjson:
               schema: {type: string, description: One `AuditRecord` as JSON per line.}
+  /api/v1/autonomy:
+    get:
+      operationId: getAutonomy
+      summary: Read the delegated directory, selected executables and observed policy effects.
+      responses:
+        '200': {$ref: '#/components/responses/AutonomyState'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    put:
+      operationId: changeAutonomy
+      summary: Start or stop observation, or seal one exact executable for socket rejection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutonomyChange'}
+      responses:
+        '200': {$ref: '#/components/responses/AutonomyState'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/decisions:
     get:
       operationId: listDecisions
@@ -391,6 +415,23 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Density'}
         '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/model-usage:
+    get:
+      operationId: getModelUsage
+      summary: Read observed provider calls and local cost estimates for an inclusive UTC date range.
+      parameters:
+        - {in: query, name: from, schema: {type: string}, description: First UTC date (YYYY-MM-DD).}
+        - {in: query, name: to, schema: {type: string}, description: Last UTC date (YYYY-MM-DD).}
+        - {in: query, name: protocol, schema: {type: string}, description: Match one provider protocol.}
+        - {in: query, name: model, schema: {type: string}, description: Match one model ID.}
+        - {in: query, name: operation, schema: {type: string}, description: Match one operation.}
+      responses:
+        '200':
+          description: All calls and groups in the requested range and up to 50 recent calls.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelUsageReport'}
+        '400': {$ref: '#/components/responses/BadRequest'}
   /api/v1/policies:
     get:
       operationId: listPolicies
@@ -442,6 +483,11 @@ paths:
         schema: {type: string}
     get:
       operationId: getEnforcePreview
+      parameters:
+        - name: protection_revision
+          in: query
+          schema: {type: string, minLength: 1}
+          description: Bind the preview to the selected active protection review and its original policy load.
       summary: Read the effect of enforcing the policy.
       responses:
         '200':
@@ -450,6 +496,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PolicyEnforcePreview'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '404': {$ref: '#/components/responses/NotFound'}
         '502': {$ref: '#/components/responses/Unavailable'}
         '503': {$ref: '#/components/responses/NotConfigured'}
@@ -460,7 +507,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/PolicyConfirm'}
+            schema: {$ref: '#/components/schemas/PolicyEnforceConfirm'}
       responses:
         '204': {description: The change was recorded and acknowledged.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -536,6 +583,31 @@ paths:
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
         '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/protection:
+    get:
+      operationId: getProtection
+      summary: Read the operator's response profile and eligible live policy loads.
+      responses:
+        '200': {$ref: '#/components/responses/ProtectionState'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    put:
+      operationId: changeProtection
+      summary: Start or stop monitoring one proven policy load for an operator review proposal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProtectionChange'}
+      responses:
+        '200': {$ref: '#/components/responses/ProtectionState'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/session:
     post:
       operationId: checkSession
@@ -592,6 +664,16 @@ paths:
           content:
             application/problem+json:
               schema: {$ref: '#/components/schemas/Problem'}
+  /api/v1/threat-signals:
+    get:
+      operationId: listThreatSignals
+      summary: Find defensive review signals in a bounded local ledger sample.
+      responses:
+        '200':
+          description: Observations and evidence references for operator review.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThreatSignals'}
 components:
   schemas:
     AgentState:
@@ -617,8 +699,16 @@ components:
       additionalProperties: false
       required: [section, question]
       properties:
-        section: {type: string, enum: [policies, overview, events, tree, graphs, health]}
+        section: {type: string, enum: [policies, overview, events, tree, graphs, health, decisions, audit, settings, providers, onboarding, navigation, threats]}
         question: {type: string, minLength: 1, maxLength: 500}
+        topic: {type: string, enum: [case-detail, policy-detail, policy-load, policy-enforce, policy-watch, install, provider-setup, protection, model-usage, autonomy], description: The open screen or dialog within the selected section.}
+        usage_from: {type: string, description: First UTC date selected in Model usage.}
+        usage_to: {type: string, description: Last UTC date selected in Model usage.}
+        signal_id: {type: string, minLength: 1, maxLength: 80, description: Local signal selection for threat analysis or a requested policy draft.}
+        graph_name: {type: string, description: Name of the installed graph selected in Decision graphs.}
+        graph_step: {type: string, description: ID of the selected step in the installed graph.}
+        case_id: {type: string, pattern: '^[0-9]{4,}$', description: Public case number for a local lookup in Decisions.}
+        policy_name: {type: string, maxLength: 253, description: Exact policy name for a local lookup in Policies.}
         entry_id: {type: string, description: Optional selected entry for Events or Process tree.}
         draft_policy: {type: boolean, description: Ask for a suggested watch on the Policies page.}
     AssistSource:
@@ -696,6 +786,52 @@ components:
         detail: {type: string, description: 'What the words need besides: the act refused, a count, a graph and revision, a proposal.'}
         reason: {type: string}
         reason_source: {$ref: '#/components/schemas/ReasonSource'}
+    AutonomyChange:
+      type: object
+      additionalProperties: false
+      required: [revision, action, scope, confirm_scope, reason]
+      properties:
+        revision: {type: string}
+        action: {type: string, enum: [arm, approve, disarm]}
+        scope: {type: string, maxLength: 254}
+        confirm_scope: {type: string, maxLength: 254}
+        target: {type: string, maxLength: 255, description: Exact reviewed executable required for approval.}
+        confirm_target: {type: string, maxLength: 255, description: Exact executable typed by the approving operator.}
+        reason: {type: string, maxLength: 2000}
+    AutonomyView:
+      type: object
+      required: [revision, state, scope, operator, reason, detail, target, observer_policy, monitor_policy, enforcement_policy, model, withheld, blocked, operator_available, agent_connected, capacity, saturated, targets]
+      properties:
+        revision: {type: string}
+        state: {type: string, enum: [off, observing, proving, assessing, review, enforcing, paused, cleanup]}
+        scope: {type: string}
+        operator: {type: string}
+        reason: {type: string}
+        detail: {type: string}
+        target: {type: string}
+        observer_policy: {type: string}
+        monitor_policy: {type: string}
+        enforcement_policy: {type: string}
+        model: {type: string}
+        withheld: {type: integer, format: uint64}
+        blocked: {type: integer, format: uint64}
+        operator_available: {type: boolean}
+        agent_connected: {type: boolean}
+        capacity: {type: integer}
+        saturated: {type: boolean}
+        targets: {type: array, items: {$ref: '#/components/schemas/AutonomyTarget'}}
+    AutonomyTarget:
+      type: object
+      required: [target, state, detail, monitor_policy, enforcement_policy, model, withheld, blocked]
+      properties:
+        target: {type: string}
+        state: {type: string, enum: [proving, assessing, review, enforcing, paused]}
+        detail: {type: string}
+        monitor_policy: {type: string}
+        enforcement_policy: {type: string}
+        model: {type: string}
+        withheld: {type: integer, format: uint64}
+        blocked: {type: integer, format: uint64}
     DeskHop:
       type: object
       required: [text]
@@ -1201,6 +1337,64 @@ components:
         bucket_seconds: {type: integer, minimum: 1}
         total: {type: integer, format: int64, minimum: 0}
         buckets: {type: array, items: {$ref: '#/components/schemas/DensityBucket'}}
+    ModelUsageReport:
+      type: object
+      required: [from, to, retention_days, totals, groups, recent]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        retention_days: {type: integer}
+        totals: {$ref: '#/components/schemas/ModelUsageTotals'}
+        groups: {type: array, items: {$ref: '#/components/schemas/ModelUsageGroup'}}
+        recent: {type: array, items: {$ref: '#/components/schemas/ModelUsageAttempt'}}
+    ModelUsageTotals:
+      type: object
+      required: [calls, failures, http_attempts, retries, duration_ms, latency_samples, reported_input_tokens, reported_output_tokens, estimated_input_tokens, estimated_output_tokens, unknown_input_calls, unknown_output_calls, estimated_cost_micros, incomplete_cost_calls]
+      properties:
+        incomplete_cost_calls: {type: integer, format: int64, minimum: 0}
+        latency_samples: {type: integer, format: int64, minimum: 0}
+        calls: {type: integer, format: int64, minimum: 0}
+        failures: {type: integer, format: int64, minimum: 0}
+        http_attempts: {type: integer, format: int64}
+        retries: {type: integer, format: int64}
+        duration_ms: {type: integer, format: int64, minimum: 0}
+        reported_input_tokens: {type: integer, format: int64, minimum: 0}
+        reported_output_tokens: {type: integer, format: int64, minimum: 0}
+        estimated_input_tokens: {type: integer, format: int64, minimum: 0}
+        estimated_output_tokens: {type: integer, format: int64, minimum: 0}
+        unknown_input_calls: {type: integer, format: int64, minimum: 0}
+        unknown_output_calls: {type: integer, format: int64, minimum: 0}
+        estimated_cost_micros: {type: integer, format: int64, minimum: 0}
+    ModelUsageGroup:
+      type: object
+      required: [protocol, model, operation, totals]
+      properties:
+        protocol: {type: string}
+        model: {type: string}
+        operation: {type: string}
+        totals: {$ref: '#/components/schemas/ModelUsageTotals'}
+    TokenSource:
+      type: string
+      enum: [reported, estimated, unknown]
+    ModelUsageAttempt:
+      type: object
+      required: [started_at, http_attempts, retries, duration_ms, duration_known, protocol, model, operation, outcome, input_tokens, output_tokens, input_source, output_source, estimated_cost_micros, cost_complete]
+      properties:
+        duration_known: {type: boolean}
+        cost_complete: {type: boolean}
+        started_at: {type: string, format: date-time}
+        http_attempts: {type: integer, format: int64}
+        retries: {type: integer, format: int64}
+        duration_ms: {type: integer, format: int64}
+        protocol: {type: string}
+        model: {type: string}
+        operation: {type: string}
+        outcome: {type: string}
+        input_tokens: {type: integer, format: int64}
+        output_tokens: {type: integer, format: int64}
+        input_source: {$ref: '#/components/schemas/TokenSource'}
+        output_source: {$ref: '#/components/schemas/TokenSource'}
+        estimated_cost_micros: {type: integer, format: int64}
     PolicyTarget:
       type: object
       required: [label, to]
@@ -1321,6 +1515,14 @@ components:
       properties:
         reason: {type: string}
         confirm: {type: string}
+    PolicyEnforceConfirm:
+      type: object
+      additionalProperties: false
+      required: [reason, confirm]
+      properties:
+        reason: {type: string}
+        confirm: {type: string}
+        protection_revision: {type: string, minLength: 1, description: Match a specific pending human review to its current proven load.}
     PolicyText:
       type: object
       additionalProperties: false
@@ -1366,6 +1568,37 @@ components:
         status: {type: integer}
         detail: {type: string, description: Absent when the server cannot say more.}
         code: {$ref: '#/components/schemas/ProblemCode'}
+    ProtectionView:
+      type: object
+      required: [revision, state, policy_name, operator, reason, detail, trigger, candidates]
+      properties:
+        revision: {type: string}
+        state: {type: string, enum: [manual, armed, review, paused]}
+        policy_name: {type: string}
+        operator: {type: string}
+        reason: {type: string}
+        detail: {type: string}
+        trigger: {type: string}
+        candidates: {type: array, items: {$ref: '#/components/schemas/ProtectionCandidate'}}
+    ProtectionCandidate:
+      type: object
+      required: [name, binding, scope, effect]
+      properties:
+        name: {type: string}
+        binding: {type: string, description: Opaque fingerprint of the current live load.}
+        scope: {type: string}
+        effect: {type: string}
+    ProtectionChange:
+      type: object
+      additionalProperties: false
+      required: [revision, mode, policy_name, confirm_name, reason]
+      properties:
+        revision: {type: string}
+        mode: {type: string, enum: [manual, automatic]}
+        policy_name: {type: string}
+        confirm_name: {type: string, description: The exact policy name typed by the operator.}
+        reason: {type: string}
+        binding: {type: string, description: Required when arming a new profile.}
     Tone:
       type: string
       description: The colour role of a reading, a row or a part of a sentence.
@@ -1508,7 +1741,45 @@ components:
         liquid: {$ref: '#/components/schemas/JudgeProviderUpdate'}
         budget_usd: {type: string, description: Daily spending cap in US dollars.}
         when_out: {type: string, enum: [person, record]}
+    ThreatSignals:
+      type: object
+      required: [scanned, window, total, signals]
+      properties:
+        scanned: {type: integer, minimum: 0}
+        window: {type: integer, minimum: 1}
+        total: {type: integer, minimum: 0, description: Number of signals before the result display limit.}
+        signals: {type: array, items: {$ref: '#/components/schemas/ThreatSignal'}}
+    ThreatSignal:
+      type: object
+      required: [id, title, detail, activity, target, observed_at, evidence]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        detail: {type: string}
+        activity: {type: string, enum: [files, connections]}
+        target: {type: string, description: Observed path displayed locally.}
+        observed_at: {type: string, format: date-time}
+        response_policy: {$ref: '#/components/schemas/SignalResponsePolicy'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/ThreatReference'}}
+    SignalResponsePolicy:
+      type: object
+      required: [name, text]
+      description: Reviewable exact-executable socket response. Load in monitor mode before considering enforcement.
+      properties:
+        name: {type: string}
+        text: {type: string}
+    ThreatReference:
+      type: object
+      required: [entry_id, label]
+      properties:
+        entry_id: {type: string}
+        label: {type: string}
   responses:
+    AutonomyState:
+      description: Current delegation and latest verified kernel evidence.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AutonomyView'}
     BadRequest:
       description: The request is invalid.
       content:
@@ -1552,3 +1823,8 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    ProtectionState:
+      description: Current operating state and policies eligible for a new profile.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ProtectionView'}

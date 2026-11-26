@@ -63,10 +63,21 @@ async function mutated(page: Page, name: string, theme: Theme, body: string): Pr
   return (await mutation(page, name, theme, body)).kinds
 }
 
-/** Whether two captures hold the same pixels, decoded, whatever their PNG encoding. */
-function samePixels(a: Capture, b: Capture): boolean {
-  const [x, y] = [PNG.sync.read(a.png), PNG.sync.read(b.png)]
-  return x.width === y.width && x.height === y.height && x.data.equals(y.data)
+/** Compare the exact pixels of the content whose numeric text nodes this test splits. */
+async function sameMainPixels(page: Page, a: Capture, b: Capture): Promise<boolean> {
+  const before = PNG.sync.read(a.png)
+  const after = PNG.sync.read(b.png)
+  if (before.width !== after.width || before.height !== after.height) return false
+  const box = await page.getByRole('main').evaluate((main) => {
+    const { left, right, top, bottom } = main.getBoundingClientRect()
+    return { left: Math.floor(left + scrollX), right: Math.ceil(right + scrollX), top: Math.floor(top + scrollY), bottom: Math.ceil(bottom + scrollY) }
+  })
+  for (let y = box.top; y < box.bottom; y++) {
+    const start = (y * before.width + box.left) * 4
+    const end = (y * before.width + box.right) * 4
+    if (!before.data.subarray(start, end).equals(after.data.subarray(start, end))) return false
+  }
+  return true
 }
 
 for (const theme of THEMES) {
@@ -93,7 +104,7 @@ test('Events, light: the bottom rule of the top bar removed fails', async ({ pag
 // joined text (seen on Debian 13, 2026-11-25). Hence the Global Constraint "one text node per mockup
 // text node", which costs nothing on Linux and protects macOS.
 const SPLIT_AROUND_NUMBERS = `
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT)
   const texts = []
   while (walker.nextNode()) texts.push(walker.currentNode)
   let splits = 0
@@ -112,9 +123,9 @@ const SPLIT_AROUND_NUMBERS = `
 
 test('Main, dark: text split into nodes around its numbers fails where it renders differently, and passes once normalised', async ({ page }) => {
   const split = await mutation(page, 'Main', 'dark', SPLIT_AROUND_NUMBERS)
-  if (samePixels(split.expected, split.actual)) {
+  if (await sameMainPixels(page, split.expected, split.actual)) {
     // Nothing to catch: this platform draws split text exactly like joined text.
-    test.info().annotations.push({ type: 'note', description: 'the split render is pixel-identical to the joined one here' })
+    test.info().annotations.push({ type: 'note', description: 'the split text renders pixel-identically in the main content here' })
   } else {
     expect(split.kinds).toContain('pixels')
   }

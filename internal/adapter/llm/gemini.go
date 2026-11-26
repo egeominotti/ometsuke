@@ -47,7 +47,7 @@ func geminiResponse(raw []byte) (string, budget.Usage, error) {
 	var res struct {
 		Candidates     []geminiCandidate
 		PromptFeedback struct{ BlockReason string }
-		UsageMetadata  struct{ PromptTokenCount, CandidatesTokenCount, ThoughtsTokenCount int32 }
+		UsageMetadata  struct{ PromptTokenCount, CandidatesTokenCount, ThoughtsTokenCount *int32 }
 		Error          json.RawMessage
 	}
 	var u budget.Usage
@@ -55,11 +55,10 @@ func geminiResponse(raw []byte) (string, budget.Usage, error) {
 		return "", u, badReply()
 	}
 	m := res.UsageMetadata
-	if m.PromptTokenCount < 0 || m.CandidatesTokenCount < 0 || m.ThoughtsTokenCount < 0 {
+	if negative(m.PromptTokenCount, m.CandidatesTokenCount, m.ThoughtsTokenCount) {
 		return "", u, badReply()
 	}
-	u.InputTokens = int64(m.PromptTokenCount)
-	u.OutputTokens = int64(m.CandidatesTokenCount) + int64(m.ThoughtsTokenCount)
+	u = budget.Reported(sumCounts(m.PromptTokenCount), sumCounts(m.CandidatesTokenCount, m.ThoughtsTokenCount))
 	if len(res.Error) > 0 {
 		return "", u, badReply()
 	}

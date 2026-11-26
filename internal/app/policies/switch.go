@@ -11,21 +11,37 @@ import (
 )
 
 func (s *Service) Enforce(ctx context.Context, name, reason, confirm string) error {
-	return s.switchMode(ctx, name, reason, confirm, policy.Enforce)
+	return s.switchMode(ctx, name, reason, confirm, policy.Enforce, nil)
 }
 
 func (s *Service) Watch(ctx context.Context, name, reason, confirm string) error {
-	return s.switchMode(ctx, name, reason, confirm, policy.Watch)
+	return s.switchMode(ctx, name, reason, confirm, policy.Watch, nil)
 }
 
-func (s *Service) switchMode(ctx context.Context, name, reason, confirm string, to policy.Mode) error {
+func (s *Service) switchMode(ctx context.Context, name, reason, confirm string, to policy.Mode, revision *string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var review profile
+	var err error
+	if revision != nil {
+		review, err = s.pendingReview(ctx, name, *revision)
+		if err != nil {
+			return err
+		}
+	}
 	a, err := s.live()
 	if err != nil {
+		if revision != nil {
+			return s.checkReviewLoad(ctx, &review, policy.Policy{}, err)
+		}
 		return err
 	}
 	p, err := s.get(ctx, a, name)
+	if revision != nil {
+		if proofErr := s.checkReviewLoad(ctx, &review, p, err); proofErr != nil {
+			return proofErr
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -51,13 +67,21 @@ func (s *Service) switchMode(ctx context.Context, name, reason, confirm string, 
 	if err := s.keep(ctx, next, audit.Sealed(change.Seal(), action, name, "")); err != nil {
 		return err
 	}
-	if _, err = s.confirmTarget(ctx, a, previous, p.Status.Mode); err == nil {
+	status, err := s.confirmTarget(ctx, a, previous, p.Status.Mode)
+	if revision != nil {
+		p.Status = status
+		err = s.checkReviewLoad(ctx, &review, p, err)
+	}
+	if err == nil {
 		err = a.SetPolicyMode(ctx, change.Name(), change.To())
 	}
 	read, cancel := finishing(ctx)
 	defer cancel()
 	status, readErr := s.confirmTarget(read, a, previous, "")
 	if err == nil && readErr == nil && status.Mode == to {
+		if revision != nil {
+			return s.finishReview(read, review)
+		}
 		return nil
 	}
 	if err == nil {
@@ -74,5 +98,8 @@ func (s *Service) switchMode(ctx context.Context, name, reason, confirm string, 
 		previous.ResetSealAt = time.Time{}
 	}
 	refusal := s.refusal(name, act, err)
+	if errors.Is(err, errs.ErrConflict) {
+		return errors.Join(err, s.keep(read, previous, refusal))
+	}
 	return errors.Join(errs.Unavailable("Tetragon refused the switch", refusal.Reason), s.keep(read, previous, refusal))
 }
