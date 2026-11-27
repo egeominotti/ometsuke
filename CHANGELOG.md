@@ -4,6 +4,10 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+- The dashboard uses Bun for dependency installation, TypeScript checking, formatting and the Vite build. The development launcher supports hot reload against the Docker Compose lab.
+
+- **Watch → Alert → Notification channels** adds SMTP email and Telegram alongside webhooks. Each channel has its own opt-in, delivery receipts and retries. The plain console URL shows all three forms and the operator link enables saves. A development Compose stack runs synthetic activity and local receivers for each channel. [Alert guide](docs/alerts.md) · [Docker Compose lab](docs/development-compose.md)
+
 - Linux installations can use a supervised systemd service with private operator-link delivery. [Service setup](docs/systemd.md)
 - `ometsuke backup-ledger` writes an owner-only, integrity-checked SQLite snapshot while the console is running. [Backup and recovery](docs/backup-recovery.md)
 - **Enforce → Firewall** opens outbound TCP observations and reviewed destination allowlists for individual Linux workloads, with 60-second trials, alerts and local recovery. The page identifies live, recorded and simulated data. [Workload firewall](docs/workload-egress.md)

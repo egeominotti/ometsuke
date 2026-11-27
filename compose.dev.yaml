@@ -1,0 +1,81 @@
+name: ometsuke-dev
+
+x-lab: &lab
+  image: ${OMETSUKE_DEV_IMAGE:-ometsuke-dev:local}
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+
+services:
+  simulator:
+    <<: *lab
+    build:
+      context: .
+      dockerfile: dev/Dockerfile
+    command: [simulator]
+    environment:
+      OMETSUKE_DEV_PORT: ${OMETSUKE_DEV_PORT:-7070}
+    network_mode: none
+    volumes:
+      - sockets:/lab-data/sockets
+      - gateway:/lab-data/gateway
+      - state:/lab-data/state:ro
+    healthcheck:
+      test: [CMD, /lab, ready]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  ingress:
+    <<: *lab
+    pull_policy: never
+    command: [ingress]
+    depends_on:
+      simulator:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${OMETSUKE_DEV_PORT:-7070}:17070"
+    volumes:
+      - gateway:/lab-data/gateway:ro
+  console:
+    <<: *lab
+    pull_policy: never
+    command: [console]
+    network_mode: service:simulator
+    depends_on:
+      simulator:
+        condition: service_healthy
+        restart: true
+    environment:
+      OMETSUKE_JUDGE: jev
+      TYPESAFE_API_KEY: local-simulator
+      TYPESAFE_BASE_URL: http://127.0.0.1:18880
+      OMETSUKE_LLM_PROVIDER: openai-chat
+      OMETSUKE_LLM_MODEL: simulated-explainer
+      OMETSUKE_LLM_FORMAT: schema
+      OMETSUKE_LLM_BASE_URL: http://127.0.0.1:18880/v1
+    volumes:
+      - sockets:/lab-data/sockets:ro
+      - state:/lab-data/state
+    healthcheck:
+      test: [CMD, /lab, connected]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+  initialize:
+    <<: *lab
+    pull_policy: never
+    command: [init]
+    network_mode: service:simulator
+    depends_on:
+      console:
+        condition: service_healthy
+    volumes:
+      - state:/lab-data/state
+
+volumes:
+  gateway:
+  state:
+  sockets:

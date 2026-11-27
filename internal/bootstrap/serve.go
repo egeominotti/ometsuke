@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/alertdelivery"
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp"
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
@@ -101,7 +102,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			err = fmt.Errorf("close store: %w", cerr)
 		}
 	}()
-	if cfg.Demo && cfg.Replay != "" {
+	if cfg.Demo {
 		if err := seedDemoEgress(ctx, store, time.Now().UTC()); err != nil {
 			return fmt.Errorf("prepare demo firewall records: %w", err)
 		}
@@ -124,6 +125,14 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		return err
 	}
 	alertService := alerts.New(store, webhook.New(), cfg.Operator, log)
+	channelSender := alertdelivery.New()
+	if cfg.DevelopmentTelegramLoopback != "" {
+		channelSender, err = alertdelivery.NewWithTelegramLoopback(cfg.DevelopmentTelegramLoopback)
+		if err != nil {
+			return err
+		}
+	}
+	alertService.SetChannelSender(channelSender)
 	hub := live.NewHub(hubBuffer)
 	// The sampler takes a new connection's baseline at once; health is set
 	// before the supervisor runs, so the hook always finds it.

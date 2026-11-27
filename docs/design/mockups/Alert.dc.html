@@ -26,10 +26,22 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <span data-mark="watch" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M4 4h16v16H4zM7 12l5-4 5 4-5 4zM11 11h2v2h-2z"></path></svg></span>
 <h1 style="margin: 0; flex-grow: 1; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Alert</h1>
 </div>
-<section aria-label="Webhook delivery" style="display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:20px; border:1px solid #2a2b30; background:#1a1b1e">
-<h2 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Webhook delivery</h2>
-<div style="display:flex; flex-wrap:wrap; align-items:baseline; gap:12px"><span style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Status</span><span>On</span><span style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Destination host</span><span style="overflow-wrap:anywhere">notify.example.test</span></div>
-<button style="box-sizing:border-box; height:32px; padding:0 12px; border:1px solid #74767e; border-radius:2px; background:#151619; color:#e9e9ec; font:inherit">Edit delivery</button>
+<section aria-label="Notification channels" style="display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:20px; border:1px solid #2a2b30; background:#1a1b1e">
+<h2 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Notification channels</h2>
+<div role="group" aria-label="Choose a notification channel" style="display:flex; flex-wrap:wrap; gap:8px">
+<button aria-pressed="true" style="box-sizing:border-box; height:32px; padding:0 12px; border:1px solid #8db9f7; border-radius:2px; background:#151619; color:#8db9f7; font:inherit">Webhook · On</button>
+<button aria-pressed="false" style="box-sizing:border-box; height:32px; padding:0 12px; border:1px solid #74767e; border-radius:2px; background:#151619; color:#e9e9ec; font:inherit">Email · Off</button>
+<button aria-pressed="false" style="box-sizing:border-box; height:32px; padding:0 12px; border:1px solid #74767e; border-radius:2px; background:#151619; color:#e9e9ec; font:inherit">Telegram · Off</button>
+</div>
+<form aria-label="Webhook settings" style="display:flex; width:100%; max-width:560px; flex-direction:column; align-items:flex-start; gap:12px">
+<div style="display:flex; flex-wrap:wrap; align-items:baseline; gap:12px"><span style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Destination host</span><span style="overflow-wrap:anywhere">notify.example.test</span></div>
+<fieldset style="margin:0; display:flex; box-sizing:border-box; width:100%; min-width:0; flex-direction:column; gap:12px; border:0; padding:0">
+<label style="display:flex; align-items:flex-start; gap:8px"><input type="checkbox" checked style="width:16px; height:16px; margin:2px 0 0; accent-color:#e9e9ec">Enable webhook delivery</label>
+<div style="display:flex; flex-direction:column; gap:4px; min-width:0"><label for="alert-url" style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Webhook URL</label><input id="alert-url" type="password" style="box-sizing:border-box; min-width:0; padding:1px 10px; height:32px; border:1px solid #74767e; border-radius:2px; color:#e9e9ec; background:#111113; font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:13px"></div>
+<span style="font-size:12px; line-height:16px; color:#a3a4ab">Leave fields blank to keep saved values.</span>
+</fieldset>
+<button type="submit" style="box-sizing:border-box; height:32px; padding:0 14px; border:0; border-radius:2px; background:#e9a23b; color:#151619; font:inherit; font-weight:600">Save webhook settings</button>
+</form>
 </section>
 <h2 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Recent alerts</h2>
 <article aria-label="Temporary executable followed by a TCP connection attempt" style="display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:20px; border:1px solid #2a2b30; background:#1a1b1e">
@@ -37,7 +49,7 @@ a{color:#8db9f7}a:hover{color:#e9e9ec}
 <span style="border:1px solid #e27b62; color:#e27b62; padding:0 6px; font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase">high</span>
 <h3 style="margin:0; font-size:15px; line-height:22px; font-weight:600">Temporary executable followed by a TCP connection attempt</h3></div>
 <div style="display:flex; flex-wrap:wrap; align-items:baseline; gap:12px"><span style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Observed</span><time datetime="2026-11-25T14:02:11.482Z" style="font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:12px; line-height:16px">25 Nov 14:02:11Z</time>
-<span style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Delivery</span><span>Delivered · 1 attempt</span></div>
+<span style="font-size:11px; line-height:16px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#a3a4ab">Delivery</span><span>Webhook · Delivered · 1 attempt</span><span>Email · Failed · 5 attempts</span><span>Telegram · Disabled · 0 attempts</span></div>
 <button style="box-sizing:border-box; height:32px; padding:0 12px; border:1px solid #74767e; border-radius:2px; background:#151619; color:#e9e9ec; font:inherit">Review evidence</button>
 </article>
 </main>

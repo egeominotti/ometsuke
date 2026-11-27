@@ -1,0 +1,42 @@
+#!/bin/sh
+# Local entry point. Compose owns project naming, image builds and volumes.
+set -eu
+cd "$(dirname "$0")/.."
+compose() { docker compose -f compose.dev.yaml "$@"; }
+
+case "${1:-help}" in
+  up)
+    compose up --build -d
+    init_id=$(compose ps --all --quiet initialize)
+    result=$(docker wait "$init_id")
+    if [ "$result" != 0 ]; then
+      compose logs --tail=40 initialize
+      exit 1
+    fi
+    compose logs --tail=3 initialize
+    ;;
+  dev)
+    OMETSUKE_LINK=$(compose exec -T simulator /lab link)
+    export OMETSUKE_LINK
+    cd web
+    bun install --frozen-lockfile
+    exec bun run --bun dev
+    ;;
+  open)
+    link=$(compose exec -T simulator /lab link)
+    if command -v open >/dev/null 2>&1 && [ "$(uname -s)" = Darwin ]; then
+      open "$link"
+    elif command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$link"
+    else
+      printf '%s\n' "$link"
+    fi
+    ;;
+  link|smoke|emit|inbox)
+    compose exec -T simulator /lab "$1"
+    ;;
+  status) compose ps --all ;;
+  logs) compose logs --tail=100 ;;
+  down) compose down ;;
+  *) printf '%s\n' 'Usage: ./dev/ctl up | dev | open | link | smoke | emit | inbox | status | logs | down' ;;
+esac

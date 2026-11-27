@@ -1,0 +1,9 @@
+[run]
+# Run project binaries and their worker processes with Bun, including Node shebangs.
+bun = true
+
+[fmt]
+printWidth = 140
+semi = false
+singleQuote = true
+ignorePatterns = ["**/generated/**", "dist-fixtures/**", "playwright-report/**", "test-results/**"]

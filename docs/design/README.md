@@ -1,6 +1,6 @@
 # Ometsuke: design language
 
-**Screens: always read the mockups.** The specification of every screen is its mockup in [mockups/](mockups/README.md): `<Screen>.dc.html` (dark) and `<Screen>Light.dc.html` (light). The web interface must be identical to them; `pnpm visual` in `web/` checks it.
+**Screens: always read the mockups.** The specification of every screen is its mockup in [mockups/](mockups/README.md): `<Screen>.dc.html` (dark) and `<Screen>Light.dc.html` (light). The web interface must be identical to them; `bun run --bun visual` in `web/` checks it.
 
 
 These are the rules every screen follows. `tokens.json`, beside this file, holds the values they name: colours in a dark and a light theme, type styles, spacing, radii and sizes. The logo and the icons are in `brand/`.

@@ -7,8 +7,8 @@
 # (.github/scripts/embedded-build-packages.txt: the fonts, the stylesheet
 # generator, the bundler's helpers).
 #
-# Run from the repository root after `pnpm --dir web install --frozen-lockfile`.
-# Needs go, pnpm and jq. Fails when a component's licence cannot be found, so a
+# Run from the repository root after `bun install --cwd web --frozen-lockfile`.
+# Needs Go, Bun and jq. Fails when a component's licence cannot be found, so a
 # release never ships an incomplete notice.
 set -euo pipefail
 
@@ -77,36 +77,26 @@ while IFS=$'\t' read -r module dir; do
   fi
 done <<<"$modules"
 
-# Prints a section of web packages: $1 is `pnpm licenses list --json` output,
-# filtered to the packages to print.
+# Use the same Bun inventory as the web SBOM. Pair each installed manifest
+# with its own version and licence files, including nested package versions.
+inventory="$(bun .github/scripts/web-inventory.mjs)"
 print_web_packages() {
-  local name versions licence dir author
-  # A unit separator, not a tab: read collapses runs of whitespace separators,
-  # and an empty author would shift the fields.
-  while IFS=$'\x1f' read -r name versions licence dir author; do
+  local section="$1" name version licence dir author
+  while IFS=$'\x1f' read -r name version licence dir author; do
     rule
-    echo "$name $versions ($licence)"
+    echo "$name $version ($licence)"
     echo
     if ! print_licence_files "$dir"; then
-      # A few packages publish no licence file; their package.json declares it.
       echo "The package publishes no licence file. Its package.json declares the licence $licence${author:+, author $author}."
     fi
-  done < <(jq -r '[.[][] | {name, license, author: (.author // ""), path: .paths[], versions}]
-    | sort_by(.name) | .[] | [.name, (.versions | join(", ")), .license, .path, .author] | join("\u001f")' <<<"$1")
+  done < <(jq -r --arg section "$section" 'sort_by(.name,.version)[] | select(.section == $section)
+    | [.name, .version, .license, .dir, .author] | join("\u001f")' <<<"$inventory")
 }
 
 rule
 echo "3. Web console runtime dependencies (embedded in the binary)"
-print_web_packages "$(pnpm --dir web licenses list --prod --json)"
+print_web_packages runtime
 
 rule
 echo "4. Build-time packages whose output the console embeds"
-embedded="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' .github/scripts/embedded-build-packages.txt | jq -R . | jq -s .)"
-selected="$(pnpm --dir web licenses list --json |
-  jq --argjson names "$embedded" 'map_values(map(select(.name as $n | $names | index($n)))) | with_entries(select(.value | length > 0))')"
-found="$(jq '[.[][] | .name] | unique | length' <<<"$selected")"
-if [ "$found" -ne "$(jq length <<<"$embedded")" ]; then
-  echo "third-party-notices: found $found of the packages in embedded-build-packages.txt" >&2
-  exit 1
-fi
-print_web_packages "$selected"
+print_web_packages embedded

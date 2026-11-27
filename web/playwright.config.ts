@@ -38,13 +38,11 @@ export default defineConfig({
   ...(binaryRuns && { globalSetup: './e2e/global-setup.ts' }),
   ...(identityRuns && {
     webServer: {
-      command: 'pnpm build:fixtures && pnpm preview:fixtures',
+      command: 'bun run build:fixtures && bun run preview:fixtures',
       url: PREVIEW,
       // Always a fresh build: a running server could serve an older one.
       reuseExistingServer: false,
       timeout: 120_000,
-      // pnpm starts vite in a process group of its own, which a SIGKILL of pnpm's group leaves
-      // running with the output pipe open, so the run never ends. pnpm passes SIGTERM on.
       gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     },
   }),

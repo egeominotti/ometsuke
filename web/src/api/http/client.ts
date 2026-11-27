@@ -36,6 +36,9 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     alerts: {
       async read() { return unwrap(undefined, await http.GET('/api/v1/alerts')) },
       async update(body) { return unwrap(undefined, await http.PUT('/api/v1/alerts/settings', { body })) },
+      async updateChannel(channel, body) {
+        return unwrap(undefined, await http.PUT('/api/v1/alerts/channels/{channel}', { params: { path: { channel } }, body }))
+      },
     },
     async threats() { return unwrap(undefined, await http.GET('/api/v1/threat-signals')) },
     autonomy: {

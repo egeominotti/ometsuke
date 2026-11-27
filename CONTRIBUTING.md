@@ -4,11 +4,11 @@
 
 The essentials:
 
-- **The mockups are the specification of the console.** Before changing anything a person sees, open the screen's mockup in [docs/design/mockups/](docs/design/mockups/README.md), dark and light. The console must be identical to it; `pnpm --dir web visual` checks every screen in both themes.
+- **The mockups are the specification of the console.** Before changing anything a person sees, open the screen's mockup in [docs/design/mockups/](docs/design/mockups/README.md), dark and light. The console must be identical to it; `bun run --cwd web --bun visual` checks every screen in both themes.
 - **Clean architecture and small files.** Dependencies point inward; no hand-written file passes 300 lines. `internal/archtest` and ESLint enforce both.
 - **One source per concept.** Generated files (API types, theme, icons, fonts, the console build) are regenerated from their source, never edited.
-- **The console build is committed.** A change under `web/src` is committed with `internal/adapter/web/dist` rebuilt by `pnpm --dir web build` from a clean tree; CI fails if they differ.
-- **A dependency bump needs a rebuild too**, Dependabot's included: check out the pull request, run `pnpm --dir web install --frozen-lockfile` and `pnpm --dir web build`, and commit the changed `internal/adapter/web/dist` to it, or CI's "The embedded build is current" fails. A new development dependency whose output the build embeds goes into `.github/scripts/embedded-build-packages.txt`.
+- **The console build is committed.** A change under `web/src` is committed with `internal/adapter/web/dist` rebuilt by `bun run --cwd web --bun build` from a clean tree; CI fails if they differ.
+- **A dependency bump needs a rebuild too**, Dependabot's included: check out the pull request, run `bun install --cwd web --frozen-lockfile` and `bun run --cwd web --bun build`, and commit the changed `internal/adapter/web/dist` to it, or CI's "The embedded build is current" fails. A new development dependency whose output the build embeds goes into `.github/scripts/embedded-build-packages.txt`.
 - **Tetragon and eBPF facts come from `docs/research/` or the Tetragon source**, not from memory. Anything touching Tetragon is tested on Linux.
 - **No automatic enforcement**, anywhere, ever: every action needs a person's seal.
 - **Real event data can hold secrets.** Keep it out of commits, issues and requests to external services.

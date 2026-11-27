@@ -85,7 +85,11 @@ export interface ConsoleClient {
   canOperate(): Promise<boolean>
   assist(request: AssistRequest): Promise<AssistResponse>
   modelUsage(from: string, to: string, filters?: UsageFilter): Promise<S['ModelUsageReport']>
-  alerts: { read: () => Promise<S['AlertOverview']>; update: (request: S['AlertSettingsUpdate']) => Promise<S['AlertSettings']> }
+  alerts: {
+    read: () => Promise<S['AlertOverview']>
+    update: (request: S['AlertSettingsUpdate']) => Promise<S['AlertSettings']>
+    updateChannel: (channel: S['AlertChannel'], request: S['AlertChannelUpdate']) => Promise<S['AlertChannelSettings']>
+  }
   threats(): Promise<S['ThreatSignals']>
   autonomy: { read: () => Promise<S['AutonomyView']>; update: (request: S['AutonomyChange']) => Promise<S['AutonomyView']> }
   egress: {

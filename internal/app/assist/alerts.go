@@ -17,7 +17,7 @@ func validAlertID(id string) bool {
 	return err == nil
 }
 
-// Keep the webhook, local evidence identifiers and observation details out of
+// Keep receiver hostnames, local evidence identifiers and observation details out of
 // provider requests. The browser can open the original evidence on the host.
 func (s *Service) alertFacts(ctx context.Context, q *Request) ([]fact, error) {
 	page, err := s.runtime.Alerts(ctx)
@@ -25,6 +25,11 @@ func (s *Service) alertFacts(ctx context.Context, q *Request) ([]fact, error) {
 		return nil, err
 	}
 	aliases := []questionAlias{{page.Settings.DestinationHost, "the configured receiver"}}
+	enabled := map[alert.Channel]bool{alert.Webhook: page.Settings.Enabled}
+	for _, cfg := range page.Channels {
+		aliases = append(aliases, questionAlias{cfg.DestinationHost, "the configured receiver"})
+		enabled[cfg.Channel] = cfg.Enabled
+	}
 	for _, row := range page.Alerts {
 		aliases = append(aliases, questionAlias{row.ID, "a local alert"})
 		for _, id := range row.EvidenceIDs {
@@ -32,23 +37,40 @@ func (s *Service) alertFacts(ctx context.Context, q *Request) ([]fact, error) {
 		}
 	}
 	q.aliasValues(aliases)
-	count := map[alert.State]int{}
+	counts := make(map[alert.Channel]map[alert.State]int)
+	for _, channel := range alert.Channels() {
+		counts[channel] = make(map[alert.State]int)
+	}
 	for _, row := range page.Alerts {
-		count[row.State]++
+		if len(row.Deliveries) == 0 {
+			row.CompleteReceipts()
+		}
 		if q.AlertID != "" && row.ID == q.AlertID {
 			evidence := signalView(ledger.ThreatSignal{Kind: row.Kind})
-			return []fact{
+			facts := []fact{
 				reading("Alert classification: %s. %s", evidence.Title, evidence.Detail),
-				reading("The selected alert links to %d local ledger entries. Its delivery state is %s after %d recorded attempts.", len(row.EvidenceIDs), row.State, row.Attempts),
-			}, nil
+				reading("The selected alert links to %d local ledger entries.", len(row.EvidenceIDs)),
+			}
+			for _, receipt := range row.Deliveries {
+				facts = append(facts, reading("%s shows %s after %d recorded attempts.", receipt.Channel.Label(), receipt.State, receipt.Attempts))
+			}
+			return facts, nil
+		}
+		for _, receipt := range row.Deliveries {
+			counts[receipt.Channel][receipt.State]++
 		}
 	}
 	if q.AlertID != "" {
 		return nil, errs.Conflict("The selected alert is no longer in the recent list", "Refresh Alert to select a current record.")
 	}
-	state := "disabled"
-	if page.Settings.Enabled {
-		state = "enabled"
+	var facts []fact
+	for _, channel := range alert.Channels() {
+		state := "disabled"
+		if enabled[channel] {
+			state = "enabled"
+		}
+		count := counts[channel]
+		facts = append(facts, reading("%s delivery is %s. The newest local alert records include %d delivered, %d failed, %d pending and %d with delivery disabled on this channel.", channel.Label(), state, count[alert.Delivered], count[alert.Failed], count[alert.Pending], count[alert.Disabled]))
 	}
-	return []fact{reading("Webhook delivery is %s. The newest local alert records include %d delivered, %d failed, %d pending and %d with delivery disabled.", state, count[alert.Delivered], count[alert.Failed], count[alert.Pending], count[alert.Disabled])}, nil
+	return facts, nil
 }

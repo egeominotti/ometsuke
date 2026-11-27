@@ -47,7 +47,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read recent defensive alerts and the webhook delivery settings. */
+        /** Read recent defensive alerts, per-channel receipts and delivery settings. */
         get: operations["getAlerts"];
         put?: never;
         post?: never;
@@ -67,6 +67,23 @@ export interface paths {
         get?: never;
         /** Configure webhook delivery for new alerts. */
         put: operations["updateAlertSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/channels/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Configure one delivery channel for future alerts. */
+        put: operations["updateAlertChannel"];
         post?: never;
         delete?: never;
         options?: never;
@@ -735,6 +752,7 @@ export interface components {
             socket: string;
         };
         AlertOverview: {
+            channels?: components["schemas"]["AlertChannelSettings"][];
             settings: components["schemas"]["AlertSettings"];
             alerts: components["schemas"]["AlertRecord"][];
         };
@@ -753,6 +771,7 @@ export interface components {
             /** Format: date-time */
             observed_at: string;
             evidence_ids: string[];
+            deliveries?: components["schemas"]["AlertChannelReceipt"][];
             egress?: components["schemas"]["EgressAlert"];
             /** @enum {string} */
             delivery_state: "pending" | "delivered" | "failed" | "disabled";
@@ -764,6 +783,39 @@ export interface components {
             expected_revision?: string;
             /** @description HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint. */
             webhook_url?: string;
+        };
+        /** @enum {string} */
+        AlertChannel: "webhook" | "email" | "telegram";
+        AlertChannelSettings: {
+            channel: components["schemas"]["AlertChannel"];
+            enabled: boolean;
+            configured: boolean;
+            /** @description Safe provider hostname. Recipient and credentials stay private. */
+            destination_host: string;
+            revision: string;
+        };
+        AlertChannelReceipt: {
+            channel: components["schemas"]["AlertChannel"];
+            /** @enum {string} */
+            state: "pending" | "delivered" | "failed" | "disabled";
+            attempts: number;
+        };
+        /** @description Omitted destination fields retain their saved values. Remove deletes this channel's configuration when disabled. */
+        AlertChannelUpdate: {
+            enabled: boolean;
+            remove?: boolean;
+            expected_revision?: string;
+            webhook_url?: string;
+            smtp_host?: string;
+            smtp_port?: number;
+            /** @enum {string} */
+            smtp_mode?: "starttls" | "tls" | "loopback";
+            smtp_user?: string;
+            smtp_password?: string;
+            from?: string;
+            to?: string;
+            bot_token?: string;
+            chat_id?: string;
         };
         AssistRequest: {
             /** @enum {string} */
@@ -2071,6 +2123,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    updateAlertChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: components["schemas"]["AlertChannel"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Channel state without destination credentials or recipients. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertChannelSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];

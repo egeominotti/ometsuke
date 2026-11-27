@@ -1,0 +1,75 @@
+package sqlite
+
+import (
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/alert"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+)
+
+// Upgrade a store with a failed webhook attempt still waiting for its retry.
+// Neither newly available channel should receive the historical alert.
+func TestUpgradeRetainsPendingWebhookAndItsDestination(t *testing.T) {
+	ctx := t.Context()
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "ometsuke.db")
+	before, err := sql.Open("sqlite", dsn(path, writerPragmas))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer before.Close()
+	if err := migrate(ctx, before, all[:17]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = before.ExecContext(ctx, `
+		INSERT INTO settings(key,value) VALUES ('alerts.enabled','true'),('alerts.webhook','https://example.test/private'),('alerts.revision','previous');
+		INSERT INTO alerts (id,kind,observed_at,evidence,state,attempts,next_attempt)
+		VALUES ('existing','temporary_exec',1,'[]','pending',1,100);`); err != nil {
+		t.Fatal(err)
+	}
+	if err := before.Close(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := Open(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
+	err = after.Read(ctx, func(r port.Repos) error {
+		repo := r.Alerts()
+		at := time.Unix(0, 100)
+		d, err := repo.Due(ctx, at)
+		if err != nil || d.ID != "existing" || d.Attempts != 1 || !d.NextAttempt.Equal(at) {
+			t.Fatal("lost pending webhook retry", err)
+		}
+		rows, err := repo.Newest(ctx, 1)
+		if err != nil || len(rows) != 1 || len(rows[0].Deliveries) != 3 {
+			t.Fatal("lost webhook history", err)
+		}
+		if d := rows[0].Deliveries[0]; d.Channel != alert.Webhook || d.Attempts != 1 || d.State != alert.Pending {
+			t.Fatal("wrong webhook receipt")
+		}
+		for _, c := range []alert.Channel{alert.Email, alert.Telegram} {
+			if _, err := repo.DueChannel(ctx, c, at); !errors.Is(err, errs.ErrNotFound) {
+				t.Fatal("created historical delivery", c, err)
+			}
+		}
+		for k, v := range map[string]string{"alerts.enabled": "true", "alerts.webhook": "https://example.test/private", "alerts.revision": "previous"} {
+			if got, err := r.Settings().Get(ctx, k); err != nil || got != v {
+				t.Error("lost legacy setting", k)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -44,6 +44,72 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AlertChannel.
+const (
+	AlertChannelEmail    AlertChannel = "email"
+	AlertChannelTelegram AlertChannel = "telegram"
+	AlertChannelWebhook  AlertChannel = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the AlertChannel enum.
+func (e AlertChannel) Valid() bool {
+	switch e {
+	case AlertChannelEmail:
+		return true
+	case AlertChannelTelegram:
+		return true
+	case AlertChannelWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertChannelReceiptState.
+const (
+	AlertChannelReceiptStateDelivered AlertChannelReceiptState = "delivered"
+	AlertChannelReceiptStateDisabled  AlertChannelReceiptState = "disabled"
+	AlertChannelReceiptStateFailed    AlertChannelReceiptState = "failed"
+	AlertChannelReceiptStatePending   AlertChannelReceiptState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the AlertChannelReceiptState enum.
+func (e AlertChannelReceiptState) Valid() bool {
+	switch e {
+	case AlertChannelReceiptStateDelivered:
+		return true
+	case AlertChannelReceiptStateDisabled:
+		return true
+	case AlertChannelReceiptStateFailed:
+		return true
+	case AlertChannelReceiptStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertChannelUpdateSMTPMode.
+const (
+	AlertChannelUpdateSMTPModeLoopback AlertChannelUpdateSMTPMode = "loopback"
+	AlertChannelUpdateSMTPModeStarttls AlertChannelUpdateSMTPMode = "starttls"
+	AlertChannelUpdateSMTPModeTLS      AlertChannelUpdateSMTPMode = "tls"
+)
+
+// Valid indicates whether the value is a known member of the AlertChannelUpdateSMTPMode enum.
+func (e AlertChannelUpdateSMTPMode) Valid() bool {
+	switch e {
+	case AlertChannelUpdateSMTPModeLoopback:
+		return true
+	case AlertChannelUpdateSMTPModeStarttls:
+		return true
+	case AlertChannelUpdateSMTPModeTLS:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertRecordDeliveryState.
 const (
 	AlertRecordDeliveryStateDelivered AlertRecordDeliveryState = "delivered"
@@ -915,15 +981,61 @@ type AgentRow struct {
 // AgentState defines model for AgentState.
 type AgentState string
 
+// AlertChannel defines model for AlertChannel.
+type AlertChannel string
+
+// AlertChannelReceipt defines model for AlertChannelReceipt.
+type AlertChannelReceipt struct {
+	Attempts int                      `json:"attempts"`
+	Channel  AlertChannel             `json:"channel"`
+	State    AlertChannelReceiptState `json:"state"`
+}
+
+// AlertChannelReceiptState defines model for AlertChannelReceipt.State.
+type AlertChannelReceiptState string
+
+// AlertChannelSettings defines model for AlertChannelSettings.
+type AlertChannelSettings struct {
+	Channel    AlertChannel `json:"channel"`
+	Configured bool         `json:"configured"`
+
+	// DestinationHost Safe provider hostname. Recipient and credentials stay private.
+	DestinationHost string `json:"destination_host"`
+	Enabled         bool   `json:"enabled"`
+	Revision        string `json:"revision"`
+}
+
+// AlertChannelUpdate Omitted destination fields retain their saved values. Remove deletes this channel's configuration when disabled.
+type AlertChannelUpdate struct {
+	BotToken         *string                     `json:"bot_token,omitempty" nonnull:"true"`
+	ChatID           *string                     `json:"chat_id,omitempty" nonnull:"true"`
+	Enabled          bool                        `json:"enabled" nonnull:"true"`
+	ExpectedRevision *string                     `json:"expected_revision,omitempty" nonnull:"true"`
+	From             *string                     `json:"from,omitempty" nonnull:"true"`
+	Remove           *bool                       `json:"remove,omitempty" nonnull:"true"`
+	SMTPHost         *string                     `json:"smtp_host,omitempty" nonnull:"true"`
+	SMTPMode         *AlertChannelUpdateSMTPMode `json:"smtp_mode,omitempty" nonnull:"true"`
+	SMTPPassword     *string                     `json:"smtp_password,omitempty" nonnull:"true"`
+	SMTPPort         *int                        `json:"smtp_port,omitempty" nonnull:"true"`
+	SMTPUser         *string                     `json:"smtp_user,omitempty" nonnull:"true"`
+	To               *string                     `json:"to,omitempty" nonnull:"true"`
+	WebhookURL       *string                     `json:"webhook_url,omitempty" nonnull:"true"`
+}
+
+// AlertChannelUpdateSMTPMode defines model for AlertChannelUpdate.SMTPMode.
+type AlertChannelUpdateSMTPMode string
+
 // AlertOverview defines model for AlertOverview.
 type AlertOverview struct {
-	Alerts   []AlertRecord `json:"alerts"`
-	Settings AlertSettings `json:"settings"`
+	Alerts   []AlertRecord           `json:"alerts"`
+	Channels *[]AlertChannelSettings `json:"channels,omitempty"`
+	Settings AlertSettings           `json:"settings"`
 }
 
 // AlertRecord defines model for AlertRecord.
 type AlertRecord struct {
 	Attempts      int                      `json:"attempts"`
+	Deliveries    *[]AlertChannelReceipt   `json:"deliveries,omitempty"`
 	DeliveryState AlertRecordDeliveryState `json:"delivery_state"`
 	Egress        *EgressAlert             `json:"egress,omitempty"`
 	EvidenceIds   []string                 `json:"evidence_ids"`
@@ -2439,6 +2551,9 @@ type GetEnforcePreviewParams struct {
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
 
+// UpdateAlertChannelJSONRequestBody defines body for UpdateAlertChannel for application/json ContentType.
+type UpdateAlertChannelJSONRequestBody = AlertChannelUpdate
+
 // UpdateAlertSettingsJSONRequestBody defines body for UpdateAlertSettings for application/json ContentType.
 type UpdateAlertSettingsJSONRequestBody = AlertSettingsUpdate
 
@@ -2486,9 +2601,12 @@ type ServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(w http.ResponseWriter, r *http.Request)
-	// GetAlerts Read recent defensive alerts and the webhook delivery settings.
+	// GetAlerts Read recent defensive alerts, per-channel receipts and delivery settings.
 	// (GET /api/v1/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
+	// UpdateAlertChannel Configure one delivery channel for future alerts.
+	// (PUT /api/v1/alerts/channels/{channel})
+	UpdateAlertChannel(w http.ResponseWriter, r *http.Request, channel AlertChannel)
 	// UpdateAlertSettings Configure webhook delivery for new alerts.
 	// (PUT /api/v1/alerts/settings)
 	UpdateAlertSettings(w http.ResponseWriter, r *http.Request)
@@ -2656,6 +2774,32 @@ func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAlerts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAlertChannel operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAlertChannel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channel" -------------
+	var channel AlertChannel
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channel", r.PathValue("channel"), &channel, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAlertChannel(w, r, channel)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3807,6 +3951,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/alerts/settings", wrapper.UpdateAlertSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/alerts/channels/{channel}", wrapper.UpdateAlertChannel)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/assist", wrapper.Assist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
@@ -4032,6 +4177,125 @@ type GetAlerts503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAlerts503ApplicationProblemPlusJSONResponse) VisitGetAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannelRequestObject struct {
+	Channel AlertChannel `json:"channel"`
+	Body    *UpdateAlertChannelJSONRequestBody
+}
+
+type UpdateAlertChannelResponseObject interface {
+	VisitUpdateAlertChannelResponse(w http.ResponseWriter) error
+}
+
+type UpdateAlertChannel200JSONResponse AlertChannelSettings
+
+func (response UpdateAlertChannel200JSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannel400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertChannel400ApplicationProblemPlusJSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannel403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertChannel403ApplicationProblemPlusJSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannel409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertChannel409ApplicationProblemPlusJSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannel413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertChannel413ApplicationProblemPlusJSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannel415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertChannel415ApplicationProblemPlusJSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertChannel503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAlertChannel503ApplicationProblemPlusJSONResponse) VisitUpdateAlertChannelResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
@@ -6816,9 +7080,12 @@ type StrictServerInterface interface {
 	// ConnectAgent Connect to the Tetragon agent at a socket.
 	// (POST /api/v1/agent/connect)
 	ConnectAgent(ctx context.Context, request ConnectAgentRequestObject) (ConnectAgentResponseObject, error)
-	// GetAlerts Read recent defensive alerts and the webhook delivery settings.
+	// GetAlerts Read recent defensive alerts, per-channel receipts and delivery settings.
 	// (GET /api/v1/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
+	// UpdateAlertChannel Configure one delivery channel for future alerts.
+	// (PUT /api/v1/alerts/channels/{channel})
+	UpdateAlertChannel(ctx context.Context, request UpdateAlertChannelRequestObject) (UpdateAlertChannelResponseObject, error)
 	// UpdateAlertSettings Configure webhook delivery for new alerts.
 	// (PUT /api/v1/alerts/settings)
 	UpdateAlertSettings(ctx context.Context, request UpdateAlertSettingsRequestObject) (UpdateAlertSettingsResponseObject, error)
@@ -7058,6 +7325,39 @@ func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAlertsResponseObject); ok {
 		if err := validResponse.VisitGetAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAlertChannel operation middleware
+func (sh *strictHandler) UpdateAlertChannel(w http.ResponseWriter, r *http.Request, channel AlertChannel) {
+	var request UpdateAlertChannelRequestObject
+
+	request.Channel = channel
+
+	var body UpdateAlertChannelJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAlertChannel(ctx, request.(UpdateAlertChannelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAlertChannel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAlertChannelResponseObject); ok {
+		if err := validResponse.VisitUpdateAlertChannelResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

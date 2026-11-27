@@ -9,19 +9,42 @@ Ometsuke records an alert when new ledger evidence matches a supported rule. Ope
 | Program starts in a temporary directory | Medium | Open the execution entry. Check the parent process and whether the program belongs to an expected job. |
 | The same temporary executable subsequently reaches the TCP connect hook | High | Open both entries to examine the program start and connection attempt. The hook records an attempt. Confirm its outcome separately. |
 | A file-open hook identifies a protected account database | High | Review the process and its purpose. Account maintenance tools can legitimately open these files. |
+| A workload attempts TCP outside its observed allowlist, or receives a recorded refusal | Medium for an outside-policy attempt, high for a recorded refusal | Follow **Review workload egress** to inspect the workload generation, destination, policy revision and observation window. |
 
 The rules depend on the events Tetragon or the replay source provides. The correlated network finding requires a program start and a corresponding TCP observation on the same host and execution. Further TCP observations from that execution share the original correlation and its evidence. The account-file rule requires a resolved file observation. A quiet list can also mean the necessary hook is absent. [Threat investigation guide](threat-investigation.md)
 
-Open a finding and follow its ledger links before deciding what to do. **AI help** can explain the selected classification and delivery outcome with numbered sources. It receives predefined descriptions and counts. The webhook address and the underlying local event identifiers stay on the host.
+Open a finding and follow its ledger links before deciding what to do. **AI help** can explain the selected classification and delivery outcome with numbered sources. It receives predefined descriptions and counts. Destination credentials, recipients and local event identifiers stay out of the model request.
 
-## Deliver to a webhook
+## Configure notification channels
 
-1. Open the console with the operator link for this run (standard error by default, or the private `operator.url` file) at startup.
-2. In **Alert**, choose **Edit delivery**, enter your receiver's HTTPS URL, select **Enable webhook delivery** and choose **Save delivery settings**. A receiver on the same machine can use HTTP with a literal loopback address.
-3. Keep Ometsuke running. When new evidence matches a rule, the service posts JSON to the saved destination. Return an HTTP 2xx response to acknowledge receipt.
-4. Check the finding's delivery status and attempt count. A receiver should deduplicate deliveries using the `Idempotency-Key` header. An interrupted acknowledgement can cause a repeat with the same ID.
+Open **Watch → Alert** (`/alerts`). Under **Notification channels**, select **Webhook**, **Email** or **Telegram** to see its status and fields. A fresh browser session on the plain console URL shows the forms in read-only mode. To save changes, open this run's operator link and return to **Alert**. Ometsuke prints the link to standard error by default. In file mode, read `operator.url` in the private data directory.
 
-A webhook receives an opaque alert ID, rule kind, severity and UTC observation time. For example, a correlated network notification has this shape.
+| Channel | What to enter | What counts as delivered |
+|---|---|---|
+| Webhook | The receiver's HTTPS URL. A local receiver can use HTTP with a literal loopback IP address. | The endpoint returned HTTP 2xx. |
+| Email | SMTP host, port, security mode, one **From address** and one **To address**. For authenticated SMTP, supply both username and password. | The SMTP relay accepted the message at the end of the DATA exchange. |
+| Telegram | A BotFather bot token and a numeric chat ID or an `@channel` username the bot can post to. | Telegram's Bot API returned HTTP 2xx and `ok: true`. |
+
+All three channels start off. Check **Enable webhook delivery**, **Enable email delivery** or **Enable Telegram delivery**, then choose that channel's **Save** button. You can also save a destination with delivery off and enable it later. Leave fields blank to retain saved values. The console shows only the saved destination host, so recipients, tokens, passwords and webhook paths stay private.
+
+For email, the form initially selects STARTTLS on port 587. Set the port and mode your relay expects. STARTTLS and implicit TLS verify the server certificate. **Plaintext on loopback** requires a literal loopback IP and an unauthenticated relay. When changing an SMTP host or port with a saved password, re-enter the password for the new relay. To switch to an unauthenticated relay, remove the saved email configuration and save the new one with both credential fields blank. An API client can clear both credentials in a single update with `"smtp_user": ""` and `"smtp_password": ""`.
+
+To exercise all three channels with synthetic events and local receivers, follow the development setup. [Docker Compose lab](development-compose.md)
+
+To pause a channel, clear its **Enable** checkbox and save. To forget its destination and credentials as well, select **Remove saved webhook**, **Remove saved email** or **Remove saved Telegram** before saving. Disabling or replacing a destination cancels its pending deliveries. Each other channel keeps its own queue. Enabling a channel applies to new findings. Configuration changes appear in the audit log under the operator's name.
+
+## Read delivery receipts
+
+Keep Ometsuke running. Open **Recent alerts** to see the receipt and attempt count for each channel. The service continues deliveries with the browser closed and resumes pending work after a restart.
+
+| State | Meaning |
+|---|---|
+| Pending | Ometsuke has queued the notification or is waiting to retry. |
+| Delivered | The destination acknowledged this notification as described above. |
+| Failed | Five attempts ended without an acknowledgement. Check the destination's settings and receiver logs. |
+| Disabled | This channel was off when the alert was recorded, or a settings change cancelled its pending delivery. |
+
+Every notification carries an opaque alert ID, rule kind, severity and UTC observation time. Webhooks receive these fields as JSON. Email and Telegram receive them as text. Routing uses the configured mailbox or Telegram chat. Local evidence stays in the console.
 
 ```json
 {
@@ -32,16 +55,13 @@ A webhook receives an opaque alert ID, rule kind, severity and UTC observation t
 }
 ```
 
-| Delivery state | Meaning |
-|---|---|
-| Pending | The service has queued the alert or is waiting to retry. |
-| Delivered | The receiver acknowledged an attempt with HTTP 2xx. |
-| Failed | The receiver did not acknowledge delivery within five attempts. Check connectivity and the receiver's logs. |
-| Disabled | The alert is available locally. External delivery was off or the pending destination changed. |
+An interrupted acknowledgement can cause a repeat. Webhook receivers can deduplicate on the `Idempotency-Key` header. Email uses a stable `Message-ID` derived from the alert ID. The same alert ID appears in the Telegram message.
 
-Delivery starts disabled. Changes to the destination or delivery state appear in the audit log under the configured operator name. Existing local-only alerts stay local when you enable a destination. Disabling or replacing it cancels outstanding deliveries for the old destination. A successful response confirms that the endpoint accepted the request. Any subsequent paging or email depends on the receiver.
+## Delivery API
 
-The local API exposes the latest 100 findings at `GET /api/v1/alerts`. The guarded `PUT /api/v1/alerts/settings` accepts `enabled`, an optional write-only `webhook_url` and an optional `expected_revision`. An interactive client should send the revision it showed the operator. If another session changed the settings, HTTP 409 prompts a fresh review. Omitting the URL retains the saved destination. The read API returns only its hostname. Keep backup copies of the data directory private, including any webhook credentials embedded in its URL.
+`GET /api/v1/alerts` returns up to 100 recent findings and the public configuration for all three channels. Each alert's `deliveries` array contains a channel, state and attempt count. Each configuration exposes the destination hostname, whether it is configured and enabled, and its revision.
+
+A guarded `PUT /api/v1/alerts/channels/{channel}` accepts `webhook`, `email` or `telegram` as the path value. Send `enabled` and the fields you want to change. Send the displayed `expected_revision` to guard against concurrent edits. HTTP 409 means another session changed that channel. Reload the settings and review them before saving again. To delete a destination, send `enabled: false` and `remove: true` with the revision and omit the destination fields. The existing `PUT /api/v1/alerts/settings` continues to configure the webhook. Protect the data directory and its backups, which contain the saved private routing information. [API schema](../api/openapi/alerts.yaml)
 
 ## Verify on a Tetragon host
 

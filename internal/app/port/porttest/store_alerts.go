@@ -52,6 +52,7 @@ func (r alertRepo) Add(_ context.Context, a alert.Record) error {
 			a.Egress = new(*a.Egress)
 		}
 		a.EvidenceIDs = slices.Clone(a.EvidenceIDs)
+		a.Deliveries = slices.Clone(a.Deliveries)
 		r.d.alerts[a.ID] = a
 	}
 	return nil
@@ -66,6 +67,7 @@ func (r alertRepo) Newest(_ context.Context, limit int) ([]alert.Record, error) 
 			a.Egress = new(*a.Egress)
 		}
 		a.EvidenceIDs = slices.Clone(a.EvidenceIDs)
+		a.CompleteReceipts()
 		records = append(records, a)
 	}
 	slices.SortFunc(records, func(a, b alert.Record) int {
@@ -89,6 +91,7 @@ func (r alertRepo) Due(_ context.Context, at time.Time) (alert.Record, error) {
 	if first.Egress != nil {
 		first.Egress = new(*first.Egress)
 	}
+	first.Deliveries = slices.Clone(first.Deliveries)
 	first.EvidenceIDs = slices.Clone(first.EvidenceIDs)
 	return first, nil
 }

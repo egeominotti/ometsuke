@@ -30,7 +30,7 @@ ometsuke demo
 ```
 
 This builds the single Go executable with its embedded console. Go can fetch
-missing modules. Node and pnpm are unnecessary.
+missing modules. The embedded console needs no JavaScript runtime.
 
 ## Choose a destination or upgrade
 

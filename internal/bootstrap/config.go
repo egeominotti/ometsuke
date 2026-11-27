@@ -36,8 +36,10 @@ type Config struct {
 	// Replay is the recording of Tetragon JSON events to ingest. It excludes
 	// Tetragon; with neither, the console opens on first run.
 	Replay string
-	// Demo identifies the isolated recording started by the demo command.
+	// Demo selects synthetic firewall history and disables the kernel adapter.
 	Demo bool
+	// DevelopmentTelegramLoopback points the dev lab at its local Bot API simulator.
+	DevelopmentTelegramLoopback string
 	// ReplaySpeed scales the recorded gaps by 1/ReplaySpeed; 0 means as fast
 	// as possible.
 	ReplaySpeed float64

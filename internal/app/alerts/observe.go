@@ -14,7 +14,7 @@ import (
 // Observe runs in the transaction that stored fresh. Only candidates query
 // prior evidence, including earlier batches and ledger rows from older builds.
 func Observe(ctx context.Context, r port.Repos, fresh []ledger.Entry, receivedAt time.Time) error {
-	var enabled *bool
+	var subscribed *subscriptions
 	for _, e := range fresh {
 		kind := ledger.SignalCandidate(e)
 		if kind == "" {
@@ -25,19 +25,13 @@ func Observe(ctx context.Context, r port.Repos, fresh []ledger.Entry, receivedAt
 			return err
 		}
 		for _, signal := range signals {
-			if enabled == nil {
-				value, err := setting(ctx, r, enabledKey)
+			if subscribed == nil {
+				subscribed, err = loadSubscriptions(ctx, r)
 				if err != nil {
 					return err
 				}
-				enabled = new(value == "true")
 			}
-			record := alert.FromSignal(signal, *enabled)
-			if record.State == alert.Pending {
-				// Queue in arrival time even when replayed evidence is historical.
-				record.NextAttempt = receivedAt
-			}
-			if err := r.Alerts().Add(ctx, record); err != nil {
+			if err := subscribed.add(ctx, r.Alerts(), alert.FromSignal(signal, subscribed.webhook), receivedAt); err != nil {
 				return err
 			}
 		}

@@ -11,6 +11,10 @@ import (
 // end-to-end tests start): an element of its path ends in "test" and it is
 // not this package.
 func isTestHelper(importPath string) bool {
+	// The standalone Compose lab is a test harness, built separately from Ometsuke.
+	if importPath == modulePath+"/dev/lab" {
+		return true
+	}
 	if !underPath(importPath, modulePath) || importPath == modulePath+"/internal/archtest" {
 		return false
 	}
@@ -44,6 +48,7 @@ func TestIsTestHelper(t *testing.T) {
 		modulePath + "/internal/adapter/shared/systemone":                   false,
 		modulePath + "/internal/adapter/tetragon/tetragontest/faketetragon": true,
 		modulePath + "/internal/archtest":                                   false,
+		modulePath + "/dev/lab":                                             true,
 		modulePath + "/internal/adapter/httpapi":                            false,
 		"net/http/httptest":                                                 false,
 	} {

@@ -39,7 +39,7 @@ func egressSource(cfg Config) apitypes.EgressDataSource {
 }
 
 func wireEgress(cfg Config, store port.UnitOfWork) (*egresscontrol.Service, error) {
-	if cfg.Replay != "" || runtime.GOOS != "linux" {
+	if cfg.Demo || cfg.Replay != "" || runtime.GOOS != "linux" {
 		return egresscontrol.New(nil, nil, store, cfg.Operator), nil
 	}
 	owner, err := egressOwner(cfg.DataDir)
@@ -96,7 +96,7 @@ func LocalEgress(ctx context.Context, prepare bool, data, key, generation string
 }
 
 func runEgressJournal(ctx context.Context, cfg Config, service *egresscontrol.Service) {
-	if runtime.GOOS != "linux" || cfg.Replay != "" || os.Geteuid() != 0 {
+	if cfg.Demo || runtime.GOOS != "linux" || cfg.Replay != "" || os.Geteuid() != 0 {
 		return
 	}
 	owner, err := egressOwner(cfg.DataDir)

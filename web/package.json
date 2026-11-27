@@ -3,19 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.6.0",
+  "packageManager": "bun@1.4.4",
   "scripts": {
     "dev": "vite",
     "dev:fixtures": "vite --mode fixtures",
-    "generate": "node scripts/generate.ts",
+    "generate": "bun scripts/generate.ts",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "vitest run",
     "build": "vite build",
     "build:fixtures": "vite build --mode fixtures --outDir dist-fixtures",
     "preview:fixtures": "vite preview --outDir dist-fixtures --host 127.0.0.1 --port 4173 --strictPort",
     "visual": "playwright test --project=identity",
-    "e2e": "playwright test --project=binary"
+    "e2e": "playwright test --project=binary",
+    "fmt:check": "bun fmt --check package.json bunfig.toml vite.config.ts playwright.config.ts src/features/alerts src/fixtures/alerts.ts e2e/alerts.spec.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

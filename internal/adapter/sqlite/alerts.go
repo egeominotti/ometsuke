@@ -75,7 +75,20 @@ func (r alertRepo) Add(ctx context.Context, a alert.Record) error {
 		extra = string(b)
 		recent = nanos(a.Latest())
 	}
-	_, err = r.tx.ExecContext(ctx, "INSERT INTO alerts ("+alertColumns+",egress_last) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", a.ID, string(a.Kind), nanos(a.ObservedAt), evidence, string(a.State), a.Attempts, nanos(a.NextAttempt), extra, recent)
+	result, err := r.tx.ExecContext(ctx, "INSERT INTO alerts ("+alertColumns+",egress_last) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", a.ID, string(a.Kind), nanos(a.ObservedAt), evidence, string(a.State), a.Attempts, nanos(a.NextAttempt), extra, recent)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil || count == 0 {
+		return err
+	}
+	for _, d := range a.Deliveries {
+		_, err := r.tx.ExecContext(ctx, "INSERT INTO alert_deliveries(alert_id,channel,state,attempts,next_attempt) VALUES(?,?,?,?,?)", a.ID, d.Channel, d.State, d.Attempts, nanos(d.NextAttempt))
+		if err != nil {
+			return err
+		}
+	}
 	return err
 }
 func scanAlert(s scanner) (alert.Record, error) {
@@ -99,11 +112,14 @@ func scanAlert(s scanner) (alert.Record, error) {
 	a.EvidenceIDs, err = fromJSON[ledger.EntryID](evidence)
 	return a, err
 }
+
+const alertOrder = "COALESCE(egress_last,observed_at) DESC,id DESC"
+
 func (r alertRepo) Newest(ctx context.Context, limit int) ([]alert.Record, error) {
 	if limit < 1 {
 		return nil, errs.ErrInvalid
 	}
-	rows, err := r.tx.QueryContext(ctx, "SELECT "+alertColumns+" FROM alerts ORDER BY COALESCE(egress_last,observed_at) DESC,id DESC LIMIT ?", limit)
+	rows, err := r.tx.QueryContext(ctx, "SELECT "+alertColumns+" FROM alerts ORDER BY "+alertOrder+" LIMIT ?", limit)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +132,10 @@ func (r alertRepo) Newest(ctx context.Context, limit int) ([]alert.Record, error
 		}
 		records = append(records, a)
 	}
-	return records, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return records, r.loadDeliveries(ctx, records, limit)
 }
 func (r alertRepo) Due(ctx context.Context, at time.Time) (alert.Record, error) {
 	return scanAlert(r.tx.QueryRowContext(ctx, "SELECT "+alertColumns+" FROM alerts WHERE state='pending' AND next_attempt<=? ORDER BY next_attempt,observed_at,id LIMIT 1", nanos(at)))

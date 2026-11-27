@@ -59,7 +59,7 @@ web/src/
   components/   the design language as components: Tag, Seal, Gauge, RouteStep, PolicyBlock, Panel,
                 the state panels, the one menu on radix-ui. They never fetch data
   features/     one folder per screen. Composes components with queries
-  fixtures/     a ConsoleClient on fixed data, for the identity check and `pnpm dev:fixtures`; never in
+  fixtures/     a ConsoleClient on fixed data, for the identity check and `bun run --bun dev:fixtures`; never in
                 the production build
   app/          router, providers, the shell (top bar and sidebar)
 web/visual/     the identity check: a renderer of the mockups, and the gate that compares each screen

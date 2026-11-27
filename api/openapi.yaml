@@ -100,7 +100,7 @@ paths:
   /api/v1/alerts:
     get:
       operationId: getAlerts
-      summary: Read recent defensive alerts and the webhook delivery settings.
+      summary: Read recent defensive alerts, per-channel receipts and delivery settings.
       responses:
         '200':
           description: Up to 100 recent observations, newest first, with local ledger references.
@@ -123,6 +123,32 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AlertSettings'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/alerts/channels/{channel}:
+    put:
+      operationId: updateAlertChannel
+      summary: Configure one delivery channel for future alerts.
+      parameters:
+        - in: path
+          name: channel
+          required: true
+          schema: {$ref: '#/components/schemas/AlertChannel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertChannelUpdate'}
+      responses:
+        '200':
+          description: Channel state without destination credentials or recipients.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertChannelSettings'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -763,6 +789,7 @@ components:
       type: object
       required: [settings, alerts]
       properties:
+        channels: {type: array, items: {$ref: '#/components/schemas/AlertChannelSettings'}}
         settings: {$ref: '#/components/schemas/AlertSettings'}
         alerts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AlertRecord'}}
     AlertSettings:
@@ -782,6 +809,7 @@ components:
         severity: {$ref: '#/components/schemas/Severity'}
         observed_at: {type: string, format: date-time}
         evidence_ids: {type: array, items: {type: string}}
+        deliveries: {type: array, items: {$ref: '#/components/schemas/AlertChannelReceipt'}}
         egress: {$ref: '#/components/schemas/EgressAlert'}
         delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
         attempts: {type: integer, minimum: 0}
@@ -801,6 +829,83 @@ components:
           type: string
           description: >-
             HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint.
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    AlertChannel:
+      type: string
+      enum: [webhook, email, telegram]
+    AlertChannelSettings:
+      type: object
+      required: [channel, enabled, configured, destination_host, revision]
+      properties:
+        channel: {$ref: '#/components/schemas/AlertChannel'}
+        enabled: {type: boolean}
+        configured: {type: boolean}
+        destination_host: {type: string, description: Safe provider hostname. Recipient and credentials stay private.}
+        revision: {type: string}
+    AlertChannelReceipt:
+      type: object
+      required: [channel, state, attempts]
+      properties:
+        channel: {$ref: '#/components/schemas/AlertChannel'}
+        state: {type: string, enum: [pending, delivered, failed, disabled]}
+        attempts: {type: integer, minimum: 0}
+    AlertChannelUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      description: Omitted destination fields retain their saved values. Remove deletes this channel's configuration when disabled.
+      properties:
+        enabled:
+          type: boolean
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        remove:
+          type: boolean
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        expected_revision:
+          type: string
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        webhook_url:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        smtp_host:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        smtp_port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        smtp_mode:
+          type: string
+          enum: [starttls, tls, loopback]
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        smtp_user:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        smtp_password:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        from:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        to:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        bot_token:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        chat_id:
+          type: string
           writeOnly: true
           x-oapi-codegen-extra-tags: {nonnull: 'true'}
     AssistRequest:

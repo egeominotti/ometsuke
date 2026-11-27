@@ -179,11 +179,11 @@ func ProviderChange(at time.Time, operator, groups string) Record {
 }
 
 // AlertSettingsChange records delivery state while keeping the destination private.
-func AlertSettingsChange(at time.Time, operator string, enabled bool) Record {
+func AlertSettingsChange(at time.Time, operator, channel string, enabled bool) Record {
 	state := "disabled"
 	if enabled {
 		state = "enabled"
 	}
 	return Record{At: at, Actor: Operator(operator), Verdict: Approved, Action: ActAlertSettings,
-		Subject: "Webhook delivery", Reason: "Saved from Alert. Delivery is " + state + ".", Source: FromSettings}
+		Subject: channel + " delivery", Reason: "Saved from Alert. Delivery is " + state + ".", Source: FromSettings}
 }

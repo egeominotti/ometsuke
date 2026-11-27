@@ -7,7 +7,7 @@ name: CI
 # The Go, web, visual and end-to-end jobs run in parallel.
 #
 # Caches hold only what is rebuilt identically from the sources: the Go module
-# and build caches, keyed by go.mod and go.sum, the pnpm store, keyed by the
+# and build caches, keyed by go.mod and go.sum, the Bun package cache, keyed by the
 # lockfile, and the Playwright browser with the .deb files of its system
 # packages, keyed by its version and the runner image. Tests always run
 # (-count=1): a cached test result is never reported as a pass.
@@ -151,37 +151,33 @@ jobs:
         with:
           persist-credentials: false
 
-      # Installs the pnpm that "packageManager" in web/package.json names.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/bun
         with:
-          package_json_file: web/package.json
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: web/.node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache: "true"
 
       - name: Install
         id: install
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Lint
-        run: pnpm lint
+        run: bun run --bun lint
 
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Bun type check
+        run: bun check
+
+      - name: Formatting
+        run: bun run --bun fmt:check
 
       - name: Unit tests
-        run: pnpm test
+        run: bun run --bun test
 
       # The theme from the design tokens, the icons, the wordmark and the API types.
       - name: Generated sources are current
         run: |
-          pnpm generate
+          bun run --bun generate
           changed="$(git status --porcelain)"
           if [ -n "$changed" ]; then
-            echo "pnpm generate changed these files; run pnpm --dir web generate and commit:"
+            echo "bun run --bun generate changed these files; run bun run --cwd web --bun generate and commit:"
             echo "$changed"
             git diff --stat
             exit 1
@@ -190,10 +186,10 @@ jobs:
       # Untracked files count too: a new hashed asset is a difference.
       - name: The embedded build is current
         run: |
-          pnpm build
+          bun run --bun build
           changed="$(git status --porcelain -- ../internal/adapter/web/dist)"
           if [ -n "$changed" ]; then
-            echo "run pnpm --dir web build and commit internal/adapter/web/dist"
+            echo "run bun run --cwd web --bun build and commit internal/adapter/web/dist"
             echo "$changed"
             exit 1
           fi
@@ -201,10 +197,10 @@ jobs:
       # Reported on every run that got past the install, whatever failed after it.
       - name: Known vulnerabilities
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm audit --prod --audit-level high
+        run: bun audit --prod --audit-level high
 
-  # Every screen against its mockup, in both themes (pnpm visual), and the
-  # built binary on both recordings with the accessibility check (pnpm e2e),
+  # Every screen against its mockup, in both themes (bun run --bun visual), and the
+  # built binary on both recordings with the accessibility check (bun run --bun e2e),
   # each split in shards that run at the same time. Playwright gives each shard
   # its share of the tests; together the shards run them all.
   browser:
@@ -235,18 +231,12 @@ jobs:
           kind: e2e
           save: ${{ matrix.shard == 1 }}
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: ./.github/actions/bun
         with:
-          package_json_file: web/package.json
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: web/.node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache: "true"
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # The browser build belongs to the Playwright the lockfile installs, its
       # system packages to the runner image.
@@ -254,7 +244,7 @@ jobs:
         id: playwright
         run: |
           {
-            echo "version=$(pnpm exec playwright --version | awk '{ print $2 }')"
+            echo "version=$(bun run --bun playwright --version | awk '{ print $2 }')"
             echo "image=${ImageOS}"
             echo "build=${ImageVersion}"
           } >> "$GITHUB_OUTPUT"
@@ -278,7 +268,7 @@ jobs:
           debs="$HOME/.cache/playwright-debs"
           mkdir -p "$debs"
           if compgen -G "$debs/*.deb" > /dev/null; then sudo cp "$debs"/*.deb /var/cache/apt/archives/; fi
-          pnpm exec playwright install --with-deps chromium
+          bun run --bun playwright install --with-deps chromium
           if compgen -G "/var/cache/apt/archives/*.deb" > /dev/null; then cp /var/cache/apt/archives/*.deb "$debs/"; fi
           ls "$debs"
 
@@ -286,7 +276,7 @@ jobs:
         env:
           SUITE: ${{ matrix.suite }}
           SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
-        run: pnpm "$SUITE" --shard="$SHARD"
+        run: bun run --bun "$SUITE" --shard="$SHARD"
 
       - name: Keep the test reports
         if: ${{ failure() }}

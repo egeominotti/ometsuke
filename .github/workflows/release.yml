@@ -191,17 +191,10 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: web/package.json
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: web/.node-version
-          package-manager-cache: false
+      - uses: ./.github/actions/bun
 
       - name: Install the console's packages
-        run: pnpm --dir web install --frozen-lockfile
+        run: bun install --cwd web --frozen-lockfile
 
       - name: SBOMs
         env:

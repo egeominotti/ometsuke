@@ -21,7 +21,7 @@ export function mockupPath(name: string, theme: Theme, props?: Record<string, un
 export function fixtureFontFaces(): string {
   const css = readdirSync(ASSETS).filter((f) => f.endsWith('.css'))
   const faces = css.flatMap((f) => readFileSync(join(ASSETS, f), 'utf8').match(/@font-face\s*\{[^}]*\}/g) ?? [])
-  if (faces.length === 0) throw new Error(`no @font-face in ${ASSETS}: run pnpm build:fixtures`)
+  if (faces.length === 0) throw new Error(`no @font-face in ${ASSETS}: run bun run build:fixtures`)
   return faces.join('\n')
 }
 

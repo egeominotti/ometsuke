@@ -4,12 +4,12 @@
 #       modules linked into that binary, and the standard library
 #       (cyclonedx-gomod, app mode, with the target's build constraints)
 #   ometsuke_<tag>_web.cdx.json  the embedded console: the runtime dependencies
-#       (pnpm sbom --prod) and the development dependencies whose output the
+#       (from Bun’s installed production inventory) and the development dependencies whose output the
 #       build embeds (.github/scripts/embedded-build-packages.txt: the fonts,
 #       the stylesheet generator, the bundler's helpers)
 #
 # Usage: .github/scripts/sbom.sh TAG OUT_DIR, from the repository root, after
-# `pnpm --dir web install --frozen-lockfile`. Needs go, pnpm and jq.
+# `bun install --cwd web --frozen-lockfile`. Needs Go, Bun and jq.
 set -euo pipefail
 
 tag="$1"
@@ -58,27 +58,4 @@ for target in "${targets[@]}"; do
   fi
 done
 
-prod="$bin/web-prod.cdx.json"
-all="$bin/web-all.cdx.json"
-pnpm --dir web sbom --sbom-format cyclonedx --sbom-type application --prod >"$prod"
-pnpm --dir web sbom --sbom-format cyclonedx --sbom-type application >"$all"
-# The embedded build-time packages join the runtime list as dependencies of the
-# console itself. Only what they put in the build is in the binary, so their own
-# dependencies are not added.
-embedded="$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' .github/scripts/embedded-build-packages.txt | jq -R . | jq -s .)"
-root="$(jq -r '.metadata.component."bom-ref"' "$prod")"
-jq --slurpfile all "$all" --arg root "$root" --argjson names "$embedded" '
-  ($all[0].components
-    | map(select((if .group then .group + "/" + .name else .name end) as $n | $names | index($n)))
-    | map(del(.components))) as $extra
-  | if ($extra | length) != ($names | length) then
-      error("found \($extra | length) of the \($names | length) packages in embedded-build-packages.txt")
-    else . end
-  | .components += $extra
-  | .dependencies |= map(
-      if .ref == $root then .dependsOn += ($extra | map(."bom-ref")) else . end
-    )
-  | .dependencies += ($extra | map({ref: ."bom-ref", dependsOn: []}))
-  | .components |= sort_by(."bom-ref")
-  | .dependencies |= (map(.dependsOn |= sort) | sort_by(.ref))
-' "$prod" >"$out/ometsuke_${tag}_web.cdx.json"
+bun .github/scripts/web-sbom.mjs >"$out/ometsuke_${tag}_web.cdx.json"

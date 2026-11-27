@@ -86,3 +86,34 @@ func TestSelectedAlertKeepsEvidenceAndDestinationLocal(t *testing.T) {
 		t.Fatalf("cross-section selection: %v", err)
 	}
 }
+
+func TestAlertHelpSeparatesEmailTelegramAndWebhookReceipts(t *testing.T) {
+	id := strings.Repeat("e", 64)
+	model := &reader{claims: []casework.Claim{{Text: "Review the delivery.", Refs: []int{1}}}}
+	s := assist.NewLive(porttest.NewStore(), model, time.Now, assist.Runtime{Alerts: func(context.Context) (alerts.Overview, error) {
+		return alerts.Overview{Channels: []alerts.ChannelSettings{
+			{Channel: alert.Webhook}, {Channel: alert.Email, Enabled: true, DestinationHost: "private-relay.example"}, {Channel: alert.Telegram, Enabled: true, DestinationHost: "api.telegram.org"},
+		}, Alerts: []alert.Record{{ID: id, Kind: ledger.SignalTemporaryExec, State: alert.Disabled, Deliveries: []alert.Receipt{
+			{Channel: alert.Webhook, State: alert.Disabled}, {Channel: alert.Email, State: alert.Delivered, Attempts: 2}, {Channel: alert.Telegram, State: alert.Pending, Attempts: 1},
+		}}}}, nil
+	}})
+	for _, selected := range []string{"", id} {
+		_, err := s.Ask(t.Context(), assist.Request{Section: "alerts", AlertID: selected, Question: "What happened at private-relay.example and api.telegram.org?"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := model.brief.Document
+		if strings.Contains(doc+model.question, "private-relay") || strings.Contains(doc+model.question, "api.telegram.org") {
+			t.Fatal("receiver host entered provider request")
+		}
+		wants := []string{"Email delivery is enabled", "1 delivered", "Telegram delivery is enabled", "1 pending"}
+		if selected != "" {
+			wants = []string{"Webhook shows disabled", "Email shows delivered after 2", "Telegram shows pending after 1"}
+		}
+		for _, want := range wants {
+			if !strings.Contains(doc, want) {
+				t.Fatalf("missing delivery fact %q", want)
+			}
+		}
+	}
+}

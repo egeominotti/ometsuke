@@ -10,12 +10,12 @@ updates:
       - dependency-name: github.com/cilium/tetragon/api
   - package-ecosystem: github-actions
     # The workflows, and the composite action the CI jobs share.
-    directories: [/, /.github/actions/go]
+    directories: [/, /.github/actions/go, /.github/actions/bun]
     schedule:
       interval: weekly
-  # The console's packages (pnpm reads the npm ecosystem's updates). Each update
+  # The Bun lockfile and console manifest are updated together. Each update
   # needs its rebuilt internal/adapter/web/dist before CI passes.
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: /web
     schedule:
       interval: weekly

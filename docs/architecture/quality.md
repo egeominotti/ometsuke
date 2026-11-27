@@ -11,8 +11,8 @@ What keeps the code DRY and correct. Back to the [overview](README.md).
 | Wire contract | `api/openapi/` (bundled into the generated `api/openapi.yaml`) | Generated into `shared/apitypes` for Go, used by both `httpapi` and `mcp`; TypeScript client types are generated from it too |
 | Design values | `docs/design/tokens.json` | CSS variables and the Tailwind theme are generated from it; the seven figure colours it lacks live in `web/src/theme/figure.css` only |
 | Icons | `brand/icons/*.svg` | React icon components are generated from them, and the wordmark from `brand/` |
-| Fonts | `@fontsource` packages at the locked versions | Bundled by the build from `web/src/theme/fonts.css`; the seven seal characters subset from Noto Sans JP by `pnpm generate`; the licences in `web/public/licenses/` |
-| The console build | `web/src` and `web/pnpm-lock.yaml` | `internal/adapter/web/dist`, built by `pnpm build`, committed and embedded |
+| Fonts | `@fontsource` packages at the locked versions | Bundled by the build from `web/src/theme/fonts.css`; the seven seal characters subset from Noto Sans JP by `bun run --bun generate`; the licences in `web/public/licenses/` |
+| The console build | `web/src` and `web/bun.lock` | `internal/adapter/web/dist`, built by `bun run --bun build`, committed and embedded |
 | Screens | `docs/design/mockups/` | The console is checked against them pixel by pixel (`web/visual/`) |
 | Policy schema | Tetragon's JSON Schema at the pinned version | Embedded in `policyschema` |
 | Severity | One function in `domain/ledger` | The API sends it; the UI only displays it |
@@ -21,7 +21,7 @@ What keeps the code DRY and correct. Back to the [overview](README.md).
 | Fakes | `app/port/porttest` | Every test uses these; no test defines its own fake of a port |
 | Configuration | `bootstrap.Config` | Flags, environment and file only fill it |
 
-Generated files are never edited by hand; a check in CI fails if regenerating them changes anything: `go generate ./...` for the Go API types, `pnpm generate` for the theme, icons, wordmark and TypeScript API types, and `pnpm build` for the committed console build, which must equal what the commit's sources produce.
+Generated files are never edited by hand; a check in CI fails if regenerating them changes anything: `go generate ./...` for the Go API types, `bun run --bun generate` for the theme, icons, wordmark and TypeScript API types, and `bun run --bun build` for the committed console build, which must equal what the commit's sources produce.
 
 ## 2. Testing
 
@@ -33,9 +33,9 @@ Generated files are never edited by hand; a check in CI fails if regenerating th
 | Adapters | The contract suite, plus their own cases: golden files for `tetragonmap` from real recorded events, a SQLite database file in a temporary directory for `sqlite` |
 | Architecture | `internal/archtest`: the dependency rule and the 300-line limit, as in [README.md](README.md) section 4 |
 | Whole binary | Replay a recording through the built binary and check the API's answers (`e2e/`) |
-| Console units | Vitest with Testing Library and jsdom: display functions, components, the client, the stream's reset and reconnect, the unavailable states (`pnpm test`) |
-| Console identity | Every screen against its mockup in both themes, on the fixtures build: page size, pixels at a threshold derived from the closest pair of token colours, text, seal and tag colours; approved differences listed with a reason (`pnpm visual`) |
-| Console end to end | Playwright on the built binary, both recordings: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and axe on every screen in both themes (`pnpm e2e`) |
+| Console units | Vitest with Testing Library and jsdom: display functions, components, the client, the stream's reset and reconnect, the unavailable states (`bun run --bun test`) |
+| Console identity | Every screen against its mockup in both themes, on the fixtures build: page size, pixels at a threshold derived from the closest pair of token colours, text, seal and tag colours; approved differences listed with a reason (`bun run --bun visual`) |
+| Console end to end | Playwright on the built binary, both recordings: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and axe on every screen in both themes (`bun run --bun e2e`) |
 | On a kernel | Live Tetragon, monitor-mode loads and counters on the Linux guest. The real enforcement check requires separate approval. [Lab observations](../research/lab-validation-v0.1.0.md) |
 
 ### Security rules exercised by the tests
@@ -131,5 +131,5 @@ Each candidate index started with the named filter column, followed by `at DESC,
 ## 5. Supply chain
 
 - Every GitHub Action is pinned to a full commit SHA, resolved with `gh api`; Dependabot proposes updates weekly for Go modules, actions and the console's packages.
-- CI runs `govulncheck` on the Go code and `pnpm audit --prod --audit-level high` on the console's runtime packages; installs use the lockfiles only (`go.sum`, `pnpm install --frozen-lockfile`).
-- A release is built from the tagged commit only when CI concluded `success` on a push of that commit to `main` (the release checks it through the GitHub API instead of running CI again, and fails closed), in jobs that use no cache and write nothing into the checkout, so each binary is stamped `vcs.modified=false` with the tagged revision, which the release checks (`go version -m`); each archive unpacks into one directory, `ometsuke_<tag>_<os>_<arch>/`. It is made only when `web/package.json` and `api/openapi.yaml` state the tag's version. It carries CycloneDX SBOMs (`cyclonedx-gomod` per target; `pnpm sbom` for the console's runtime packages plus the build-time packages whose output the build embeds, listed in `.github/scripts/embedded-build-packages.txt`), `THIRD_PARTY_NOTICES` in each archive (`.github/scripts/third-party-notices.sh`, from the same list), `checksums.txt`, and, while the repository is public, a build-provenance attestation of each archive, SBOM and `checksums.txt` (`actions/attest-build-provenance`). The job that writes the SBOMs and notices installs packages and holds no write or signing permission; the job that signs and publishes checks nothing out and runs no package code. A run started by hand is a dry run: it builds and checks everything and never attests or publishes.
+- CI runs `govulncheck` on the Go code and `bun audit --prod --audit-level high` on the console's runtime packages; installs use the lockfiles only (`go.sum`, `bun install --frozen-lockfile`).
+- A release is built from the tagged commit only when CI concluded `success` on a push of that commit to `main` (the release checks it through the GitHub API instead of running CI again, and fails closed), in jobs that use no cache and write nothing into the checkout, so each binary is stamped `vcs.modified=false` with the tagged revision, which the release checks (`go version -m`); each archive unpacks into one directory, `ometsuke_<tag>_<os>_<arch>/`. It is made only when `web/package.json` and `api/openapi.yaml` state the tag's version. It carries CycloneDX SBOMs (`cyclonedx-gomod` per target; the locked dependency inventory for the console's runtime packages plus the build-time packages whose output the build embeds, listed in `.github/scripts/embedded-build-packages.txt`), `THIRD_PARTY_NOTICES` in each archive (`.github/scripts/third-party-notices.sh`, from the same list), `checksums.txt`, and, while the repository is public, a build-provenance attestation of each archive, SBOM and `checksums.txt` (`actions/attest-build-provenance`). The job that writes the SBOMs and notices installs packages and holds no write or signing permission; the job that signs and publishes checks nothing out and runs no package code. A run started by hand is a dry run: it builds and checks everything and never attests or publishes.

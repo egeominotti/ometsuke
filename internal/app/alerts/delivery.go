@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -10,12 +11,23 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
-// Run drains immediately at startup and remains active when a replay ends.
+// Run drains each channel independently, including after replay ends.
 func (s *Service) Run(ctx context.Context) {
+	var workers sync.WaitGroup
+	for _, channel := range alert.Channels() {
+		if channel != alert.Webhook && s.sender == nil {
+			continue
+		}
+		workers.Go(func() { s.runChannel(ctx, channel) })
+	}
+	workers.Wait()
+}
+
+func (s *Service) runChannel(ctx context.Context, c alert.Channel) {
 	for ctx.Err() == nil {
-		did, err := s.deliver(ctx)
+		did, err := s.deliverChannel(ctx, c)
 		if err != nil && ctx.Err() == nil {
-			s.log.Error("alert delivery worker", "err", err)
+			s.log.Error("alert delivery worker", "channel", c, "err", err)
 		}
 		if err == nil && did {
 			continue
@@ -28,20 +40,36 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// deliver sends outside any transaction. A single instance owns the data
-// directory, and the lock also protects against concurrent workers inside it.
 func (s *Service) deliver(ctx context.Context) (bool, error) {
-	s.delivery.Lock()
-	defer s.delivery.Unlock()
-	var a alert.Record
-	var destination string
+	return s.deliverChannel(ctx, alert.Webhook)
+}
+
+// Each channel serializes sends with changes to its destination. A slow
+// receiver holds no database transaction and cannot delay another channel.
+func (s *Service) deliverChannel(ctx context.Context, c alert.Channel) (bool, error) {
+	lock := s.locks[c]
+	lock.Lock()
+	defer lock.Unlock()
+	var d alert.Delivery
+	var dest alert.Destination
 	err := s.store.Read(ctx, func(r port.Repos) error {
+		if c == alert.Webhook {
+			a, err := r.Alerts().Due(ctx, s.now())
+			if err != nil {
+				return err
+			}
+			d = alert.Delivery{Notification: a.Notification, Channel: c, DeliveryStatus: a.DeliveryStatus}
+			dest.Channel = c
+			dest.WebhookURL, err = setting(ctx, r, webhookKey)
+			return err
+		}
 		var err error
-		a, err = r.Alerts().Due(ctx, s.now())
+		d, err = r.Alerts().DueChannel(ctx, c, s.now())
 		if err != nil {
 			return err
 		}
-		destination, err = setting(ctx, r, webhookKey)
+		config, err := readChannel(ctx, r, c)
+		dest = config.dest
 		return err
 	})
 	if errors.Is(err, errs.ErrNotFound) {
@@ -50,11 +78,20 @@ func (s *Service) deliver(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	delivered := s.sink.Send(ctx, destination, a.Notification) == nil
+	if c == alert.Webhook {
+		err = s.sink.Send(ctx, dest.WebhookURL, d.Notification)
+	} else {
+		err = s.sender.Send(ctx, dest, d.Notification)
+	}
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	a.Settle(delivered, s.now())
-	err = s.store.Do(ctx, func(r port.Repos) error { return r.Alerts().Settle(ctx, a) })
+	d.Settle(err == nil, s.now())
+	err = s.store.Do(ctx, func(r port.Repos) error {
+		if c == alert.Webhook {
+			return r.Alerts().Settle(ctx, alert.Record{Notification: d.Notification, DeliveryStatus: d.DeliveryStatus})
+		}
+		return r.Alerts().SettleChannel(ctx, d)
+	})
 	return true, err
 }

@@ -6,7 +6,7 @@ interface PageGuide {
 
 export const HELP = {
   alerts: {
-    title: 'Alert', guide: 'Open an alert’s ledger entries to investigate its evidence. Check the delivery status and attempt count. Operators can change the webhook used for notifications.',
+    title: 'Alert', guide: 'Open an alert’s ledger entries to investigate its evidence. Check each channel’s delivery status and attempt count. In Notification channels, operators can configure webhook, email and Telegram delivery.',
     prompts: ['Which alerts are awaiting delivery?', 'Where can I check the evidence for an alert?'],
   },
   threats: {

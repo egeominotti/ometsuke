@@ -28,7 +28,7 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 |---|---|
 | Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger, live updates, process lineage and container names when Docker is available |
 | Threat signals | Local correlation of temporary executable starts, TCP connect attempts and credential-file observations, with links to each supporting entry and a scoped policy draft |
-| Alert | Background anomaly notifications with local evidence, delivery receipts and an optional webhook that runs while the console is closed. [Configure delivery](docs/alerts.md) |
+| Alert | Local findings and evidence with independent webhook, SMTP email and Telegram notifications. Open **Watch → Alert → Notification channels** to configure delivery and inspect per-channel receipts. [Configure delivery](docs/alerts.md) |
 | Decisions and graphs | Interactive maps of installed graph revisions, labeled outcomes, a recorded case route when available, case evidence and a local preview on up to 200 recent entries |
 | Firewall | Observe outbound TCP by container or service. Review allowed destinations, authorize a 60-second trial and restore access locally. Open **Enforce → Firewall**. [Operator guide](docs/workload-egress.md) |
 | Protection | Automatic review of one verified load, or AI-assisted investigation and individually approved socket responses in a named temporary directory |
@@ -42,7 +42,7 @@ Use **AI help** in the current view, including first run, the audit log and prov
 
 ## Screenshots
 
-All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Threat signals and Decision graphs show the findings, installed graph and recorded route for a hand-written three-event case. Alert shows the notification history for the synthetic triage controls. Case, Policies and Health show a live monitor-only session on the Proxmox guest. Model usage shows actual DeepSeek Flash requests on synthetic evidence. The console follows the operating system theme unless the operator selects one.
+All screenshots show the embedded binary at 1440×1000. Overview and Events use the hand-written checkout recording. Process tree uses the Tetragon lab recording. Threat signals and Decision graphs show the findings, installed graph and recorded route for a hand-written three-event case. Alert shows the notification channels and linked evidence for the synthetic triage controls. Case, Policies and Health show a live monitor-only session on the Proxmox guest. Model usage shows actual DeepSeek Flash requests on synthetic evidence. The console follows the operating system theme unless the operator selects one.
 
 | | Dark | Light |
 |---|---|---|
@@ -51,7 +51,7 @@ All screenshots show the embedded binary at 1440×1000. Overview and Events use 
 | Process tree | [<img src="docs/screenshots/process-tree-dark.png" alt="Process tree of the lab container, dark theme" width="420">](docs/screenshots/process-tree-dark.png) | [<img src="docs/screenshots/process-tree-light.png" alt="Process tree of the lab container, light theme" width="420">](docs/screenshots/process-tree-light.png) |
 | Case | [<img src="docs/screenshots/case-dark.png" alt="Case, dark theme" width="420">](docs/screenshots/case-dark.png) | [<img src="docs/screenshots/case-light.png" alt="Case, light theme" width="420">](docs/screenshots/case-light.png) |
 | Threat signals | [<img src="docs/screenshots/threats-dark.png" alt="Evidence and policy actions for a temporary executable, dark theme" width="420">](docs/screenshots/threats-dark.png) | [<img src="docs/screenshots/threats-light.png" alt="Evidence and policy actions for a temporary executable, light theme" width="420">](docs/screenshots/threats-light.png) |
-| Alert | [<img src="docs/screenshots/alert-dark.png" alt="Alert with two linked ledger entries, dark theme" width="420">](docs/screenshots/alert-dark.png) | [<img src="docs/screenshots/alert-light.png" alt="Alert with two linked ledger entries, light theme" width="420">](docs/screenshots/alert-light.png) |
+| Alert | [<img src="docs/screenshots/alert-dark.png" alt="Notification channels and a finding with two linked ledger entries, dark theme" width="420">](docs/screenshots/alert-dark.png) | [<img src="docs/screenshots/alert-light.png" alt="Notification channels and a finding with two linked ledger entries, light theme" width="420">](docs/screenshots/alert-light.png) |
 | Decision graphs | [<img src="docs/screenshots/graphs-dark.png" alt="Decision graph with a recorded case route, dark theme" width="420">](docs/screenshots/graphs-dark.png) | [<img src="docs/screenshots/graphs-light.png" alt="Decision graph with a recorded case route, light theme" width="420">](docs/screenshots/graphs-light.png) |
 | Policy | [<img src="docs/screenshots/policy-dark.png" alt="Policy, dark theme" width="420">](docs/screenshots/policy-dark.png) | [<img src="docs/screenshots/policy-light.png" alt="Policy, light theme" width="420">](docs/screenshots/policy-light.png) |
 | Health | [<img src="docs/screenshots/health-dark.png" alt="Health, dark theme" width="420">](docs/screenshots/health-dark.png) | [<img src="docs/screenshots/health-light.png" alt="Health, light theme" width="420">](docs/screenshots/health-light.png) |
@@ -67,6 +67,8 @@ From this source checkout, run the user-local installer. It needs Go and uses th
 ```
 
 In a verified release archive, run `./install.sh` or launch `./ometsuke demo` directly. The demo opens an isolated ledger of 11 synthetic events and prints a loopback link. The bundled Firewall demo shows allowed and outside-policy TCP attempts for `checkout-demo.service`. It runs without Tetragon, Docker or provider credentials. Press Ctrl-C to close it. For live events, start `ometsuke` on the Linux host and connect its Tetragon socket on the first-run screen. [Installation](docs/installation.md) · [Running on Linux](docs/operations.md)
+
+To configure each notification channel against a local receiver and inspect deliveries from synthetic activity, start the development stack from the source checkout. [Docker Compose lab](docs/development-compose.md)
 
 ## Quick start with a recording
 
@@ -144,6 +146,8 @@ With `-mcp`, connect a Streamable HTTP client to `http://127.0.0.1:7070/mcp`. St
 
 When a matching judge is configured, a judged graph step can send its proposition and a bounded, redacted evidence document. When the language model is configured, it can receive equivalent evidence for explanations, entry insights and operator questions. A recording can also trigger these calls. Use `ometsuke demo` for a replay isolated from your normal service configuration. Redaction covers known patterns. Keep secrets out of arguments. [Evidence and disclosure](docs/decision-graph.md) · [Security policy](SECURITY.md)
 
+Each enabled notification channel sends the alert ID, kind, severity and observation time to its configured receiver. [Alert delivery](docs/alerts.md)
+
 ### Verifying a release
 
 Every release carries, next to the archives:
@@ -158,7 +162,7 @@ Every release carries, next to the archives:
   ```
 
   It proves that the file's SHA-256 is the one signed by a certificate GitHub's OIDC issuer gave to `.github/workflows/release.yml` of this repository, running on a GitHub-hosted runner for the tag `$VERSION`. It does not prove the source is free of defects, only where and from what the file was built.
-- **SBOMs** in CycloneDX JSON: `ometsuke_<version>_<os>_<arch>.go.cdx.json` for the Go modules linked into each binary (made by `cyclonedx-gomod`), and `ometsuke_<version>_web.cdx.json` for the console's runtime packages and the build-time packages whose output it embeds: the fonts, Tailwind CSS, Vite and Rolldown (made by `pnpm sbom`).
+- **SBOMs** in CycloneDX JSON: `ometsuke_<version>_<os>_<arch>.go.cdx.json` for the Go modules linked into each binary (made by `cyclonedx-gomod`), and `ometsuke_<version>_web.cdx.json` for the console's runtime packages and the build-time packages whose output it embeds: the fonts, Tailwind CSS, Vite and Rolldown (from the locked web packages).
 - `THIRD_PARTY_NOTICES` inside each archive: the licence of every Go module, web package, font and embedded build output the binary contains.
 
 ## Build from source
@@ -170,13 +174,15 @@ go build -o ometsuke ./cmd/ometsuke
 ./ometsuke -replay testdata/recordings/lab-docker-exec.jsonl
 ```
 
-Working on the console needs Node 26 and the pnpm that `packageManager` in `web/package.json` names (12.6.0):
+Use the Bun version pinned by `web/package.json` to develop the console.
 
 ```sh
-pnpm --dir web install --frozen-lockfile
-pnpm --dir web dev            # Vite on 127.0.0.1:5173, proxying /api to a binary on 7070
-pnpm --dir web dev:fixtures   # every screen on fixtures, no binary needed
-pnpm --dir web build          # rebuilds internal/adapter/web/dist; commit it with the sources
+bun install --cwd web --frozen-lockfile
+bun check --cwd web            # native TypeScript check
+bun run --cwd web fmt:check    # check the configured formatting scope
+bun run --cwd web --bun dev            # Vite on 127.0.0.1:5173, proxying /api to a binary on 7070
+bun run --cwd web --bun dev:fixtures   # every screen on fixtures, no binary needed
+bun run --cwd web --bun build          # rebuilds internal/adapter/web/dist; commit it with the sources
 ```
 
 The full list of commands, and the rules a change must follow, are in [AGENTS.md](AGENTS.md).
@@ -245,11 +251,11 @@ Report a vulnerability as described in [SECURITY.md](SECURITY.md).
 | Go | `go test -race ./...`: domain table tests, use cases against shared fakes, one contract suite per port that the fake and the real adapter both pass, the architecture tests, and long tests such as the WAL bound under readers |
 | The binary | `e2e/` builds the binary and drives it from outside on recorded events, as a user or an agent would |
 | Console units | Vitest with Testing Library: display functions, components, the client, the live stream's reset and reconnect |
-| Identity with the design | `pnpm visual` renders every mockup in `docs/design/mockups/` and compares it with the console, pixel by pixel and word by word, in both themes; only differences listed with a reason pass |
-| Console end to end | `pnpm e2e` runs the built binary on both recordings in Chromium: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and an axe accessibility check of every screen in both themes |
+| Identity with the design | `bun run --bun visual` renders every mockup in `docs/design/mockups/` and compares it with the console, pixel by pixel and word by word, in both themes; only differences listed with a reason pass |
+| Console end to end | `bun run --bun e2e` runs the built binary on both recordings in Chromium: every screen, the live stream, hostile event text, keyboard use, no sideways scroll at 1024 px, and an axe accessibility check of every screen in both themes |
 | Real Tetragon | Changes to ingest and the binary's behaviour are checked on a Linux lab VM with Tetragon v1.8.0 and monitor-only scenarios; `lab-docker-exec.jsonl` comes from it |
 
-CI runs all of it but the lab VM on every push and pull request, with `gofmt`, `go fix -diff`, `go vet`, `govulncheck`, ESLint, the TypeScript compiler and `pnpm audit`; the real-Tetragon checks run on the VM by hand.
+CI runs all of it but the lab VM on every push and pull request, with `gofmt`, `go fix -diff`, `go vet`, `govulncheck`, ESLint, the TypeScript compiler and `bun audit`; the real-Tetragon checks run on the VM by hand.
 
 ## Performance
 
@@ -273,7 +279,7 @@ The seven prototype plans are complete for v0.1.0. The graph preview uses the cu
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md), the single source of instructions for people and coding agents alike. In short:
 
-- **The mockups come first.** Before changing anything a person sees, open the screen's mockup in `docs/design/mockups/`; the console must be identical to it, and `pnpm visual` checks it.
+- **The mockups come first.** Before changing anything a person sees, open the screen's mockup in `docs/design/mockups/`; the console must be identical to it, and `bun run --bun visual` checks it.
 - Project skills, such as writing a Tetragon TracingPolicy, are in `.agents/skills/`.
 - No hand-written file over 300 lines; generated files are regenerated, never edited; a change under `web/src` is committed with its rebuilt `internal/adapter/web/dist`.
 

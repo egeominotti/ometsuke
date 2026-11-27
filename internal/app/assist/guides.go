@@ -13,7 +13,7 @@ import (
 )
 
 var sectionGuide = map[string]string{
-	"alerts":     "Alert records anomalies in the background. Open the linked ledger entries to investigate a finding. To notify another service, configure a webhook using the operator link and review each delivery status here.",
+	"alerts":     "Alert records anomalies in the background. Open the linked ledger entries to investigate a finding. Use the operator link to configure email, Telegram or a webhook. Each channel records its own delivery status.",
 	"threats":    "Threats lists signals found in local records. Inspect the cited evidence before drawing a conclusion or proposing a monitor-only policy.",
 	"overview":   "Overview shows activity across the selected time window. Inspect the event density and open a recent entry to see its recorded details.",
 	"events":     "Events lists the ledger. Filter by kind, policy or minimum severity and select a row to inspect its process, operation and reported gaps.",

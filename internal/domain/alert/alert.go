@@ -33,10 +33,9 @@ type Notification struct {
 type Record struct {
 	Egress *EgressEvidence
 	Notification
-	EvidenceIDs []ledger.EntryID
-	State       State
-	Attempts    int
-	NextAttempt time.Time
+	EvidenceIDs    []ledger.EntryID
+	DeliveryStatus // legacy webhook receipt
+	Deliveries     []Receipt
 }
 
 func FromSignal(signal ledger.ThreatSignal, enabled bool) Record {
@@ -54,21 +53,6 @@ func FromSignal(signal ledger.ThreatSignal, enabled bool) Record {
 	}
 	return Record{Notification: Notification{hex.EncodeToString(sum[:]), signal.Kind, signal.At.UTC()},
 		EvidenceIDs: signal.Entries, State: state}
-}
-
-// Settle records a completed attempt. An interrupted exchange is replayed with
-// the same ID, so a receiver can deduplicate a delivery whose reply was lost.
-func (r *Record) Settle(success bool, now time.Time) {
-	r.Attempts++
-	r.NextAttempt = time.Time{}
-	switch {
-	case success:
-		r.State = Delivered
-	case r.Attempts >= 5:
-		r.State = Failed
-	default:
-		r.NextAttempt = now.Add(time.Second << (r.Attempts - 1))
-	}
 }
 
 // DestinationHost validates a private webhook URL and returns only the
