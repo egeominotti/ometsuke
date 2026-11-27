@@ -28,8 +28,22 @@ type Process struct {
 // and status, and for any other kind as an inferred record, so a process
 // whose exec came before the recording, and its container, are still known.
 func ProcessUpdates(es []Entry) []Process {
-	var out []Process
-	for _, e := range es {
+	if len(es) == 0 {
+		return nil
+	}
+	n := len(es)
+	for i := range es {
+		e := &es[i]
+		if e.ParentProcess.ExecID != "" {
+			n++
+		}
+		if e.Kind == KindExec && e.ReplacesParent && e.Process.Parent != "" && e.Process.Parent != e.Process.ExecID {
+			n++
+		}
+	}
+	out := make([]Process, 0, n)
+	for i := range es {
+		e := &es[i]
 		if e.ParentProcess.ExecID != "" {
 			out = append(out, Process{ProcessRef: e.ParentProcess})
 		}

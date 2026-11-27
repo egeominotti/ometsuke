@@ -35,4 +35,30 @@ describe('asking the language model about a case', () => {
     })
     expect(button).not.toHaveAttribute('aria-disabled')
   })
+
+  it('does not duplicate a newly asked answer after the case view refetches it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const client = createFixtureClient()
+      const base = await client.desk.case('0142')
+      const persisted: CaseAnswer = { question: 'Why did it connect?', answer: ['Because the script called curl.'] }
+      let persistedAnswers = [...base.ask.answers]
+      vi.spyOn(client.desk, 'case').mockImplementation(() => Promise.resolve({ ...base, ask: { ...base.ask, answers: persistedAnswers } }))
+      vi.spyOn(client.desk, 'ask').mockImplementation(() => {
+        persistedAnswers = [...persistedAnswers, persisted]
+        return Promise.resolve(persisted)
+      })
+      await renderAt('/decisions/0142', client)
+      await screen.findByRole('img', { name: GAUGE })
+      fireEvent.change(screen.getByLabelText('Ask the language model about this case'), { target: { value: persisted.question } })
+      fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+      expect(await screen.findByText(persisted.question)).toBeVisible()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_500)
+      })
+      expect(screen.getAllByText(persisted.question)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

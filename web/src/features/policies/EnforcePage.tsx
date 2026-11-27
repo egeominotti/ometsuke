@@ -9,7 +9,8 @@ import { BoundProposal } from './BoundProposal'
 import { RefusedSwitch, SealedSwitch } from './EnforceDialog'
 import { policyPath } from './policyWords'
 
-const TITLE = 'Confirm enforcement'
+const ENFORCE_TITLE = 'Confirm enforcement'
+const WATCH_TITLE = 'Return to watching'
 
 /**
  * Goes back on Escape, unless something on the page (a menu) took the key first. While a seal is on
@@ -61,13 +62,14 @@ function ManualEnforcement({ name, watching, back }: { name: string; watching: b
       <RefusedSwitch view={view.data} back={back} watching={watching} />
     )
   }
+  const title = watching ? WATCH_TITLE : ENFORCE_TITLE
   return (
     <Frame>
       {view.status === 'unavailable' ? (
-        <NotAvailable area="policies" why={view.why} seal="enforce" title={TITLE} />
+        <NotAvailable area="policies" why={view.why} seal="enforce" title={title} />
       ) : (
         <>
-          <PageHeader title={TITLE} crumb={{ label: printable(name), to: back }} />
+          <PageHeader title={title} crumb={{ label: printable(name), to: back }} />
           {view.status === 'loading' ? (
             <StatePanel state="loading">Reading what the switch will change</StatePanel>
           ) : (

@@ -96,8 +96,21 @@ function TreeBody({ container, name, entries }: { container: string; name: strin
   const row = rows[chosen]
   const process = row?.kind === 'process' ? row.process : undefined
   // The process that started it is the nearest row above it one level up.
-  const parent = row === undefined ? undefined : rows.slice(0, chosen).findLast((r) => r.depth === row.depth - 1)
+  let parent: (typeof rows)[number] | undefined
+  if (row !== undefined) {
+    for (let i = chosen - 1; i >= 0; i--) {
+      if (rows[i]!.depth === row.depth - 1) {
+        parent = rows[i]
+        break
+      }
+    }
+  }
   const insight = usePending(['desk', 'process', selected ?? ''], (c) => c.desk.forProcess(selected as string), process !== undefined)
+  const since = useMemo(() => (treeData === undefined ? undefined : earliestObserved(treeData, found)), [treeData, found])
+  const unobserved = useMemo(
+    () => rows.some((r) => r.kind === 'process' && found.get(r.process.exec_id)?.gaps.includes('from-procfs') === true),
+    [rows, found],
+  )
 
   // The marks are part of the picture: the tree waits for its entries, but shows itself without them when they fail.
   if (tree.status !== 'ready') {
@@ -114,9 +127,6 @@ function TreeBody({ container, name, entries }: { container: string; name: strin
       </Region>
     )
   }
-
-  const since = earliestObserved(tree.data, found)
-  const unobserved = rows.some((r) => r.kind === 'process' && found.get(r.process.exec_id)?.gaps.includes('from-procfs') === true)
   // The case is named once the desk has answered, so the sentence never changes its words under the reader.
   const answered = insight.status !== 'loading'
   const caseLabel = insight.status === 'ready' ? insight.data.caseLabel : undefined

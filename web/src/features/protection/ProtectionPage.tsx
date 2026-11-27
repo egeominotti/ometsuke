@@ -59,6 +59,7 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
         revision: view.revision, mode: manual ? 'automatic' : 'manual', policy_name: policy,
         confirm_name: typed, reason: reason.trim(), ...(manual && candidate && { binding: candidate.binding }),
       })
+      await queryClient.cancelQueries({ queryKey: KEY })
       queryClient.setQueryData(KEY, updated)
       void queryClient.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (err) {

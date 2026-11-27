@@ -33,14 +33,53 @@ var phrases = []string{
 	"<|",
 }
 
-// keys are phrases as normalize writes them.
-var keys = func() []string {
-	ks := make([]string, len(phrases))
-	for i, p := range phrases {
-		ks[i] = normalize(p)
+// acNode is one state of the ASCII Aho-Corasick automaton over normalized phrases.
+type acNode struct {
+	next [utf8.RuneSelf]uint16
+	out  uint32
+}
+
+// matcher is the compiled single-pass Aho-Corasick DFA over phrases.
+var matcher = buildMatcher(phrases)
+
+func buildMatcher(ps []string) []acNode {
+	nodes := []acNode{{}}
+	for idx, p := range ps {
+		cur := uint16(0)
+		for _, r := range normalize(p) {
+			if r >= utf8.RuneSelf {
+				panic("screen phrase must normalize to ASCII")
+			}
+			if nodes[cur].next[r] == 0 {
+				nodes[cur].next[r] = uint16(len(nodes))
+				nodes = append(nodes, acNode{})
+			}
+			cur = nodes[cur].next[r]
+		}
+		nodes[cur].out |= 1 << uint(idx)
 	}
-	return ks
-}()
+	fail := make([]uint16, len(nodes))
+	queue := make([]uint16, 0, len(nodes))
+	for c := range utf8.RuneSelf {
+		if nxt := nodes[0].next[c]; nxt != 0 {
+			queue = append(queue, nxt)
+		}
+	}
+	for head := 0; head < len(queue); head++ {
+		s := queue[head]
+		f := fail[s]
+		for c := range utf8.RuneSelf {
+			if nxt := nodes[s].next[c]; nxt != 0 {
+				fail[nxt] = nodes[f].next[c]
+				nodes[nxt].out |= nodes[fail[nxt]].out
+				queue = append(queue, nxt)
+			} else {
+				nodes[s].next[c] = nodes[f].next[c]
+			}
+		}
+	}
+	return nodes
+}
 
 // Phrases returns the phrases that flag a text, in the order Reasons
 // names them.
@@ -58,14 +97,49 @@ func New() Screener { return Screener{} }
 // Screen reports whether text holds one of Phrases and names each one it
 // holds. Text and phrases are compared as normalize writes them, so that
 // case, white space, invisible format characters and full-width letters do
-// not hide a phrase. Its cost is linear in the length of text.
+// not hide a phrase. It runs in a single linear pass with zero allocations
+// when no phrase matches.
 func (Screener) Screen(text string) disclosure.Screening {
-	norm := normalize(text)
-	var s disclosure.Screening
-	for i, k := range keys {
-		if strings.Contains(norm, k) {
-			s.Flagged = true
-			s.Reasons = append(s.Reasons, phrases[i])
+	state := uint16(0)
+	var matched uint32
+	for i := 0; i < len(text); {
+		b := text[i]
+		if b < utf8.RuneSelf {
+			i++
+			if b == ' ' || ('\t' <= b && b <= '\r') {
+				continue
+			}
+			if 'A' <= b && b <= 'Z' {
+				b += 'a' - 'A'
+			}
+			state = matcher[state].next[b]
+			matched |= matcher[state].out
+			continue
+		}
+		r, width := utf8.DecodeRuneInString(text[i:])
+		i += width
+		if unicode.IsSpace(r) || disclosure.Invisible(r) {
+			continue
+		}
+		if '\uff01' <= r && r <= '\uff5e' {
+			r = unicode.ToLower(r - 0xfee0)
+		} else {
+			r = unicode.ToLower(r)
+		}
+		if r < utf8.RuneSelf {
+			state = matcher[state].next[r]
+			matched |= matcher[state].out
+		} else {
+			state = 0
+		}
+	}
+	if matched == 0 {
+		return disclosure.Screening{}
+	}
+	s := disclosure.Screening{Flagged: true}
+	for i, p := range phrases {
+		if matched&(1<<uint(i)) != 0 {
+			s.Reasons = append(s.Reasons, p)
 		}
 	}
 	return s

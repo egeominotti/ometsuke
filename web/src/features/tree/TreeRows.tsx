@@ -1,4 +1,4 @@
-import { type KeyboardEvent, memo, type ReactNode, useCallback, useEffect, useRef } from 'react'
+import { type KeyboardEvent, memo, type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 import { cx } from '@/components/cx'
 import { gridMove } from '@/components/gridKeys'
 import { IncompleteMark } from '@/components/IncompleteMark'
@@ -179,15 +179,26 @@ export interface TreeRowsProps {
  */
 export function TreeRows({ rows, marks, since, selected, onSelect, footer }: TreeRowsProps) {
   const elements = useRef(new Map<string, HTMLDivElement>())
-  const ids = rows.flatMap((r) => (r.kind === 'process' ? [r.process.exec_id] : []))
+  const { ids, idIndex } = useMemo(() => {
+    const list: string[] = []
+    const index = new Map<string, number>()
+    for (const r of rows) {
+      if (r.kind === 'process') {
+        index.set(r.process.exec_id, list.length)
+        list.push(r.process.exec_id)
+      }
+    }
+    return { ids: list, idIndex: index }
+  }, [rows])
+  const minWidth = useMemo(() => gridWidth(rows, marks), [rows, marks])
   // The one row Tab reaches: the selected process, else the first.
-  const tabbable = selected !== undefined && ids.includes(selected) ? selected : ids[0]
+  const tabbable = selected !== undefined && idIndex.has(selected) ? selected : ids[0]
 
   // The handlers stay the same function across renders, so the memoised lines are not drawn again
   // for them; they read the rows and the caller's onSelect of the latest render.
-  const latest = useRef({ ids, onSelect })
+  const latest = useRef({ ids, idIndex, onSelect })
   useEffect(() => {
-    latest.current = { ids, onSelect }
+    latest.current = { ids, idIndex, onSelect }
   })
   const register = useCallback((id: string, element: HTMLDivElement | null) => {
     if (element === null) elements.current.delete(id)
@@ -203,8 +214,8 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
     const step = gridMove(event.key)
     if (step === undefined) return
     event.preventDefault()
-    const all = latest.current.ids
-    const target = all[step(all.indexOf(id), all.length - 1)]
+    const { ids: all, idIndex: index } = latest.current
+    const target = all[step(index.get(id) ?? -1, all.length - 1)]
     if (target === undefined) return
     elements.current.get(target)?.focus()
     latest.current.onSelect(target)
@@ -212,7 +223,7 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
 
   return (
     <>
-      <div role="treegrid" aria-label="Process lineage" style={{ minWidth: gridWidth(rows, marks) }} className="py-[12px]">
+      <div role="treegrid" aria-label="Process lineage" style={{ minWidth }} className="py-[12px]">
         {rows.map((row, index) => (
           <TreeLine
             key={row.kind === 'process' ? row.process.exec_id : `runs-${String(index)}`}

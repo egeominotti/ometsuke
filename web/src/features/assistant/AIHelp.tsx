@@ -69,7 +69,9 @@ function RouteHelp({ id, firstRun, close }: { id: string; firstRun?: boolean; cl
     if (selected.graph_step) request.graph_step = selected.graph_step
   }
   if (request.section === 'threats' && selected.signal_id) request.signal_id = selected.signal_id
-  return <HelpPanel key={JSON.stringify([route.guide, request])} id={id} guide={route.guide} request={request} close={close} />
+  // Key by page/resource rather than transient record selection so moving across rows or steps keeps drafts and focus.
+  const panelKey = JSON.stringify([route.guide, route.request.case_id ?? '', route.request.policy_name ?? ''])
+  return <HelpPanel key={panelKey} id={id} guide={route.guide} request={request} close={close} />
 }
 
 export function AIHelp({ firstRun }: { firstRun?: boolean }) {

@@ -29,12 +29,43 @@ type querier interface {
 // "misuse", 21). The map is behind a lock, so a Repos used from another
 // goroutine, which the port does not allow, cannot corrupt it.
 type txn struct {
-	tx    *sql.Tx
-	mu    sync.Mutex
-	stmts map[string]*sql.Stmt
+	tx      *sql.Tx
+	mu      sync.Mutex
+	stmts   map[string]*sql.Stmt
+	density map[densityKey]int
 }
 
 func newTxn(tx *sql.Tx) *txn { return &txn{tx: tx, stmts: map[string]*sql.Stmt{}} }
+
+func (t *txn) recordDensity(atNanos, severity int64) {
+	t.mu.Lock()
+	if t.density == nil {
+		t.density = make(map[densityKey]int, 8)
+	}
+	t.density[densityKey{slot: densitySlot(atNanos), severity: severity}]++
+	t.mu.Unlock()
+}
+
+func (t *txn) flushDensity(ctx context.Context) error {
+	t.mu.Lock()
+	pending := t.density
+	if len(pending) == 0 {
+		t.mu.Unlock()
+		return nil
+	}
+	t.density = nil
+	t.mu.Unlock()
+	st, err := t.prepare(ctx, upsertDensitySlot)
+	if err != nil {
+		return err
+	}
+	for k, n := range pending {
+		if _, err := st.ExecContext(ctx, k.slot, k.severity, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func (t *txn) prepare(ctx context.Context, query string) (*sql.Stmt, error) {
 	t.mu.Lock()

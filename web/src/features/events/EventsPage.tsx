@@ -68,10 +68,28 @@ function Footer({ ledger, container }: { ledger: LedgerState; container?: Contai
 
 /** The policy names seen so far, in the order they were first seen; a filter never shrinks the list. */
 function useSeenPolicies(rows: S['Entry'][]): string[] {
-  const [seen, setSeen] = useState<string[]>([])
-  const added = rows.map((e) => e.policy).filter((p, i, all) => p !== '' && !seen.includes(p) && all.indexOf(p) === i)
-  if (added.length > 0) setSeen([...seen, ...added])
-  return added.length > 0 ? [...seen, ...added] : seen
+  const [seen, setSeen] = useState<{ list: string[]; set: Set<string> }>(() => ({ list: [], set: new Set() }))
+  const added = useMemo(() => {
+    let next: string[] | undefined
+    let local: Set<string> | undefined
+    for (const entry of rows) {
+      const p = entry.policy
+      if (p === '' || seen.set.has(p) || local?.has(p)) continue
+      local ??= new Set()
+      next ??= []
+      local.add(p)
+      next.push(p)
+    }
+    return next
+  }, [rows, seen.set])
+  if (added !== undefined) {
+    const list = [...seen.list, ...added]
+    const set = new Set(seen.set)
+    for (const p of added) set.add(p)
+    setSeen({ list, set })
+    return list
+  }
+  return seen.list
 }
 
 /** The container an address filters on, by name and short ID once the API lists it, else as the address wrote it. */

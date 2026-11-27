@@ -61,3 +61,18 @@ it('requires a fresh review when another operator changes the delegation', async
   expect(screen.getByLabelText('Type the directory again to confirm')).toHaveValue('')
   expect(update).toHaveBeenCalledTimes(1)
 })
+
+it('refreshes topbar instruments after changing autonomous delegation', async () => {
+  const client = createFixtureClient()
+  const instruments = vi.spyOn(client.status, 'instruments')
+  await renderAt('/protection/autonomous', client)
+  await screen.findByRole('heading', { name: 'Autonomous investigation is off' })
+  instruments.mockClear()
+  const scope = '/var/tmp/refresh-instruments'
+  fireEvent.change(screen.getByLabelText('Directory to protect'), { target: { value: scope } })
+  fireEvent.change(screen.getByLabelText('Type the directory again to confirm'), { target: { value: scope } })
+  fireEvent.change(screen.getByLabelText('Reason for this delegation'), { target: { value: 'Check instrument refresh.' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Start investigation' }))
+  await screen.findByRole('heading', { name: 'Observing the directory' })
+  expect(instruments).toHaveBeenCalled()
+})

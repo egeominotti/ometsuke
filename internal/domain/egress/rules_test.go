@@ -69,3 +69,19 @@ func TestOnlyUnambiguousUnicastDestinationsCanBeSaved(t *testing.T) {
 		}
 	}
 }
+
+func TestAddGapKeepsMonotonicGapHistoryUntil(t *testing.T) {
+	base := time.Date(2026, 2, 9, 12, 0, 0, 0, time.UTC)
+	var h History
+	late := base.Add(10 * time.Hour)
+	early := base.Add(time.Hour)
+	h.AddGap(base, late, 1)
+	h.AddGap(base, early, 1)
+	for i := range MaxEvidence {
+		ts := base.Add(time.Duration(i+2) * time.Minute)
+		h.AddGap(ts, ts, 0)
+	}
+	if !h.GapHistoryUntil.Equal(late) {
+		t.Fatalf("GapHistoryUntil = %v, want %v (must not move backwards)", h.GapHistoryUntil, late)
+	}
+}

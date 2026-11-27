@@ -66,3 +66,17 @@ it('keeps the guide and links to provider setup when a model is unavailable on a
   expect(panel.getByRole('link', { name: /Model provider settings/ })).toHaveAttribute('href', '/settings/providers')
   expect(panel.getByRole('heading', { name: 'Page guide' })).toBeVisible()
 })
+
+it('keeps draft questions and does not steal focus when the selected graph step changes', async () => {
+  await renderAt('/graphs', createFixtureClient())
+  const diagram = await screen.findByRole('region', { name: 'Decision diagram' })
+  const nodes = within(within(diagram).getByRole('group', { name: 'Decision steps' }))
+  const step = nodes.getByRole('button', { name: /Did it open a connection to the outside/ })
+  const { panel } = await openHelp()
+  const field = await panel.findByLabelText('Ask a question')
+  fireEvent.change(field, { target: { value: 'Draft question about this step' } })
+  step.focus()
+  await userEvent.click(step)
+  expect(panel.getByLabelText('Ask a question')).toHaveValue('Draft question about this step')
+  expect(panel.getByRole('heading', { name: 'AI help' })).not.toHaveFocus()
+})

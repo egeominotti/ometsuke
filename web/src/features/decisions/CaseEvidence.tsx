@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { messageOf } from '@/api/hooks/loadable'
 import type { CaseAnswer, CaseView, EvidenceRow } from '@/api/pending/desk'
 import { useClient } from '@/api/provider'
@@ -59,6 +59,14 @@ function Answer({ item }: { item: CaseAnswer }) {
   )
 }
 
+const answerKey = (item: CaseAnswer): string => JSON.stringify([item.question, item.answer])
+
+interface PendingAnswer {
+  item: CaseAnswer
+  key: string
+  seenBefore: number
+}
+
 /**
  * The question field (DecisionDetail:127-138): a question to the language model about the case,
  * the answers so far above its note. The model only reads the ledger; it cannot act.
@@ -67,11 +75,15 @@ function Ask({ view }: { view: CaseView }) {
   const client = useClient()
   const field = useRef<HTMLInputElement>(null)
   const [question, setQuestion] = useState(view.ask.draft)
-  const [asked, setAsked] = useState<CaseAnswer[]>([])
+  const [asked, setAsked] = useState<PendingAnswer[]>([])
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
   // The state is read one render late; the ref stops a second press within the same moment.
   const asking = useRef(false)
+  const serverAnswers = useRef(view.ask.answers)
+  useEffect(() => {
+    serverAnswers.current = view.ask.answers
+  })
 
   const ask = () => {
     const text = question.trim()
@@ -90,7 +102,9 @@ function Ask({ view }: { view: CaseView }) {
     client.desk.ask(view.id, text).then(
       (answer) => {
         // The question now stands above its answer; the field is ready for the next one.
-        setAsked((list) => [...list, answer])
+        const key = answerKey(answer)
+        const seenBefore = serverAnswers.current.filter((a) => answerKey(a) === key).length
+        setAsked((list) => [...list, { item: answer, key, seenBefore }])
         setQuestion('')
         done()
       },
@@ -99,6 +113,23 @@ function Ask({ view }: { view: CaseView }) {
         done()
       },
     )
+  }
+
+  const counts = new Map<string, number>()
+  for (const item of view.ask.answers) {
+    const key = answerKey(item)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const extra: CaseAnswer[] = []
+  const matched = new Map<string, number>()
+  for (const entry of asked) {
+    const used = matched.get(entry.key) ?? 0
+    const serverCount = counts.get(entry.key) ?? 0
+    if (serverCount > entry.seenBefore + used) {
+      matched.set(entry.key, used + 1)
+      continue
+    }
+    extra.push(entry.item)
   }
 
   return (
@@ -126,7 +157,7 @@ function Ask({ view }: { view: CaseView }) {
       {/* The answers are read out as they arrive. The list takes the panel's gap; empty, it takes
           it back (-10px), so the note keeps its place. */}
       <div aria-live="polite" className="flex flex-col gap-[10px] empty:-mt-[10px]">
-        {[...view.ask.answers, ...asked].map((item, index) => (
+        {[...view.ask.answers, ...extra].map((item, index) => (
           <Answer key={index} item={item} />
         ))}
       </div>

@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -89,13 +88,19 @@ func NewEntry(f EntryFields) (Entry, error) {
 
 // deriveID hashes the identifying fields so equal events get equal IDs.
 func deriveID(f EntryFields) EntryID {
-	key := strings.Join([]string{
-		f.Node,
-		strconv.FormatInt(f.At.UnixNano(), 10),
-		string(f.Process.ExecID),
-		string(f.Kind),
-		f.Hook,
-	}, "\x00")
-	sum := sha256.Sum256([]byte(key))
-	return EntryID(hex.EncodeToString(sum[:8]))
+	var stack [256]byte
+	b := stack[:0]
+	b = append(b, f.Node...)
+	b = append(b, 0)
+	b = strconv.AppendInt(b, f.At.UnixNano(), 10)
+	b = append(b, 0)
+	b = append(b, f.Process.ExecID...)
+	b = append(b, 0)
+	b = append(b, f.Kind...)
+	b = append(b, 0)
+	b = append(b, f.Hook...)
+	sum := sha256.Sum256(b)
+	var dst [16]byte
+	hex.Encode(dst[:], sum[:8])
+	return EntryID(dst[:])
 }

@@ -96,6 +96,29 @@ func (b *binder) texts(name string, s []string) []string {
 	return out
 }
 
+func (b *binder) entryText(idx int, key, s string) string {
+	b.total += len(s)
+	switch {
+	case len(s) > MaxFactBytes:
+		b.fail("the fact entries[%d].%s is %d bytes, more than %d", idx, key, len(s), MaxFactBytes)
+	case b.total > MaxTotalBytes:
+		b.fail("the facts hold more than %d bytes together, at entries[%d].%s", MaxTotalBytes, idx, key)
+	}
+	return s
+}
+
+func (b *binder) entryTexts(idx int, key string, s []string) []string {
+	if len(s) > MaxListItems {
+		b.fail("the fact entries[%d].%s has %d items, more than %d", idx, key, len(s), MaxListItems)
+		return []string{}
+	}
+	out := make([]string, len(s))
+	for i, x := range s {
+		out[i] = b.entryText(idx, key, x)
+	}
+	return out
+}
+
 // activation binds f to the variables, or says which bound a fact
 // exceeds. Every value is a copy: nothing an expression is given aliases
 // the facts.
@@ -107,15 +130,14 @@ func activation(f decision.Facts) (map[string]any, error) {
 	e, p := f.Entry, f.Entry.Process
 	entries := make([]map[string]any, len(f.Entries))
 	for i, x := range f.Entries {
-		at := func(key string) string { return fmt.Sprintf("entries[%d].%s", i, key) }
 		entries[i] = map[string]any{
 			"kind":         string(x.Kind),
-			"hook":         b.text(at("hook"), x.Hook),
-			"args":         b.texts(at("args"), x.Args),
-			"policy":       b.text(at("policy"), x.Policy),
+			"hook":         b.entryText(i, "hook", x.Hook),
+			"args":         b.entryTexts(i, "args", x.Args),
+			"policy":       b.entryText(i, "policy", x.Policy),
 			"action":       string(x.Action),
-			"binary":       b.text(at("binary"), x.Process.Binary),
-			"process_args": b.text(at("process_args"), x.Process.Args),
+			"binary":       b.entryText(i, "binary", x.Process.Binary),
+			"process_args": b.entryText(i, "process_args", x.Process.Args),
 			"pid":          int64(x.Process.PID),
 		}
 	}

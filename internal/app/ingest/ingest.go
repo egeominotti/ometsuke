@@ -23,6 +23,9 @@ const (
 	// lookupWarnEvery is the shortest time between two warnings of a
 	// failed container lookup.
 	lookupWarnEvery = time.Minute
+	// maxSettledContainers bounds the in-memory set of settled container IDs
+	// across ephemeral container churn on long-running hosts.
+	maxSettledContainers = 4096
 )
 
 // Config tunes batching. Zero values mean DefaultBatchSize entries and 100 ms.

@@ -26,11 +26,19 @@ var endpointHTTP = &http.Client{
 func dialEndpoint(ctx context.Context, network, address string) (net.Conn, error) {
 	// A plain HTTP localhost credential must stay on loopback even on hosts
 	// whose name resolver has a custom entry for localhost.
+	d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	host, port, err := net.SplitHostPort(address)
 	if err == nil && strings.EqualFold(host, "localhost") {
-		address = net.JoinHostPort("127.0.0.1", port)
+		conn, err4 := d.DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
+		if err4 == nil || ctx.Err() != nil {
+			return conn, err4
+		}
+		conn6, err6 := d.DialContext(ctx, network, net.JoinHostPort("::1", port))
+		if err6 == nil {
+			return conn6, nil
+		}
+		return nil, err4
 	}
-	d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	return d.DialContext(ctx, network, address)
 }
 

@@ -133,9 +133,19 @@ func (c *judgmentCache) answer(ctx context.Context, k cacheKey, clock func() tim
 			return decision.Judgment{Pin: k.pin, Why: "no-answer"}
 		}
 	}
-	f := &flight{ready: make(chan struct{})}
+	f := &flight{ready: make(chan struct{}), j: decision.Judgment{Pin: k.pin, Why: "no-answer"}}
 	c.active[k] = f
 	c.mu.Unlock()
+	done := false
+	defer func() {
+		if done {
+			return
+		}
+		c.mu.Lock()
+		delete(c.active, k)
+		close(f.ready)
+		c.mu.Unlock()
+	}()
 	j := ask()
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -155,6 +165,7 @@ func (c *judgmentCache) answer(ctx context.Context, k cacheKey, clock func() tim
 	f.j = j
 	delete(c.active, k)
 	close(f.ready)
+	done = true
 	return j
 }
 

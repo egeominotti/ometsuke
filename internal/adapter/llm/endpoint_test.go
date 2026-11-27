@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -206,5 +207,26 @@ func TestEndpointFailsClosed(t *testing.T) {
 				t.Error("incorrect URL error")
 			}
 		})
+	}
+}
+
+func TestLocalhostEndpointFallsBackToIPv6Loopback(t *testing.T) {
+	ln, err := net.Listen("tcp6", "[::1]:0")
+	if err != nil {
+		t.Skipf("IPv6 loopback unavailable: %v", err)
+	}
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		json.NewEncoder(w).Encode(wireReply("openai-chat", "ready", `{"title":"Case","reason":"Seen","claims":`+replyClaims+`}`))
+	}))
+	s.Listener = ln
+	s.Start()
+	defer s.Close()
+	_, portStr, err := net.SplitHostPort(ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := llm.NewEndpoint("openai-chat", "http://localhost:"+portStr+"/v1", "test-model", nil, "json")
+	if _, _, err := c.Explain(t.Context(), port.Brief{Evidence: 1}); err != nil {
+		t.Fatalf("Explain against IPv6-only localhost: %v", err)
 	}
 }

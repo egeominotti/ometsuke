@@ -86,6 +86,7 @@ export function openLedgerStream(
 
   const connect = (): void => {
     reopen = undefined
+    if (stopped) return
     const current = open(url)
     source = current
     current.addEventListener('open', () => {
@@ -93,6 +94,7 @@ export function openLedgerStream(
       delay = FIRST_DELAY
       state = 'live'
       report(true)
+      if (stopped || source !== current) return
       h.onOpen()
     })
     current.addEventListener('entry', (event) => {
@@ -104,6 +106,7 @@ export function openLedgerStream(
       }
       count(Date.now())
       report(false)
+      if (stopped || source !== current) return
       h.onEntry(entry)
     })
     current.addEventListener('reset', () => {
@@ -113,13 +116,16 @@ export function openLedgerStream(
       state = 'reconnecting'
       delay = FIRST_DELAY
       report(true)
+      if (stopped) return
       h.onReset()
+      if (stopped) return
       reopen = setTimeout(connect, FIRST_DELAY)
     })
     current.addEventListener('error', () => {
       if (stopped || source !== current) return
       state = 'reconnecting'
       report(true)
+      if (stopped || source !== current) return
       // While the browser is still retrying on its own there is nothing to reopen.
       if (current.readyState !== CLOSED) return
       current.close()

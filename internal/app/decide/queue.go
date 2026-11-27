@@ -50,38 +50,89 @@ func (h *schedule) Pop() any {
 	return v
 }
 
-func (s *Service) match(ctx context.Context, id ledger.EntryID, h *schedule, needContainer bool) {
-	var facts decision.Facts
-	err := s.store.Read(ctx, func(r port.Repos) (err error) {
-		facts.Entry, err = r.Entries().Get(ctx, id)
-		if err != nil {
-			return err
+const matchBatchSize = 64
+
+type loadedFact struct {
+	id    ledger.EntryID
+	facts decision.Facts
+	err   error
+}
+
+func (s *Service) matchBatch(ctx context.Context, ids []ledger.EntryID, h *schedule, needContainer bool) {
+	loaded := make([]loadedFact, len(ids))
+	err := s.store.Read(ctx, func(r port.Repos) error {
+		var containers map[ledger.ContainerID]ledger.Container
+		if needContainer && len(ids) > 1 {
+			containers = make(map[ledger.ContainerID]ledger.Container)
 		}
-		facts.Container.ID = facts.Entry.Process.Container
-		if needContainer {
-			facts.Container, err = readContainer(ctx, r.Containers(), facts.Container.ID)
+		entries := r.Entries()
+		contRepo := r.Containers()
+		for i, id := range ids {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			loaded[i].id = id
+			e, err := entries.Get(ctx, id)
+			if err != nil {
+				loaded[i].err = err
+				continue
+			}
+			f := decision.Facts{Entry: e}
+			cid := e.Process.Container
+			f.Container.ID = cid
+			if needContainer {
+				if containers != nil {
+					if c, ok := containers[cid]; ok {
+						f.Container = c
+					} else if c, err := readContainer(ctx, contRepo, cid); err != nil {
+						loaded[i].err = err
+						continue
+					} else {
+						containers[cid] = c
+						f.Container = c
+					}
+				} else if c, err := readContainer(ctx, contRepo, cid); err != nil {
+					loaded[i].err = err
+					continue
+				} else {
+					f.Container = c
+				}
+			}
+			loaded[i].facts = f
 		}
-		return err
+		return nil
 	})
 	if err != nil {
-		<-s.slots
-		if ctx.Err() == nil {
-			s.log.Warn("cannot read entry for graph evaluation", "id", id, "err", err)
+		for _, id := range ids {
+			<-s.slots
+			if ctx.Err() == nil {
+				s.log.Warn("cannot read entry for graph evaluation", "id", id, "err", err)
+			}
 		}
 		return
 	}
 	now := s.clock()
-	batch := &matched{entry: id}
-	for _, p := range s.programs {
-		yes, err := p.enter.Eval(ctx, facts)
-		if !yes && err == nil {
+	for i := range loaded {
+		item := &loaded[i]
+		if item.err != nil {
+			<-s.slots
+			if ctx.Err() == nil {
+				s.log.Warn("cannot read entry for graph evaluation", "id", item.id, "err", item.err)
+			}
 			continue
 		}
-		batch.remaining.Add(1)
-		heap.Push(h, job{batch: batch, p: p, due: now.Add(p.Graph.Settle()), err: err})
-	}
-	if batch.remaining.Load() == 0 {
-		<-s.slots
+		batch := &matched{entry: item.id}
+		for _, p := range s.programs {
+			yes, err := p.enter.Eval(ctx, item.facts)
+			if !yes && err == nil {
+				continue
+			}
+			batch.remaining.Add(1)
+			heap.Push(h, job{batch: batch, p: p, due: now.Add(p.Graph.Settle()), err: err})
+		}
+		if batch.remaining.Load() == 0 {
+			<-s.slots
+		}
 	}
 }
 
@@ -122,6 +173,7 @@ func (s *Service) Run(ctx context.Context) error {
 	defer tick.Stop()
 	report := time.NewTicker(time.Second)
 	defer report.Stop()
+	batch := make([]ledger.EntryID, 0, matchBatchSize)
 	for {
 		var ready chan<- job
 		var next job
@@ -133,7 +185,17 @@ func (s *Service) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case id := <-s.entries:
-			s.match(ctx, id, &pending, needContainer)
+			batch = append(batch[:0], id)
+		drain:
+			for len(batch) < matchBatchSize {
+				select {
+				case more := <-s.entries:
+					batch = append(batch, more)
+				default:
+					break drain
+				}
+			}
+			s.matchBatch(ctx, batch, &pending, needContainer)
 		case ready <- next:
 			heap.Pop(&pending)
 		case <-tick.C:

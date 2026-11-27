@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MissingTokenError } from '../client'
+import { watchSession } from '../session'
 import { captureToken, createApi, heldToken, TOKEN_HEADER, watchToken } from './api'
 
 type Loose = { POST(path: string, init: { body: unknown }): Promise<unknown>; GET(path: string): Promise<unknown> }
@@ -132,6 +133,20 @@ describe('the token of the link', () => {
     })
     expect(heldToken()).toBe('')
     get.mockRestore()
+  })
+
+  it('replaces a stale session token when another tab stores a new token', () => {
+    sessionStorage.setItem('ometsuke-token', 'OLDOLDOLDOLDOLDOLDOLDOLDOL')
+    localStorage.setItem('ometsuke-token', TOKEN)
+    const refresh = vi.fn()
+    const stop = watchSession(refresh)
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ometsuke-token', newValue: TOKEN }))
+    expect(heldToken()).toBe(TOKEN)
+    expect(refresh).toHaveBeenCalledOnce()
+    localStorage.removeItem('ometsuke-token')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ometsuke-token', newValue: null }))
+    expect(heldToken()).toBe('')
+    stop()
   })
 })
 

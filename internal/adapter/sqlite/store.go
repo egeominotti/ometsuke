@@ -137,8 +137,12 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 			_ = tx.Rollback()
 		}
 	}()
-	if err := fn(repos{tx: newTxn(tx)}); err != nil {
+	txw := newTxn(tx)
+	if err := fn(repos{tx: txw}); err != nil {
 		return err
+	}
+	if err := txw.flushDensity(ctx); err != nil {
+		return fmt.Errorf("flush density: %w", err)
 	}
 	committed = true // a failed Commit has already ended the transaction
 	if err := tx.Commit(); err != nil {

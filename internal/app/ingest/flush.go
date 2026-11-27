@@ -19,8 +19,9 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 		return nil
 	}
 	found, unknown := s.settle(ctx, batch)
-	var fresh []ledger.Entry
+	fresh := make([]ledger.Entry, 0, len(batch))
 	err := s.uow.Do(ctx, func(r port.Repos) error {
+		fresh = fresh[:0]
 		for _, e := range batch {
 			inserted, err := r.Entries().Add(ctx, e)
 			if err != nil {
@@ -44,16 +45,26 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 		return storeFailed(err)
 	}
 	for _, c := range found {
-		s.settled[c.ID] = struct{}{}
+		s.markSettled(c.ID)
 	}
 	for _, id := range unknown {
-		s.settled[id] = struct{}{}
+		s.markSettled(id)
 	}
 	s.stored.Add(int64(len(fresh)))
 	for _, e := range fresh {
 		s.pub.Publish(e)
 	}
 	return nil
+}
+
+func (s *Service) markSettled(id ledger.ContainerID) {
+	if _, ok := s.settled[id]; ok {
+		return
+	}
+	if len(s.settled) >= maxSettledContainers {
+		clear(s.settled)
+	}
+	s.settled[id] = struct{}{}
 }
 
 // settle looks up each container of the batch that is not settled yet. It
@@ -63,16 +74,21 @@ func (s *Service) flush(ctx context.Context, batch []ledger.Entry) error {
 // the container unsettled so a later batch tries again. It runs outside the
 // unit of work.
 func (s *Service) settle(ctx context.Context, batch []ledger.Entry) (found []ledger.Container, unknown []ledger.ContainerID) {
-	seen := map[ledger.ContainerID]struct{}{}
+	var seen map[ledger.ContainerID]struct{}
 	for _, e := range batch {
 		id := e.Process.Container
-		if _, ok := seen[id]; ok || id == "" {
+		if id == "" {
 			continue
 		}
-		seen[id] = struct{}{}
 		if _, ok := s.settled[id]; ok {
 			continue
 		}
+		if seen == nil {
+			seen = make(map[ledger.ContainerID]struct{})
+		} else if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
 		c, err := s.dir.Lookup(ctx, id)
 		switch {
 		case err == nil:

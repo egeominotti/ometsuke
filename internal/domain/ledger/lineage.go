@@ -1,6 +1,9 @@
 package ledger
 
-import "sort"
+import (
+	"cmp"
+	"slices"
+)
 
 // LineageLimit is the default number of ancestors a lineage walk returns.
 const LineageLimit = 32
@@ -45,36 +48,58 @@ type Tree struct {
 // empty or absent is a root. Roots and siblings are ordered by start time,
 // ties by exec ID. Processes caught in a parent cycle are left out.
 func Forest(ps []Process) []TreeNode {
-	known := make(map[ExecID]bool, len(ps))
-	for _, p := range ps {
-		known[p.ExecID] = true
+	if len(ps) == 0 {
+		return nil
 	}
-	children := make(map[ExecID][]Process)
-	var roots []Process
-	for _, p := range ps {
-		if p.Parent == "" || p.Parent == p.ExecID || !known[p.Parent] {
-			roots = append(roots, p)
+	known := make(map[ExecID]struct{}, len(ps))
+	for i := range ps {
+		known[ps[i].ExecID] = struct{}{}
+	}
+	children := make(map[ExecID][]int, len(ps)/2)
+	var roots []int
+	for i := range ps {
+		p := &ps[i]
+		if p.Parent == "" || p.Parent == p.ExecID {
+			roots = append(roots, i)
 			continue
 		}
-		children[p.Parent] = append(children[p.Parent], p)
+		if _, ok := known[p.Parent]; !ok {
+			roots = append(roots, i)
+			continue
+		}
+		children[p.Parent] = append(children[p.Parent], i)
 	}
-	return build(roots, children, map[ExecID]bool{})
+	done := make(map[ExecID]struct{}, len(ps))
+	return buildForest(ps, roots, children, done)
 }
 
-func build(ps []Process, children map[ExecID][]Process, done map[ExecID]bool) []TreeNode {
-	sort.SliceStable(ps, func(i, j int) bool {
-		if !ps[i].Started.Equal(ps[j].Started) {
-			return ps[i].Started.Before(ps[j].Started)
-		}
-		return ps[i].ExecID < ps[j].ExecID
-	})
-	nodes := make([]TreeNode, 0, len(ps))
-	for _, p := range ps {
-		if done[p.ExecID] {
+func buildForest(ps []Process, idxs []int, children map[ExecID][]int, done map[ExecID]struct{}) []TreeNode {
+	if len(idxs) == 0 {
+		return nil
+	}
+	if len(idxs) > 1 {
+		slices.SortFunc(idxs, func(a, b int) int {
+			pa, pb := &ps[a], &ps[b]
+			if !pa.Started.Equal(pb.Started) {
+				if pa.Started.Before(pb.Started) {
+					return -1
+				}
+				return 1
+			}
+			return cmp.Compare(pa.ExecID, pb.ExecID)
+		})
+	}
+	nodes := make([]TreeNode, 0, len(idxs))
+	for _, idx := range idxs {
+		p := ps[idx]
+		if _, seen := done[p.ExecID]; seen {
 			continue
 		}
-		done[p.ExecID] = true
-		nodes = append(nodes, TreeNode{Process: p, Children: build(children[p.ExecID], children, done)})
+		done[p.ExecID] = struct{}{}
+		nodes = append(nodes, TreeNode{
+			Process:  p,
+			Children: buildForest(ps, children[p.ExecID], children, done),
+		})
 	}
 	return nodes
 }

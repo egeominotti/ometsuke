@@ -17,8 +17,14 @@ export function ObservationWindow({ period, preview, apply }: { period: Period; 
     <Field htmlFor="eg-window" label="Observation window" className="min-w-[200px]">
       <Select id="eg-window" value={custom || typeof period !== 'number' ? 'custom' : period} onChange={(event) => {
         const value = event.target.value
-        setCustom(value === 'custom')
-        if (value !== 'custom') apply(Number(value))
+        const isCustom = value === 'custom'
+        setCustom(isCustom)
+        if (isCustom) {
+          setStart(preview.from.slice(0, 16))
+          setEnd(preview.until.slice(0, 16))
+        } else {
+          apply(Number(value))
+        }
       }}>
         <option value={15}>Last 15 minutes</option><option value={60}>Last hour</option><option value={1440}>Last 24 hours</option>
         <option value="custom">Custom UTC interval</option>

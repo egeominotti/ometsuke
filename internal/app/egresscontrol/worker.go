@@ -97,15 +97,18 @@ func (s *Service) pollTarget(ctx context.Context, t egress.Target) error {
 			}
 			p.Pending = ""
 		}
-		return s.store.Do(ctx, func(r port.Repos) error {
-			delete(s.heartbeat, id)
+		if err := s.store.Do(ctx, func(r port.Repos) error {
 			p.Archived = true
 			if err := r.Egress().Save(ctx, p); err != nil {
 				return err
 			}
 			_, err := r.Audit().Append(ctx, audit.ByOmetsuke(now, audit.ActEgressResult, t.Key, "retire generation="+t.Generation, "The runtime identity or enforcement eligibility changed. Its draft and evidence remain available."))
 			return err
-		})
+		}); err != nil {
+			return err
+		}
+		delete(s.heartbeat, id)
+		return nil
 	}
 	if resolveErr != nil {
 		return errors.Join(resolveErr, s.keep(ctx, t, sample{at: now, gap: true}))

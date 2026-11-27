@@ -187,4 +187,37 @@ describe('the live stream', () => {
     expect(FakeEventSource.instances).toHaveLength(1)
     expect(onEntry).not.toHaveBeenCalled()
   })
+
+  it('does not reopen when close is called inside onReset or onStatus', () => {
+    let stopReset = () => undefined as void
+    const handle = openLedgerStream(FakeEventSource.open, {
+      onEntry: vi.fn(),
+      onOpen: vi.fn(),
+      onReset: () => stopReset(),
+      onStatus: vi.fn(),
+    })
+    stopReset = () => handle.close()
+    const first = FakeEventSource.instances.at(-1)!
+    first.opens()
+    first.emit('reset', '{}')
+    vi.advanceTimersByTime(60_000)
+    expect(FakeEventSource.instances).toHaveLength(1)
+
+    FakeEventSource.reset()
+    let stopStatus = () => undefined as void
+    const handle2 = openLedgerStream(FakeEventSource.open, {
+      onEntry: vi.fn(),
+      onOpen: vi.fn(),
+      onReset: vi.fn(),
+      onStatus: (s) => {
+        if (s.state === 'reconnecting') stopStatus()
+      },
+    })
+    stopStatus = () => handle2.close()
+    const second = FakeEventSource.instances.at(-1)!
+    second.opens()
+    second.fails(true)
+    vi.advanceTimersByTime(60_000)
+    expect(FakeEventSource.instances).toHaveLength(1)
+  })
 })

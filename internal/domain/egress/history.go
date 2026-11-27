@@ -25,8 +25,13 @@ func (h *History) AddGap(from, until time.Time, lost uint64) {
 	}
 	h.Gaps = append(h.Gaps, Gap{From: from, Until: until, Lost: lost})
 	if len(h.Gaps) > MaxEvidence {
-		h.GapHistoryUntil = h.Gaps[len(h.Gaps)-MaxEvidence-1].Until
-		h.Gaps = slices.Clone(h.Gaps[len(h.Gaps)-MaxEvidence:])
+		drop := len(h.Gaps) - MaxEvidence
+		for _, g := range h.Gaps[:drop] {
+			if g.Until.After(h.GapHistoryUntil) {
+				h.GapHistoryUntil = g.Until
+			}
+		}
+		h.Gaps = slices.Clone(h.Gaps[drop:])
 	}
 }
 

@@ -11,6 +11,7 @@ export function useAutonomyChange() {
     const updated = await client.autonomy.update(request)
     await cache.cancelQueries({ queryKey: autonomyKey })
     cache.setQueryData(autonomyKey, updated)
+    void cache.invalidateQueries({ queryKey: ['instruments'] })
     void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
     void cache.invalidateQueries({ queryKey: ['pending', 'policies'] })
   }

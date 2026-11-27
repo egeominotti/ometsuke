@@ -83,3 +83,39 @@ func TestBoundedInventoryKeepsOmittedHistoryAddressable(t *testing.T) {
 		t.Fatalf("omitted history %#v %v", v, err)
 	}
 }
+
+type failAfterDo struct{ port.UnitOfWork }
+
+func (s failAfterDo) Do(ctx context.Context, fn func(port.Repos) error) error {
+	var errCommit = errors.New("commit failed")
+	return s.UnitOfWork.Do(ctx, func(r port.Repos) error {
+		if err := fn(r); err != nil {
+			return err
+		}
+		return errCommit
+	})
+}
+
+func TestRetireKeepsHeartbeatWhenCommitFails(t *testing.T) {
+	ctx := t.Context()
+	now := time.Date(2026, 2, 9, 12, 0, 0, 0, time.UTC)
+	targets := &porttest.EgressTargets{Targets: []egress.Target{workload}}
+	kernel := porttest.NewEgressKernel()
+	base := porttest.NewStore()
+	observed := now
+	if err := base.Do(ctx, func(r port.Repos) error {
+		return r.Egress().Save(ctx, egress.Profile{Target: workload, ObservedSince: &observed})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s := New(targets, kernel, failAfterDo{base}, "Alice")
+	id := workload.Key + "\x00" + workload.Generation
+	s.heartbeat[id] = now
+	targets.Targets = nil
+	if err := s.poll(ctx); err == nil {
+		t.Fatal("expected commit failure")
+	}
+	if _, ok := s.heartbeat[id]; !ok {
+		t.Fatal("heartbeat was deleted before archive commit succeeded")
+	}
+}

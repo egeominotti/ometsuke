@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -20,27 +21,43 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 // processes_container_started index, so it never sorts them all.
 const byContainer = `SELECT ` + processColumns + ` FROM processes WHERE container_id = ? ORDER BY started DESC, exec_id DESC LIMIT ?`
 
+const processFetchChunk = 250
+
 type processRepo struct{ tx querier }
 
 // Upsert merges observations in arrival order against the stored record.
-// A burst touching one process needs one lookup and one write.
+// Existing rows are loaded in chunks so a batch touching many processes does
+// not run one SELECT per process, and each distinct process is written once.
 func (r processRepo) Upsert(ctx context.Context, ps []ledger.Process) error {
-	last := make(map[ledger.ExecID]int)
-	for i := range ps {
-		last[ps[i].ExecID] = i
+	if len(ps) == 0 {
+		return nil
 	}
-	pending := make(map[ledger.ExecID]ledger.Process)
-	for i, p := range ps {
-		previous, found := pending[p.ExecID]
-		if !found {
-			var err error
-			previous, err = r.Get(ctx, p.ExecID)
-			if err != nil && !errors.Is(err, errs.ErrNotFound) {
-				return err
-			}
-			found = err == nil
+	if len(ps) == 1 {
+		p := ps[0]
+		previous, err := r.Get(ctx, p.ExecID)
+		if err != nil && !errors.Is(err, errs.ErrNotFound) {
+			return err
 		}
-		if found {
+		if err == nil {
+			p = previous.Merge(p)
+		}
+		return r.writeProcess(ctx, p)
+	}
+	last := make(map[ledger.ExecID]int, len(ps))
+	unique := make([]ledger.ExecID, 0, len(ps))
+	for i := range ps {
+		id := ps[i].ExecID
+		if _, seen := last[id]; !seen {
+			unique = append(unique, id)
+		}
+		last[id] = i
+	}
+	pending, err := r.getBatch(ctx, unique)
+	if err != nil {
+		return err
+	}
+	for i, p := range ps {
+		if previous, found := pending[p.ExecID]; found {
 			p = previous.Merge(p)
 		}
 		if last[p.ExecID] != i {
@@ -48,20 +65,72 @@ func (r processRepo) Upsert(ctx context.Context, ps []ledger.Process) error {
 			continue
 		}
 		delete(pending, p.ExecID)
-		_, err := r.tx.ExecContext(ctx, upsertProcess,
-			string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
-			string(p.Container), p.InInitTree, nanos(p.Started), nanos(p.Exited), p.ExitSignal,
-			p.Cwd, nullable(p.AUID), nullable(p.ExitStatus), string(p.ReplacedBy), p.ExecSeen)
-		if err != nil {
-			return fmt.Errorf("upsert process %q: %w", p.ExecID, err)
+		if err := r.writeProcess(ctx, p); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
+func (r processRepo) writeProcess(ctx context.Context, p ledger.Process) error {
+	_, err := r.tx.ExecContext(ctx, upsertProcess,
+		string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
+		string(p.Container), p.InInitTree, nanos(p.Started), nanos(p.Exited), p.ExitSignal,
+		p.Cwd, nullable(p.AUID), nullable(p.ExitStatus), string(p.ReplacedBy), p.ExecSeen)
+	if err != nil {
+		return fmt.Errorf("upsert process %q: %w", p.ExecID, err)
+	}
+	return nil
+}
+
+func (r processRepo) getBatch(ctx context.Context, ids []ledger.ExecID) (map[ledger.ExecID]ledger.Process, error) {
+	found := make(map[ledger.ExecID]ledger.Process, len(ids))
+	if len(ids) == 1 {
+		p, err := r.Get(ctx, ids[0])
+		if err != nil && !errors.Is(err, errs.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
+			found[p.ExecID] = p
+		}
+		return found, nil
+	}
+	var sc processScanner
+	sc.init()
+	args := make([]any, 0, min(len(ids), processFetchChunk))
+	for start := 0; start < len(ids); start += processFetchChunk {
+		chunk := ids[start:min(start+processFetchChunk, len(ids))]
+		args = args[:0]
+		for _, id := range chunk {
+			args = append(args, string(id))
+		}
+		query := `SELECT ` + processColumns + ` FROM processes WHERE exec_id IN (` + strings.Repeat("?,", len(chunk)-1) + `?)`
+		rows, err := r.tx.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, fmt.Errorf("get processes batch: %w", err)
+		}
+		for rows.Next() {
+			p, err := sc.scan(rows)
+			if err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("get processes batch: %w", err)
+			}
+			found[p.ExecID] = p
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("get processes batch: %w", err)
+		}
+		rows.Close()
+	}
+	return found, nil
+}
+
 func (r processRepo) Get(ctx context.Context, id ledger.ExecID) (ledger.Process, error) {
 	row := r.tx.QueryRowContext(ctx, `SELECT `+processColumns+` FROM processes WHERE exec_id = ?`, string(id))
-	p, err := scanProcess(row)
+	var sc processScanner
+	sc.init()
+	p, err := sc.scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ledger.Process{}, fmt.Errorf("process %q: %w", id, errs.ErrNotFound)
 	}
@@ -82,9 +151,11 @@ func (r processRepo) ByContainer(ctx context.Context, id ledger.ContainerID, lim
 		return nil, fmt.Errorf("processes of container %q: %w", id, err)
 	}
 	defer rows.Close()
-	var out []ledger.Process
+	out := make([]ledger.Process, 0, min(limit, ledger.TreeLimit+1))
+	var sc processScanner
+	sc.init()
 	for rows.Next() {
-		p, err := scanProcess(rows)
+		p, err := sc.scan(rows)
 		if err != nil {
 			return nil, fmt.Errorf("processes of container %q: %w", id, err)
 		}
@@ -93,33 +164,57 @@ func (r processRepo) ByContainer(ctx context.Context, id ledger.ContainerID, lim
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("processes of container %q: %w", id, err)
 	}
+	if len(out) == 0 {
+		return nil, nil
+	}
 	return out, nil
 }
 
 // scanner is satisfied by *sql.Row and *sql.Rows.
 type scanner interface{ Scan(dest ...any) error }
 
-func scanProcess(s scanner) (ledger.Process, error) {
-	var (
-		p                                     ledger.Process
-		execID, parent, container, replacedBy string
-		pid, uid, started, exited             int64
-		auid, status                          sql.NullInt64
-	)
-	err := s.Scan(&execID, &parent, &pid, &uid, &p.Binary, &p.Args, &container,
-		&p.InInitTree, &started, &exited, &p.ExitSignal,
-		&p.Cwd, &auid, &status, &replacedBy, &p.ExecSeen)
-	if err != nil {
+// processScanner reuses scan destinations across rows in one query.
+type processScanner struct {
+	execID, parent, binary, args, container, exitSignal, cwd, replacedBy string
+	pid, uid, started, exited                                            int64
+	inInitTree, execSeen                                                 bool
+	auid, status                                                         sql.NullInt64
+	dest                                                                 [16]any
+}
+
+func (sc *processScanner) init() {
+	sc.dest = [16]any{
+		&sc.execID, &sc.parent, &sc.pid, &sc.uid, &sc.binary, &sc.args, &sc.container,
+		&sc.inInitTree, &sc.started, &sc.exited, &sc.exitSignal,
+		&sc.cwd, &sc.auid, &sc.status, &sc.replacedBy, &sc.execSeen,
+	}
+}
+
+func (sc *processScanner) scan(s scanner) (ledger.Process, error) {
+	if err := s.Scan(sc.dest[:]...); err != nil {
 		return ledger.Process{}, err
 	}
-	p.ExecID, p.Parent, p.Container = ledger.ExecID(execID), ledger.ExecID(parent), ledger.ContainerID(container)
-	p.PID, p.UID = uint32(pid), uint32(uid)
-	p.Started, p.Exited = fromNanos(started), fromNanos(exited)
-	p.ReplacedBy = ledger.ExecID(replacedBy)
-	if p.AUID, err = fromNullable(auid); err != nil {
+	var err error
+	p := ledger.Process{
+		ExecID:     ledger.ExecID(sc.execID),
+		Parent:     ledger.ExecID(sc.parent),
+		PID:        uint32(sc.pid),
+		UID:        uint32(sc.uid),
+		Binary:     sc.binary,
+		Args:       sc.args,
+		Cwd:        sc.cwd,
+		Container:  ledger.ContainerID(sc.container),
+		InInitTree: sc.inInitTree,
+		Started:    fromNanos(sc.started),
+		Exited:     fromNanos(sc.exited),
+		ExitSignal: sc.exitSignal,
+		ReplacedBy: ledger.ExecID(sc.replacedBy),
+		ExecSeen:   sc.execSeen,
+	}
+	if p.AUID, err = fromNullable(sc.auid); err != nil {
 		return ledger.Process{}, fmt.Errorf("auid: %w", err)
 	}
-	if p.ExitStatus, err = fromNullable(status); err != nil {
+	if p.ExitStatus, err = fromNullable(sc.status); err != nil {
 		return ledger.Process{}, fmt.Errorf("exit_status: %w", err)
 	}
 	return p, nil

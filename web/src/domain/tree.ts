@@ -18,14 +18,22 @@ const same = (a: S['Process'], b: S['Process']): boolean => a.binary === b.binar
 const finished = (node: S['TreeNode']): boolean =>
   node.children.length === 0 && node.process.exited !== null && node.process.started !== null
 
+/** Collects the exec IDs of the selected process and its ancestors into `out`. */
+function collectPath(nodes: S['TreeNode'][], selected: string, out: Set<string>): boolean {
+  for (const node of nodes) {
+    if (node.process.exec_id === selected || collectPath(node.children, selected, out)) {
+      out.add(node.process.exec_id)
+      return true
+    }
+  }
+  return false
+}
+
 /** The exec IDs of the selected process and its ancestors; empty when it is not in the tree. */
 function pathTo(nodes: S['TreeNode'][], selected: string): Set<string> {
-  for (const node of nodes) {
-    if (node.process.exec_id === selected) return new Set([selected])
-    const below = pathTo(node.children, selected)
-    if (below.size > 0) return below.add(node.process.exec_id)
-  }
-  return new Set()
+  const out = new Set<string>()
+  collectPath(nodes, selected, out)
+  return out
 }
 
 function median(values: number[]): number {
@@ -94,15 +102,25 @@ export interface Mark {
 /** The marks of the entries, keyed by exec ID. Entries come newest first, as the API sends them. */
 export function marks(entries: S['Entry'][]): Map<string, Mark> {
   const found = new Map<string, Mark>()
-  // Oldest first; entries of the same instant keep the order the ledger gives them, reversed.
-  const oldest = [...entries].reverse().sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-  for (const entry of oldest) {
+  // Precompute timestamps once before sorting oldest-first (ties keep reversed ledger order).
+  const n = entries.length
+  const indexed = new Array<{ entry: S['Entry']; at: number }>(n)
+  for (let i = 0; i < n; i++) {
+    const entry = entries[n - 1 - i]!
+    indexed[i] = { entry, at: Date.parse(entry.at) }
+  }
+  indexed.sort((a, b) => a.at - b.at)
+  for (const { entry } of indexed) {
     const key = entry.process.exec_id
-    const mark = found.get(key) ?? { severity: entry.severity, gaps: [], entries: [] }
-    if (severityRank(entry.severity) > severityRank(mark.severity)) mark.severity = entry.severity
+    let mark = found.get(key)
+    if (mark === undefined) {
+      mark = { severity: entry.severity, gaps: [], entries: [] }
+      found.set(key, mark)
+    } else if (severityRank(entry.severity) > severityRank(mark.severity)) {
+      mark.severity = entry.severity
+    }
     for (const gap of entry.gaps) if (!mark.gaps.includes(gap)) mark.gaps.push(gap)
     mark.entries.push(entry)
-    found.set(key, mark)
   }
   return found
 }
@@ -113,11 +131,17 @@ export function marks(entries: S['Entry'][]): Map<string, Mark> {
  */
 export function earliestObserved(tree: S['ProcessTree'], found: Map<string, Mark>): string | undefined {
   let earliest: string | undefined
+  let earliestMs = Number.POSITIVE_INFINITY
   const visit = (nodes: S['TreeNode'][]): void => {
     for (const { process, children } of nodes) {
       const start = process.started
-      const observed = found.get(process.exec_id)?.gaps.includes('from-procfs') !== true
-      if (observed && start !== null && (earliest === undefined || Date.parse(start) < Date.parse(earliest))) earliest = start
+      if (start !== null && found.get(process.exec_id)?.gaps.includes('from-procfs') !== true) {
+        const ms = Date.parse(start)
+        if (earliest === undefined || ms < earliestMs) {
+          earliest = start
+          earliestMs = ms
+        }
+      }
       visit(children)
     }
   }

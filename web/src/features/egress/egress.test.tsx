@@ -162,3 +162,21 @@ it.each([
   expect(screen.getByRole('link', { current: 'page' })).toHaveAccessibleName('Firewall')
   expect(screen.queryByText('Simulated firewall data. Changes apply only to this demo.')).toBeNull()
 })
+
+it('initializes custom UTC bounds from the latest preview when switching after a preset change', async () => {
+  const client = createFixtureClient()
+  const baseRead = client.egress.read
+  client.egress.read = async (q) => {
+    const view = await baseRead(q)
+    if (q?.from && q.until && Date.parse(q.until) - Date.parse(q.from) > 6 * 3600_000) {
+      return { ...view, preview: { ...view.preview, from: '2026-11-24T08:00:00Z', until: '2026-11-25T08:00:00Z' } }
+    }
+    return view
+  }
+  await renderAt(path, client)
+  await screen.findByLabelText('Observation window')
+  await select('Observation window', '1440')
+  await select('Observation window', 'custom')
+  expect(screen.getByLabelText('From (UTC)')).toHaveValue('2026-11-24T08:00')
+  expect(screen.getByLabelText('Until (UTC)')).toHaveValue('2026-11-25T08:00')
+})

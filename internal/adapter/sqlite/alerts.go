@@ -15,7 +15,7 @@ import (
 type alertRepo struct{ tx querier }
 
 func (r alertRepo) Peer(ctx context.Context, e ledger.Entry) (ledger.Entry, error) {
-	const selectPeer = "SELECT " + entryColumns + " FROM entries WHERE node=? AND proc_exec_id=? AND proc_binary=? AND "
+	const selectPeer = "SELECT " + entryColumns + " FROM entries WHERE node=? AND proc_exec_id=? AND proc_binary=? AND (proc_binary GLOB '/tmp/*' OR proc_binary GLOB '/var/tmp/*' OR proc_binary GLOB '/dev/shm/*') AND "
 	const newest = " ORDER BY at DESC,id DESC"
 	var filter string
 	switch ledger.SignalCandidate(e) {
@@ -31,8 +31,10 @@ func (r alertRepo) Peer(ctx context.Context, e ledger.Entry) (ledger.Entry, erro
 		return ledger.Entry{}, err
 	}
 	defer rows.Close()
+	var sc entryScanner
+	sc.init()
 	for rows.Next() {
-		candidate, err := scanEntry(rows)
+		candidate, err := sc.scan(rows)
 		if err != nil {
 			return candidate, err
 		}

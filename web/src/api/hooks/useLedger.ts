@@ -33,27 +33,65 @@ export interface Ledger {
 
 const PAGE = 100
 const FRESH_LIMIT = 1000
+const MAX_INFLIGHT_BUFFER = 5000
 const REFETCH_EVERY = 1000
 
 const hasFilters = (f: LedgerFilters): boolean =>
   Boolean(f.kind?.length || f.minSeverity || f.container || f.policy)
 
-/** Each `id` once, the first occurrence kept; the order is the one the sources gave. */
-function once(lists: Entry[][]): Entry[] {
+interface FreshNode {
+  readonly head: Entry
+  readonly tail: FreshNode | null
+}
+
+/** Each `id` once, the first occurrence kept; `newer` is an immutable newest-first list. */
+function mergeUnique(newer: FreshNode | null, pages: Entry[]): Entry[] {
   const seen = new Set<string>()
   const rows: Entry[] = []
-  for (const list of lists)
-    for (const entry of list)
-      if (!seen.has(entry.id)) {
-        seen.add(entry.id)
-        rows.push(entry)
-      }
+  for (let cur = newer; cur !== null; cur = cur.tail) {
+    const entry = cur.head
+    if (!seen.has(entry.id)) {
+      seen.add(entry.id)
+      rows.push(entry)
+    }
+  }
+  for (const entry of pages) {
+    if (!seen.has(entry.id)) {
+      seen.add(entry.id)
+      rows.push(entry)
+    }
+  }
   return rows
 }
 
 interface Fresh {
   key: string
-  list: Entry[]
+  head: FreshNode | null
+  length: number
+}
+
+interface FreshBuffer extends Fresh {
+  ids: Set<string>
+}
+
+function emptyBuffer(key: string): FreshBuffer {
+  return { key, head: null, length: 0, ids: new Set() }
+}
+
+/** Keeps the newest `keep` nodes (or every node passing `pred`) in newest-first order. */
+function rebuildBuffer(key: string, head: FreshNode | null, keep: number, drop?: Set<string>): FreshBuffer {
+  const kept: Entry[] = []
+  for (let cur = head; cur !== null && kept.length < keep; cur = cur.tail) {
+    if (!drop?.has(cur.head.id)) kept.push(cur.head)
+  }
+  let next: FreshNode | null = null
+  const ids = new Set<string>()
+  for (let i = kept.length - 1; i >= 0; i--) {
+    const entry = kept[i]!
+    ids.add(entry.id)
+    next = { head: entry, tail: next }
+  }
+  return { key, head: next, length: kept.length, ids }
 }
 
 /**
@@ -73,21 +111,21 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   const key = JSON.stringify([filters.kind, filters.minSeverity, filters.container, filters.policy, limit])
   const queryKey = useMemo(() => ['ledger', key], [key])
 
-  const [fresh, setFresh] = useState<Fresh>({ key, list: [] })
+  const [fresh, setFresh] = useState<Fresh>({ key, head: null, length: 0 })
   const [held, setHeld] = useState(false)
   const [waiting, setWaiting] = useState(0)
   const [pendingOlder, setPendingOlder] = useState(false)
   const [live, setLive] = useState<LiveStatus>({ state: 'connecting', perMinute: 0 })
   // Another set of filters starts from an empty buffer, also when it is a set seen before.
-  if (fresh.key !== key) setFresh({ key, list: [] })
+  if (fresh.key !== key) setFresh({ key, head: null, length: 0 })
 
   // What the stream's handlers read when an entry arrives; they outlive any one render.
-  const latest = useRef({ filtered, held: false, queryKey, key })
+  const latest = useRef({ filtered, held: false, queryKey, key, limit })
   const observe = useRef(options.onEntry)
   useEffect(() => {
     observe.current = options.onEntry
   })
-  const buffer = useRef<Fresh>({ key, list: [] })
+  const buffer = useRef<FreshBuffer>(emptyBuffer(key))
   // The live entries held when the read of the first page that is under way began.
   const readFrom = useRef<Set<string> | undefined>(undefined)
   // The buffer passed its limit and a read from the top is asked for; it ends with that read.
@@ -100,13 +138,14 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
     latest.current.filtered = filtered
     latest.current.queryKey = queryKey
     latest.current.key = key
+    latest.current.limit = limit
     if (buffer.current.key !== key) {
-      buffer.current = { key, list: [] }
+      buffer.current = emptyBuffer(key)
       overflowing.current = false
       // An older page or a read of the top queued under the old filters would be read under the new ones.
       reads.current?.reset()
     }
-  }, [filtered, queryKey, key])
+  }, [filtered, queryKey, key, limit])
 
   useEffect(() => {
     reads.current = createReads({
@@ -133,8 +172,9 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
       if (event.action.type === 'success' && readFrom.current) {
         const before = readFrom.current
         readFrom.current = undefined
-        buffer.current = { key: buffer.current.key, list: buffer.current.list.filter((e) => !before.has(e.id)) }
-        setFresh(buffer.current)
+        const pruned = rebuildBuffer(buffer.current.key, buffer.current.head, MAX_INFLIGHT_BUFFER, before)
+        buffer.current = pruned
+        setFresh({ key: pruned.key, head: pruned.head, length: pruned.length })
       }
       if (event.query.state.fetchStatus === 'idle') reads.current?.pump()
     })
@@ -163,16 +203,30 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
             else reload()
           }, REFETCH_EVERY)
         } else {
-          if (buffer.current.key !== now.key) buffer.current = { key: now.key, list: [] }
-          if (buffer.current.list.some((e) => e.id === entry.id)) return
-          buffer.current = { key: now.key, list: [entry, ...buffer.current.list] }
-          // Past its limit the pages are read again from the top, once; the buffer keeps its rows on
-          // screen until that read answers, and its success prunes them (readFrom).
-          if (buffer.current.list.length > FRESH_LIMIT && !overflowing.current) {
-            overflowing.current = true
-            reload()
+          if (buffer.current.key !== now.key) buffer.current = emptyBuffer(now.key)
+          let buf = buffer.current
+          if (buf.ids.has(entry.id)) return
+          buf.ids.add(entry.id)
+          buf.head = { head: entry, tail: buf.head }
+          buf.length += 1
+          if (now.limit < PAGE) {
+            if (buf.length > now.limit) {
+              buf = rebuildBuffer(now.key, buf.head, now.limit)
+              buffer.current = buf
+            }
+          } else {
+            // Past its limit the pages are read again from the top, once; the buffer keeps its rows on
+            // screen until that read answers, and its success prunes them (readFrom).
+            if (buf.length > FRESH_LIMIT && !overflowing.current) {
+              overflowing.current = true
+              reload()
+            }
+            if (buf.length > MAX_INFLIGHT_BUFFER) {
+              buf = rebuildBuffer(now.key, buf.head, MAX_INFLIGHT_BUFFER)
+              buffer.current = buf
+            }
           }
-          setFresh(buffer.current)
+          setFresh({ key: now.key, head: buf.head, length: buf.length })
         }
       },
     })
@@ -185,7 +239,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   const query = useInfiniteQuery<Page, Error, InfiniteData<Page, string | undefined>, readonly unknown[], string | undefined>({
     queryKey,
     queryFn: ({ pageParam, signal }) => {
-      if (pageParam === undefined) readFrom.current = new Set(buffer.current.list.map((e) => e.id))
+      if (pageParam === undefined) readFrom.current = new Set(buffer.current.ids)
       return client.ledger.entries({ ...filters, before: pageParam, limit }, signal)
     },
     initialPageParam: undefined,
@@ -196,8 +250,8 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
 
   const rows = useMemo(() => {
     const pages = query.data?.pages.flatMap((p) => p.entries) ?? []
-    const newer = !filtered && fresh.key === key ? fresh.list : []
-    const all = once([newer, pages])
+    const newer = !filtered && fresh.key === key ? fresh.head : null
+    const all = mergeUnique(newer, pages)
     return options.limit !== undefined && options.limit < PAGE ? all.slice(0, options.limit) : all
   }, [query.data, filtered, fresh, key, options.limit])
 

@@ -157,4 +157,17 @@ describe('useLedger', () => {
     unmount()
     expect(FakeEventSource.instances.every((s) => s.closed)).toBe(true)
   })
+
+  it('caps the live buffer on a small-limit view without triggering overflow reloads', async () => {
+    const { requests, wrapper, source } = setup(() => ({ entries: [makeEntry('a')], next: null }))
+    const { result } = renderHook(() => useLedger({}, { limit: 6 }), { wrapper })
+    await settle()
+    expect(requests).toHaveLength(1)
+    act(() => {
+      for (let i = 0; i < 1050; i++) source().entry(makeEntry(`s${i}`))
+    })
+    await settle(100)
+    expect(requests).toHaveLength(1)
+    expect(ids(result.current.rows)).toEqual(['s1049', 's1048', 's1047', 's1046', 's1045', 's1044'])
+  })
 })

@@ -110,6 +110,17 @@ func (m *Meter) lockDay(ctx context.Context, date string) (*day, error) {
 			d = &day{loading: make(chan struct{})}
 			m.days[date] = d
 			m.mu.Unlock()
+			done := false
+			defer func() {
+				if done {
+					return
+				}
+				m.mu.Lock()
+				close(d.loading)
+				d.loading = nil
+				delete(m.days, date)
+				m.mu.Unlock()
+			}()
 			var spent budget.Micros
 			err := m.uow.Read(ctx, func(r port.Repos) (err error) {
 				spent, err = r.Budget().Day(ctx, date)
@@ -118,6 +129,7 @@ func (m *Meter) lockDay(ctx context.Context, date string) (*day, error) {
 			m.mu.Lock()
 			close(d.loading)
 			d.loading = nil
+			done = true
 			if err != nil {
 				delete(m.days, date)
 				m.mu.Unlock()

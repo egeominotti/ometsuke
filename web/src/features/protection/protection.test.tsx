@@ -53,3 +53,34 @@ it('keeps stale approvals blocked until the status is reloaded and the operator 
   expect(confirm).toBeDisabled()
   expect(update).toHaveBeenCalledTimes(1)
 })
+
+it('does not let an in-flight background poll overwrite a completed protection update', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const client = createFixtureClient()
+    const initial = await client.protection.read()
+    let releaseStalePoll: ((v: typeof initial) => void) | undefined
+    let reads = 0
+    vi.spyOn(client.protection, 'read').mockImplementation(() => {
+      reads++
+      if (reads === 1) return Promise.resolve(initial)
+      return new Promise((resolve) => {
+        releaseStalePoll = resolve
+      })
+    })
+    await renderAt('/protection', client)
+    const select = await screen.findByLabelText('Monitored policy')
+    fireEvent.change(select, { target: { value: 'shadow-write-guard' } })
+    fireEvent.change(screen.getByLabelText('Type the policy name to confirm'), { target: { value: 'shadow-write-guard' } })
+    fireEvent.change(screen.getByLabelText('Reason for this change'), { target: { value: 'Reviewed.' } })
+    await vi.advanceTimersByTimeAsync(5_100)
+    expect(releaseStalePoll).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Activate automatic monitoring' }))
+    expect(await screen.findByRole('heading', { name: 'Automatic monitoring armed' })).toBeVisible()
+    releaseStalePoll!(initial)
+    await vi.advanceTimersByTimeAsync(50)
+    expect(screen.getByRole('heading', { name: 'Automatic monitoring armed' })).toBeVisible()
+  } finally {
+    vi.useRealTimers()
+  }
+})

@@ -101,3 +101,41 @@ func TestProcessEvidenceUsesTheEntryAndCitationIndexes(t *testing.T) {
 		}
 	}
 }
+
+func TestContainerAndPolicyListReadInOrderWithoutTempBTree(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		query ledger.Query
+		index string
+	}{
+		{"container", ledger.Query{Limit: 100, Container: "c1"}, "entries_container_at"},
+		{"policy", ledger.Query{Limit: 100, Policy: "p1"}, "entries_policy_at"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			where, args := listFilter(tc.query)
+			got := plan(t, "SELECT "+entryColumns+" FROM entries"+where+" ORDER BY at DESC, id DESC LIMIT ?", append(args, tc.query.Limit+1)...)
+			if !strings.Contains(got, tc.index) || strings.Contains(got, "TEMP B-TREE") {
+				t.Fatalf("%s list plan must read %s in order without temp b-tree: %s", tc.name, tc.index, got)
+			}
+		})
+	}
+}
+
+func TestHighSeverityAndKprobeListUsePartialIndexes(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		query ledger.Query
+		index string
+	}{
+		{"high", ledger.Query{Limit: 100, MinSeverity: ledger.SeverityHigh}, "entries_high_at_id"},
+		{"kprobe", ledger.Query{Limit: 100, Kinds: []ledger.Kind{ledger.KindKprobe}}, "entries_signal_kind_at_id"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			where, args := listFilter(tc.query)
+			got := plan(t, "SELECT "+entryColumns+" FROM entries"+where+" ORDER BY at DESC, id DESC LIMIT ?", append(args, tc.query.Limit+1)...)
+			if !strings.Contains(got, tc.index) || strings.Contains(got, "TEMP B-TREE") {
+				t.Fatalf("%s list plan must use %s without temp b-tree: %s", tc.name, tc.index, got)
+			}
+		})
+	}
+}

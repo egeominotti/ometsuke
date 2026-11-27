@@ -226,4 +226,11 @@ describe('the sealed switch to enforce', () => {
     expect(screen.queryByText('Two legitimate programs will start to fail')).toBeNull()
     expect(document.querySelector('main b')).toBeNull()
   })
+
+  it('titles the loading state as Return to watching on the watch route', async () => {
+    const client = createFixtureClient()
+    vi.spyOn(client.policies, 'enforcePreview').mockReturnValue(new Promise(() => undefined))
+    await renderAt(`/policies/${NAME}/watch`, client)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Return to watching' })).toBeInTheDocument()
+  })
 })

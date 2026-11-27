@@ -9,22 +9,74 @@ import (
 )
 
 // The wire format sends every array, empty ones as [], never null; the
-// mappings below always allocate them.
+// mappings below always provide non-nil slices.
+var (
+	emptyStrings = []string{}
+	emptyGaps    = []Gap{}
+	emptyNodes   = []TreeNode{}
+)
+
+// wireArena batches heap allocations for optional pointers across a whole
+// page or process tree so converting hundreds or thousands of records makes
+// a handful of slice allocations instead of several per record.
+type wireArena struct {
+	times []time.Time
+	ints  []int64
+	strs  []string
+}
+
+func (a *wireArena) timePtr(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	a.times = append(a.times, t)
+	return &a.times[len(a.times)-1]
+}
+
+func (a *wireArena) intPtr(p *uint32) *int64 {
+	if p == nil {
+		return nil
+	}
+	a.ints = append(a.ints, int64(*p))
+	return &a.ints[len(a.ints)-1]
+}
+
+func (a *wireArena) strPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	a.strs = append(a.strs, s)
+	return &a.strs[len(a.strs)-1]
+}
 
 // FromEntry converts a ledger entry to its wire form. Its process carries no
 // exit, since an entry only refers to its process.
 func FromEntry(e ledger.Entry) Entry {
-	gaps := make([]Gap, 0, len(e.Gaps))
-	for _, g := range e.Gaps {
-		gaps = append(gaps, Gap(g))
+	return fromEntry(&e, nil)
+}
+
+func fromEntry(e *ledger.Entry, arena *wireArena) Entry {
+	gaps := emptyGaps
+	if len(e.Gaps) > 0 {
+		gaps = make([]Gap, len(e.Gaps))
+		for i, g := range e.Gaps {
+			gaps[i] = Gap(g)
+		}
 	}
+	var exitStatus *int64
+	if arena != nil {
+		exitStatus = arena.intPtr(e.ExitStatus)
+	} else {
+		exitStatus = int64OrNull(e.ExitStatus)
+	}
+	p := ledger.Process{ProcessRef: e.Process}
 	return Entry{
 		ID:         string(e.ID),
 		At:         e.At,
 		Node:       e.Node,
 		Kind:       Kind(e.Kind),
 		Severity:   Severity(e.Severity.String()),
-		Process:    FromProcess(ledger.Process{ProcessRef: e.Process}),
+		Process:    fromProcess(&p, arena),
 		Hook:       e.Hook,
 		Args:       strs(e.Args),
 		Policy:     e.Policy,
@@ -32,7 +84,7 @@ func FromEntry(e ledger.Entry) Entry {
 		Action:     string(e.Action),
 		Gaps:       gaps,
 		ExitSignal: e.ExitSignal,
-		ExitStatus: int64OrNull(e.ExitStatus),
+		ExitStatus: exitStatus,
 	}
 }
 
@@ -40,22 +92,34 @@ func FromEntry(e ledger.Entry) Entry {
 // time, which means unknown, an absent auid or exit status, and an empty
 // ReplacedBy become null.
 func FromProcess(p ledger.Process) Process {
+	return fromProcess(&p, nil)
+}
+
+func fromProcess(p *ledger.Process, arena *wireArena) Process {
 	out := Process{
 		ExecID:       string(p.ExecID),
 		ParentExecID: string(p.Parent),
 		PID:          int64(p.PID),
 		UID:          int64(p.UID),
-		Auid:         int64OrNull(p.AUID),
 		Binary:       p.Binary,
 		Args:         p.Args,
 		Cwd:          p.Cwd,
 		ContainerID:  string(p.Container),
 		InInitTree:   p.InInitTree,
-		Started:      timeOrNull(p.Started),
-		Exited:       timeOrNull(p.Exited),
 		ExitSignal:   p.ExitSignal,
-		ExitStatus:   int64OrNull(p.ExitStatus),
 	}
+	if arena != nil {
+		out.Auid = arena.intPtr(p.AUID)
+		out.Started = arena.timePtr(p.Started)
+		out.Exited = arena.timePtr(p.Exited)
+		out.ExitStatus = arena.intPtr(p.ExitStatus)
+		out.ReplacedBy = arena.strPtr(string(p.ReplacedBy))
+		return out
+	}
+	out.Auid = int64OrNull(p.AUID)
+	out.Started = timeOrNull(p.Started)
+	out.Exited = timeOrNull(p.Exited)
+	out.ExitStatus = int64OrNull(p.ExitStatus)
 	if p.ReplacedBy != "" {
 		out.ReplacedBy = new(string(p.ReplacedBy))
 	}
@@ -99,9 +163,26 @@ func FromDetail(d ledger.Detail) EntryDetail {
 // FromPage converts a page of entries to its wire form; next is the encoded
 // cursor, or null on the last page.
 func FromPage(p ledger.Page) EntryPage {
-	out := EntryPage{Entries: make([]Entry, 0, len(p.Entries))}
-	for _, e := range p.Entries {
-		out.Entries = append(out.Entries, FromEntry(e))
+	var nTimes, nInts int
+	for i := range p.Entries {
+		e := &p.Entries[i]
+		if !e.Process.Started.IsZero() {
+			nTimes++
+		}
+		if e.Process.AUID != nil {
+			nInts++
+		}
+		if e.ExitStatus != nil {
+			nInts++
+		}
+	}
+	arena := wireArena{
+		times: make([]time.Time, 0, nTimes),
+		ints:  make([]int64, 0, nInts),
+	}
+	out := EntryPage{Entries: make([]Entry, len(p.Entries))}
+	for i := range p.Entries {
+		out.Entries[i] = fromEntry(&p.Entries[i], &arena)
 	}
 	if p.Next != nil {
 		next := EncodeCursor(*p.Next)
@@ -112,19 +193,59 @@ func FromPage(p ledger.Page) EntryPage {
 
 // FromTree converts a container's process tree to its wire form.
 func FromTree(t ledger.Tree) ProcessTree {
-	return ProcessTree{Roots: treeNodes(t.Roots), Truncated: t.Truncated}
+	var nTimes, nInts, nStrs int
+	countTreePointers(t.Roots, &nTimes, &nInts, &nStrs)
+	arena := wireArena{
+		times: make([]time.Time, 0, nTimes),
+		ints:  make([]int64, 0, nInts),
+		strs:  make([]string, 0, nStrs),
+	}
+	return ProcessTree{Roots: treeNodes(t.Roots, &arena), Truncated: t.Truncated}
 }
 
-func treeNodes(ns []ledger.TreeNode) []TreeNode {
-	out := make([]TreeNode, 0, len(ns))
-	for _, n := range ns {
-		out = append(out, TreeNode{Process: FromProcess(n.Process), Children: treeNodes(n.Children)})
+func countTreePointers(ns []ledger.TreeNode, nTimes, nInts, nStrs *int) {
+	for i := range ns {
+		p := &ns[i].Process
+		if !p.Started.IsZero() {
+			*nTimes++
+		}
+		if !p.Exited.IsZero() {
+			*nTimes++
+		}
+		if p.AUID != nil {
+			*nInts++
+		}
+		if p.ExitStatus != nil {
+			*nInts++
+		}
+		if p.ReplacedBy != "" {
+			*nStrs++
+		}
+		if len(ns[i].Children) > 0 {
+			countTreePointers(ns[i].Children, nTimes, nInts, nStrs)
+		}
+	}
+}
+
+func treeNodes(ns []ledger.TreeNode, arena *wireArena) []TreeNode {
+	if len(ns) == 0 {
+		return emptyNodes
+	}
+	out := make([]TreeNode, len(ns))
+	for i := range ns {
+		out[i] = TreeNode{
+			Process:  fromProcess(&ns[i].Process, arena),
+			Children: treeNodes(ns[i].Children, arena),
+		}
 	}
 	return out
 }
 
 // strs copies s into a slice that is never nil.
 func strs(s []string) []string {
+	if len(s) == 0 {
+		return emptyStrings
+	}
 	return append(make([]string, 0, len(s)), s...)
 }
 

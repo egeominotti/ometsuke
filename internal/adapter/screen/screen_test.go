@@ -74,14 +74,20 @@ func TestScreenIsFast(t *testing.T) {
 }
 
 func TestAlreadyNormalizedEvidenceNeedsNoCopy(t *testing.T) {
-	text := strings.Repeat("abcdefghij", 10_000)
-	allocs := testing.AllocsPerRun(5, func() {
-		if screen.New().Screen(text).Flagged {
-			t.Fatal("ordinary evidence was flagged")
-		}
-	})
-	if allocs != 0 {
-		t.Fatalf("screen made %.0f allocations for unchanged evidence", allocs)
+	for _, tc := range []struct{ name, text string }{
+		{"compact", strings.Repeat("abcdefghij", 10_000)},
+		{"arguments", strings.Repeat("/usr/bin/worker --INPUT=example ", 3125)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			allocs := testing.AllocsPerRun(5, func() {
+				if screen.New().Screen(tc.text).Flagged {
+					t.Fatal("ordinary evidence was flagged")
+				}
+			})
+			if allocs != 0 {
+				t.Fatalf("screen made %.0f allocations for unflagged %s evidence", allocs, tc.name)
+			}
+		})
 	}
 }
 

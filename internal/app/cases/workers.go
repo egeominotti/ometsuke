@@ -81,6 +81,11 @@ func (s *Service) Run(ctx context.Context) error {
 		s.mu.Lock()
 		s.running = false
 		s.restoreAfter = 0
+		s.queue = nil
+		for id, done := range s.writing {
+			close(done)
+			delete(s.writing, id)
+		}
 		s.recovered = make(chan struct{})
 		s.mu.Unlock()
 	}()
