@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { act, cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
-afterEach(() => {
-  cleanup()
+afterEach(async () => {
+  // Let React finish queued work while this test's jsdom window is still available.
+  await act(() => {
+    cleanup()
+    return Promise.resolve()
+  })
 })

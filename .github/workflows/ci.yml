@@ -1,16 +1,8 @@
 name: CI
 
-# Every push to a branch and every pull request must pass this check. Tags are
-# not listed: release.yml publishes a tag only when this workflow passed on a
-# push of the tagged commit to main.
-#
-# The Go, web, visual and end-to-end jobs run in parallel.
-#
-# Caches hold only what is rebuilt identically from the sources: the Go module
-# and build caches, keyed by go.mod and go.sum, the Bun package cache, keyed by the
-# lockfile, and the Playwright browser with the .deb files of its system
-# packages, keyed by its version and the runner image. Tests always run
-# (-count=1): a cached test result is never reported as a pass.
+# Each branch push and pull request runs the Go, web and browser jobs in parallel.
+# Release tags require a successful CI run on a main push of the tagged commit.
+# Job caches hold toolchain inputs, packages and binaries. Go tests use -count=1.
 on:
   push:
     branches: ["**"]
@@ -48,6 +40,11 @@ jobs:
         with:
           kind: checks
           save: "true"
+
+      - name: Lint GitHub workflows and local actions
+        run: |
+          shellcheck .github/actions/service/{run,save}
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
       - name: Formatting
         run: |
@@ -159,9 +156,11 @@ jobs:
         with:
           cache: "true"
 
-      - name: Workflow runtime contract
+      - name: Workflow formatting and runtime contract
         working-directory: ${{ github.workspace }}
-        run: bun test ./.github/scripts
+        run: |
+          bun fmt --check .github/scripts/*.test.ts .github/actions/service/{prepare.mjs,package.json}
+          bun test ./.github/scripts
 
       - name: Install
         id: install
