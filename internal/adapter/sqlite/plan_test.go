@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
 // plan returns the query plan SQLite chooses for query on a new ledger.
@@ -35,6 +38,22 @@ func plan(t *testing.T, query string, args ...any) string {
 	return strings.Join(steps, "; ")
 }
 
+func TestEntryPaginationSeeksToCursor(t *testing.T) {
+	q := ledger.Query{Limit: 100, Before: &ledger.Cursor{At: time.Unix(100, 0), ID: "entry"}}
+	where, args := listFilter(q)
+	got := plan(t, "SELECT "+entryColumns+" FROM entries"+where+" ORDER BY at DESC, id DESC LIMIT ?", append(args, q.Limit+1)...)
+	if !strings.Contains(got, "SEARCH entries USING INDEX entries_at_id") || strings.Contains(got, "TEMP B-TREE") {
+		t.Fatalf("pagination must seek to the cursor and read in order: %s", got)
+	}
+}
+
+func TestAuditExportSeeksWithinTimestampTies(t *testing.T) {
+	got := plan(t, exportAfter, 60000, 10, 59000, 128)
+	if !strings.Contains(got, "at=? AND id>?") || strings.Contains(got, "TEMP B-TREE") {
+		t.Fatalf("export page should seek past earlier IDs at the same timestamp: %s", got)
+	}
+}
+
 // TestTreeQueryReadsOnlyWhatItReturns: the process tree's query walks an
 // index in the order it returns, so a container with tens of thousands of
 // processes costs the limit, not a sort of them all.
@@ -59,5 +78,18 @@ func TestRecordedCaseRouteSeeksByGraphAndRevision(t *testing.T) {
 	g := plan(t, "SELECT id,propose,route FROM cases WHERE graph=? AND revision=? ORDER BY opened_at DESC,id DESC", "g", 1)
 	if strings.Contains(g, "TEMP B-TREE") || !strings.Contains(g, "SEARCH cases USING INDEX cases_by_graph_revision") {
 		t.Fatalf("case route plan: %s", g)
+	}
+}
+
+func TestProcessEvidenceUsesTheEntryAndCitationIndexes(t *testing.T) {
+	got := plan(t, newestIDWithProcessEvidence, "process")
+	for _, seek := range []string{
+		"SEARCH e USING COVERING INDEX entries_process_at",
+		"SEARCH ce USING PRIMARY KEY (entry=?)",
+		"SEARCH c USING INTEGER PRIMARY KEY",
+	} {
+		if !strings.Contains(got, seek) {
+			t.Fatalf("missing %q in process evidence plan: %s", seek, got)
+		}
 	}
 }

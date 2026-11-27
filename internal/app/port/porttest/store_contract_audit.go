@@ -18,6 +18,7 @@ var auditCases = []struct {
 }{
 	{"AuditNewestFirstWithRisingIDs", auditNewestFirst},
 	{"AuditAllOldestFirst", auditAllOldestFirst},
+	{"AuditExportRange", auditExportRange},
 	{"AuditTimeAtUnixEpoch", auditTimeAtUnixEpoch},
 	{"AuditAllStopsWhenAsked", auditAllStops},
 	{"AuditNewestRefusesNonPositiveLimit", auditNewestRefusesLimit},
@@ -27,6 +28,43 @@ var auditCases = []struct {
 }
 
 var auditBase = time.Date(2026, 11, 25, 14, 2, 11, 123456789, time.UTC)
+
+func auditExportRange(t *testing.T, u port.UnitOfWork) {
+	ctx := t.Context()
+	added := appendAll(t, u, auditRecords(t))
+	var through int64
+	if err := u.Read(ctx, func(r port.Repos) (err error) {
+		through, err = r.Audit().LastID(ctx)
+		return err
+	}); err != nil || through != added[2].ID {
+		t.Fatalf("last audit ID = %d, err=%v", through, err)
+	}
+	appendAll(t, u, auditRecords(t))
+	err := u.Read(ctx, func(r port.Repos) error {
+		log := r.Audit()
+		first, err := log.ExportPage(ctx, through, nil, 2)
+		if err != nil {
+			return err
+		}
+		if len(first) != 2 || first[0].ID != added[0].ID || first[1].ID != added[1].ID {
+			t.Fatalf("first export page = %+v", first)
+		}
+		last, err := log.ExportPage(ctx, through, &first[1], 2)
+		if err != nil {
+			return err
+		}
+		if len(last) != 1 || last[0].ID != added[2].ID {
+			t.Errorf("second export page = %+v", last)
+		}
+		if _, err := log.ExportPage(ctx, through, nil, 0); !errors.Is(err, errs.ErrInvalid) {
+			t.Errorf("zero export limit = %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 // auditRecords are a seal and two acts of Ometsuke, the second at the same
 // time as the seal, so that ID orders them.

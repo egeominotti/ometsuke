@@ -189,7 +189,7 @@ func TestDurableQueueDrainsWithTwoWorkersEvenWhenItsResidentBatchFills(t *testin
 			if err != nil {
 				return err
 			}
-			if err := f.s.PrepareCase(ctx, r, id); err != nil {
+			if _, err := f.s.PrepareCase(ctx, r, id); err != nil {
 				return err
 			}
 			last = id

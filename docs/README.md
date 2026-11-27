@@ -22,6 +22,7 @@ The v0.1.0 prototype runs beside a live agent or on a recording and connects eve
 | [research/defensive-evaluation.md](research/defensive-evaluation.md) | Reproduce an incident-like sequence and a legitimate lookalike, compare operator evidence and review the real DeepSeek results |
 | [research/](research/README.md) | What Tetragon, eBPF and the two decision models actually do, with sources |
 | [research/lab-validation-v0.1.0.md](research/lab-validation-v0.1.0.md) | The tested kernel, commands, results and checks left pending |
+| [Console runtime review](research/console-runtime-review.md) | Section coverage, reproduced defects and SQLite benchmarks on a 300,000-entry ledger |
 | [superpowers/plans/](superpowers/plans/README.md) | The roadmap of seven plans, and the detailed plan of each one built so far |
 | [screenshots/](screenshots/) | The README's screenshots of the console, both themes |
 | [../SECURITY.md](../SECURITY.md), [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to report a vulnerability; how to contribute |

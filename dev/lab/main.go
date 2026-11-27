@@ -34,7 +34,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: /lab simulator | console | init | link | emit | inbox | smoke | ready | connected")
+		return errors.New("usage: /lab simulator | ingress | console | init | link | emit | inbox | smoke | ready | ingress-ready | connected")
 	}
 	switch args[0] {
 	case "simulator":
@@ -65,6 +65,8 @@ func run(ctx context.Context, args []string) error {
 		return nil
 	case "ready":
 		return exchange(ctx, "GET", mockURL+"/ready", nil, nil, "")
+	case "ingress-ready":
+		return exchange(ctx, "HEAD", "http://127.0.0.1"+ingressAddr+"/__dev/open", nil, nil, "")
 	case "connected":
 		return connected(ctx)
 	case "init":

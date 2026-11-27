@@ -9,6 +9,11 @@ x-lab: &lab
   tmpfs:
     - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
 
+x-health: &health
+  interval: 8s
+  timeout: 4s
+  retries: 8
+
 services:
   simulator:
     <<: *lab
@@ -24,10 +29,8 @@ services:
       - gateway:/lab-data/gateway
       - state:/lab-data/state:ro
     healthcheck:
+      <<: *health
       test: [CMD, /lab, ready]
-      interval: 2s
-      timeout: 3s
-      retries: 20
   ingress:
     <<: *lab
     pull_policy: never
@@ -39,6 +42,9 @@ services:
       - "127.0.0.1:${OMETSUKE_DEV_PORT:-7070}:17070"
     volumes:
       - gateway:/lab-data/gateway:ro
+    healthcheck:
+      <<: *health
+      test: [CMD, /lab, ingress-ready]
   console:
     <<: *lab
     pull_policy: never
@@ -60,10 +66,8 @@ services:
       - sockets:/lab-data/sockets:ro
       - state:/lab-data/state
     healthcheck:
+      <<: *health
       test: [CMD, /lab, connected]
-      interval: 2s
-      timeout: 4s
-      retries: 30
   initialize:
     <<: *lab
     pull_policy: never
@@ -71,6 +75,8 @@ services:
     network_mode: service:simulator
     depends_on:
       console:
+        condition: service_healthy
+      ingress:
         condition: service_healthy
     volumes:
       - state:/lab-data/state

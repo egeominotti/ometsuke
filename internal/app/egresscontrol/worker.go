@@ -50,12 +50,11 @@ func (s *Service) poll(ctx context.Context) error {
 	}
 	var result error
 	for _, t := range targets {
-		if err := ctx.Err(); err != nil {
+		if err := s.gate.Acquire(ctx); err != nil {
 			return err
 		}
-		s.mu.Lock()
 		result = errors.Join(result, s.pollTarget(ctx, t))
-		s.mu.Unlock()
+		s.gate.Release()
 	}
 	return result
 }
@@ -132,13 +131,21 @@ func (s *Service) pollTarget(ctx context.Context, t egress.Target) error {
 			batch.gap = true
 		}
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
+	consumed := len(batch.attempts) > 0 || batch.lost > 0
+	if err := ctx.Err(); err != nil && !consumed {
+		return err
 	}
-	if !batch.gap && batch.lost == 0 && len(batch.attempts) == 0 && now.Sub(last) < heartbeatInterval {
+	if !batch.gap && !consumed && now.Sub(last) < heartbeatInterval {
 		return nil
 	}
-	if saveErr := s.keep(ctx, t, batch); saveErr != nil {
+	saveErr := s.keep(ctx, t, batch)
+	if saveErr != nil && consumed && ctx.Err() != nil {
+		// A canceled transaction rolled back. Give the consumed sample a final write at shutdown.
+		finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		saveErr = s.keep(finish, t, batch)
+		cancel()
+	}
+	if saveErr != nil {
 		s.undelivered[id] = batch
 		return errors.Join(err, saveErr)
 	}

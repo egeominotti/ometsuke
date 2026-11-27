@@ -31,6 +31,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 		{"GraphReadings", graphReadings},
 		{"RecordedProbability", recordedProbability},
 		{"CaseRoutesByRevision", caseRoutesByRevision}, {"CaseLifecycle", caseLifecycle}, {"EvaluationTotals", evaluationTotals},
+		{"NewestCaseWithProcessEvidence", newestCaseWithProcessEvidence},
 		{"GetMissingIsNotFound", getMissingIsNotFound},
 		{"ListRejectsNonPositiveLimit", listRejectsNonPositiveLimit},
 		{"DoRefusesADoneContext", doRefusesADoneContext},

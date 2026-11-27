@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestIngressStreamsToUnixGatewayWithOriginalBrowserHeaders(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "console.sock")
+	t.Chdir(t.TempDir())
+	const path = "console.sock"
 	ln, clean, err := listenGatewaySocket(path)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +59,8 @@ func TestIngressStreamsToUnixGatewayWithOriginalBrowserHeaders(t *testing.T) {
 }
 
 func TestGatewaySocketRecoversStaleSocketAndPreservesOtherFiles(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "console.sock")
+	t.Chdir(t.TempDir())
+	const path = "console.sock"
 	if err := os.WriteFile(path, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}

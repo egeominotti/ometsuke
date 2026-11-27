@@ -106,8 +106,31 @@ func (r caseRepo) WaitingFor(ctx context.Context, g, p string, id ledger.Contain
 func (r caseRepo) WithEvidence(ctx context.Context, entry ledger.EntryID) (casework.Case, error) {
 	return readCase(r.tx.QueryRowContext(ctx, selectCases+"WHERE id IN (SELECT case_id FROM case_entries WHERE entry=?) ORDER BY opened_at DESC,id DESC LIMIT 1", entry))
 }
-func (r caseRepo) Waiting(ctx context.Context) ([]casework.Case, error) {
-	return r.list(ctx, "WHERE state='waiting' ORDER BY opened_at DESC,id DESC")
+
+const newestIDWithProcessEvidence = `SELECT c.id FROM entries AS e
+	JOIN case_entries AS ce ON ce.entry=e.id
+	JOIN cases AS c ON c.id=ce.case_id
+	WHERE e.proc_exec_id=? ORDER BY c.opened_at DESC,c.id DESC LIMIT 1`
+
+func (r caseRepo) NewestIDWithProcessEvidence(ctx context.Context, process ledger.ExecID) (int, error) {
+	var id int
+	err := r.tx.QueryRowContext(ctx, newestIDWithProcessEvidence, process).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, errs.ErrNotFound
+	}
+	return id, err
+}
+func (r caseRepo) WaitingCount(ctx context.Context) (int, error) {
+	var count int
+	err := r.tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM cases WHERE state='waiting'").Scan(&count)
+	return count, err
+}
+func (r caseRepo) Waiting(ctx context.Context, limit int) ([]casework.Case, error) {
+	const query = "WHERE state='waiting' ORDER BY opened_at DESC,id DESC"
+	if limit > 0 {
+		return r.list(ctx, query+" LIMIT ?", limit)
+	}
+	return r.list(ctx, query)
 }
 func (r caseRepo) Sealed(ctx context.Context, since time.Time) ([]casework.Case, error) {
 	return r.list(ctx, "WHERE state='sealed' AND sealed_at>=? ORDER BY sealed_at DESC,id DESC", nanos(since))

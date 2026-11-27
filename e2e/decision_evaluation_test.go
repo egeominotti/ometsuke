@@ -23,6 +23,30 @@ func TestBinaryRejectsAnInvalidDecisionGraph(t *testing.T) {
 		t.Fatalf("status %d: %s", code, p.stderr.String())
 	}
 }
+
+func TestGraphReplayCanCloseOnAStoredProcessField(t *testing.T) {
+	localDecisionEnv(t)
+	dir := t.TempDir()
+	const graph = `graph: process-field
+revision: 1
+enter: {when: 'event.kind == "exec" && process.binary != "container"'}
+start: host
+steps:
+  host: {kind: read, expr: 'process.container_id == "" && !process.binary.endsWith("/entries")', yes: close, no: review}
+  review: {kind: action, propose: review}
+`
+	if err := os.WriteFile(filepath.Join(dir, "process-field.yaml"), []byte(graph), 0600); err != nil {
+		t.Fatal(err)
+	}
+	recording := alertRecording(t, "2026-01-02T12:00:01Z", "/usr/bin/true")
+	p := start(t, "", "-graphs", dir, "-replay", recording)
+	p.count(1)
+	var result struct{ Sampled, Closed int }
+	p.getJSON("/api/v1/graphs/process-field/replay", &result)
+	if result.Sampled != 1 || result.Closed != 1 {
+		t.Fatalf("replay = %+v", result)
+	}
+}
 func TestBinaryEvaluatesWithOnlyTheSelectedJudge(t *testing.T) {
 	var calls atomic.Int32
 	judge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

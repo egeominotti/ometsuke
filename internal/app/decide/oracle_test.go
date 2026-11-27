@@ -93,9 +93,17 @@ func TestAnOrdinaryExecClosesWithoutTheJudge(t *testing.T) {
 type noWindow struct{ port.UnitOfWork }
 type noWindowRepos struct{ port.Repos }
 type noWindowEntries struct{ port.EntryRepository }
+type noContainerReads struct{ port.ContainerRepository }
+
+func (noContainerReads) Get(context.Context, ledger.ContainerID) (ledger.Container, error) {
+	return ledger.Container{}, errors.New("container is unavailable")
+}
 
 func (n noWindow) Read(ctx context.Context, fn func(port.Repos) error) error {
 	return n.UnitOfWork.Read(ctx, func(r port.Repos) error { return fn(noWindowRepos{r}) })
+}
+func (n noWindowRepos) Containers() port.ContainerRepository {
+	return noContainerReads{n.Repos.Containers()}
 }
 func (n noWindowRepos) Entries() port.EntryRepository { return noWindowEntries{n.Repos.Entries()} }
 func (noWindowEntries) List(context.Context, ledger.Query) (ledger.Page, error) {
@@ -103,10 +111,34 @@ func (noWindowEntries) List(context.Context, ledger.Query) (ledger.Page, error) 
 }
 
 func TestCheapClosedRouteDoesNotScanEvidence(t *testing.T) {
+	checkGraphClosesWithoutWindow(t, graph(t, 0), porttest.NewExpressions())
+}
+
+func TestProcessContainerFieldClosesWithoutReadingRelatedEvidence(t *testing.T) {
+	const expr = `process.container_id != "" && process.binary != "/entries" && process.binary != "container"`
+	engine := porttest.NewExpressions()
+	engine.Table[expr] = porttest.Expression{Answer: func(f decision.Facts) bool {
+		return f.Entry.Process.Container != "" && f.Entry.Process.Binary != "/entries" && f.Entry.Process.Binary != "container"
+	}}
+	g, err := decision.NewGraph(decision.Fields{
+		Name: "container-field", Revision: 1, Start: "stored", Enter: expr,
+		Steps: []decision.Step{
+			{Name: "stored", Kind: decision.KindRead, Expr: expr, Exits: map[decision.Answer]string{decision.Yes: "close", decision.No: "review"}},
+			{Name: "review", Kind: decision.KindAction, Propose: decision.ProposeReview},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkGraphClosesWithoutWindow(t, g, engine)
+}
+
+func checkGraphClosesWithoutWindow(t *testing.T, g decision.Graph, engine port.ExpressionEngine) {
+	t.Helper()
 	h := setup(t, nil, 100, "person")
 	clock := func() time.Time { return time.Unix(0, h.time.Load()) }
 	store := noWindow{h.u}
-	s, err := decide.New([]decision.Graph{graph(t, 0)}, porttest.NewExpressions(), nil, porttest.NewScreener(), spend.NewMeter(h.u, 100, clock), spend.DefaultPrices(), store, clock, decide.Options{Tick: time.Millisecond}, nil)
+	s, err := decide.New([]decision.Graph{g}, engine, nil, porttest.NewScreener(), spend.NewMeter(h.u, 100, clock), spend.DefaultPrices(), store, clock, decide.Options{Tick: time.Millisecond}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +207,7 @@ func TestBudgetPaysOnceAndStopsTheNextCall(t *testing.T) {
 func TestMatcherCanReadTheContainerName(t *testing.T) {
 	h := setup(t, nil, 100, "person")
 	engine := porttest.NewExpressions()
-	engine.Table["container.name == 'named'"] = func(f decision.Facts) bool { return f.Container.Name == "named" }
+	engine.Table["container.name == 'named'"] = porttest.Expression{Reads: port.PredicateInputs{Container: true}, Answer: func(f decision.Facts) bool { return f.Container.Name == "named" }}
 	g, err := decision.NewGraph(decision.Fields{Name: "container", Enter: "container.name == 'named'", Revision: 1, Start: "review", Steps: []decision.Step{{Name: "review", Kind: decision.KindAction, Propose: decision.ProposeReview}}})
 	if err != nil {
 		t.Fatal(err)

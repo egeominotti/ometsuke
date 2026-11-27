@@ -7,9 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/coordination"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/egress"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -41,7 +41,7 @@ type Service struct {
 	kernel   port.EgressKernel
 	store    port.UnitOfWork
 	operator string
-	mu       sync.Mutex
+	gate     coordination.Gate
 	now      func() time.Time
 	// A drain can succeed before its transaction fails. Retry that exact sample.
 	undelivered map[string]sample
@@ -49,7 +49,7 @@ type Service struct {
 }
 
 func New(targets port.EgressTargets, kernel port.EgressKernel, store port.UnitOfWork, operator string) *Service {
-	return &Service{targets: targets, kernel: kernel, store: store, operator: operator, now: time.Now, undelivered: make(map[string]sample), heartbeat: make(map[string]time.Time)}
+	return &Service{targets: targets, kernel: kernel, store: store, operator: operator, gate: coordination.NewGate(), now: time.Now, undelivered: make(map[string]sample), heartbeat: make(map[string]time.Time)}
 }
 
 func (s *Service) live() bool { return s.targets != nil && s.kernel != nil }

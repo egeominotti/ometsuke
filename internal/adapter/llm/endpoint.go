@@ -103,20 +103,7 @@ func (e *endpoint) call(ctx context.Context, b port.Brief, q string, answer bool
 		return empty, usage, err
 	}
 	text, usage, err := w.response(raw)
-	if usage.InputTokens == 0 && usage.OutputTokens == 0 {
-		// A compatible endpoint may omit usage. Retain a conservative allowance
-		// for the requested generation, including unreported reasoning tokens.
-		input, output := usage.Counts()
-		usage = budget.Estimate(len(in.System) + len(in.User))
-		if input.Source == "reported" {
-			usage.InputObservation = input
-		}
-		usage.OutputObservation = output
-		if output.Source == "unknown" && text != "" {
-			usage.OutputObservation = budget.TokenCount{Value: budget.Estimate(len(text)).InputTokens, Source: "estimated"}
-		}
-		usage.OutputTokens = port.ModelMaxOutputTokens
-	}
+	usage = accountMissingTokens(usage, len(in.System)+len(in.User), text)
 	if err != nil {
 		return empty, usage, err
 	}

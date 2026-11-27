@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createContext, type ReactNode, useContext, useMemo } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 import { type ConsoleClient, MissingTokenError, NotAvailableError, ProblemError } from './client'
+import { OPERATOR_ACCESS, watchSession } from './session'
 
 const ClientContext = createContext<ConsoleClient | undefined>(undefined)
 
@@ -26,6 +27,7 @@ function queriesFor(client: ConsoleClient): QueryClient {
 
 export function ClientProvider({ client, children }: { client: ConsoleClient; children: ReactNode }) {
   const queries = useMemo(() => queriesFor(client), [client])
+  useEffect(() => watchSession(() => { void queries.resetQueries({ queryKey: OPERATOR_ACCESS, exact: true }) }), [queries])
   return (
     <ClientContext.Provider value={client}>
       <QueryClientProvider client={queries}>{children}</QueryClientProvider>

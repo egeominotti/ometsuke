@@ -13,10 +13,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/bridge"
 )
 
-type writeCloser struct{ io.Writer }
-
-func (writeCloser) Close() error { return nil }
-
 func runMCP(args []string, in io.ReadCloser, out, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ometsuke mcp-stdio", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -33,7 +29,7 @@ func runMCP(args []string, in io.ReadCloser, out, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := bridge.Run(ctx, *server, in, writeCloser{out}); err != nil {
+	if err := bridgeStdio(ctx, *server, in, out); err != nil {
 		fmt.Fprintln(stderr, err)
 		if errors.Is(err, bridge.ErrEndpoint) {
 			return 2
@@ -41,4 +37,33 @@ func runMCP(args []string, in io.ReadCloser, out, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func bridgeStdio(ctx context.Context, server string, in io.ReadCloser, out io.Writer) error {
+	// An inherited stdout can be in a blocking system call. Give the SDK
+	// a pipe we can interrupt before it waits for in-flight replies to finish.
+	reader, writer := io.Pipe()
+	session, cancel := context.WithCancel(ctx)
+	defer cancel()
+	copied := make(chan error, 1)
+	go func() {
+		_, err := io.Copy(out, reader)
+		reader.CloseWithError(err)
+		if err != nil {
+			cancel()
+		}
+		copied <- err
+	}()
+	stop := context.AfterFunc(ctx, func() { reader.CloseWithError(ctx.Err()) })
+	defer stop()
+	err := bridge.Run(session, server, in, writer)
+	writer.Close()
+	select {
+	case copyErr := <-copied:
+		return errors.Join(err, copyErr)
+	case <-ctx.Done():
+		// The CLI exits after the session closes, even if its client still
+		// holds stdout open without reading the last bytes.
+		return ctx.Err()
+	}
 }

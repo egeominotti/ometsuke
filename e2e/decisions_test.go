@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -144,6 +145,13 @@ func TestCaseFromTheLabRecording(t *testing.T) {
 	p.getJSON(path, &v)
 	if v.Status != "sealed" {
 		t.Errorf("status %q", v.Status)
+	}
+	var processInsight struct {
+		CaseTo string `json:"case_to"`
+	}
+	p.getJSON("/api/v1/insights/process?exec_id="+url.QueryEscape(e.Process.ExecID), &processInsight)
+	if processInsight.CaseTo != "/decisions/0001" {
+		t.Errorf("process of cited evidence links to %q after sealing", processInsight.CaseTo)
 	}
 	if p.casePost(path+"/seal", seal, nil) != 409 {
 		t.Error("duplicate seal did not conflict")

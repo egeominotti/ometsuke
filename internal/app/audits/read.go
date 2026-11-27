@@ -73,17 +73,31 @@ type line struct {
 }
 
 // Export writes every record to w, oldest first, as one JSON object per
-// line. It streams from one read of the log through a small buffer, so a
-// large log is never held in memory; after a failure w may hold the first
-// lines only, and the caller must not pass them off as the whole log.
+// line. The first read captures the highest ID. Later reads page through
+// these immutable records, releasing the reader before writing to w.
 func (s *Service) Export(ctx context.Context, w io.Writer) error {
+	const pageSize = 128
 	b := bufio.NewWriter(w)
 	enc := json.NewEncoder(b)
-	err := s.uow.Read(ctx, func(r port.Repos) error {
-		for rec, err := range r.Audit().All(ctx) {
-			if err != nil {
-				return err
+	var through int64
+	var after *audit.Record
+	for {
+		var page []audit.Record
+		err := s.uow.Read(ctx, func(r port.Repos) (err error) {
+			log := r.Audit()
+			if after == nil {
+				through, err = log.LastID(ctx)
+				if err != nil || through == 0 {
+					return err
+				}
 			}
+			page, err = log.ExportPage(ctx, through, after, pageSize)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		for _, rec := range page {
 			if err := enc.Encode(line{
 				ID: rec.ID, At: rec.At.UTC(), ActorKind: string(rec.Actor.Kind), ActorName: rec.Actor.Name,
 				Verdict: string(rec.Verdict), Action: string(rec.Action), Subject: rec.Subject,
@@ -92,10 +106,10 @@ func (s *Service) Export(ctx context.Context, w io.Writer) error {
 				return fmt.Errorf("write the export: %w", err)
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return err
+		if len(page) < pageSize {
+			break
+		}
+		after = &page[len(page)-1]
 	}
 	if err := b.Flush(); err != nil {
 		return fmt.Errorf("write the export: %w", err)

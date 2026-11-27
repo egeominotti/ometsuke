@@ -110,8 +110,7 @@ func (p *providerStore) finishProviderCommit(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	apply()
-	p.current, p.record, p.revision = c, *rec, rec.Revision
+	p.publish(c, *rec, apply)
 	return nil
 }
 

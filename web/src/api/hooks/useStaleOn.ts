@@ -1,10 +1,27 @@
-import { type QueryKey, useQueryClient } from '@tanstack/react-query'
+import { hashKey, type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import type { components } from '../generated/schema'
 
 type Entry = components['schemas']['Entry']
 
 const EVERY = 1000
+type Scheduled = Map<string, ReturnType<typeof setTimeout>>
+
+function schedule(queries: QueryClient, pending: Scheduled, queryKey: QueryKey): void {
+  const hash = hashKey(queryKey)
+  if (pending.has(hash)) return
+  const refresh = async () => {
+    const filter = { queryKey, exact: true }
+    const active = { ...filter, type: 'active' } as const
+    // Let an older request finish. The next snapshot includes every entry seen while it ran.
+    if (queries.isFetching(active)) await queries.refetchQueries(active, { cancelRefetch: false })
+    if (pending.get(hash) !== timer) return
+    pending.delete(hash)
+    await queries.invalidateQueries(filter, { cancelRefetch: false })
+  }
+  const timer = setTimeout(() => void refresh(), EVERY)
+  pending.set(hash, timer)
+}
 
 /**
  * A handler of live entries that marks answers stale, at most once a second, as the filtered
@@ -17,19 +34,17 @@ export function useStaleOn(keysFor: (entry: Entry) => readonly QueryKey[]): (ent
   useEffect(() => {
     pick.current = keysFor
   })
-  const pending = useRef(new Map<string, QueryKey>())
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const pending = useRef<Scheduled>(new Map())
+  useEffect(() => {
+    const reads = pending.current
+    return () => {
+      for (const timer of reads.values()) clearTimeout(timer)
+      reads.clear()
+    }
+  }, [])
   return useCallback(
     (entry: Entry) => {
-      for (const key of pick.current(entry)) pending.current.set(JSON.stringify(key), key)
-      if (pending.current.size === 0 || timer.current !== undefined) return
-      timer.current = setTimeout(() => {
-        timer.current = undefined
-        const keys = [...pending.current.values()]
-        pending.current.clear()
-        for (const queryKey of keys) void queries.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
-      }, EVERY)
+      for (const queryKey of pick.current(entry)) schedule(queries, pending.current, queryKey)
     },
     [queries],
   )

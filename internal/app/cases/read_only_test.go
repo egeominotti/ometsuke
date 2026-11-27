@@ -36,7 +36,8 @@ func TestReadingACaseDoesNotScheduleAModelCall(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		return f.s.PrepareCase(ctx, r, second)
+		_, err = f.s.PrepareCase(ctx, r, second)
+		return err
 	}); err != nil {
 		t.Fatal(err)
 	}

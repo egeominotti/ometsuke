@@ -104,7 +104,7 @@ The graph must have no cycle, every step must be reachable from `start`, and an 
 - **Uncertain is a real exit.** Between `no_at` and `yes_at`, or when the selected provider cannot answer, the graph takes its declared uncertain exit. When the budget is spent, `record` can close the evaluation instead.
 - **Every graph has a way out for the unfamiliar.** An event that fits no branch is recorded, or brought to a person, never dropped.
 - **An `action` step never runs by itself.** It opens a case.
-- **Evidence is bounded.** Each judged step says which entries go with the question and how many. The judge's context window sets the ceiling.
+- **One bounded evidence snapshot per walk.** The first judged step in file order supplies the scope, time window and entry limit for every question on that walk. Later judged steps reuse that snapshot, including when they declare a different limit. The judge's context window also bounds the document. [Implementation decision](superpowers/plans/2026-11-26-every-section-works/tasks-6.md)
 - **One small graph per kind of event,** not one graph for everything.
 
 ## 5. What an expression can see

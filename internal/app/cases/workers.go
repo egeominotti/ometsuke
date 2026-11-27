@@ -3,6 +3,7 @@ package cases
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/casework"
@@ -19,32 +20,43 @@ const (
 
 // PrepareCase marks a case in the same transaction that creates it. If the
 // process ends before CaseOpened runs, recovery still finds the job.
-func (s *Service) PrepareCase(ctx context.Context, r port.Repos, id int) error {
+func (s *Service) PrepareCase(ctx context.Context, r port.Repos, id int) (bool, error) {
 	if s.explainer() == nil {
-		return nil
+		return false, nil
 	}
-	return r.Explanations().PutCase(ctx, id, stateWriting, casework.Explanation{})
+	err := r.Explanations().PutCase(ctx, id, stateWriting, casework.Explanation{})
+	return err == nil, err
 }
 
 // CaseOpened wakes the workers without asking the store or the model.
 func (s *Service) CaseOpened(id int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.o.Explainer == nil || id <= 0 {
+	if s.o.Explainer == nil || id <= s.restoreAfter {
 		return
 	}
-	if s.writing[id] == nil {
-		if len(s.writing) >= residentCases {
-			// The case-open transaction has already recorded writing. Scan the
-			// durable queue again once this resident batch has room.
-			s.restore = true
-			s.signal()
-			return
-		}
-		s.writing[id] = make(chan struct{})
-		s.queue = append(s.queue, id)
-		s.signal()
+	// Concurrent transactions can notify out of order. Advance directly only
+	// over the next ID; otherwise let recovery admit the committed rows in order.
+	if id == s.restoreAfter+1 && s.admitCase(id) {
+		s.restoreAfter = id
+		return
 	}
+	s.restore = true
+	s.signal()
+}
+
+// admitCase requires mu. False leaves this ID for the next recovery page.
+func (s *Service) admitCase(id int) bool {
+	if s.writing[id] != nil {
+		return true
+	}
+	if len(s.writing) >= residentCases {
+		return false
+	}
+	s.writing[id] = make(chan struct{})
+	s.queue = append(s.queue, id)
+	s.signal()
+	return true
 }
 
 func (s *Service) signal() {
@@ -68,17 +80,14 @@ func (s *Service) Run(ctx context.Context) error {
 	defer func() {
 		s.mu.Lock()
 		s.running = false
+		s.restoreAfter = 0
 		s.recovered = make(chan struct{})
 		s.mu.Unlock()
 	}()
-	var err error
 	if s.explainer() != nil {
-		err = s.restoreCases(ctx)
+		s.restoreCases(ctx)
 	}
 	close(recovered)
-	if err != nil {
-		return err
-	}
 	var workers sync.WaitGroup
 	for range 2 {
 		workers.Go(func() { s.caseWorker(ctx) })
@@ -88,17 +97,44 @@ func (s *Service) Run(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (s *Service) restoreCases(ctx context.Context) error {
-	return s.uow.Read(ctx, func(r port.Repos) error {
-		ids, err := r.Explanations().Writing(ctx)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			s.CaseOpened(id)
-		}
-		return nil
+func (s *Service) restoreCases(ctx context.Context) {
+	s.mu.Lock()
+	after := s.restoreAfter
+	s.mu.Unlock()
+	var ids []int
+	err := s.uow.Read(ctx, func(r port.Repos) (err error) {
+		ids, err = r.Explanations().Writing(ctx, after, residentCases)
+		return err
 	})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.restoring = false
+	if err == nil {
+		s.retryDelay, s.retryAt = 0, time.Time{}
+		if s.o.Explainer != nil {
+			for _, id := range ids {
+				if id <= s.restoreAfter {
+					continue
+				}
+				if !s.admitCase(id) {
+					s.restore = true
+					break
+				}
+				s.restoreAfter = id
+			}
+			s.restore = s.restore || len(ids) == residentCases
+		}
+	} else if ctx.Err() == nil {
+		if s.retryDelay == 0 {
+			s.log.Warn("could not recover queued case explanations")
+		}
+		s.retryDelay = min(30*time.Second, max(time.Second, 2*s.retryDelay))
+		s.retryAt = time.Now().Add(s.retryDelay)
+		s.restore = true
+	}
+	if s.restore {
+		s.signal()
+	}
 }
 
 func (s *Service) nextCase(ctx context.Context) (int, port.Explainer) {
@@ -114,19 +150,23 @@ func (s *Service) nextCase(ctx context.Context) (int, port.Explainer) {
 			s.mu.Unlock()
 			return id, model
 		}
-		restore := s.restore
-		s.restore = false
-		s.mu.Unlock()
-		if restore {
-			if err := s.restoreCases(ctx); err != nil && ctx.Err() == nil {
-				s.log.Warn("could not recover queued case explanations")
+		var retry <-chan time.Time
+		if s.restore && model != nil && !s.restoring {
+			if delay := time.Until(s.retryAt); delay > 0 {
+				retry = time.After(delay)
+			} else {
+				s.restore, s.restoring = false, true
+				s.mu.Unlock()
+				s.restoreCases(ctx)
+				continue
 			}
-			continue
 		}
+		s.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return 0, nil
 		case <-s.wake:
+		case <-retry:
 		}
 	}
 	return 0, nil

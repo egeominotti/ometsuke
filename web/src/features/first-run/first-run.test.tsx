@@ -110,6 +110,34 @@ describe('the first run', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
   })
 
+  it('replaces a pre-subscription read and keeps an arrival ahead of a late empty snapshot', async () => {
+    const { client, handlers } = emptyLedger()
+    const empty = { entries: [], next: null }
+    let finish: () => void = () => undefined
+    const pending = new Promise<typeof empty>((resolve) => { finish = () => resolve(empty) })
+    const reads: AbortSignal[] = []
+    client.ledger.entries = (query, signal) => {
+      if (query.limit !== 1 || !signal) return Promise.resolve(empty)
+      reads.push(signal)
+      return pending
+    }
+    const rendered = await renderAt('/first-run', client)
+    const stream = handlers()[0]!
+    act(() => stream.onOpen())
+    await waitFor(() => expect(reads).toHaveLength(2))
+    expect(reads[0]?.aborted).toBe(true)
+    act(() => stream.onOpen())
+    await waitFor(() => expect(reads).toHaveLength(3))
+    expect(reads[1]?.aborted).toBe(true)
+    act(() => stream.onEntry(makeEntry('first')))
+    await act(async () => {
+      finish()
+      await pending
+    })
+    expect(reads[2]?.aborted).toBe(true)
+    await waitFor(() => expect(rendered.location().pathname).toBe('/'))
+  })
+
   it('stays while the ledger is empty', async () => {
     const { client, handlers } = emptyLedger()
     const rendered = await renderAt('/first-run', client)

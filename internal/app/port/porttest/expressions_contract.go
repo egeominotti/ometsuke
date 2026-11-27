@@ -31,9 +31,13 @@ func RunExpressionsContract(t *testing.T, x port.ExpressionEngine) {
 		}
 		return got
 	}
-	t.Run("ShippedExpressionsCompile", func(t *testing.T) {
-		for _, expr := range []string{ExprEnter, ExprWritablePath, ExprCalledOut, ExprConfident} {
-			compile(t, expr)
+	t.Run("ShippedExpressionsDeclareStoredInputs", func(t *testing.T) {
+		for expr, want := range map[string]port.PredicateInputs{
+			ExprEnter: {}, ExprWritablePath: {}, ExprCalledOut: {Entries: true}, ExprConfident: {},
+		} {
+			if got := compile(t, expr).Inputs(); got != want {
+				t.Errorf("inputs for %s = %+v; want %+v", expr, got, want)
+			}
 		}
 	})
 	t.Run("LabKworkerd", func(t *testing.T) {

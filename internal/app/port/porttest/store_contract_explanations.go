@@ -3,6 +3,8 @@ package porttest
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -31,7 +33,7 @@ func explanationRoundTrip(t *testing.T, store port.UnitOfWork) {
 		if err = repo.PutCase(ctx, id, "writing", casework.Explanation{}); err != nil {
 			return err
 		}
-		ids, err := repo.Writing(ctx)
+		ids, err := repo.Writing(ctx, 0, 2)
 		if err != nil || len(ids) != 1 || ids[0] != id {
 			t.Fatalf("writing: %v %v", ids, err)
 		}
@@ -58,9 +60,36 @@ func explanationRoundTrip(t *testing.T, store port.UnitOfWork) {
 		if err != nil || entry.Claims[0].Refs[0] != 1 {
 			t.Fatalf("entry: %+v %v", entry, err)
 		}
-		ids, err := repo.Writing(ctx)
+		ids, err := repo.Writing(ctx, 0, 2)
 		if err != nil || len(ids) != 0 {
 			t.Fatalf("writing: %v %v", ids, err)
+		}
+		return nil
+	})
+	t.Run("bounded writing backlog", func(t *testing.T) { writingBacklog(t, store) })
+}
+
+func writingBacklog(t *testing.T, store port.UnitOfWork) {
+	do(t, store, func(ctx context.Context, r port.Repos) error {
+		var pending []int
+		for i := range 3 {
+			id, err := r.Cases().Add(ctx, casework.Case{Graph: "queue-" + strconv.Itoa(i), State: casework.Waiting})
+			if err != nil {
+				return err
+			}
+			if err := r.Explanations().PutCase(ctx, id, "writing", casework.Explanation{}); err != nil {
+				return err
+			}
+			pending = append(pending, id)
+		}
+		repo := r.Explanations()
+		ids, err := repo.Writing(ctx, 0, 2)
+		if err != nil || !slices.Equal(ids, pending[:2]) {
+			t.Fatalf("first two durable drafts = %v, want %v, error %v", ids, pending[:2], err)
+		}
+		ids, err = repo.Writing(ctx, pending[0], 2)
+		if err != nil || !slices.Equal(ids, pending[1:]) {
+			t.Fatalf("next two durable drafts = %v, want %v, error %v", ids, pending[1:], err)
 		}
 		return nil
 	})

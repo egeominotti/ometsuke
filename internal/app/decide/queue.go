@@ -9,7 +9,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
-	"regexp"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -105,7 +104,7 @@ func (s *Service) Run(ctx context.Context) error {
 			}
 		})
 	}
-	needContainer := slices.ContainsFunc(s.programs, func(p *program) bool { return containerVariable.MatchString(p.Graph.Enter()) })
+	needContainer := slices.ContainsFunc(s.programs, func(p *program) bool { return p.enter.Inputs().Container })
 	var pending schedule
 	defer func() {
 		close(jobs)
@@ -156,6 +155,3 @@ func (s *Service) flush(ctx context.Context) {
 		}
 	}
 }
-
-// CEL variable identifiers have word boundaries. process.container_id alone needs no container lookup.
-var containerVariable = regexp.MustCompile(`\bcontainer\b`)

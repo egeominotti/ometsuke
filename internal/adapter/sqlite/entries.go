@@ -164,9 +164,9 @@ func listFilter(q ledger.Query) (string, []any) {
 		args = append(args, q.Policy)
 	}
 	if q.Before != nil {
-		at := nanos(q.Before.At)
-		conds = append(conds, "(at < ? OR (at = ? AND id < ?))")
-		args = append(args, at, at, string(q.Before.ID))
+		// The row comparison lets SQLite seek straight to the cursor in entries_at_id.
+		conds = append(conds, "(at, id) < (?, ?)")
+		args = append(args, nanos(q.Before.At), string(q.Before.ID))
 	}
 	if len(conds) == 0 {
 		return "", nil

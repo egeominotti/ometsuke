@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
@@ -43,6 +44,23 @@ func TestModelUsageUpgradePreservesHistoricSpendWithoutInventingTokens(t *testin
 		report, err := r.Budget().Calls(t.Context(), start, start.AddDate(0, 0, 1), budget.CallKey{})
 		if before != 1250 || report.Totals.Calls != 0 || len(report.Recent) != 0 {
 			t.Fatal("upgrade lost the daily budget or invented provider operations")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBudgetReadsPreviouslyOverflowedDay(t *testing.T) {
+	store := openInternal(t)
+	const date = "2026-11-25"
+	if _, err := store.db.Exec("INSERT INTO budget_days(date,spent) VALUES (?,? + 1)", date, int64(math.MaxInt64)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Read(t.Context(), func(r port.Repos) error {
+		got, err := r.Budget().Day(t.Context(), date)
+		if err == nil && got != math.MaxInt64 {
+			t.Errorf("previously overflowed day = %d, want %d", got, int64(math.MaxInt64))
 		}
 		return err
 	}); err != nil {

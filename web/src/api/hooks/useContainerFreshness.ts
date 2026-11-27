@@ -1,6 +1,7 @@
 import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import type { components } from '../generated/schema'
 import { namesContainer } from '../../domain/ids'
+import { refetchOnStreamOpen } from './refetchOnStreamOpen'
 import { containerEntriesKey } from './useContainerEntries'
 import { CONTAINERS_KEY } from './useContainers'
 import { useLiveEntries } from './useLiveEntries'
@@ -12,7 +13,7 @@ type Entry = components['schemas']['Entry']
 /** The answers a live entry makes stale: none outside a container; the list for a container it does not hold. */
 export function containerKeysFor(entry: Entry, listed: readonly { id: string }[] | undefined): QueryKey[] {
   const id = entry.process.container_id
-  if (id === '' || listed === undefined || listed.some((c) => c.id === id)) return []
+  if (id === '' || listed?.some((c) => c.id === id)) return []
   return [CONTAINERS_KEY]
 }
 
@@ -31,8 +32,8 @@ export function useContainerFreshness(address: string | undefined, listed: reado
   })
   useLiveEntries({
     onEntry: stale,
-    onGap: () => {
-      for (const queryKey of ours()) void queries.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
+    onOpen: () => {
+      for (const queryKey of ours()) void refetchOnStreamOpen(queries, queryKey)
     },
   })
 }

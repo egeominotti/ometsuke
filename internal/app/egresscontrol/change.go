@@ -14,8 +14,10 @@ import (
 )
 
 func (s *Service) Change(ctx context.Context, c Change) (View, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx); err != nil {
+		return View{}, err
+	}
+	defer s.gate.Release()
 	if !s.live() {
 		return View{}, errs.NotConfigured("Live egress control is unavailable", "Recorded history is read-only.")
 	}

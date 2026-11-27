@@ -21,10 +21,14 @@ type CaseRepository interface {
 	Add(context.Context, casework.Case) (int, error)
 	Put(context.Context, casework.Case) error
 	Get(context.Context, int) (casework.Case, error)
-	Waiting(context.Context) ([]casework.Case, error)
+	WaitingCount(context.Context) (int, error)
+	// Waiting returns the newest cases first. A zero limit returns all waiting cases.
+	Waiting(ctx context.Context, limit int) ([]casework.Case, error)
 	Sealed(context.Context, time.Time) ([]casework.Case, error)
 	WaitingFor(context.Context, string, string, ledger.ContainerID) (casework.Case, error)
 	WithEvidence(context.Context, ledger.EntryID) (casework.Case, error)
+	// NewestIDWithProcessEvidence orders citing cases by opening time, then ID.
+	NewestIDWithProcessEvidence(context.Context, ledger.ExecID) (int, error)
 }
 
 type Evaluation struct {

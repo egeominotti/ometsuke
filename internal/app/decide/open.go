@@ -65,18 +65,22 @@ func (s *Service) walk(ctx context.Context, j job) error {
 		ev.Error = shortError(walkErr)
 		s.log.Warn("graph evaluation failed", "graph", k.graph, "entry", k.entry, "error", ev.Error)
 	}
-	var opened int
+	var notifyCase int
 	err = s.store.Do(ctx, func(r port.Repos) error {
 		if walkErr == nil && !outcome.Closed {
 			ev.Outcome = "case"
 			var err error
-			ev.Case, opened, err = openCase(ctx, r, ev, o.facts, outcome, route, o.doc)
+			ev.Case, notifyCase, err = openCase(ctx, r, ev, o.facts, outcome, route, o.doc)
 			if err != nil {
 				return err
 			}
-			if opened != 0 && s.opts.PrepareCase != nil {
-				if err := s.opts.PrepareCase(ctx, r, opened); err != nil {
+			if notifyCase != 0 && s.opts.PrepareCase != nil {
+				prepared, err := s.opts.PrepareCase(ctx, r, notifyCase)
+				if err != nil {
 					return err
+				}
+				if !prepared {
+					notifyCase = 0
 				}
 			}
 		}
@@ -85,8 +89,8 @@ func (s *Service) walk(ctx context.Context, j job) error {
 	if errors.Is(err, errs.ErrConflict) {
 		return nil
 	}
-	if err == nil && opened != 0 && s.opts.CaseOpened != nil {
-		s.opts.CaseOpened(opened)
+	if err == nil && notifyCase != 0 && s.opts.CaseOpened != nil {
+		s.opts.CaseOpened(notifyCase)
 	}
 	return err
 }

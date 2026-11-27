@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/coordination"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -73,12 +74,14 @@ type Service struct {
 	o      Options
 	log    *slog.Logger
 
-	mu        sync.Mutex
-	last      connected  // the last connection seen connected
-	base      *baseline  // the counters of the last sample, nil before any
-	info      cachedInfo // what the agent said of itself, per connection
-	meterDown bool       // the last scrape failed, so its failure was logged
-	wake      chan struct{}
+	mu   sync.Mutex
+	last connected  // the last connection seen connected
+	info cachedInfo // what the agent said of itself, per connection
+	wake chan struct{}
+
+	sampling  coordination.Gate // serializes counter reads, their commit and the baseline update
+	base      *baseline
+	meterDown bool
 
 	lossMu    sync.RWMutex // keeps pruning and its in-memory totals atomic with reads
 	pruned    time.Time
@@ -116,7 +119,7 @@ func New(agents Agents, uow port.UnitOfWork, led Ledger, o Options) *Service {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Service{agents: agents, uow: uow, ledger: led, o: o, log: log, wake: make(chan struct{}, 1)}
+	return &Service{agents: agents, uow: uow, ledger: led, o: o, log: log, wake: make(chan struct{}, 1), sampling: coordination.NewGate()}
 }
 
 // observe notes conn when it is connected, and returns since when losses
@@ -126,7 +129,10 @@ func (s *Service) observe(conn health.Connection) (from time.Time, connectedOnce
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if conn.State == health.ConnConnected {
-		s.last = connected{socket: conn.Socket, since: conn.Since}
+		if !conn.Since.Before(s.last.since) {
+			s.last = connected{socket: conn.Socket, since: conn.Since}
+		}
+		return conn.Since, !conn.Since.IsZero()
 	}
 	return s.last.since, !s.last.since.IsZero()
 }
@@ -148,7 +154,9 @@ func (s *Service) agentInfo(ctx context.Context, conn health.Connection, a port.
 		return health.AgentInfo{}, err
 	}
 	s.mu.Lock()
-	s.info = cachedInfo{conn: connected{socket: conn.Socket, since: conn.Since}, info: info, ok: true}
+	if !s.info.ok || !conn.Since.Before(s.info.conn.since) {
+		s.info = cachedInfo{conn: connected{socket: conn.Socket, since: conn.Since}, info: info, ok: true}
+	}
 	s.mu.Unlock()
 	return info, nil
 }

@@ -17,6 +17,12 @@ type auditLog struct{ tx querier }
 
 const auditColumns = `id, at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source`
 
+// A tuple comparison seeks only by timestamp here because id aliases rowid.
+// The two disjoint ranges also seek by ID within a group of equal timestamps.
+const exportAfter = `SELECT ` + auditColumns + ` FROM audit WHERE at = ?2 AND id > ?3 AND id <= ?1
+	UNION ALL SELECT ` + auditColumns + ` FROM audit WHERE at > ?2 AND id <= ?1
+	ORDER BY at, id LIMIT ?4`
+
 func (l auditLog) Append(ctx context.Context, r audit.Record) (audit.Record, error) {
 	if err := r.Check(); err != nil {
 		return audit.Record{}, err
@@ -35,7 +41,27 @@ func (l auditLog) Newest(ctx context.Context, limit int) ([]audit.Record, error)
 	if limit < 1 {
 		return nil, fmt.Errorf("%w: limit %d is below 1", errs.ErrInvalid, limit)
 	}
-	rows, err := l.tx.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY at DESC, id DESC LIMIT ?`, limit)
+	return l.records(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY at DESC, id DESC LIMIT ?`, limit)
+}
+
+func (l auditLog) LastID(ctx context.Context) (int64, error) {
+	var id int64
+	err := l.tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM audit`).Scan(&id)
+	return id, err
+}
+
+func (l auditLog) ExportPage(ctx context.Context, through int64, after *audit.Record, limit int) ([]audit.Record, error) {
+	if limit < 1 {
+		return nil, fmt.Errorf("%w: limit %d is below 1", errs.ErrInvalid, limit)
+	}
+	if after == nil {
+		return l.records(ctx, `SELECT `+auditColumns+` FROM audit WHERE id <= ? ORDER BY at, id LIMIT ?`, through, limit)
+	}
+	return l.records(ctx, exportAfter, through, after.At.UnixNano(), after.ID, limit)
+}
+
+func (l auditLog) records(ctx context.Context, query string, args ...any) ([]audit.Record, error) {
+	rows, err := l.tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}

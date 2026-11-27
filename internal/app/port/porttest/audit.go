@@ -41,6 +41,30 @@ func (l auditLog) Newest(_ context.Context, limit int) ([]audit.Record, error) {
 	return out[:min(limit, len(out))], nil
 }
 
+func (l auditLog) LastID(context.Context) (int64, error) {
+	if len(l.d.audit) == 0 {
+		return 0, nil
+	}
+	return l.d.audit[len(l.d.audit)-1].ID, nil
+}
+
+func (l auditLog) ExportPage(_ context.Context, through int64, after *audit.Record, limit int) ([]audit.Record, error) {
+	if limit < 1 {
+		return nil, fmt.Errorf("%w: limit %d is below 1", errs.ErrInvalid, limit)
+	}
+	var out []audit.Record
+	for _, record := range l.oldestFirst() {
+		if record.ID > through || (after != nil && compareAudit(record, *after) <= 0) {
+			continue
+		}
+		out = append(out, record)
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
+}
+
 func (l auditLog) All(context.Context) iter.Seq2[audit.Record, error] {
 	records := l.oldestFirst()
 	return func(yield func(audit.Record, error) bool) {
@@ -55,8 +79,10 @@ func (l auditLog) All(context.Context) iter.Seq2[audit.Record, error] {
 // oldestFirst is a copy of the records by (At, ID).
 func (l auditLog) oldestFirst() []audit.Record {
 	out := slices.Clone(l.d.audit)
-	slices.SortFunc(out, func(a, b audit.Record) int {
-		return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.ID, b.ID))
-	})
+	slices.SortFunc(out, compareAudit)
 	return out
+}
+
+func compareAudit(a, b audit.Record) int {
+	return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.ID, b.ID))
 }

@@ -1,7 +1,10 @@
 package egresscontrol
 
 import (
+	"context"
+	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -9,6 +12,78 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/egress"
 )
+
+type cancelAfterDrain struct {
+	*porttest.EgressKernel
+	cancel context.CancelFunc
+}
+
+func (k cancelAfterDrain) Drain(ctx context.Context, target egress.Target) ([]egress.Attempt, uint64, error) {
+	attempts, lost, err := k.EgressKernel.Drain(ctx, target)
+	k.cancel()
+	return attempts, lost, err
+}
+
+func TestShutdownPreservesEvidenceAlreadyDrained(t *testing.T) {
+	ctx := t.Context()
+	pollCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	kernel := cancelAfterDrain{porttest.NewEgressKernel(), stop}
+	targets := &porttest.EgressTargets{Targets: []egress.Target{workload}}
+	store := porttest.NewStore()
+	s := New(targets, kernel, store, "Alice")
+	_, err := s.Change(ctx, Change{Key: workload.Key, Generation: workload.Generation, Revision: "initial", OperationID: "watch", Action: "observe", Reason: "Observe attempts"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	kernel.Record(workload, []egress.Attempt{{At: now, Address: "192.0.2.9", Port: 443, Verdict: "unknown", Count: 3}}, 2)
+	if err := s.poll(pollCtx); err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	restarted := New(targets, kernel, store, "Alice")
+	view, err := restarted.View(ctx, workload.Key, now.Add(-time.Second), now.Add(time.Second))
+	if err != nil || view.Preview.Unknown != 3 || view.Preview.Lost != 2 {
+		t.Fatalf("drained sample after restart: %+v, error %v", view.Preview, err)
+	}
+}
+
+func TestDrainedBatchWaitsForBusyWriter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		kernel := porttest.NewEgressKernel()
+		store := porttest.NewStore()
+		s := New(&porttest.EgressTargets{Targets: []egress.Target{workload}}, kernel, store, "Alice")
+		_, err := s.Change(ctx, Change{Key: workload.Key, Generation: workload.Generation, Revision: "initial", OperationID: "watch", Action: "observe", Reason: "Observe attempts"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		kernel.Record(workload, []egress.Attempt{{At: now, Address: "192.0.2.9", Port: 443, Count: 3}}, 0)
+		locked := make(chan struct{})
+		released := make(chan struct{})
+		go func() {
+			defer close(released)
+			if err := store.Do(ctx, func(port.Repos) error {
+				close(locked)
+				time.Sleep(3 * time.Second)
+				return nil
+			}); err != nil {
+				t.Error(err)
+			}
+		}()
+		<-locked
+		err = s.poll(ctx)
+		<-released
+		if err != nil {
+			t.Fatal(err)
+		}
+		view, err := s.View(ctx, workload.Key, now.Add(-time.Second), now.Add(time.Second))
+		if err != nil || view.Preview.Unknown != 3 {
+			t.Fatalf("sample after writer released: %+v, error %v", view.Preview, err)
+		}
+	})
+}
 
 func TestRetainedEvidenceAndAlertReceipt(t *testing.T) {
 	ctx := t.Context()

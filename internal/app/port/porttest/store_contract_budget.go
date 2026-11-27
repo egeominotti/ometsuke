@@ -3,6 +3,7 @@ package porttest
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -19,6 +20,7 @@ var budgetCases = []struct {
 	{"ModelUsageLifecycle", modelUsageLifecycle},
 	{"BudgetDayWithoutSpendingIsZero", budgetDayWithoutSpendingIsZero},
 	{"BudgetAddAddsUp", budgetAddAddsUp},
+	{"BudgetAddSaturates", budgetAddSaturates},
 	{"BudgetDaysAreSeparate", budgetDaysAreSeparate},
 	{"BudgetAddRefusesInvalid", budgetAddRefusesInvalid},
 	{"BudgetAddInsideReadFails", budgetAddInsideReadFails},
@@ -63,6 +65,15 @@ func budgetDaysAreSeparate(t *testing.T, u port.UnitOfWork) {
 	addSpent(t, u, "2026-11-26", 20)
 	if a, b := spentOn(t, u, "2026-11-25"), spentOn(t, u, "2026-11-26"); a != 10 || b != 20 {
 		t.Errorf("two days = %d and %d, want 10 and 20", a, b)
+	}
+}
+
+func budgetAddSaturates(t *testing.T, u port.UnitOfWork) {
+	const date = "2026-11-25"
+	addSpent(t, u, date, 1)
+	addSpent(t, u, date, math.MaxInt64)
+	if got := spentOn(t, u, date); got != math.MaxInt64 {
+		t.Fatalf("spending after an oversized charge = %d, want %d", got, int64(math.MaxInt64))
 	}
 }
 

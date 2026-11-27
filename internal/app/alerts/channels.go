@@ -107,9 +107,12 @@ func (s *Service) ConfigureChannel(ctx context.Context, c alert.Channel, update 
 	if lock == nil {
 		return ChannelSettings{}, errs.Invalid("Unknown alert channel", "Choose webhook, email or Telegram.")
 	}
-	lock.Lock()
-	defer lock.Unlock()
+	if err := lock.Acquire(ctx); err != nil {
+		return ChannelSettings{}, err
+	}
+	defer lock.Release()
 	var out ChannelSettings
+	var enabledChanged bool
 	err := s.store.Do(ctx, func(r port.Repos) error {
 		old, err := readChannel(ctx, r, c)
 		if err != nil {
@@ -124,6 +127,7 @@ func (s *Service) ConfigureChannel(ctx context.Context, c alert.Channel, update 
 		}
 		cfg := channelConfig{enabled: update.Enabled, revision: old.revision, dest: dest}
 		out = cfg.public()
+		enabledChanged = cfg.enabled != old.enabled
 		if cfg == old {
 			return nil
 		}
@@ -162,5 +166,9 @@ func (s *Service) ConfigureChannel(ctx context.Context, c alert.Channel, update 
 		_, err = r.Audit().Append(ctx, audit.AlertSettingsChange(s.now().UTC(), s.operator, c.Label(), cfg.enabled))
 		return err
 	})
+	if err == nil && enabledChanged {
+		close(lock.changed)
+		lock.changed = make(chan struct{})
+	}
 	return out, err
 }

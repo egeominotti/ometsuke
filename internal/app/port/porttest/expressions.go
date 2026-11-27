@@ -29,27 +29,27 @@ const MaxExpressionLength = 1024
 // Expressions is the fake port.ExpressionEngine: it compiles only the
 // expressions of its table, each answered by a Go function.
 type Expressions struct {
-	Table map[string]func(decision.Facts) bool
+	Table map[string]Expression
 }
 
 // NewExpressions returns an Expressions that knows the shipped graph's
 // expressions.
 func NewExpressions() *Expressions {
-	return &Expressions{Table: map[string]func(decision.Facts) bool{
-		ExprEnter: func(f decision.Facts) bool {
+	return &Expressions{Table: map[string]Expression{
+		ExprEnter: {Answer: func(f decision.Facts) bool {
 			return f.Entry.Kind == ledger.KindExec && f.Entry.Process.Container != ""
-		},
-		ExprWritablePath: func(f decision.Facts) bool {
+		}},
+		ExprWritablePath: {Answer: func(f decision.Facts) bool {
 			return slices.ContainsFunc([]string{"/tmp/", "/dev/shm/", "/var/tmp/"}, func(p string) bool {
 				return strings.HasPrefix(f.Entry.Process.Binary, p)
 			})
-		},
-		ExprCalledOut: func(f decision.Facts) bool {
+		}},
+		ExprCalledOut: {Reads: port.PredicateInputs{Entries: true}, Answer: func(f decision.Facts) bool {
 			return slices.ContainsFunc(f.Entries, func(e ledger.Entry) bool {
 				return e.Kind == ledger.KindKprobe && e.Hook == "tcp_connect" && e.Process.Binary == f.Entry.Process.Binary
 			})
-		},
-		ExprConfident: func(f decision.Facts) bool { return f.RouteConfidence >= 0.90 },
+		}},
+		ExprConfident: {Answer: func(f decision.Facts) bool { return f.RouteConfidence >= 0.90 }},
 	}}
 }
 
@@ -62,16 +62,21 @@ func (x *Expressions) Compile(expr string) (port.Predicate, error) {
 	if !ok {
 		return nil, fmt.Errorf("expression %q is not in the fake's table: %w", expr, errs.ErrInvalid)
 	}
-	return predicate(fn), nil
+	return fn, nil
 }
 
-type predicate func(decision.Facts) bool
+type Expression struct {
+	Answer func(decision.Facts) bool
+	Reads  port.PredicateInputs
+}
 
-func (p predicate) Eval(ctx context.Context, f decision.Facts) (bool, error) {
+func (p Expression) Inputs() port.PredicateInputs { return p.Reads }
+
+func (p Expression) Eval(ctx context.Context, f decision.Facts) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return p(f), nil
+	return p.Answer(f), nil
 }
 
 // The lab recording's container, testdata/recordings/lab-docker-exec.jsonl

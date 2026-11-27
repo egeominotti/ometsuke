@@ -31,6 +31,14 @@ type ExpressionEngine interface {
 // a bound reached are errors, never false. It is safe for concurrent use.
 type Predicate interface {
 	Eval(ctx context.Context, f decision.Facts) (bool, error)
+	Inputs() PredicateInputs
+}
+
+// PredicateInputs identifies the stored facts referenced by a compiled predicate
+// in addition to the entering event and process.
+type PredicateInputs struct {
+	Container bool
+	Entries   bool
 }
 
 // Judge is a decision model: it puts a probability on a yes/no proposition

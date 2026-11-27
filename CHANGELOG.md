@@ -4,6 +4,11 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+- Slow audit downloads release SQLite readers between pages. Provider settings remain readable during a save, alert receipts survive an orderly shutdown after acknowledgement, and cancelled alert and firewall operations leave the queue. Health attributes loss samples to their connection across reconnects.
+- Case explanations recover in bounded pages, retry interrupted reads and reuse a generated result when retrying a database write. SQLite counts the cases, and Overview loads only the two it displays. The MCP stdio command cancels outstanding tool calls on shutdown and can exit when its client stops reading.
+- First run and Process tree refresh when the event stream connects. Deep ledger pages seek directly to the cursor, repeated process observations share one write per process, and case links use one indexed query. Disabled notification channels sleep until re-enabled. [Console runtime review](docs/research/console-runtime-review.md)
+- Model usage preserves explicitly reported zero token counts. The firewall saves already drained evidence during graceful shutdown, and the development stack checks that its browser endpoint can reach the gateway.
+
 - The dashboard uses Bun for dependency installation, TypeScript checking, formatting and the Vite build. The development launcher supports hot reload against the Docker Compose lab.
 
 - **Watch → Alert → Notification channels** adds SMTP email and Telegram alongside webhooks. Each channel has its own opt-in, delivery receipts and retries. The plain console URL shows all three forms and the operator link enables saves. A development Compose stack runs synthetic activity and local receivers for each channel. [Alert guide](docs/alerts.md) · [Docker Compose lab](docs/development-compose.md)

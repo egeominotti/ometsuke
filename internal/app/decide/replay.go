@@ -47,7 +47,7 @@ func (s *Service) Replay(ctx context.Context, name string) (Replay, error) {
 
 func (v *Replay) visit(ctx context.Context, r port.Repos, p *program, e ledger.Entry) error {
 	f := decision.Facts{Entry: e, Container: ledger.Container{ID: e.Process.Container}}
-	if containerVariable.MatchString(p.Graph.Enter()) {
+	if p.enter.Inputs().Container {
 		c, err := readContainer(ctx, r.Containers(), e.Process.Container)
 		if err != nil {
 			return err

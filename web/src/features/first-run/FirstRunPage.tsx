@@ -1,5 +1,5 @@
-import { type FormEvent, useCallback, useRef, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { type FormEvent, useRef, useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
 import { NotAvailableError, ProblemError } from '@/api/client'
 import { messageOf } from '@/api/hooks/loadable'
 import { useArrival, useNewest } from '@/api/hooks/useNewest'
@@ -103,12 +103,11 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
  * the stream delivers one. An empty answer keeps the page.
  */
 export function FirstRunPage() {
-  const navigate = useNavigate()
   const [params] = useSearchParams()
   const guide = params.get('guide') === 'replay'
   const [connected, setConnected] = useState(false)
   const newest = useNewest()
-  useArrival(useCallback(() => void navigate('/', { replace: true }), [navigate]))
+  useArrival()
   if (newest.status === 'ready' && newest.data !== null) return <Navigate to="/" replace />
   return (
     <div className="dot-grid box-border flex min-h-screen flex-col bg-bg font-sans text-body text-ink">

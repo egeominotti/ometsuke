@@ -37,8 +37,8 @@ func (r explanationRepo) Case(ctx context.Context, id int) (string, casework.Exp
 	}
 	return state, e, err
 }
-func (r explanationRepo) Writing(ctx context.Context) ([]int, error) {
-	rows, err := r.tx.QueryContext(ctx, "SELECT case_id FROM explanations WHERE state='writing' ORDER BY case_id")
+func (r explanationRepo) Writing(ctx context.Context, after, limit int) ([]int, error) {
+	rows, err := r.tx.QueryContext(ctx, "SELECT case_id FROM explanations WHERE state='writing' AND case_id>? ORDER BY case_id LIMIT ?", after, max(0, limit))
 	if err != nil {
 		return nil, err
 	}

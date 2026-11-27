@@ -15,15 +15,13 @@ afterEach(() => vi.useRealTimers())
 test('a read in flight is not cancelled by entries that mark it stale', async () => {
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let started = 0
-  let finished = 0
-  const read = () => {
+  let revision = 0
+  let aborted = 0
+  const read = ({ signal }: { signal: AbortSignal }) => {
     started += 1
-    return new Promise<number>((done) =>
-      setTimeout(() => {
-        finished += 1
-        done(finished)
-      }, 1500),
-    )
+    const snapshot = revision
+    signal.addEventListener('abort', () => { aborted++ }, { once: true })
+    return new Promise<number>((done) => setTimeout(() => done(snapshot), 1500))
   }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queries}>{children}</QueryClientProvider>
@@ -33,6 +31,7 @@ test('a read in flight is not cancelled by entries that mark it stale', async ()
     { wrapper },
   )
   for (let i = 0; i < 30; i++) {
+    revision++
     act(() => result.current.stale({ id: `e${i}` } as Entry))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(400)
@@ -41,4 +40,42 @@ test('a read in flight is not cancelled by entries that mark it stale', async ()
   expect(started).toBeGreaterThan(1)
   // Later reads land too, not only the first (TanStack cancels refetches only once data exists).
   expect(result.current.tree.data).toBeGreaterThan(1)
+  await act(async () => { await vi.advanceTimersByTimeAsync(4_000) })
+  expect(result.current.tree.data).toBe(revision)
+  expect(aborted).toBe(0)
+})
+
+test('one trailing read includes all events received during an older snapshot', async () => {
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const key = ['tree', 'c']
+  queries.setQueryData(key, 0)
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let revision = 0
+  const reads: number[] = []
+  const read = async () => {
+    const snapshot = revision
+    reads.push(snapshot)
+    if (reads.length === 1) await gate
+    return snapshot
+  }
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+  )
+  const { result } = renderHook(
+    () => ({ tree: useQuery({ queryKey: key, queryFn: read }), stale: useStaleOn(() => [key]) }),
+    { wrapper },
+  )
+  for (let i = 0; i < 3; i++) {
+    revision++
+    act(() => result.current.stale({ id: String(revision) } as Entry))
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000) })
+  }
+  expect(reads).toEqual([0])
+  await act(async () => {
+    release()
+    await vi.advanceTimersByTimeAsync(2_000)
+  })
+  expect(reads).toEqual([0, 3])
+  expect(result.current.tree.data).toBe(3)
 })

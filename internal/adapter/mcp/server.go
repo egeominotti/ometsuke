@@ -33,7 +33,10 @@ func Handler(u Uses, version string, log *slog.Logger) http.Handler {
 		log = slog.Default()
 	}
 	s := newServer(u, version, log)
-	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s }, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 1 << 20, Logger: log})
+	return sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s }, &sdk.StreamableHTTPOptions{
+		Stateless: true, JSONResponse: true, PropagateRequestCancellation: true,
+		MaxRequestBodyBytes: 1 << 20, Logger: log,
+	})
 }
 
 type tools struct {

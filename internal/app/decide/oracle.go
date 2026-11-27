@@ -9,7 +9,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
 	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
-	"strings"
 	"sync"
 	"time"
 )
@@ -32,14 +31,15 @@ func (o *oracle) Read(ctx context.Context, step decision.Step, f decision.Facts)
 }
 
 func (p *program) read(ctx context.Context, step decision.Step, f decision.Facts, load func() (decision.Facts, error)) (bool, error) {
-	if strings.Contains(step.Expr, "entries") || strings.Contains(step.Expr, "container") {
+	pred := p.predicates[step.Name]
+	if pred.Inputs() != (port.PredicateInputs{}) {
 		facts, err := load()
 		if err != nil {
 			return false, err
 		}
 		f.Container, f.Entries = facts.Container, facts.Entries
 	}
-	return p.predicates[step.Name].Eval(ctx, f)
+	return pred.Eval(ctx, f)
 }
 func (o *oracle) Judge(ctx context.Context, step decision.Step, f decision.Facts) (decision.Judgment, error) {
 	if err := o.load(ctx); err != nil {

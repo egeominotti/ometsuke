@@ -48,3 +48,31 @@ func TestInvalidProviderUsageIsDiscarded(t *testing.T) {
 		})
 	}
 }
+
+func TestBudgetFillsOnlyMissingProviderCounts(t *testing.T) {
+	for _, tc := range []struct {
+		usage                     string
+		input, output             int64 // -1 expects a positive input estimate
+		inputSource, outputSource string
+	}{
+		{`{"prompt_tokens":0,"completion_tokens":0}`, 0, 0, "reported", "reported"},
+		{`{"completion_tokens":4}`, -1, 4, "unknown", "reported"},
+		{`{"completion_tokens":0}`, -1, 0, "unknown", "reported"},
+		{`{"prompt_tokens":3}`, 3, port.ModelMaxOutputTokens, "reported", "unknown"},
+		{`{"prompt_tokens":0}`, 0, port.ModelMaxOutputTokens, "reported", "unknown"},
+	} {
+		t.Run(tc.usage, func(t *testing.T) {
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprintf(w, `{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"title\":\"Observed\",\"reason\":\"Seen\",\"claims\":[{\"text\":\"Seen\",\"refs\":[1]}]}"}}],"usage":%s}`, tc.usage)
+			}))
+			defer s.Close()
+			c := NewEndpoint("openai-chat", s.URL, "local", nil, "prompt")
+			_, u, err := c.Explain(t.Context(), port.Brief{Document: "one entry", Evidence: 1})
+			in, out := u.Counts()
+			if err != nil || tc.input == -1 && u.InputTokens <= 0 || tc.input >= 0 && u.InputTokens != tc.input ||
+				u.OutputTokens != tc.output || in.Source != tc.inputSource || out.Source != tc.outputSource {
+				t.Fatalf("budget input/output %d/%d, observations %+v/%+v, error %v", u.InputTokens, u.OutputTokens, in, out, err)
+			}
+		})
+	}
+}

@@ -61,14 +61,13 @@ func (r explanationRepo) Case(_ context.Context, id int) (string, casework.Expla
 	rec.value.Claims = cloneClaims(rec.value.Claims)
 	return rec.state, rec.value, nil
 }
-func (r explanationRepo) Writing(_ context.Context) ([]int, error) {
+func (r explanationRepo) Writing(_ context.Context, after, limit int) ([]int, error) {
 	var ids []int
-	for id, r := range r.d.explanations.cases {
-		if r.state == "writing" {
+	for id := max(0, after) + 1; id > 0 && id <= len(r.d.cases) && len(ids) < limit; id++ {
+		if r.d.explanations.cases[id].state == "writing" {
 			ids = append(ids, id)
 		}
 	}
-	slices.Sort(ids)
 	return ids, nil
 }
 func (r explanationRepo) AddAnswer(_ context.Context, id int, q string, claims []casework.Claim, at time.Time) error {

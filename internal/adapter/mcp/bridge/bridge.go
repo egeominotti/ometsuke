@@ -65,8 +65,17 @@ func Run(ctx context.Context, endpoint string, in io.ReadCloser, out io.WriteClo
 		if !protocol.Known(tool.Name) || tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
 			continue
 		}
-		local.AddTool(tool, func(ctx context.Context, r *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			res, err := up.CallTool(ctx, &mcp.CallToolParams{Name: tool.Name, Arguments: r.Params.Arguments})
+		local.AddTool(tool, func(request context.Context, r *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			// IOTransport detaches handler contexts from the session lifetime.
+			// Forward both a client's cancellation and a bridge shutdown.
+			call, cancel := context.WithCancel(request)
+			defer cancel()
+			stop := context.AfterFunc(ctx, cancel)
+			defer stop()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			res, err := up.CallTool(call, &mcp.CallToolParams{Name: tool.Name, Arguments: r.Params.Arguments})
 			if err == nil {
 				preserveNumbers(res)
 			}

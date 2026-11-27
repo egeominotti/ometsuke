@@ -10,11 +10,12 @@ import (
 )
 
 const gatewaySocketPath = "/lab-data/gateway/console.sock"
+const ingressAddr = ":17070"
 
 // The published container can connect only to the gateway socket. Host,
 // Origin and session headers are checked by the gateway in the isolated lab.
 func serveIngress(ctx context.Context) error {
-	ln, err := net.Listen("tcp", ":17070")
+	ln, err := net.Listen("tcp", ingressAddr)
 	if err != nil {
 		return err
 	}

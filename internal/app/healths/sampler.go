@@ -73,6 +73,10 @@ func (s *Service) Wake() {
 // stream's own counters start at zero when Ometsuke opens it. A counter
 // the meter could not read is left as it was, and read again next time.
 func (s *Service) Sample(ctx context.Context) {
+	if err := s.sampling.Acquire(ctx); err != nil {
+		return
+	}
+	defer s.sampling.Release()
 	conn := s.agents.State()
 	if conn.State != health.ConnConnected {
 		return
@@ -81,21 +85,22 @@ func (s *Service) Sample(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	session := connected{socket: conn.Socket, since: conn.Since}
+	counts, at := s.counts(ctx, a, session)
+	if counts == nil {
+		return
+	}
 	s.observe(conn)
-	counts := s.counts(ctx, a)
-	at := s.o.Clock()
 	s.prune(ctx, conn.Since, at)
 
-	s.mu.Lock()
 	base := s.base
 	if base == nil || !base.conn.of(conn) {
 		before := maps.Clone(counts)
 		before[rateLimited], before[refused] = 0, 0
-		base = &baseline{conn: connected{socket: conn.Socket, since: conn.Since}, counts: before}
+		base = &baseline{conn: session, counts: before}
 		s.base = base
 	}
 	rose := map[health.Stage]uint64{}
-	next := maps.Clone(base.counts)
 	for c, n := range counts {
 		if before, ok := base.counts[c]; ok {
 			if d := health.Delta(before, n); d > 0 {
@@ -103,9 +108,7 @@ func (s *Service) Sample(ctx context.Context) {
 				rose[stage] = health.AddLossCounts(rose[stage], d)
 			}
 		}
-		next[c] = n
 	}
-	s.mu.Unlock()
 
 	if len(rose) > 0 {
 		if err := s.store(ctx, at, rose); err != nil {
@@ -114,31 +117,34 @@ func (s *Service) Sample(ctx context.Context) {
 			return
 		}
 	}
-	s.mu.Lock()
-	if s.base == base {
-		base.counts = next
-	}
-	s.mu.Unlock()
+	maps.Copy(base.counts, counts)
 }
 
-// counts reads every counter it can: the connection's always, the meter's
-// when it answers.
-func (s *Service) counts(ctx context.Context, a port.Agent) map[counter]uint64 {
+// counts dates the stream counters before scraping the separate metrics
+// endpoint. A scrape spanning a reconnect cannot identify its source. Keep
+// only the stream counters sampled while their connection was still current.
+func (s *Service) counts(ctx context.Context, a port.Agent, session connected) (map[counter]uint64, time.Time) {
 	st := a.Stream()
+	at := s.o.Clock()
+	if !session.of(s.agents.State()) {
+		return nil, at
+	}
 	counts := map[counter]uint64{rateLimited: st.RateLimited, refused: st.Refused}
 	if s.o.Meter == nil {
-		return counts
+		return counts, at
 	}
 	loss, err := s.o.Meter.Loss(ctx)
-	s.mu.Lock()
+	sampledAt := s.o.Clock()
+	if !session.of(s.agents.State()) {
+		return counts, at
+	}
 	was := s.meterDown
 	s.meterDown = err != nil
-	s.mu.Unlock()
 	if err != nil {
 		if !was {
 			s.log.Warn("health: Tetragon's metrics did not answer; loss inside Tetragon is not sampled until they do", "url", s.o.MetricsURL, "err", err)
 		}
-		return counts
+		return counts, at
 	}
 	if was {
 		s.log.Info("health: Tetragon's metrics answer again", "url", s.o.MetricsURL)
@@ -147,7 +153,7 @@ func (s *Service) counts(ctx context.Context, a port.Agent) map[counter]uint64 {
 	queue, _ := loss.Reading(health.StageAgentQueue)
 	stream, _ := loss.Reading(health.StageStream)
 	counts[ringLost], counts[queueLost], counts[overflowed] = ring.Lost, queue.Lost, stream.Lost
-	return counts
+	return counts, sampledAt
 }
 
 // store keeps one event per stage that lost any, in one unit of work.

@@ -5,9 +5,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/coordination"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -33,13 +33,19 @@ type Service struct {
 	now      func() time.Time
 	// Serialize a destination change with any in-flight outbound request;
 	// after Configure returns the previous destination receives no more sends.
-	locks map[alert.Channel]*sync.Mutex
+	locks map[alert.Channel]*deliveryLock
+}
+
+type deliveryLock struct {
+	coordination.Gate
+	// Closed after committing a change to the channel's enabled switch.
+	changed chan struct{}
 }
 
 func New(store port.UnitOfWork, sink port.AlertSink, operator string, log *slog.Logger) *Service {
-	locks := make(map[alert.Channel]*sync.Mutex)
+	locks := make(map[alert.Channel]*deliveryLock)
 	for _, c := range alert.Channels() {
-		locks[c] = new(sync.Mutex)
+		locks[c] = &deliveryLock{Gate: coordination.NewGate(), changed: make(chan struct{})}
 	}
 	return &Service{store: store, operator: operator, sink: sink, log: log, now: time.Now, locks: locks}
 }

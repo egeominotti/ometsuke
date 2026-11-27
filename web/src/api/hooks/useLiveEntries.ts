@@ -6,8 +6,8 @@ type Entry = components['schemas']['Entry']
 
 export interface LiveEntries {
   onEntry(entry: Entry): void
-  /** The stream was reset or came back after a drop: entries may have been missed. */
-  onGap(): void
+  /** Reconcile the snapshot once the subscription is established, including after a reset. */
+  onOpen(): void
 }
 
 /**
@@ -21,16 +21,11 @@ export function useLiveEntries(handlers: LiveEntries): void {
     latest.current = handlers
   })
   useEffect(() => {
-    // The first open is the stream starting, not coming back: the answers were just read.
-    let opened = false
     const stream = client.ledger.stream({
       onEntry: (entry) => latest.current.onEntry(entry),
       onStatus: () => undefined,
-      onOpen: () => {
-        if (opened) latest.current.onGap()
-        opened = true
-      },
-      onReset: () => latest.current.onGap(),
+      onOpen: () => latest.current.onOpen(),
+      onReset() {},
     })
     return () => stream.close()
   }, [client])

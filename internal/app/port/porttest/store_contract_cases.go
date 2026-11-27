@@ -77,6 +77,14 @@ func caseLifecycle(t *testing.T, u port.UnitOfWork) {
 		if len(closed) != 1 || closed[0].ID != id {
 			t.Fatal(closed)
 		}
+		count, err := repo.WaitingCount(ctx)
+		if err != nil || count != 2 {
+			t.Fatalf("remaining waiting cases = %d, error = %v", count, err)
+		}
+		preview, err := repo.Waiting(ctx, 1)
+		if err != nil || len(preview) != 1 || preview[0].ID != id2 {
+			t.Fatalf("newest waiting case = %+v, error = %v", preview, err)
+		}
 		return nil
 	})
 }
@@ -143,6 +151,40 @@ func caseRoutesByRevision(t *testing.T, u port.UnitOfWork) {
 		}
 		if !slices.Equal(ids, []int{5, 2, 1}) {
 			t.Fatalf("case routes for graph revision: %v", ids)
+		}
+		return nil
+	})
+}
+
+func newestCaseWithProcessEvidence(t *testing.T, u port.UnitOfWork) {
+	do(t, u, func(ctx context.Context, r port.Repos) error {
+		a := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "p", At: epoch})
+		b := MakeEntry(t, Spec{Kind: ledger.KindExit, Exec: "p", At: epoch.Add(time.Second)})
+		other := MakeEntry(t, Spec{Kind: ledger.KindExec, Exec: "other", At: epoch})
+		if err := AddEntries(ctx, r.Entries(), a, b, other); err != nil {
+			return err
+		}
+		var newest int
+		for _, c := range []casework.Case{
+			{Graph: "first", OpenedAt: epoch, Evidence: []ledger.EntryID{a.ID}},
+			{Graph: "tie", OpenedAt: epoch, Evidence: []ledger.EntryID{b.ID, a.ID}},
+			{Graph: "older", OpenedAt: epoch.Add(-time.Hour), Evidence: []ledger.EntryID{b.ID}},
+			{Graph: "unrelated", Process: "p", OpenedAt: epoch.Add(time.Hour), Evidence: []ledger.EntryID{other.ID, "missing"}},
+		} {
+			c.State = casework.Waiting
+			id, err := r.Cases().Add(ctx, c)
+			if err != nil {
+				return err
+			}
+			if c.Graph == "tie" {
+				newest = id
+			}
+		}
+		if got, err := r.Cases().NewestIDWithProcessEvidence(ctx, "p"); err != nil || got != newest {
+			t.Fatalf("newest citing case = %d, %v; want %d", got, err, newest)
+		}
+		if _, err := r.Cases().NewestIDWithProcessEvidence(ctx, "absent"); !errors.Is(err, errs.ErrNotFound) {
+			t.Fatalf("absent process: %v", err)
 		}
 		return nil
 	})

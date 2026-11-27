@@ -15,9 +15,11 @@ import (
 // unit of work hands to fn belongs to the goroutine fn runs on, and only
 // until fn returns.
 //
-// A Read may run inside a Read or a Do, and a Do inside a Read; none of
-// these waits on itself, and a nested Read sees the committed state, not
-// the changes of the Do around it. A Do must not run inside a Do: changes
+// A Read may run inside a Read or a Do, and a Do inside a Read. A nested
+// Read takes an independent reader and sees committed state. A store with
+// a finite pool may return errs.ErrUnavailable while all readers are in use.
+// Operations sharing a snapshot should use the Repos already supplied.
+// A Do must not run inside a Do: changes
 // are made one Do at a time, so the inner Do waits for the outer one,
 // which waits for it. The inner Do ends only when its ctx does, with ctx's
 // error and without running its fn; with a ctx that never ends it waits
@@ -69,6 +71,12 @@ type AuditLog interface {
 	// Newest returns at most limit records, newest first by (At, ID). A
 	// limit below 1 is errs.ErrInvalid.
 	Newest(ctx context.Context, limit int) ([]audit.Record, error)
+	// LastID returns the highest committed record ID, or zero for an empty log.
+	LastID(ctx context.Context) (int64, error)
+	// ExportPage returns at most limit records with ID <= through, oldest
+	// first by (At, ID), starting strictly after the given record. Pass nil
+	// for the first page. The append-only log keeps this range stable.
+	ExportPage(ctx context.Context, through int64, after *audit.Record, limit int) ([]audit.Record, error)
 	// All yields every record, oldest first by (At, ID), without holding
 	// them all at once; a failure is yielded once and ends it. It must be
 	// consumed inside the unit of work that asked for it.
@@ -102,7 +110,7 @@ type BudgetRepository interface {
 	Calls(ctx context.Context, from, until time.Time, filter budget.CallKey) (budget.UsageReport, error)
 	// Day returns what was spent on date, 0 for a day without spending.
 	Day(ctx context.Context, date string) (spent budget.Micros, err error)
-	// Add adds cost to what was spent on date.
+	// Add adds cost to what was spent on date, saturating like budget.Micros.Plus.
 	Add(ctx context.Context, date string, cost budget.Micros) error
 }
 

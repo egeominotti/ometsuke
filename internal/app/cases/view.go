@@ -70,7 +70,7 @@ func (d *Desk) List(ctx context.Context) (Decisions, error) {
 	var v Decisions
 	since := d.clock().Add(-7 * 24 * time.Hour)
 	err := d.uow.Read(ctx, func(r port.Repos) error {
-		waiting, err := r.Cases().Waiting(ctx)
+		waiting, err := r.Cases().Waiting(ctx, 0)
 		if err != nil {
 			return err
 		}
@@ -106,12 +106,19 @@ func (d *Desk) List(ctx context.Context) (Decisions, error) {
 func (d *Desk) Overview(ctx context.Context) (Overview, error) {
 	var v Overview
 	err := d.uow.Read(ctx, func(r port.Repos) error {
-		cs, err := r.Cases().Waiting(ctx)
+		count, err := r.Cases().WaitingCount(ctx)
 		if err != nil {
 			return err
 		}
-		v.Clause = waitingClause(len(cs))
-		for i, c := range cs[:min(2, len(cs))] {
+		v.Clause = waitingClause(count)
+		if count == 0 {
+			return nil
+		}
+		cs, err := r.Cases().Waiting(ctx, 2)
+		if err != nil {
+			return err
+		}
+		for i, c := range cs {
 			row, err := waitingRow(ctx, r, c)
 			if err != nil {
 				return err
@@ -135,7 +142,7 @@ func (d *Desk) Overview(ctx context.Context) (Overview, error) {
 }
 func (d *Desk) Status(ctx context.Context) (string, int, bool) {
 	var n int
-	err := d.uow.Read(ctx, func(r port.Repos) error { cs, err := r.Cases().Waiting(ctx); n = len(cs); return err })
+	err := d.uow.Read(ctx, func(r port.Repos) (err error) { n, err = r.Cases().WaitingCount(ctx); return err })
 	if err != nil {
 		return "", 0, false
 	}

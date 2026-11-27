@@ -79,13 +79,16 @@ func (e *Engine) Compile(expr string) (port.Predicate, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the expression cannot run: %v: %w", err, errs.ErrInvalid)
 	}
-	return predicate{prg: prg, timeout: e.timeout}, nil
+	return predicate{prg: prg, timeout: e.timeout, inputs: storedInputs(ast.NativeRep())}, nil
 }
 
 type predicate struct {
 	prg     celgo.Program
 	timeout time.Duration
+	inputs  port.PredicateInputs
 }
+
+func (p predicate) Inputs() port.PredicateInputs { return p.inputs }
 
 // Eval implements port.Predicate. An evaluation cut by ctx, or by Timeout,
 // returns the context's error; any other failure, a cost overrun and a fact

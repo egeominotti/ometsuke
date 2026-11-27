@@ -102,7 +102,7 @@ func (s *Service) explain(ctx context.Context, id int, model port.Explainer) {
 		state = stateFailed
 		s.log.Warn("no usable case explanation", "case", id, "budget_exhausted", errors.Is(err, errs.ErrBudgetExhausted))
 	}
-	if err := s.uow.Do(ctx, func(r port.Repos) error {
+	save := func(r port.Repos) error {
 		if err := r.Explanations().PutCase(ctx, id, state, x); err != nil {
 			return err
 		}
@@ -115,8 +115,17 @@ func (s *Service) explain(ctx context.Context, id int, model port.Explainer) {
 		}
 		c.ReasonDraft = reason
 		return r.Cases().Put(ctx, c)
-	}); err != nil && ctx.Err() == nil {
-		s.log.Warn("could not keep a case explanation", "case", id)
+	}
+	if err := s.uow.Do(ctx, save); err != nil && ctx.Err() == nil {
+		// The provider already returned. Retry just the local transaction once.
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(100 * time.Millisecond):
+		}
+		if err := s.uow.Do(ctx, save); err != nil && ctx.Err() == nil {
+			s.log.Warn("could not keep a case explanation", "case", id)
+		}
 	}
 }
 

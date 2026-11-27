@@ -1,12 +1,12 @@
 import createClient from 'openapi-fetch'
 import { MissingTokenError } from '../client'
 import type { paths } from '../generated/schema'
+import { SESSION_READY, SESSION_TOKEN_KEY } from '../session'
 
 /** The header that carries the run's mutation token on a request that changes something. */
 export const TOKEN_HEADER = 'Ometsuke-Token'
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS'])
-const KEY = 'ometsuke-token'
 const PARAM = 'k'
 const SPELLING = /^[A-Za-z0-9_-]{16,128}$/
 
@@ -58,8 +58,8 @@ export async function captureToken(win: Window = window, send: typeof fetch = (i
   const { pathname, search, origin } = win.location
   win.history.replaceState(win.history.state, '', `${pathname}${search}${rest === '' ? '' : `#${rest}`}`)
   if (!SPELLING.test(token) || !(await isThisRunsToken(send, origin, token))) return 'refused'
-  for (const storage of [win.sessionStorage, win.localStorage]) stored(() => storage.setItem(KEY, token), undefined)
-  win.dispatchEvent(new Event('ometsuke-session-ready'))
+  for (const storage of [win.sessionStorage, win.localStorage]) stored(() => storage.setItem(SESSION_TOKEN_KEY, token), undefined)
+  win.dispatchEvent(new Event(SESSION_READY))
   return 'kept'
 }
 
@@ -81,7 +81,7 @@ export function watchToken(win: Window = window, onRefused: () => void = () => u
 /** The token the console holds: this session's, else the one this browser kept; '' when it holds none. */
 export function heldToken(win: Window = window): string {
   for (const storage of [win.sessionStorage, win.localStorage]) {
-    const token = stored(() => storage.getItem(KEY), null)
+    const token = stored(() => storage.getItem(SESSION_TOKEN_KEY), null)
     if (token !== null && SPELLING.test(token)) return token
   }
   return ''

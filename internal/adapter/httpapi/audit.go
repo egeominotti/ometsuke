@@ -11,8 +11,7 @@ import (
 )
 
 // exportWriteWait bounds each write of the export: a client that stops
-// reading for this long is cut off, so it cannot hold a read of the
-// database open.
+// reading for this long is cut off.
 const exportWriteWait = 30 * time.Second
 
 // ListAudit answers listAudit: the newest audits.MaxRows rows.

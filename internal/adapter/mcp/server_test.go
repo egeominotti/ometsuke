@@ -75,3 +75,24 @@ func TestAbsentClientNameUsesFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestStatelessToolCallAtSupportedProtocolVersions(t *testing.T) {
+	h := httptest.NewServer(Handler(Uses{Policies: policyReader{}}, "1", slog.New(slog.DiscardHandler)))
+	defer h.Close()
+	for _, version := range sdk.SupportedProtocolVersions() {
+		t.Run(version, func(t *testing.T) {
+			client := sdk.NewClient(&sdk.Implementation{Name: "fixture", Version: "1"}, nil)
+			cs, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{Endpoint: h.URL, DisableStandaloneSSE: true}, &sdk.ClientSessionOptions{ProtocolVersion: version})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cs.Close()
+			if got := cs.InitializeResult().ProtocolVersion; got != version {
+				t.Fatalf("negotiated %s, want %s", got, version)
+			}
+			if result := call(t, cs, "policy_validate", map[string]any{"text": "synthetic"}); result.IsError {
+				t.Fatal("tool call failed")
+			}
+		})
+	}
+}

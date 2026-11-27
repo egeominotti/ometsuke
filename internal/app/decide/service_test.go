@@ -51,7 +51,9 @@ func setup(t *testing.T, j *porttest.Judge, cap budget.Micros, out string) *harn
 	}
 	engine := porttest.NewExpressions()
 	enter := engine.Table[porttest.ExprEnter]
-	engine.Table[porttest.ExprEnter] = func(f decision.Facts) bool { h.matched.Add(1); return enter(f) }
+	answer := enter.Answer
+	enter.Answer = func(f decision.Facts) bool { h.matched.Add(1); return answer(f) }
+	engine.Table[porttest.ExprEnter] = enter
 	var err error
 	h.s, err = decide.New([]decision.Graph{graph(t, 3*time.Second)}, engine, judges, porttest.NewScreener("ignore previous"), spend.NewMeter(h.u, cap, clock), spend.DefaultPrices(), h.u, clock, decide.Options{Tick: time.Millisecond, WhenBudgetOut: out}, nil)
 	if err != nil {
@@ -92,7 +94,7 @@ func (h *harness) wait(t *testing.T, n int) ([]casework.Case, []audit.Record) {
 			if err != nil {
 				return
 			}
-			cs, err = r.Cases().Waiting(t.Context())
+			cs, err = r.Cases().Waiting(t.Context(), 0)
 			if err != nil {
 				return
 			}

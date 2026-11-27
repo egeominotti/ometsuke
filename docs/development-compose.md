@@ -43,7 +43,7 @@ Loopback addresses in this table are inside the isolated simulator namespace. On
 
 ## Restart and inspect
 
-`./dev/ctl status` lists every service. An exited `initialize` with status 0 means the startup task succeeded. `./dev/ctl logs` shows recent service logs. When the console restarts, `./dev/ctl open` obtains the new operator session.
+`./dev/ctl status` lists every service. Compose checks the simulator, the console’s agent connection and the browser entry page through ingress every eight seconds. Initialization waits for all three. An exited `initialize` with status 0 means the startup task succeeded. `./dev/ctl logs` shows recent service logs. When the console restarts, `./dev/ctl open` obtains the new operator session.
 
 `./dev/ctl down` stops the stack and preserves its named volumes. Ledger entries, receipts, revisions and channel configuration persist across restarts. Initialization touches only channels that have never been configured. The receivers keep their most recent 256 messages in memory and start empty when the simulator restarts.
 

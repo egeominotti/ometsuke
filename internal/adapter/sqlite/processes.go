@@ -22,18 +22,33 @@ const byContainer = `SELECT ` + processColumns + ` FROM processes WHERE containe
 
 type processRepo struct{ tx querier }
 
-// Upsert reads the stored process, merges the new one into it with
-// ledger.Process.Merge and writes the result back.
+// Upsert merges observations in arrival order against the stored record.
+// A burst touching one process needs one lookup and one write.
 func (r processRepo) Upsert(ctx context.Context, ps []ledger.Process) error {
-	for _, p := range ps {
-		old, err := r.Get(ctx, p.ExecID)
-		switch {
-		case err == nil:
-			p = old.Merge(p)
-		case !errors.Is(err, errs.ErrNotFound):
-			return err
+	last := make(map[ledger.ExecID]int)
+	for i := range ps {
+		last[ps[i].ExecID] = i
+	}
+	pending := make(map[ledger.ExecID]ledger.Process)
+	for i, p := range ps {
+		previous, found := pending[p.ExecID]
+		if !found {
+			var err error
+			previous, err = r.Get(ctx, p.ExecID)
+			if err != nil && !errors.Is(err, errs.ErrNotFound) {
+				return err
+			}
+			found = err == nil
 		}
-		_, err = r.tx.ExecContext(ctx, upsertProcess,
+		if found {
+			p = previous.Merge(p)
+		}
+		if last[p.ExecID] != i {
+			pending[p.ExecID] = p
+			continue
+		}
+		delete(pending, p.ExecID)
+		_, err := r.tx.ExecContext(ctx, upsertProcess,
 			string(p.ExecID), string(p.Parent), int64(p.PID), int64(p.UID), p.Binary, p.Args,
 			string(p.Container), p.InInitTree, nanos(p.Started), nanos(p.Exited), p.ExitSignal,
 			p.Cwd, nullable(p.AUID), nullable(p.ExitStatus), string(p.ReplacedBy), p.ExecSeen)

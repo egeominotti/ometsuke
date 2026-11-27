@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/tetragon/tetragontest"
 )
 
 const alertsPath = "/api/v1/alerts"
@@ -147,10 +149,46 @@ func waitWireAlert(t *testing.T, p *proc, state string) wireAlert {
 
 func replayAlert(t *testing.T, data string, secrets []string, stamp, binary string) *proc {
 	t.Helper()
+	return startSettingsIn(t, data, secrets, "-replay", alertRecording(t, stamp, binary))
+}
+
+func alertRecording(t *testing.T, stamp, binary string) string {
+	t.Helper()
 	line := `{"node_name":"synthetic","time":"` + stamp + `","process_exec":{"process":{"exec_id":"YWxlcnQ=","pid":100,"binary":"` + binary + `"}}}`
 	file := filepath.Join(t.TempDir(), "alert.jsonl")
 	if err := os.WriteFile(file, []byte(line+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return startSettingsIn(t, data, secrets, "-replay", file)
+	return file
+}
+
+func TestAlertChannelWakesWithoutRestart(t *testing.T) {
+	localDecisionEnv(t)
+	delivered := make(chan struct{}, 1)
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+		select {
+		case delivered <- struct{}{}:
+		default:
+		}
+	}))
+	t.Cleanup(hook.Close)
+	file := alertRecording(t, "2026-01-02T12:00:01Z", "/tmp/synthetic-alert")
+	source := tetragontest.Start(t, tetragontest.Options{Recording: file})
+	p := startSettings(t, nil)
+	edit := map[string]any{"enabled": true, "webhook_url": hook.URL}
+	if code, _ := putJSON(t, p, alertsPath+"/settings", edit, true); code != http.StatusOK {
+		t.Fatalf("enable webhook: HTTP %d", code)
+	}
+	if code, _, _ := p.connect(source.Addr()); code != http.StatusNoContent {
+		t.Fatalf("connect synthetic source: HTTP %d", code)
+	}
+	select {
+	case <-delivered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("enabling the channel did not wake delivery")
+	}
+	if got := waitWireAlert(t, p, "delivered"); got.Attempts != 1 {
+		t.Fatalf("first delivery had %d attempts", got.Attempts)
+	}
 }

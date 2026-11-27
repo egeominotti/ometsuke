@@ -8,14 +8,22 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"time"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" database/sql driver
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
 // readConns is how many read-only connections serve Read at once.
 const readConns = 4
+
+// readerWait is the acquisition budget for callers that supply no deadline.
+// The query and its transaction continue under the caller's original context.
+const readerWait = 5 * time.Second
+
+var errReaderUnavailable = errs.Unavailable("The ledger is busy", "A read connection did not become available in time. Try the request again.")
 
 // Store is a port.UnitOfWork backed by one SQLite database file in WAL mode:
 // one connection writes, and a pool of read-only connections reads beside
@@ -147,12 +155,36 @@ func (s *Store) Do(ctx context.Context, fn func(port.Repos) error) error {
 // transaction, which it does anyway; what refuses writes is the reader
 // itself, opened read-only and query_only.
 func (s *Store) Read(ctx context.Context, fn func(port.Repos) error) error {
+	conn, err := s.reader(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
 	return s.wal.read(ctx, func() error {
-		tx, err := s.reads.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		tx, err := conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 		if err != nil {
 			return fmt.Errorf("begin read: %w", err)
 		}
 		defer tx.Rollback() //nolint:errcheck // nothing to keep
 		return fn(repos{tx: newTxn(tx)})
 	})
+}
+
+// Reserve the connection before entering the WAL gate so queued requests
+// do not count as active snapshots during a checkpoint.
+func (s *Store) reader(ctx context.Context) (*sql.Conn, error) {
+	wait := ctx
+	if _, bounded := ctx.Deadline(); !bounded {
+		var cancel context.CancelFunc
+		wait, cancel = context.WithTimeoutCause(ctx, readerWait, errReaderUnavailable)
+		defer cancel()
+	}
+	conn, err := s.reads.Conn(wait)
+	if err != nil {
+		if cause := context.Cause(wait); cause == errReaderUnavailable {
+			return nil, cause
+		}
+		return nil, fmt.Errorf("acquire a ledger reader: %w", err)
+	}
+	return conn, nil
 }

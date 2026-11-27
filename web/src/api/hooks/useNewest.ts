@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { components } from '../generated/schema'
 import { useClient } from '../provider'
 import { type Loadable, toLoadable } from './loadable'
+import { refetchOnStreamOpen } from './refetchOnStreamOpen'
 
 type Entry = components['schemas']['Entry']
 
@@ -29,26 +30,23 @@ export function useNewest(enabled = true): Loadable<Entry | null> {
   )
 }
 
-/**
- * Calls `onEntry` for each entry the stream delivers, after it has become the newest one: a screen
- * that waits for the first entry moves on to one that already knows it.
- */
-export function useArrival(onEntry: (entry: Entry) => void): void {
+/** Keep the first-run screen's newest entry current across the gap between its initial read and subscription. */
+export function useArrival(): void {
   const client = useClient()
   const queries = useQueryClient()
-  const latest = useRef(onEntry)
   useEffect(() => {
-    latest.current = onEntry
-  }, [onEntry])
-  useEffect(() => {
+    const newest = { queryKey: NEWEST, exact: true }
     const stream = client.ledger.stream({
       onEntry(entry) {
+        // A snapshot started before this arrival may still return an empty ledger.
+        void queries.cancelQueries(newest)
         queries.setQueryData(NEWEST, { entries: [entry], next: null })
-        latest.current(entry)
       },
       onStatus() {},
       onReset() {},
-      onOpen() {},
+      onOpen() {
+        void refetchOnStreamOpen(queries, NEWEST)
+      },
     })
     return () => stream.close()
   }, [client, queries])

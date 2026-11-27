@@ -25,15 +25,19 @@ type Service struct {
 	log      *slog.Logger
 	o        Options
 
-	mu          sync.Mutex
-	running     bool
-	recovered   chan struct{} // closed after the worker has recovered interrupted drafts
-	restore     bool
-	wake        chan struct{}
-	queue       []int
-	writing     map[int]chan struct{}
-	insight     chan ledger.EntryID
-	insightBusy bool
+	mu           sync.Mutex
+	running      bool
+	recovered    chan struct{} // closed after the worker has recovered interrupted drafts
+	restore      bool
+	restoring    bool
+	restoreAfter int
+	retryAt      time.Time
+	retryDelay   time.Duration
+	wake         chan struct{}
+	queue        []int
+	writing      map[int]chan struct{}
+	insight      chan ledger.EntryID
+	insightBusy  bool
 }
 
 func New(uow port.UnitOfWork, clock func() time.Time, operator string, log *slog.Logger, options ...Options) *Service {

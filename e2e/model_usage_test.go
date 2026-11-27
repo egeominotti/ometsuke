@@ -52,6 +52,13 @@ func TestModelUsageKeepsFailuresPartialCountsAndEstimatesAcrossRestart(t *testin
 		if ok && reply.Model != "undisclosed" {
 			t.Fatalf("question %d disclosed the configured credential in the model label", i+1)
 		}
+		if i == 0 {
+			var s apitypes.Settings
+			p.getJSON("/api/v1/settings", &s)
+			if s.Judgment.BudgetPercent != 0 {
+				t.Fatalf("reported zero usage spent %d%% of the daily budget", s.Judgment.BudgetPercent)
+			}
+		}
 	}
 	assertNoCredentialValues(t, p.stderr.String(), []string{"synthetic-usage-credential"})
 	if err := p.stop(5 * time.Second); err != nil {

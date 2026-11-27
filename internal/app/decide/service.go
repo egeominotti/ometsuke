@@ -21,7 +21,8 @@ type Options struct {
 	Tick           time.Duration
 	WhenBudgetOut  string
 	CaseOpened     func(id int)
-	PrepareCase    func(context.Context, port.Repos, int) error
+	// PrepareCase can suppress the post-commit notification when no draft was requested.
+	PrepareCase func(context.Context, port.Repos, int) (bool, error)
 }
 type GraphState struct {
 	Graph    decision.Graph

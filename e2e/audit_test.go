@@ -2,11 +2,16 @@ package e2e
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 )
 
 type wireAuditRow struct {
@@ -31,6 +36,45 @@ type wireAuditRecord struct {
 	Detail       string    `json:"detail"`
 	Reason       string    `json:"reason"`
 	ReasonSource string    `json:"reason_source"`
+}
+
+func TestBinaryExportsEveryAuditPageInTimeOrder(t *testing.T) {
+	dir := t.TempDir()
+	store, err := sqlite.Open(filepath.Join(dir, "ometsuke.db"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const records = 351
+	at := time.Unix(0, 0).UTC()
+	err = store.Do(t.Context(), func(r port.Repos) error {
+		for i := range records {
+			// The latest half of each pair is inserted first.
+			at := at.Add(time.Duration((i+1)%2) * time.Minute)
+			if _, err := r.Audit().Append(t.Context(), audit.ByOmetsuke(at, audit.ActConnect, "test-socket", "", "fixture")); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	closeErr := store.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("prepare the recorded audit: write=%v, close=%v", err, closeErr)
+	}
+	p := startWithout(t, dir)
+	resp, body := p.fetch(http.MethodGet, "/api/v1/audit/export", "")
+	expect(t, "audit export", resp, http.StatusOK, nil)
+	dec := json.NewDecoder(strings.NewReader(body))
+	var record wireAuditRecord
+	for _, first := range []int{2, 1} {
+		for id := first; id <= records; id += 2 {
+			if err := dec.Decode(&record); err != nil || record.ID != int64(id) {
+				t.Fatalf("expected audit ID %d, got %d, err=%v", id, record.ID, err)
+			}
+		}
+	}
+	if err := dec.Decode(&record); err != io.EOF {
+		t.Fatalf("unexpected extra audit record, err=%v", err)
+	}
 }
 
 // TestTheConnectIsInTheAuditLog connects from the first run screen, as

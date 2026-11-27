@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,32 @@ import (
 )
 
 const containerID = "9c41d07be2a1f3c5d8e0b7a6c4f2e1d"
+
+func TestBinaryReadsEveryLedgerPageInOrder(t *testing.T) {
+	p := start(t, "")
+	want := p.entries(11, 5*time.Second)
+	const first = "/api/v1/entries?limit=2"
+	path := first
+	for i := 0; i < len(want); i += 2 {
+		var page wirePage
+		p.getJSON(path, &page)
+		if len(page.Entries) != min(2, len(want)-i) {
+			t.Fatalf("page starting at %d has %d entries", i, len(page.Entries))
+		}
+		for j, entry := range page.Entries {
+			if entry.ID != want[i+j].ID {
+				t.Fatalf("entry %d = %s, want %s", i+j, entry.ID, want[i+j].ID)
+			}
+		}
+		more := i+len(page.Entries) < len(want)
+		if (page.Next != nil) != more {
+			t.Fatalf("page starting at %d: next cursor present = %t, want %t", i, page.Next != nil, more)
+		}
+		if more {
+			path = first + "&before=" + url.QueryEscape(*page.Next)
+		}
+	}
+}
 
 func TestBinaryPrintsVersion(t *testing.T) {
 	out, err := exec.Command(binary, "-version").Output()

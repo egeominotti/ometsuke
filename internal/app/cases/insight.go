@@ -150,32 +150,11 @@ func (s *Service) ProcessInsight(ctx context.Context, x ledger.ExecID) (Insight,
 	if x == "" {
 		return Insight{}, nil
 	}
-	var newest casework.Case
+	var id int
 	err := s.uow.Read(ctx, func(r port.Repos) error {
-		q := ledger.Query{Process: x, Limit: ledger.MaxLimit}
-		for {
-			p, err := r.Entries().List(ctx, q)
-			if err != nil {
-				return err
-			}
-			for _, e := range p.Entries {
-				c, err := r.Cases().WithEvidence(ctx, e.ID)
-				if errors.Is(err, errs.ErrNotFound) {
-					continue
-				}
-				if err != nil {
-					return err
-				}
-				// WithEvidence uses this same order within a single entry.
-				if c.OpenedAt.After(newest.OpenedAt) || (c.OpenedAt.Equal(newest.OpenedAt) && c.ID > newest.ID) {
-					newest = c
-				}
-			}
-			if p.Next == nil {
-				return nil
-			}
-			q.Before = p.Next
-		}
+		var err error
+		id, err = r.Cases().NewestIDWithProcessEvidence(ctx, x)
+		return ignoreMissing(err)
 	})
 	if err != nil {
 		if ctx.Err() == nil {
@@ -183,8 +162,8 @@ func (s *Service) ProcessInsight(ctx context.Context, x ledger.ExecID) (Insight,
 		}
 		return Insight{}, nil
 	}
-	if newest.ID == 0 {
+	if id == 0 {
 		return Insight{}, nil
 	}
-	return Insight{Title: fmt.Sprintf("case %04d", newest.ID), Case: newest.ID}, nil
+	return Insight{Title: fmt.Sprintf("case %04d", id), Case: id}, nil
 }

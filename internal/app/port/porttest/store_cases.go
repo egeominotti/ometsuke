@@ -76,8 +76,21 @@ func (r caseRepo) find(test func(casework.Case) bool, sealed bool) []casework.Ca
 	})
 	return result
 }
-func (r caseRepo) Waiting(_ context.Context) ([]casework.Case, error) {
-	return r.find(func(c casework.Case) bool { return c.State == casework.Waiting }, false), nil
+func (r caseRepo) WaitingCount(_ context.Context) (int, error) {
+	var count int
+	for _, c := range r.d.cases {
+		if c.State == casework.Waiting {
+			count++
+		}
+	}
+	return count, nil
+}
+func (r caseRepo) Waiting(_ context.Context, limit int) ([]casework.Case, error) {
+	cs := r.find(func(c casework.Case) bool { return c.State == casework.Waiting }, false)
+	if limit > 0 && limit < len(cs) {
+		cs = cs[:limit]
+	}
+	return cs, nil
 }
 func (r caseRepo) Sealed(_ context.Context, since time.Time) ([]casework.Case, error) {
 	return r.find(func(c casework.Case) bool {
@@ -98,6 +111,19 @@ func (r caseRepo) WithEvidence(_ context.Context, id ledger.EntryID) (casework.C
 		return casework.Case{}, errs.ErrNotFound
 	}
 	return cs[0], nil
+}
+
+func (r caseRepo) NewestIDWithProcessEvidence(_ context.Context, process ledger.ExecID) (int, error) {
+	cs := r.find(func(c casework.Case) bool {
+		return slices.ContainsFunc(c.Evidence, func(id ledger.EntryID) bool {
+			e, ok := r.d.entries[id]
+			return ok && e.Process.ExecID == process
+		})
+	}, false)
+	if len(cs) == 0 {
+		return 0, errs.ErrNotFound
+	}
+	return cs[0].ID, nil
 }
 
 func (r caseRepo) GraphRoutes(ctx context.Context, graph string, revision int) iter.Seq2[port.CaseRoute, error] {

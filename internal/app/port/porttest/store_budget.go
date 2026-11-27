@@ -27,6 +27,6 @@ func (r budgetRepo) Add(_ context.Context, date string, cost budget.Micros) erro
 	if cost < 0 {
 		return fmt.Errorf("add %d micros: %w", cost, errs.ErrInvalid)
 	}
-	r.d.budget[date] += cost
+	r.d.budget[date] = r.d.budget[date].Plus(cost)
 	return nil
 }

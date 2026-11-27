@@ -10,13 +10,12 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/egeominotti/ometsuke/internal/app/coordination"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/settings"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
-// The data-directory lock covers different processes. This lock serializes
-// browser edits with reads and the corresponding in-process provider switch.
 type providerRecord struct {
 	settings.ProviderUpdate
 	InheritModel bool `json:"inherit_model,omitempty"`
@@ -24,7 +23,8 @@ type providerRecord struct {
 
 type providerStore struct {
 	uow           port.UnitOfWork
-	mu            sync.RWMutex
+	edits         coordination.Gate // serializes journal recovery, saves and publication
+	mu            sync.RWMutex      // protects the applied config and revision for readers
 	path          string
 	base, current Config
 	record        providerRecord
@@ -33,7 +33,7 @@ type providerStore struct {
 }
 
 func openProviderStore(ctx context.Context, base Config, uow port.UnitOfWork) (*providerStore, error) {
-	p := &providerStore{path: filepath.Join(base.DataDir, "providers.json"), base: base, current: base, revision: rand.Text(), uow: uow}
+	p := &providerStore{path: filepath.Join(base.DataDir, "providers.json"), base: base, current: base, revision: rand.Text(), uow: uow, edits: coordination.NewGate()}
 	record, err := p.recoverRecord(ctx)
 	if err != nil {
 		return nil, err
@@ -94,8 +94,10 @@ func bindEditedKey(edit *settings.JudgeEdit, last *string, changed, hadKey bool)
 }
 
 func (p *providerStore) SaveProviders(ctx context.Context, edit settings.ProviderUpdate) (settings.ProviderView, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	if err := p.edits.Acquire(ctx); err != nil {
+		return settings.ProviderView{}, err
+	}
+	defer p.edits.Release()
 	if err := p.finishProviderCommit(ctx); err != nil {
 		return settings.ProviderView{}, errs.Unavailable("Provider settings need recovery", "Check the ledger and data directory and reload the settings.")
 	}
@@ -133,9 +135,17 @@ func (p *providerStore) SaveProviders(ctx context.Context, edit settings.Provide
 	if err := p.commitRecord(ctx, record, cfg); err != nil {
 		return settings.ProviderView{}, err
 	}
+	p.publish(cfg, record, apply)
+	return providerView(cfg, p.revision), nil
+}
+
+// Callers hold the edit slot. Readers see the previous applied revision
+// throughout file and database I/O, including recovery after a lost commit.
+func (p *providerStore) publish(cfg Config, record providerRecord, apply func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	apply()
 	p.current, p.record, p.revision = cfg, record, record.Revision
-	return providerView(cfg, p.revision), nil
 }
 
 // The sole staging filename is reserved by the data-directory and edit locks.
