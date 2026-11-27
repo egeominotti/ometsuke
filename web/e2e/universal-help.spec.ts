@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
 import { ask, openHelp, trigger } from './help.ts'
 import { open, replayed } from './screens.ts'
 import { expect, test } from './stubs/models.ts'
@@ -44,10 +45,17 @@ for (const [label, path, section] of areas) {
   })
 }
 
-test('keyboard help leaves its route intact and clears stale answers when the operator navigates', async ({ page, console }) => {
-  await open(page, console.link())
+async function openOverviewHelp(page: Page, link: string) {
+  // A live agent can show the first-run screen until the first entries arrive.
   await replayed(page, 53)
+  await open(page, link)
   const panel = await openHelp(page)
+  await expect(panel.getByText('Overview', { exact: true })).toBeVisible()
+  return panel
+}
+
+test('keyboard help leaves its route intact and clears stale answers when the operator navigates', async ({ page, console }) => {
+  const panel = await openOverviewHelp(page, console.link())
   await ask(page, panel, 'What is recorded on this page?')
   for (const theme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: theme })
@@ -56,11 +64,34 @@ test('keyboard help leaves its route intact and clears stale answers when the op
   const nav = page.getByRole('navigation', { name: 'Main' })
   await nav.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page).toHaveURL('/settings')
-  const next = (await panel.isVisible()) ? panel : await openHelp(page)
-  await expect(next.getByLabel('Ask a question')).toHaveValue('')
-  await expect(next.getByText('The first entry records a process.', { exact: true })).toHaveCount(0)
-  await next.getByLabel('Ask a question').press('Escape')
-  await expect(next).toBeHidden()
+  await expect(panel.getByText('Settings', { exact: true })).toBeVisible()
+  await expect(panel.getByLabel('Ask a question')).toHaveValue('')
+  await expect(panel.getByText('The first entry records a process.', { exact: true })).toHaveCount(0)
+  await panel.getByLabel('Ask a question').press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(trigger(page)).toBeFocused()
+})
+
+test('Escape during a route change returns focus to the help button', async ({ page, console }) => {
+  const panel = await openOverviewHelp(page, console.link())
+  const escape = await panel.getByLabel('Ask a question').evaluateHandle((oldField) => {
+    // Deliver Escape as soon as the new field is mounted, before pending route effects run.
+    const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    const observer = new MutationObserver(() => {
+      if (oldField.isConnected) return
+      const field = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')
+      if (!field) return
+      observer.disconnect()
+      field.focus()
+      field.dispatchEvent(key)
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return key
+  })
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page).toHaveURL('/settings')
+  await expect(panel).toBeHidden()
+  expect(await escape.evaluate((key) => key.defaultPrevented)).toBe(true)
   await expect(trigger(page)).toBeFocused()
 })
 

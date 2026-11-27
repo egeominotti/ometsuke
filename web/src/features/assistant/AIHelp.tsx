@@ -78,17 +78,21 @@ export function AIHelp({ firstRun }: { firstRun?: boolean }) {
   const id = useId()
   function close() {
     setOpen(false)
-    trigger.current?.focus({ preventScroll: true })
   }
   useEffect(() => {
     if (!open) return
+    const button = trigger.current
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
       event.preventDefault()
       close()
     }
     document.addEventListener('keydown', escape, true)
-    return () => document.removeEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('keydown', escape, true)
+      // Restore focus after the panel closes and any pending navigation effects have run.
+      button?.focus({ preventScroll: true })
+    }
   }, [open])
   return <>
     <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
