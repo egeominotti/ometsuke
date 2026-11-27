@@ -24,3 +24,4 @@ ok=1
 [ "$ok" = 1 ] || exit 1
 echo "web/package.json and api/openapi.yaml state $want"
 echo "tag=$tag" >> "$GITHUB_OUTPUT"
+echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

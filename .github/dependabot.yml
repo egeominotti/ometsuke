@@ -9,8 +9,16 @@ updates:
       # with the research, not on its own.
       - dependency-name: github.com/cilium/tetragon/api
   - package-ecosystem: github-actions
-    # The workflows, and the composite action the CI jobs share.
-    directories: [/, /.github/actions/go, /.github/actions/bun]
+    directories: [/, /.github/actions/go, /.github/actions/bun, /.github/actions/service]
+    schedule:
+      interval: weekly
+  - package-ecosystem: bun
+    # Source commits for GitHub's bundled clients; review their SHA-256 pins on updates.
+    directory: /.github/actions/service
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /.github/actions/service
     schedule:
       interval: weekly
   # The Bun lockfile and console manifest are updated together. Each update

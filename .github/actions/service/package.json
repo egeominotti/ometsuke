@@ -1,0 +1,27 @@
+{
+  "name": "ometsuke-github-clients",
+  "private": true,
+  "description": "Pinned upstream bundles for the Actions service clients and provenance signer",
+  "dependencies": {
+    "attest": "github:actions/attest#508db95dd578ae2727ebd6217d5ba78e4fbda05d",
+    "cache": "github:actions/cache#55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+    "upload-artifact": "github:actions/upload-artifact#cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+  },
+  "bundles": {
+    "cache-restore": [
+      "cache",
+      "dist/restore/index.js",
+      "79a05f72974c12e3796bf09c897fce453a855f5f4a4abc980be6f671c545954d"
+    ],
+    "cache-save": [
+      "cache",
+      "dist/save/index.js",
+      "9193aa9dbe5025f2bf39802ae241470af35c5e5737fd4bec6e1d6dbaad153bb4"
+    ],
+    "upload": [
+      "upload-artifact",
+      "dist/upload/index.js",
+      "c0e58b240360573e6d6c82ea1bb22deff4f85883e00211a52bd27822c3a22617"
+    ]
+  }
+}

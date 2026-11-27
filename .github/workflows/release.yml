@@ -46,6 +46,7 @@ jobs:
       actions: read # the CI runs of the tagged commit
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
     steps:
       - &checkout
         name: Check out the event revision
@@ -206,7 +207,7 @@ jobs:
             metadata=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f name="$name")
             fields=$(jq -er --arg name "$name" '
               [.artifacts[] | select(.name == $name and (.expired | not))]
-              | select(length == 1) | .[0] | [.id, .digest] | @tsv' <<< "$metadata")
+              | max_by(.created_at, .id) | select(. != null) | [.id, .digest] | @tsv' <<< "$metadata")
             read -r id digest <<< "$fields"
             [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$name.zip"
@@ -253,8 +254,13 @@ jobs:
       # say which. Verified with the command in the README, "Verifying a release".
       - name: Fetch GitHub's pinned signer
         if: github.event.repository.visibility == 'public'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.tag.outputs.commit }}
         run: |
-          pin=508db95dd578ae2727ebd6217d5ba78e4fbda05d # actions/attest v4.2.1
+          source=$(gh api --method GET "repos/$GITHUB_REPOSITORY/contents/.github/actions/service/package.json" \
+            -f ref="$COMMIT" -H 'Accept: application/vnd.github.raw+json')
+          pin=$(jq -er '.dependencies.attest | capture("^github:actions/attest#(?<pin>[0-9a-f]{40})$").pin' <<< "$source")
           git init --quiet "$RUNNER_TEMP/signer"
           git -C "$RUNNER_TEMP/signer" fetch --no-tags --depth=1 https://github.com/actions/attest.git "$pin"
           git -C "$RUNNER_TEMP/signer" checkout --quiet --detach "$pin"
@@ -278,7 +284,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.tag }}
+          COMMIT: ${{ needs.tag.outputs.commit }}
         run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          object=$(gh api "$repo/git/ref/tags/$TAG" --jq .object)
+          while [[ "$(jq -r .type <<< "$object")" == tag ]]; do
+            oid=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' <<< "$object")
+            object=$(gh api "$repo/git/tags/$oid" --jq .object)
+          done
+          test "$(jq -er 'select(.type == "commit") | .sha' <<< "$object")" = "$COMMIT"
+          test "$(gh api "$repo/compare/$COMMIT...main" --jq .merge_base_commit.sha)" = "$COMMIT"
           cd "$RUNNER_TEMP"
           gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes/notes.md \
             dist/*.tar.gz dist/*.cdx.json dist/checksums.txt

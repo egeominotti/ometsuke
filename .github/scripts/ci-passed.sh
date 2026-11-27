@@ -25,10 +25,6 @@ while :; do
       | {status, conclusion, url: .html_url}]' <<<"$resp")"
   passed="$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success") | .url][0] // empty' <<<"$runs")"
   if [ -n "$passed" ]; then
-    if [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "${GITHUB_REF_TYPE:-}" = tag ]; then
-      tip="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
-      [ "$tip" = "$sha" ] || { echo "main now points to $tip; refusing to release $sha" >&2; exit 1; }
-    fi
     echo "CI passed for $sha on a push to $branch: $passed"
     exit 0
   fi

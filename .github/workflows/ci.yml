@@ -161,7 +161,7 @@ jobs:
 
       - name: Workflow runtime contract
         working-directory: ${{ github.workspace }}
-        run: bun test ./.github/scripts/ci-runtime.test.ts
+        run: bun test ./.github/scripts
 
       - name: Install
         id: install
