@@ -11,12 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/dockerhttp"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -68,21 +68,8 @@ type Directory struct {
 // unix:// followed by an absolute path. It connects only when asked.
 func New(socket string, log *slog.Logger) *Directory {
 	path := strings.TrimPrefix(socket, "unix://")
-	var dialer net.Dialer
-	transport := &http.Transport{
-		// Proxy stays nil: the request never leaves for an HTTP proxy.
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return dialer.DialContext(ctx, "unix", path)
-		},
-		MaxIdleConns:    2,
-		IdleConnTimeout: 30 * time.Second,
-	}
 	return &Directory{
-		client: &http.Client{
-			Transport: transport,
-			// Docker does not redirect; an answer that does is not followed.
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		client:  dockerhttp.New(path),
 		path:    path,
 		log:     log,
 		now:     time.Now,

@@ -68,3 +68,31 @@ The provider editor, section assistant and directed graph update passed 710 fron
 The first integration CI run exposed a screening latency of 12.46 ms for 100,000 already-normalized characters under the race detector, against a 5 ms limit. On the VM, copying only changed spans reduced the same input from 1.57 ms and 106 KB allocated per call to 0.35 ms and zero allocations. The mixed command-line benchmark fell from 1.48 ms to 1.05–1.07 ms. Thirty race-enabled repetitions passed the original limit. A separate comparison covered all Unicode scalar values and 5,000 arbitrary byte strings, including invalid UTF-8, with the same normalized output as before.
 
 To repeat the hosted case checks, supply `DEEPSEEK_API_KEY` through the test process environment. On the Linux lab guest run `OMETSUKE_TEST_DEEPSEEK=1 go test -count=1 -v -run "^TestDeepSeekFlashLive$" ./e2e`. An opted-in run requests one explanation, four follow-up answers and one authentication rejection. Ordinary CI skips hosted calls.
+
+## Follow-up on the unreleased workload firewall
+
+On 26 November 2026, `TestLabWorkloadEgress` passed in 122.63 seconds on this guest at disposable source revision `4ab8f71`. The systemd client received real socket refusals while another process retained access. The kernel expired an unconfirmed trial during a daemon outage, retained a confirmed revision through a second outage and restored connectivity after local recovery. [Workload firewall verification](../superpowers/plans/2026-11-26-workload-egress.md#guest-verification)
+
+The run used the workload-specific opt-in from a root shell on the guest:
+
+```sh
+env -u OMETSUKE_LAB_ALLOW_ENFORCE OMETSUKE_LAB_WORKLOAD_EGRESS=1 \
+  OMETSUKE_LAB_ALLOW_EGRESS_ENFORCE=private-loopback-workload \
+  go test -count=1 -v -run '^TestLabWorkloadEgress$' ./e2e
+```
+
+A follow-up service run lasted 183.26 seconds and exercised replacement of a confirmed revision. The candidate exchanged the allowed and denied IPv4 ports. After the daemon stopped, the candidate expired and the old approved rule took effect on both probes. On restart the API retained the candidate as a draft and returned HTTP 409 on a late confirmation. The service, cgroup and owned pins were absent after cleanup.
+
+## Single-host deployment and recovery checks after v0.1.0
+
+A recovery rehearsal used a disposable directory, an unprivileged account and a network namespace with only loopback. A running binary ingested 11 synthetic events and accepted a provider budget edit. A hot ledger snapshot passed SQLite integrity checking. A separate cold archive restored all 11 API entries, the original audit entry and the committed provider budget of USD 2.50. A fresh operator link returned HTTP 204 and the old token returned HTTP 403. The captured service output contained no operator URL. [Backup and recovery](../backup-recovery.md)
+
+A disposable systemd service using the shipped restrictions served the 11-event replay under the `ometsuke` account. The process had an empty effective capability set and an active seccomp filter. The data directory was 0700, the database and operator URL were 0600, and the URL disappeared on stop. After the temporary process stopped unexpectedly, systemd recorded one restart with a new PID and invocation ID. The API returned HTTP 200 and the operator token rotated. The journal contained neither token and the test unit was removed. [Service configuration](../systemd.md)
+
+The release rehearsal used disposable source snapshot `2d2291f` from the feature working tree based on `0bd9510`. The release script built and checked three archives and four CycloneDX inventories. The backup tests covered live WAL rows, crash recovery with a missing shared-memory file, read-only source preservation, integrity failure, timeout, atomic publication and concurrent attempts to reuse a destination. The standard browser suite passed 146 tests, plus 195 visual and accessibility checks and 781 frontend unit tests.
+
+The separately enabled live Chromium journey passed on disposable source snapshot `0f8e448` with Tetragon and a temporary loopback Qwen process. The browser followed two entries, loaded two monitors and displayed a withheld intervention on the selected executable. The model cited four local facts. The test verified cleanup of both policies.
+
+A packaging regression check ran with a fresh temporary directory. After all three archives passed their checks and the Linux installer completed, the temporary directory was empty. It was also empty after a separate run stopped on a missing input binary.
+
+On the final code snapshot `faf3083`, the Go race suite passed across 61 packages. The separate 300,000-entry test reached 10,676 entries/s with eight readers and a peak WAL of 20.9 MB. The backup regressions rejected a destination on a bind mount of the data tree. When the writer was killed just before SQLite opened its backup reader, the snapshot recovered a committed WAL row and preserved the contents and modification times of both WAL and SHM. A repeat of the full installation drill recovered the same 11 entries, audit and provider setting. The locked frontend build reproduced the embedded files, and all three release archives and four CycloneDX inventories passed their checksum checks.

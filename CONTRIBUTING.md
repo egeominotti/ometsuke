@@ -32,6 +32,19 @@ env -u OMETSUKE_LAB_ALLOW_ENFORCE -u OMETSUKE_LAB_RESTART \
   go test -race -count=1 -run Lab ./internal/adapter/... ./e2e
 ```
 
+The workload egress checks use a private transient service, loopback listeners and disposable containers from the local `debian:trixie-slim` image. From a root shell on the lab guest, run the following to observe real connections and test recovery. The eBPF evaluator also runs on synthetic inputs without attaching an enforcing program.
+
+```sh
+env -u OMETSUKE_LAB_ALLOW_ENFORCE -u OMETSUKE_LAB_ALLOW_EGRESS_ENFORCE \
+  OMETSUKE_LAB_WORKLOAD_EGRESS=1 OMETSUKE_LAB_EGRESS_OBSERVE=1 \
+  go test -race -count=1 -run '^TestLab' ./internal/adapter/egresskernel ./internal/adapter/workload
+env -u OMETSUKE_LAB_ALLOW_ENFORCE -u OMETSUKE_LAB_ALLOW_EGRESS_ENFORCE \
+  OMETSUKE_LAB_WORKLOAD_EGRESS=1 \
+  go test -count=1 -run '^TestLab(WorkloadEgress|DockerEgressReplacement)$' ./e2e
+```
+
+The private service trial in `TestLabWorkloadEgress` has its own enforcement gate. The Docker scenario starts two listening TCP ports inside a disposable container with only loopback networking. Both must be reachable in observation. For a separately approved Docker trial, run only `TestLabDockerEgressReplacement` with `OMETSUKE_LAB_WORKLOAD_EGRESS=1` and `OMETSUKE_LAB_ALLOW_EGRESS_ENFORCE=private-loopback-container`. It checks a permitted connection, a kernel refusal on the second listening port, the matching revision and restored connectivity. [Operator guide](docs/workload-egress.md)
+
 An enforcement test requires the maintainer's explicit approval in the session. A live provider test also requires approval before sending an evidence document or spending against a key. Record the revision, commands, results and skipped cases in the lab report. [Operations guide](docs/operations.md)
 
 Report security problems privately, as [SECURITY.md](SECURITY.md) says. By contributing you agree that your contribution is licensed under the [Apache License, Version 2.0](LICENSE).

@@ -16,7 +16,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp"
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
-	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/adapter/web"
 	"github.com/egeominotti/ometsuke/internal/adapter/webhook"
 	"github.com/egeominotti/ometsuke/internal/app/alerts"
@@ -46,8 +45,7 @@ const (
 )
 
 // Run listens on cfg.Listen and serves until ctx ends or a component fails.
-// The console's one-time link is printed to link, the process's standard
-// error.
+// The console's one-time link goes to the configured private file or to link.
 func Run(ctx context.Context, cfg Config, log *slog.Logger, link io.Writer) error {
 	if err := ValidateListen(cfg.Listen); err != nil {
 		return err
@@ -70,8 +68,8 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger, link io.Writer) erro
 // Both stop when ctx ends. Serve returns nil once ctx has ended and the server
 // and ingest have stopped, or the error of the component that failed. The
 // store is closed last, and ln is closed on every return. Once listening, it
-// prints the console's link with this run's mutation token to link, once;
-// a nil link prints nothing, and then nothing can be changed.
+// delivers the console URL through the configured operator channel. In
+// standard-error mode a nil link suppresses delivery.
 func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, link io.Writer) (err error) {
 	defer ln.Close()
 	if err := boundToLoopback(ln.Addr()); err != nil {
@@ -84,20 +82,30 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return fmt.Errorf("create data directory: %w", err)
 	}
+	if cfg.PrivateOperatorLink {
+		if err := requirePrivateDataDir(cfg.DataDir); err != nil {
+			return err
+		}
+	}
 	unlock, err := lockDataDir(cfg.DataDir)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	store, err := sqlite.Open(filepath.Join(cfg.DataDir, "ometsuke.db"), log)
+	store, closeStore, err := openDaemonLedger(cfg.DataDir, log)
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer func() {
-		if cerr := store.Close(); cerr != nil && err == nil {
+		if cerr := closeStore(); cerr != nil && err == nil {
 			err = fmt.Errorf("close store: %w", cerr)
 		}
 	}()
+	if cfg.Demo && cfg.Replay != "" {
+		if err := seedDemoEgress(ctx, store, time.Now().UTC()); err != nil {
+			return fmt.Errorf("prepare demo firewall records: %w", err)
+		}
+	}
 
 	providers, err := openProviderStore(ctx, cfg, store)
 	if err != nil {
@@ -109,6 +117,10 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		return err
 	}
 	if err := decisions.meter.RecoverCalls(ctx); err != nil {
+		return err
+	}
+	egressService, err := wireEgress(cfg, store)
+	if err != nil {
 		return err
 	}
 	alertService := alerts.New(store, webhook.New(), cfg.Operator, log)
@@ -145,9 +157,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if src.rec == nil {
 		run = alongside(events.run, health.Run, log)
 	}
-	// The mutation token is new on every start and lives only in memory. It
-	// is never in a page or an answer and never logged: the one-time link
-	// printed below is its only way out, and the guard requires it.
+	// Each start issues a fresh mutation token through one operator channel.
 	token := rand.Text()
 	audit := audits.New(store)
 	catalog := policies.Console{Service: policyService}
@@ -157,14 +167,24 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
-			Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
+			Egress: egressService, EgressSource: egressSource(cfg), Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
 			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 		})
 	})
-	if link != nil {
-		fmt.Fprintf(link, "Open the console: http://%s/#k=%s\n", ln.Addr(), token)
+	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)
+	if cfg.PrivateOperatorLink {
+		removeLink, err := publishOperatorLink(cfg.DataDir, operatorURL)
+		if err != nil {
+			return fmt.Errorf("publish private operator link: %w", err)
+		}
+		defer removeLink()
+		log.Info("console link saved", "file", filepath.Join(cfg.DataDir, operatorLinkName))
+	} else if link != nil {
+		if _, err := fmt.Fprintln(link, "Open the console:", operatorURL); err != nil {
+			return fmt.Errorf("print operator link: %w", err)
+		}
 		log.Info("console link printed", "to", "standard error")
 	}
 	log.Info("listening", "addr", ln.Addr().String())
@@ -173,6 +193,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	workers.Go(func() { alertService.Run(workerCtx) })
+	workers.Go(func() { egressService.Run(workerCtx) })
+	workers.Go(func() { runEgressJournal(workerCtx, cfg, egressService) })
 	workers.Go(func() { decisions.meter.RunRetention(workerCtx) })
 	workers.Go(func() { policyService.RunProtection(workerCtx) })
 	workers.Go(func() { delegated.Run(workerCtx) })

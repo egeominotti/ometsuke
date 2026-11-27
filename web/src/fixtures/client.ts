@@ -2,6 +2,7 @@ import { fixtureAlerts } from './alerts'
 import { fixtureAutonomy, fixtureReview } from './autonomy'
 import { fixtureModelUsage } from './usage'
 import { fixtureThreats } from './threats'
+import { fixtureEgress } from './egress'
 import { fixtureProtection } from './protection'
 import { fixtureAssist } from './assist'
 import { ProblemError, type ConsoleClient } from '../api/client'
@@ -39,6 +40,7 @@ export function createFixtureClient(options: { reviewExecutable?: boolean } = {}
     threats: () => Promise.resolve(fixtureThreats),
     alerts: fixtureAlerts(),
     protection,
+    egress: fixtureEgress(),
     autonomy: fixtureAutonomy(options.reviewExecutable ? fixtureReview : undefined),
     ledger: { ...fixtureLedger },
     status: { ...fixtureStatus },

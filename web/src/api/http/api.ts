@@ -40,7 +40,7 @@ async function isThisRunsToken(send: typeof fetch, origin: string, token: string
 }
 
 /**
- * Takes the run's mutation token from the link Ometsuke printed when it started
+ * Takes the run's mutation token from the operator link Ometsuke issued at startup
  * (`http://<listen>/#k=<token>`): removes `k` from the address at once, leaving the rest of the
  * fragment as it was, then asks the API whether the token is this run's, and only then keeps it in
  * the session and the browser storage of this origin, replacing the one held. A token that is not

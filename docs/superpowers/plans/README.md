@@ -16,7 +16,6 @@ Seven plans built the single-host prototype in [the product requirements](../../
 
 | Requirement | Open work |
 |---|---|
-| W-6 | Hold and resume the live stream as an operator control |
 | J-7 | Feed a model investigation back into a decision graph |
 | J-8 | Compare two judges or revisions on a recording and tune thresholds |
 | J-9 | Edit a decision graph from the console |
@@ -24,8 +23,9 @@ Seven plans built the single-host prototype in [the product requirements](../../
 | E-8 | Draft an unproven policy from a case |
 | A-4, A-5 | Accept and audit proposals from named agents |
 | S-7, S-8 | Add sign-in and Kubernetes support |
-| Console controls | Replay comparison, graph editing and question fields, and Settings writes |
 | Verification | The lab report records real-kernel checks, provider calls and anything left unrun |
+
+Events supports pausing and resuming the displayed stream. Settings supports provider, credential and budget changes for future calls. The workload firewall is on the feature branch. [Firewall implementation and verification](2026-11-26-workload-egress.md)
 
 The case audit distinguishes an operator-authored reason, an accepted draft and an edited draft. A seal records the decision while executing the proposed action remains E-7.
 

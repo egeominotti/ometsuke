@@ -52,6 +52,6 @@ after confirming the installer exited. To uninstall, remove the executable
 and its receipt from your chosen directory.
 
 `ometsuke demo` prints a loopback link and opens the embedded console on
-eleven synthetic events in a temporary ledger. Press Ctrl-C to stop it and
+eleven synthetic events in a temporary ledger. Choose **Enforce → Firewall** and select **checkout-demo.service** to inspect the bundled read-only network history. Press Ctrl-C to stop it and
 remove the temporary ledger. For a live agent, see the
 [operations guide](operations.md).

@@ -30,6 +30,10 @@ func rowOf(r audit.Record) Row {
 		What: string(r.Action), Target: r.Subject, Reason: r.Reason, By: by(r),
 	}
 	switch r.Action {
+	case audit.ActEgressIntent:
+		row.What = "Approved workload egress change: " + r.Detail
+	case audit.ActEgressResult:
+		row.What = "Reconciled workload egress change: " + r.Detail
 	case audit.ActAutonomyApprove:
 		row.What = "Approved socket rejection for one reviewed executable"
 	case audit.ActAutonomyArm:

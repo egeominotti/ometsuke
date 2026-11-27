@@ -305,6 +305,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/egress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read workload identities, effective egress protection and observed attempts. */
+        get: operations["getEgress"];
+        /** Stage or change one reviewed generation of a workload's egress control. */
+        put: operations["changeEgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/status": {
         parameters: {
             query?: never;
@@ -735,6 +753,7 @@ export interface components {
             /** Format: date-time */
             observed_at: string;
             evidence_ids: string[];
+            egress?: components["schemas"]["EgressAlert"];
             /** @enum {string} */
             delivery_state: "pending" | "delivered" | "failed" | "disabled";
             attempts: number;
@@ -1048,6 +1067,109 @@ export interface components {
         };
         /** @enum {string} */
         HumanVerdict: "approved" | "rejected";
+        EgressChange: {
+            key: string;
+            generation: string;
+            revision: string;
+            /** @description Stable across retries of this exact operation. */
+            operation_id: string;
+            /** @enum {string} */
+            action: "save" | "observe" | "trial" | "confirm" | "restore";
+            reason: string;
+            rules?: components["schemas"]["EgressRule"][];
+        };
+        EgressRule: {
+            /** @description Literal IPv4 or IPv6 destination. */
+            address: string;
+            port: number;
+            /** Format: date-time */
+            expires_at?: string;
+        };
+        EgressTarget: {
+            key: string;
+            name: string;
+            kind: string;
+            generation: string;
+            cgroup: string;
+            boot_id: string;
+            /** @description Unsigned decimal inode of the verified cgroup directory. */
+            inode: string;
+            enforceable: boolean;
+            limitation: string;
+        };
+        EgressStatus: {
+            mode: string;
+            revision: string;
+            ipv4: boolean;
+            ipv6: boolean;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        /**
+         * @description Origin of the console data. Stored means only saved firewall records are available. Demo is the read-only sample bundled with the binary. Simulated is the interactive example.
+         * @enum {string}
+         */
+        EgressDataSource: "live" | "stored" | "replay" | "demo" | "simulated";
+        EgressView: {
+            data_source?: components["schemas"]["EgressDataSource"];
+            /** @description Explanation of a partial or unavailable live workload inventory. */
+            discovery_issue?: string;
+            actions: ("save" | "observe" | "trial" | "confirm" | "restore")[];
+            targets: components["schemas"]["EgressTarget"][];
+            target?: components["schemas"]["EgressTarget"];
+            read_only: boolean;
+            revision: string;
+            policy_revision: string;
+            rules: components["schemas"]["EgressRule"][];
+            status: components["schemas"]["EgressStatus"];
+            coverage: string;
+            /** Format: date-time */
+            observed_since?: string;
+            preview: components["schemas"]["EgressPreview"];
+            destinations: components["schemas"]["EgressDestination"][];
+        };
+        EgressPreview: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            until: string;
+            allowed: number;
+            outside: number;
+            unknown: number;
+            lost: number;
+            evicted: number;
+            insufficient: boolean;
+            gaps: boolean;
+        };
+        EgressDestination: {
+            address: string;
+            port: number;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            count: number;
+            attempts: components["schemas"]["EgressAttempt"][];
+        };
+        EgressAttempt: {
+            address: string;
+            port: number;
+            /** Format: date-time */
+            at: string;
+            verdict: string;
+            revision: string;
+            count: number;
+        };
+        EgressAlert: {
+            key: string;
+            generation: string;
+            address: string;
+            port: number;
+            revision: string;
+            count: number;
+            /** Format: date-time */
+            last: string;
+        };
         GraphTab: {
             name: string;
             note: string;
@@ -1762,6 +1884,15 @@ export interface components {
                 "application/json": components["schemas"]["AutonomyView"];
             };
         };
+        /** @description Workload egress coverage and policy state at the time of the read. */
+        EgressState: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["EgressView"];
+            };
+        };
         /** @description The request is invalid. */
         BadRequest: {
             headers: {
@@ -2278,6 +2409,51 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    getEgress: {
+        parameters: {
+            query?: {
+                target?: string;
+                generation?: string;
+                from?: string;
+                until?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["EgressState"];
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    changeEgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgressChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["EgressState"];
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
         };
     };
     getStatus: {

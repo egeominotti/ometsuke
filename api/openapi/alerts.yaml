@@ -56,6 +56,7 @@ components:
         severity: {$ref: '#/components/schemas/Severity'}
         observed_at: {type: string, format: date-time}
         evidence_ids: {type: array, items: {type: string}}
+        egress: {$ref: '#/components/schemas/EgressAlert'}
         delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
         attempts: {type: integer, minimum: 0}
     AlertSettingsUpdate:

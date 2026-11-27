@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useRef, useState } from 'react'
 import { ProblemError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { Button } from '@/components/Button'
@@ -107,7 +107,7 @@ export function DeliverySettings({ settings }: { settings: Settings }) {
     {access.isError ? <StatePanel state="error" onRetry={() => void access.refetch()}>{messageOf(access.error)}</StatePanel>
       : access.data ? (editing ? <DeliveryForm settings={editing} close={close} />
         : <Button ref={editButton} variant="outline" onClick={() => { setSaved(false); setEditing(settings) }}>Edit delivery</Button>)
-      : !access.isPending && <p className="m-0 text-ink-muted">Open the operator link printed by Ometsuke to edit delivery settings.</p>}
+      : !access.isPending && <p className="m-0 text-ink-muted">{OPEN_THE_LINK}</p>}
     {saved && <span role="status">Delivery settings saved.</span>}
   </Panel>
 }

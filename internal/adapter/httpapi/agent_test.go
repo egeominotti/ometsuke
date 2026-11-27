@@ -192,7 +192,7 @@ func TestCheckSession(t *testing.T) {
 	if rec.Code != http.StatusForbidden || p.Code == nil || *p.Code != apitypes.ProblemCodeForbiddenToken {
 		t.Errorf("with another token: %d %+v, want 403 forbidden_token", rec.Code, p)
 	}
-	if p.Detail == nil || !strings.Contains(*p.Detail, "Open the link Ometsuke printed when it started.") {
+	if p.Detail == nil || !strings.Contains(*p.Detail, "standard error") || !strings.Contains(*p.Detail, "operator.url in the data directory") {
 		t.Errorf("the refusal does not say to open the link: %+v", p.Detail)
 	}
 }

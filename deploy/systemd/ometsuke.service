@@ -1,0 +1,33 @@
+[Unit]
+Description=Ometsuke runtime security console
+After=network.target tetragon.service
+
+[Service]
+Type=exec
+User=ometsuke
+Group=ometsuke
+StateDirectory=ometsuke
+StateDirectoryMode=0700
+UMask=0077
+Environment=OMETSUKE_LISTEN=127.0.0.1:7070
+Environment=OMETSUKE_TETRAGON=unix:///run/tetragon/tetragon.sock
+Environment=OMETSUKE_DOCKER=off
+ExecStart=/usr/local/bin/ometsuke -data ${STATE_DIRECTORY} -operator-link=file
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=~bpf
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

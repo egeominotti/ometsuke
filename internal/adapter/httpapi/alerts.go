@@ -26,11 +26,15 @@ func (s *server) GetAlerts(ctx context.Context, _ apitypes.GetAlertsRequestObjec
 		for i, id := range a.EvidenceIDs {
 			evidence[i] = string(id)
 		}
-		out.Alerts = append(out.Alerts, apitypes.AlertRecord{
+		row := apitypes.AlertRecord{
 			ID: a.ID, Kind: string(a.Kind), Title: ledger.SignalTitle(a.Kind),
 			Severity: apitypes.Severity(ledger.SignalSeverity(a.Kind).String()), ObservedAt: a.ObservedAt,
 			EvidenceIds: evidence, DeliveryState: apitypes.AlertRecordDeliveryState(a.State), Attempts: a.Attempts,
-		})
+		}
+		if e := a.Egress; e != nil {
+			row.Egress = &apitypes.EgressAlert{Key: e.Key, Generation: e.Generation, Address: e.Address, Port: e.Port, Revision: e.Revision, Count: e.Count, Last: e.Last}
+		}
+		out.Alerts = append(out.Alerts, row)
 	}
 	return out, nil
 }

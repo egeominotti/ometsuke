@@ -16,7 +16,7 @@ Open a finding and follow its ledger links before deciding what to do. **AI help
 
 ## Deliver to a webhook
 
-1. Open the console with the operator link printed by Ometsuke at startup.
+1. Open the console with the operator link for this run (standard error by default, or the private `operator.url` file) at startup.
 2. In **Alert**, choose **Edit delivery**, enter your receiver's HTTPS URL, select **Enable webhook delivery** and choose **Save delivery settings**. A receiver on the same machine can use HTTP with a literal loopback address.
 3. Keep Ometsuke running. When new evidence matches a rule, the service posts JSON to the saved destination. Return an HTTP 2xx response to acknowledge receipt.
 4. Check the finding's delivery status and attempt count. A receiver should deduplicate deliveries using the `Idempotency-Key` header. An interrupted acknowledgement can cause a repeat with the same ID.

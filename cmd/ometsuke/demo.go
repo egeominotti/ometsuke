@@ -53,6 +53,7 @@ func runDemo(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	cfg.Demo = true
 	fmt.Fprintln(stderr, "Demo: 11 recorded events in a temporary ledger. Press Ctrl-C to close it.")
 	return serve(cfg, stderr)
 }

@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Field, TextInput } from '@/components/Field'
@@ -37,7 +37,7 @@ function Question({ section, entry, suggest, anchors }: { section: Section; entr
     {anchors.graph_name && <p className="m-0 text-caption text-ink-muted">Selected graph · <span className="font-mono">{printable(anchors.graph_name)}{anchors.graph_step && ' / ' + printable(anchors.graph_step)}</span></p>}
     {access.isPending ? <StatePanel state="loading">Checking operator access</StatePanel>
       : access.isError ? <StatePanel state="error" onRetry={() => void access.refetch()}>{messageOf(access.error)}</StatePanel>
-      : !access.data ? <StatePanel state="empty">Open the operator link printed by Ometsuke to ask the assistant a question.</StatePanel>
+      : !access.data ? <StatePanel state="empty">{OPEN_THE_LINK}</StatePanel>
       : <Panel as="section" aria-label="Ask the assistant" className="flex max-w-[760px] flex-col gap-[12px] p-[20px]">
         <form onSubmit={(event) => void submit(event)} className="flex flex-col items-start gap-[12px]">
           <Field htmlFor="assist-question" label="Your question" className="w-full">

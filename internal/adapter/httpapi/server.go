@@ -15,6 +15,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app"
 	"github.com/egeominotti/ometsuke/internal/app/alerts"
 	"github.com/egeominotti/ometsuke/internal/app/assist"
+	"github.com/egeominotti/ometsuke/internal/app/egresscontrol"
 	"github.com/egeominotti/ometsuke/internal/app/policies"
 	"github.com/egeominotti/ometsuke/internal/app/settings"
 	"github.com/egeominotti/ometsuke/internal/app/spend"
@@ -25,12 +26,14 @@ import (
 // field of its area; an operation whose field is nil answers
 // errs.NotConfigured("Not built yet", …).
 type Deps struct {
-	Alerts     *alerts.Service
-	Usage      *spend.Meter
-	Autonomy   *policies.Autonomy
-	Protection *policies.Service
-	Assistant  *assist.Service
-	Providers  settings.ProviderEditor
+	EgressSource apitypes.EgressDataSource
+	Egress       *egresscontrol.Service
+	Alerts       *alerts.Service
+	Usage        *spend.Meter
+	Autonomy     *policies.Autonomy
+	Protection   *policies.Service
+	Assistant    *assist.Service
+	Providers    settings.ProviderEditor
 	// MCP serves the optional read-only agent tools on the loopback listener.
 	MCP      http.Handler
 	Desk     app.Desk
@@ -61,23 +64,25 @@ type Deps struct {
 
 // server implements the generated strict server interface and the stream.
 type server struct {
-	alerts     *alerts.Service
-	usage      *spend.Meter
-	autonomy   *policies.Autonomy
-	protection *policies.Service
-	assistant  *assist.Service
-	providers  settings.ProviderEditor
-	desk       app.Desk
-	graphs     app.Graphs
-	settings   app.Settings
-	viewer     app.Viewer
-	feed       app.Feed
-	agent      app.AgentControl
-	health     app.Health
-	audit      app.Audit
-	policies   app.Policies
-	shutdown   <-chan struct{}
-	log        *slog.Logger
+	egressSource apitypes.EgressDataSource
+	egress       *egresscontrol.Service
+	alerts       *alerts.Service
+	usage        *spend.Meter
+	autonomy     *policies.Autonomy
+	protection   *policies.Service
+	assistant    *assist.Service
+	providers    settings.ProviderEditor
+	desk         app.Desk
+	graphs       app.Graphs
+	settings     app.Settings
+	viewer       app.Viewer
+	feed         app.Feed
+	agent        app.AgentControl
+	health       app.Health
+	audit        app.Audit
+	policies     app.Policies
+	shutdown     <-chan struct{}
+	log          *slog.Logger
 	// token is this run's mutation token, which guarded requires.
 	token string
 	// refusals limits the guard's log lines.
@@ -98,7 +103,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
+	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now)}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{

@@ -15,6 +15,8 @@ import (
 type Action string
 
 const (
+	ActEgressIntent       Action = "egress-intent"
+	ActEgressResult       Action = "egress-result"
 	ActAutonomyApprove    Action = "autonomy-approve"
 	ActAutonomyArm        Action = "autonomy-arm"
 	ActAutonomyDisarm     Action = "autonomy-disarm"
@@ -140,11 +142,11 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
-	case ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
+	case ActEgressResult, ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
 		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved:
 		return v == Machine
 	}

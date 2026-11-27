@@ -335,6 +335,39 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/GraphReplay'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/egress:
+    get:
+      operationId: getEgress
+      summary: Read workload identities, effective egress protection and observed attempts.
+      parameters:
+        - {name: target, in: query, schema: {type: string}}
+        - {name: generation, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: until, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200': {$ref: '#/components/responses/EgressState'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    put:
+      operationId: changeEgress
+      summary: Stage or change one reviewed generation of a workload's egress control.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EgressChange'}
+      responses:
+        '200': {$ref: '#/components/responses/EgressState'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/status:
     get:
       operationId: getStatus
@@ -749,6 +782,7 @@ components:
         severity: {$ref: '#/components/schemas/Severity'}
         observed_at: {type: string, format: date-time}
         evidence_ids: {type: array, items: {type: string}}
+        egress: {$ref: '#/components/schemas/EgressAlert'}
         delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
         attempts: {type: integer, minimum: 0}
     AlertSettingsUpdate:
@@ -1089,6 +1123,114 @@ components:
         verdict: {$ref: '#/components/schemas/HumanVerdict'}
         reason: {type: string}
     HumanVerdict: {type: string, enum: [approved, rejected]}
+    EgressChange:
+      type: object
+      additionalProperties: false
+      required: [key, generation, revision, operation_id, action, reason]
+      properties:
+        key: {type: string}
+        generation: {type: string}
+        revision: {type: string}
+        operation_id: {type: string, description: Stable across retries of this exact operation.}
+        action: {type: string, enum: [save, observe, trial, confirm, restore]}
+        reason: {type: string}
+        rules: {type: array, items: {$ref: '#/components/schemas/EgressRule'}}
+    EgressRule:
+      type: object
+      additionalProperties: false
+      required: [address, port]
+      properties:
+        address: {type: string, description: Literal IPv4 or IPv6 destination.}
+        port: {type: integer, minimum: 1, maximum: 65535, x-go-type: uint16}
+        expires_at: {type: string, format: date-time}
+    EgressTarget:
+      type: object
+      required: [key, name, kind, generation, cgroup, boot_id, inode, enforceable, limitation]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        generation: {type: string}
+        cgroup: {type: string}
+        boot_id: {type: string}
+        inode: {type: string, description: Unsigned decimal inode of the verified cgroup directory.}
+        enforceable: {type: boolean}
+        limitation: {type: string}
+    EgressStatus:
+      type: object
+      required: [mode, revision, ipv4, ipv6]
+      properties:
+        mode: {type: string}
+        revision: {type: string}
+        ipv4: {type: boolean}
+        ipv6: {type: boolean}
+        deadline: {type: string, format: date-time}
+    EgressDataSource:
+      type: string
+      description: Origin of the console data. Stored means only saved firewall records are available. Demo is the read-only sample bundled with the binary. Simulated is the interactive example.
+      enum: [live, stored, replay, demo, simulated]
+    EgressView:
+      type: object
+      required: [actions, targets, read_only, revision, policy_revision, rules, status, coverage, preview, destinations]
+      properties:
+        data_source: {$ref: '#/components/schemas/EgressDataSource'}
+        discovery_issue: {type: string, description: Explanation of a partial or unavailable live workload inventory.}
+        actions: {type: array, items: {type: string, enum: [save, observe, trial, confirm, restore]}}
+        targets: {type: array, items: {$ref: '#/components/schemas/EgressTarget'}}
+        target: {$ref: '#/components/schemas/EgressTarget'}
+        read_only: {type: boolean}
+        revision: {type: string}
+        policy_revision: {type: string}
+        rules: {type: array, items: {$ref: '#/components/schemas/EgressRule'}}
+        status: {$ref: '#/components/schemas/EgressStatus'}
+        coverage: {type: string}
+        observed_since: {type: string, format: date-time}
+        preview: {$ref: '#/components/schemas/EgressPreview'}
+        destinations: {type: array, items: {$ref: '#/components/schemas/EgressDestination'}}
+    EgressPreview:
+      type: object
+      required: [from, until, allowed, outside, unknown, lost, evicted, insufficient, gaps]
+      properties:
+        from: {type: string, format: date-time}
+        until: {type: string, format: date-time}
+        allowed: {type: integer, x-go-type: uint64}
+        outside: {type: integer, x-go-type: uint64}
+        unknown: {type: integer, x-go-type: uint64}
+        lost: {type: integer, x-go-type: uint64}
+        evicted: {type: integer, x-go-type: uint64}
+        insufficient: {type: boolean}
+        gaps: {type: boolean}
+    EgressDestination:
+      type: object
+      required: [address, port, first, last, count, attempts]
+      properties:
+        address: {type: string}
+        port: {type: integer, x-go-type: uint16}
+        first: {type: string, format: date-time}
+        last: {type: string, format: date-time}
+        count: {type: integer, x-go-type: uint64}
+        attempts: {type: array, items: {$ref: '#/components/schemas/EgressAttempt'}}
+    EgressAttempt:
+      type: object
+      required: [address, port, at, verdict, revision, count]
+      properties:
+        address: {type: string}
+        port: {type: integer, x-go-type: uint16}
+        at: {type: string, format: date-time}
+        verdict: {type: string}
+        revision: {type: string}
+        count: {type: integer, x-go-type: uint64}
+    EgressAlert:
+      type: object
+      required: [key, generation, address, port, revision, count, last]
+      properties:
+        key: {type: string}
+        generation: {type: string}
+        address: {type: string}
+        port: {type: integer, x-go-type: uint16}
+        revision: {type: string}
+        count: {type: integer, x-go-type: uint64}
+        last: {type: string, format: date-time}
     GraphTab:
       type: object
       required: [name, note, selected, to]
@@ -1856,6 +1998,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/AutonomyView'}
+    EgressState:
+      description: Workload egress coverage and policy state at the time of the read.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/EgressView'}
     BadRequest:
       description: The request is invalid.
       content:

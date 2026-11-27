@@ -77,3 +77,19 @@ it('keeps the first revision when an operator tries to retain a destination that
   await user.click(screen.getByRole('button', { name: 'Edit delivery' }))
   expect(screen.getByRole('checkbox', { name: 'Enable webhook delivery' })).toBeChecked()
 })
+
+it('opens the original workload generation and time window from an egress alert', async () => {
+  const client = createFixtureClient()
+  const current = await client.alerts.read()
+  const first = current.alerts[0]
+  if (!first) throw new Error('Missing fixture alert')
+  client.alerts.read = () => Promise.resolve({ ...current, alerts: [{ ...first, evidence_ids: [], egress: {
+    key: 'systemd:backup.service', generation: 'fixture-generation-01', address: '198.51.100.24', port: 443,
+    revision: 'policy-4', count: 2, last: '2026-11-25T13:42:00Z',
+  } }] })
+  await renderAt('/alerts', client)
+  await userEvent.click(await screen.findByRole('button', { name: 'Review evidence' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Review workload egress' }))
+  expect(await screen.findByText(/window ends at the alert/i)).toHaveTextContent('25 Nov 13:42:00Z')
+  expect(screen.getByText('2 outside policy')).toBeVisible()
+})

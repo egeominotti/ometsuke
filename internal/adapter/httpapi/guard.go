@@ -32,7 +32,7 @@ var crossOrigin = http.NewCrossOriginProtection()
 // and send JSON of at most 1 MiB. A request without Origin is refused too,
 // so that a script or an agent with a shell, which sends none, cannot act
 // as the operator; the token, which no page or answer carries and only the
-// one-time link Ometsuke printed holds, keeps out a local program that
+// operator link for this run holds, keeps out a local program that
 // forges Origin. The body is read here, so that a handler behind never sees
 // more than the limit, and kept in the request's context for exactBody.
 // Reads pass untouched.
@@ -50,7 +50,7 @@ func (s *server) guarded(next http.Handler) http.Handler {
 		}
 		if !s.tokenMatches(r.Header.Values(TokenHeader)) {
 			s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenToken, "Console token refused",
-				"Changes are accepted only from a console opened with this run's link. Open the link Ometsuke printed when it started.")
+				"Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.")
 			return
 		}
 		if !isJSON(r.Header.Values("Content-Type")) {

@@ -32,7 +32,7 @@ body{margin:0}
 </sc-for>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","alerts","tree","decisions","graphs","policies","health","audit","settings","model-usage"]},"$preview":{"width":232,"height":952}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","alerts","tree","decisions","graphs","policies","firewall","health","audit","settings","model-usage"]},"$preview":{"width":232,"height":952}}'>
 class Component extends DCLogic {
 renderVals() {
 const active = this.props.active ?? 'overview';
@@ -55,7 +55,8 @@ item('decisions', 'Decisions', 'Decisions.dc.html', '2'),
 item('graphs', 'Decision graphs', 'Graphs.dc.html')
 ] },
 { mark: 'enforce', path: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM8 12.5l3 3 5-6', label: 'Enforce', items: [
-item('policies', 'Policies', 'Policies.dc.html')
+item('policies', 'Policies', 'Policies.dc.html'),
+item('firewall', 'Firewall', 'Egress.dc.html')
 ] },
 { mark: 'record', path: 'M5 3h14v18H5zM8 7h8M8 11h8M13 14h4v4h-4z', label: 'Record', items: [
 item('audit', 'Audit log', 'AuditLog.dc.html')

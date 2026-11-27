@@ -38,8 +38,10 @@ export function LinkRefused({ refusals }: { refusals: LinkRefusals }) {
   const refused = useSyncExternalStore(refusals.subscribe, refusals.refused)
   if (!refused) return null
   return (
-    <Notice role="alert" title={OPEN_THE_LINK} className="fixed right-[16px] bottom-[16px] z-10 max-w-[420px] border border-border">
+    <Notice role="alert" title="Operator link refused" className="fixed right-[16px] bottom-[16px] z-10 max-w-[420px] border border-border">
       <span>The link this page was opened with does not hold the token of this run of Ometsuke, so the console did not keep it.</span>
+      <span>{OPEN_THE_LINK}</span>
+      <a href="https://github.com/egeominotti/ometsuke/blob/main/docs/systemd.md#install-and-start" rel="noreferrer">Systemd service guide</a>
       <TextButton className="self-start" onClick={refusals.dismiss}>
         Dismiss
       </TextButton>

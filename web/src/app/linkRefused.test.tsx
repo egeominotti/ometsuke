@@ -10,8 +10,11 @@ describe('a refused link', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     act(() => refusals.raise())
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('Open the link Ometsuke printed when it started.')
+    expect(alert).toHaveTextContent('Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.')
     expect(alert).toHaveTextContent('did not keep it')
+    expect(screen.getByRole('link', { name: 'Systemd service guide' })).toHaveAttribute(
+      'href', 'https://github.com/egeominotti/ometsuke/blob/main/docs/systemd.md#install-and-start',
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('alert')).toBeNull()
   })

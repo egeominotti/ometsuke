@@ -30,10 +30,15 @@ function AlertEntry({ record, selected, review }: { record: AlertRecord; selecte
     </div>
     <Button variant="outline" aria-expanded={selected} onClick={review}>{selected ? 'Hide evidence' : 'Review evidence'}</Button>
     {selected && <>
-      <div className="flex max-w-full flex-wrap items-baseline gap-[12px]">
+      {record.egress && <div className="flex max-w-full flex-wrap items-baseline gap-[12px]">
+        <span className="text-label text-ink-muted uppercase">Workload evidence</span>
+        <span className="wrap-anywhere">{printable(record.egress.address)} · TCP {record.egress.port} · {count(record.egress.count)} attempts · Latest {daySecond(record.egress.last)}</span>
+        <AppLink href={'/protection/egress?' + new URLSearchParams({ target: record.egress.key, generation: record.egress.generation, at: record.egress.last }).toString()}>Review workload egress</AppLink>
+      </div>}
+      {record.evidence_ids.length > 0 && <div className="flex max-w-full flex-wrap items-baseline gap-[12px]">
         <span className="text-label text-ink-muted uppercase">Ledger evidence</span>
         {record.evidence_ids.map((id) => <AppLink key={id} className="wrap-anywhere" href={'/events?entry=' + encodeURIComponent(id)}>{printable(id)}</AppLink>)}
-      </div>
+      </div>}
       <AppLink href={'/assist?section=alerts&alert_id=' + encodeURIComponent(record.id)}>Explain this alert</AppLink>
     </>}
   </Panel>

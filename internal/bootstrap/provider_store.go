@@ -154,10 +154,10 @@ func writeProviderFile(path string, data []byte) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return syncProviderDir(path)
+	return syncParentDir(path)
 }
 
-func syncProviderDir(path string) error {
+func syncParentDir(path string) error {
 	d, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return err

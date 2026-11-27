@@ -4,6 +4,10 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+- Linux installations can use a supervised systemd service with private operator-link delivery. [Service setup](docs/systemd.md)
+- `ometsuke backup-ledger` writes an owner-only, integrity-checked SQLite snapshot while the console is running. [Backup and recovery](docs/backup-recovery.md)
+- **Enforce → Firewall** opens outbound TCP observations and reviewed destination allowlists for individual Linux workloads, with 60-second trials, alerts and local recovery. The page identifies live, recorded and simulated data. [Workload firewall](docs/workload-egress.md)
+
 ## [0.1.0] - 2026-11-26
 
 The seven prototype plans are complete, following the version convention for 0.1.0. [Roadmap](docs/superpowers/plans/README.md) · [Lab evidence and remaining checks](docs/research/lab-validation-v0.1.0.md)

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Field, TextArea } from '@/components/Field'
@@ -31,7 +31,7 @@ function HelpPanel({ id, guide, request, close }: ContentProps) {
     </div>
     {access.isPending ? <p role="status" className="m-0">Checking operator access…</p>
       : access.isError ? <div role="alert"><p className="m-0">{messageOf(access.error)}</p><Button variant="outline" size={28} onClick={() => void access.refetch()}>Try again</Button></div>
-      : !access.data ? <p className="m-0">To ask the model a question, open the operator link printed by Ometsuke.</p>
+      : !access.data ? <p className="m-0">{OPEN_THE_LINK}</p>
       : <form onSubmit={(event) => void submit(event)} className="flex min-w-0 flex-col items-start gap-[12px]">
         <div className="flex flex-col items-start gap-[6px]">
           <h3 className="m-0 text-subtitle">Suggested questions</h3>

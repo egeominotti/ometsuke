@@ -14,6 +14,7 @@ const SECTIONS = ['events', 'alerts', 'threats', 'graphs', 'decisions', 'policie
 export function helpRoute(path: string, query: URLSearchParams, firstRun = false): HelpRoute {
   if (firstRun || matchPath('/first-run', path)) return { guide: query.get('guide') === 'replay' ? 'replay' : 'onboarding', request: { section: 'onboarding', topic: 'install' } }
   if (matchPath('/', path)) return { guide: 'overview', request: { section: 'overview' } }
+  if (matchPath('/protection/egress', path)) return { guide: 'egress', request: { section: 'policies' } }
   if (matchPath('/protection/autonomous', path)) return { guide: 'autonomy', request: { section: 'policies', topic: 'autonomy' } }
   if (matchPath('/protection', path)) return { guide: 'protection', request: { section: 'policies', topic: 'protection' } }
   if (matchPath('/model-usage', path)) return { guide: 'usage', request: { section: 'settings', topic: 'model-usage' } }

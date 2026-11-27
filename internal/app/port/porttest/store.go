@@ -20,6 +20,8 @@ import (
 
 // data is the whole state of the fake store.
 type data struct {
+	egress       map[string][]byte
+	bindings     []string
 	alerts       map[string]alert.Record
 	calls        []budget.Call
 	explanations explanationData
@@ -39,6 +41,7 @@ type data struct {
 
 func (d data) clone() data {
 	return data{
+		egress: maps.Clone(d.egress), bindings: slices.Clone(d.bindings),
 		alerts:       maps.Clone(d.alerts),
 		calls:        slices.Clone(d.calls),
 		explanations: d.explanations.clone(),
@@ -73,6 +76,7 @@ type store struct {
 func NewStore() port.UnitOfWork {
 	s := &store{writer: make(chan struct{}, 1)}
 	s.committed.Store(&data{
+		egress:       map[string][]byte{},
 		alerts:       map[string]alert.Record{},
 		explanations: newExplanationData(),
 		cases:        map[int]casework.Case{}, evals: map[evaluationKey]port.Evaluation{}, drops: map[string]int{},
@@ -134,3 +138,5 @@ func (r repos) Evaluations() port.EvaluationRepository { return evaluationRepo(r
 func (r repos) Explanations() port.ExplanationRepository { return explanationRepo(r) }
 
 func (r repos) Alerts() port.AlertRepository { return alertRepo(r) }
+
+func (r repos) Egress() port.EgressRepository { return egressRepo(r) }

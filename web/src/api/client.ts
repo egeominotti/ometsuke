@@ -29,10 +29,10 @@ export class NotAvailableError extends Error {
   }
 }
 
-/** A request that changes something was not sent: the console holds no token from the link Ometsuke printed. */
+/** A request that changes something was not sent: the console holds no token from the operator link. */
 export class MissingTokenError extends Error {
   constructor() {
-    super('The console holds no token from the link Ometsuke printed')
+    super('The console holds no token from the operator link')
     this.name = 'MissingTokenError'
   }
 }
@@ -88,6 +88,10 @@ export interface ConsoleClient {
   alerts: { read: () => Promise<S['AlertOverview']>; update: (request: S['AlertSettingsUpdate']) => Promise<S['AlertSettings']> }
   threats(): Promise<S['ThreatSignals']>
   autonomy: { read: () => Promise<S['AutonomyView']>; update: (request: S['AutonomyChange']) => Promise<S['AutonomyView']> }
+  egress: {
+    read: (query: { target?: string; generation?: string; from?: string; until?: string }, signal?: AbortSignal) => Promise<S['EgressView']>
+    update: (request: S['EgressChange']) => Promise<S['EgressView']>
+  }
   protection: { read: () => Promise<S['ProtectionView']>; update: (request: S['ProtectionChange']) => Promise<S['ProtectionView']> }
   ledger: LedgerApi
   status: StatusApi

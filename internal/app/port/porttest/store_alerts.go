@@ -45,7 +45,12 @@ func (r alertRepo) Add(_ context.Context, a alert.Record) error {
 	if r.readOnly {
 		return errReadOnly
 	}
-	if _, ok := r.d.alerts[a.ID]; !ok {
+	if old, ok := r.d.alerts[a.ID]; ok && old.Egress != nil && a.Egress != nil {
+		r.d.alerts[a.ID] = old.MergeEgress(a)
+	} else if !ok {
+		if a.Egress != nil {
+			a.Egress = new(*a.Egress)
+		}
 		a.EvidenceIDs = slices.Clone(a.EvidenceIDs)
 		r.d.alerts[a.ID] = a
 	}
@@ -57,11 +62,14 @@ func (r alertRepo) Newest(_ context.Context, limit int) ([]alert.Record, error) 
 	}
 	var records []alert.Record
 	for _, a := range r.d.alerts {
+		if a.Egress != nil {
+			a.Egress = new(*a.Egress)
+		}
 		a.EvidenceIDs = slices.Clone(a.EvidenceIDs)
 		records = append(records, a)
 	}
 	slices.SortFunc(records, func(a, b alert.Record) int {
-		return cmp.Or(b.ObservedAt.Compare(a.ObservedAt), cmp.Compare(b.ID, a.ID))
+		return cmp.Or(b.Latest().Compare(a.Latest()), cmp.Compare(b.ID, a.ID))
 	})
 	return records[:min(limit, len(records))], nil
 }
@@ -77,6 +85,9 @@ func (r alertRepo) Due(_ context.Context, at time.Time) (alert.Record, error) {
 	}
 	if first.ID == "" {
 		return first, errs.ErrNotFound
+	}
+	if first.Egress != nil {
+		first.Egress = new(*first.Egress)
 	}
 	first.EvidenceIDs = slices.Clone(first.EvidenceIDs)
 	return first, nil

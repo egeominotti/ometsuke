@@ -42,6 +42,10 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
       async read() { return unwrap(undefined, await http.GET('/api/v1/autonomy')) },
       async update(body) { return unwrap(undefined, await http.PUT('/api/v1/autonomy', { body })) },
     },
+    egress: {
+      async read(query, signal) { return unwrap(undefined, await http.GET('/api/v1/egress', { params: { query }, signal })) },
+      async update(body) { return unwrap(undefined, await http.PUT('/api/v1/egress', { body })) },
+    },
     protection: {
       async read() { return unwrap(undefined, await http.GET('/api/v1/protection')) },
       async update(body) { return unwrap(undefined, await http.PUT('/api/v1/protection', { body })) },

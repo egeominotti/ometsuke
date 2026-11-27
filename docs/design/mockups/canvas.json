@@ -24,6 +24,7 @@
     "Assistant.dc.html": {"x": 3040, "y": 3760, "w": 1440, "h": 1000, "title": "Policy assistant", "page": "screens", "expand": "fill", "is_interactive": true},
     "Alert.dc.html": {"x": 1520, "y": 7200, "w": 1440, "h": 1000, "title": "Alert", "page": "screens", "expand": "fill", "is_interactive": true},
     "Threats.dc.html": {"x": 0, "y": 4880, "w": 1440, "h": 1000, "title": "Threat signals", "page": "screens", "expand": "fill", "is_interactive": true},
+    "Egress.dc.html": {"x": 1520, "y": 6000, "w": 1440, "h": 1000, "title": "Firewall", "page": "screens", "expand": "fill", "is_interactive": true},
     "Protection.dc.html": {"x": 1520, "y": 4880, "w": 1440, "h": 1000, "title": "Protection mode", "page": "screens", "expand": "fill", "is_interactive": true},
     "ModelUsage.dc.html": {"x": 3040, "y": 4880, "w": 1440, "h": 1000, "title": "Model usage", "page": "screens", "expand": "fill", "is_interactive": true},
     "Autonomous.dc.html": {"x": 4560, "y": 4880, "w": 1440, "h": 1000, "title": "Autonomous investigation", "page": "screens", "expand": "fill", "is_interactive": true},
@@ -46,6 +47,7 @@
     "AssistantLight.dc.html": {"x": 3040, "y": 3760, "w": 1440, "h": 1000, "title": "Policy assistant", "page": "light", "expand": "fill", "is_interactive": true},
     "AlertLight.dc.html": {"x": 1520, "y": 7200, "w": 1440, "h": 1000, "title": "Alert", "page": "light", "expand": "fill", "is_interactive": true},
     "ThreatsLight.dc.html": {"x": 0, "y": 4880, "w": 1440, "h": 1000, "title": "Threat signals", "page": "light", "expand": "fill", "is_interactive": true},
+    "EgressLight.dc.html": {"x": 1520, "y": 6000, "w": 1440, "h": 1000, "title": "Firewall", "page": "light", "expand": "fill", "is_interactive": true},
     "ProtectionLight.dc.html": {"x": 1520, "y": 4880, "w": 1440, "h": 1000, "title": "Protection mode", "page": "light", "expand": "fill", "is_interactive": true},
     "ModelUsageLight.dc.html": {"x": 3040, "y": 4880, "w": 1440, "h": 1000, "title": "Model usage", "page": "light", "expand": "fill", "is_interactive": true},
     "AutonomousLight.dc.html": {"x": 4560, "y": 4880, "w": 1440, "h": 1000, "title": "Autonomous investigation", "page": "light", "expand": "fill", "is_interactive": true},
@@ -61,10 +63,10 @@
   "order": [
     "Main.dc.html", "Events.dc.html", "ProcessTree.dc.html", "Decisions.dc.html",
     "DecisionDetail.dc.html", "Graphs.dc.html", "Policies.dc.html", "PolicyDetail.dc.html",
-    "ConfirmEnforce.dc.html", "Health.dc.html", "AuditLog.dc.html", "Settings.dc.html", "ModelProviders.dc.html", "Assistant.dc.html", "PageHelp.dc.html", "Alert.dc.html", "Threats.dc.html", "Protection.dc.html", "ModelUsage.dc.html", "Autonomous.dc.html", "ExecutableReview.dc.html", "FirstRun.dc.html",
+    "ConfirmEnforce.dc.html", "Health.dc.html", "AuditLog.dc.html", "Settings.dc.html", "ModelProviders.dc.html", "Assistant.dc.html", "PageHelp.dc.html", "Alert.dc.html", "Threats.dc.html", "Protection.dc.html", "Egress.dc.html", "ModelUsage.dc.html", "Autonomous.dc.html", "ExecutableReview.dc.html", "FirstRun.dc.html",
     "MainLight.dc.html", "EventsLight.dc.html", "ProcessTreeLight.dc.html", "DecisionsLight.dc.html",
     "DecisionDetailLight.dc.html", "GraphsLight.dc.html", "PoliciesLight.dc.html", "PolicyDetailLight.dc.html",
-    "ConfirmEnforceLight.dc.html", "HealthLight.dc.html", "AuditLogLight.dc.html", "SettingsLight.dc.html", "ModelProvidersLight.dc.html", "AssistantLight.dc.html", "PageHelpLight.dc.html", "AlertLight.dc.html", "ThreatsLight.dc.html", "ProtectionLight.dc.html", "ModelUsageLight.dc.html", "AutonomousLight.dc.html", "ExecutableReviewLight.dc.html", "FirstRunLight.dc.html",
+    "ConfirmEnforceLight.dc.html", "HealthLight.dc.html", "AuditLogLight.dc.html", "SettingsLight.dc.html", "ModelProvidersLight.dc.html", "AssistantLight.dc.html", "PageHelpLight.dc.html", "AlertLight.dc.html", "ThreatsLight.dc.html", "ProtectionLight.dc.html", "EgressLight.dc.html", "ModelUsageLight.dc.html", "AutonomousLight.dc.html", "ExecutableReviewLight.dc.html", "FirstRunLight.dc.html",
     "Topbar.dc.html", "Sidebar.dc.html", "TopbarLight.dc.html", "SidebarLight.dc.html"
   ],
   "notes": {

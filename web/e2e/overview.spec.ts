@@ -77,7 +77,7 @@ test.describe('an empty ledger', () => {
     await expect(page).toHaveURL('/first-run')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Connect to Tetragon')
     await page.getByRole('button', { name: 'Connect' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Open the link Ometsuke printed when it started.')
+    await expect(page.getByRole('alert')).toHaveText('Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.')
     expect(sent).toEqual([])
   })
 

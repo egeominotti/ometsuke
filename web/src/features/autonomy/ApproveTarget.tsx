@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { ProblemError } from '@/api/client'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { Button } from '@/components/Button'
 import { Field, TextArea, TextInput } from '@/components/Field'
@@ -64,7 +64,7 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
     <p className="m-0">Approval will block future socket connections from <strong className="font-mono text-code wrap-anywhere">{printable(path)}</strong>, including connections to local services. The rule applies to any program that runs at that path.</p>
     {access.isPending ? <p role="status" className="m-0">Checking operator access…</p>
       : access.isError ? <StatePanel state="error" onRetry={() => void access.refetch()}>{messageOf(access.error)}</StatePanel>
-        : !access.data ? <p className="m-0">Open the operator link printed by Ometsuke to approve this executable.</p> : <>
+        : !access.data ? <p className="m-0">{OPEN_THE_LINK}</p> : <>
           <Field label="Type the full executable path to confirm" htmlFor={id + '-path'} className="w-full">
             <TextInput id={id + '-path'} mono className="w-full" value={typed} autoComplete="off" spellCheck={false} maxLength={255} disabled={busy || stale} onChange={(e) => setTyped(e.target.value)} />
           </Field>

@@ -30,6 +30,7 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 | Threat signals | Local correlation of temporary executable starts, TCP connect attempts and credential-file observations, with links to each supporting entry and a scoped policy draft |
 | Alert | Background anomaly notifications with local evidence, delivery receipts and an optional webhook that runs while the console is closed. [Configure delivery](docs/alerts.md) |
 | Decisions and graphs | Interactive maps of installed graph revisions, labeled outcomes, a recorded case route when available, case evidence and a local preview on up to 200 recent entries |
+| Firewall | Observe outbound TCP by container or service. Review allowed destinations, authorize a 60-second trial and restore access locally. Open **Enforce → Firewall**. [Operator guide](docs/workload-egress.md) |
 | Protection | Automatic review of one verified load, or AI-assisted investigation and individually approved socket responses in a named temporary directory |
 | Policies and Health | Evidence-based AI suggestions and guided setup for file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
 | Audit log, Settings and Model usage | Append-only audit and NDJSON export, provider settings, token counts, HTTP attempts, errors, latency and estimated cost over a selected UTC period |
@@ -65,7 +66,7 @@ From this source checkout, run the user-local installer. It needs Go and uses th
 "$HOME/.local/bin/ometsuke" demo
 ```
 
-In a verified release archive, run `./install.sh` or launch `./ometsuke demo` directly. The demo opens an isolated ledger of 11 synthetic events and prints a loopback link. It runs without Tetragon, Docker or provider credentials. Press Ctrl-C to close it. For live events, start `ometsuke` on the Linux host and connect its Tetragon socket on the first-run screen. [Installation](docs/installation.md) · [Running on Linux](docs/operations.md)
+In a verified release archive, run `./install.sh` or launch `./ometsuke demo` directly. The demo opens an isolated ledger of 11 synthetic events and prints a loopback link. The bundled Firewall demo shows allowed and outside-policy TCP attempts for `checkout-demo.service`. It runs without Tetragon, Docker or provider credentials. Press Ctrl-C to close it. For live events, start `ometsuke` on the Linux host and connect its Tetragon socket on the first-run screen. [Installation](docs/installation.md) · [Running on Linux](docs/operations.md)
 
 ## Quick start with a recording
 
@@ -118,6 +119,7 @@ Flags override the environment, which overrides the optional `KEY=VALUE` configu
 | `-policies` | `OMETSUKE_POLICIES` | `<data>/policies` | Directory of YAML policy copies imported at startup |
 | `-graphs` | `OMETSUKE_GRAPHS` | embedded graph | Directory of graph definitions, including revisions that replace an embedded graph by name |
 | `-operator` | `OMETSUKE_OPERATOR` | account name | Name recorded on operator seals |
+| `-operator-link` | `OMETSUKE_OPERATOR_LINK` | `stderr` | `file` delivers the URL only in `<data>/operator.url` (0600) under a mode-0700 data directory |
 | `-config` | `OMETSUKE_CONFIG` | unset | Owner-only configuration file |
 | `-mcp` | `OMETSUKE_MCP` | false | Serve read-only MCP tools at `/mcp` |
 | | `OMETSUKE_JUDGE` | first configured judge, jev first | `jev` or `liquid`. The provider and version must match the graph's pin |
@@ -224,6 +226,8 @@ The design is in [docs/architecture/](docs/architecture/README.md).
 ## Security model
 
 Ometsuke binds to loopback. Local processes that can reach the listener can read its data. Operator changes also require the console’s per-run token.
+
+The optional Linux service runs under a dedicated account and delivers its operator link in a private file. `ometsuke backup-ledger` copies a running ledger and verifies SQLite integrity. [Systemd deployment](docs/systemd.md) · [Backup and recovery](docs/backup-recovery.md)
 
 - **Loopback only.** The listener refuses non-loopback addresses. Requests with a non-loopback `Host` get 403. Ometsuke has no sign-in. Keep both the console and the Tetragon socket private to trusted accounts. [Security policy](SECURITY.md) · [Tetragon operations research](docs/research/tetragon-operations.md)
 - **Human approval.** The mutation token and same-origin check protect the paths that seal cases or change policy modes. The judge, language model and MCP tools cannot apply a policy change.

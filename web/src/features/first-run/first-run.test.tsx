@@ -58,10 +58,10 @@ describe('the first run', () => {
   it('says a replay cannot connect, and that a console without the link can change nothing', async () => {
     for (const [error, said] of [
       [new ProblemError({ status: 409, code: 'conflict', title: 'This instance replays a recording.' }), 'This instance replays a recording.'],
-      [new MissingTokenError(), 'Open the link Ometsuke printed when it started.'],
+      [new MissingTokenError(), 'Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.'],
       [
         new ProblemError({ status: 403, code: 'forbidden_token', title: 'Console token refused', detail: 'Open the link Ometsuke printed when it started.' }),
-        'Open the link Ometsuke printed when it started.',
+        'Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.',
       ],
     ] as const) {
       const { client } = emptyLedger()

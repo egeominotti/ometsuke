@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ProblemError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -79,7 +79,7 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
     {view.trigger && <div><p className="m-0 text-label text-ink-muted uppercase">Trigger</p><p className="m-0">{printable(view.trigger)}</p></div>}
     {access.isPending ? <p role="status" className="m-0">Checking operator access…</p>
       : access.isError ? <StatePanel state="error" onRetry={() => void access.refetch()}>{messageOf(access.error)}</StatePanel>
-      : !access.data ? <p className="m-0">Open the operator link printed by Ometsuke to change the protection profile.</p>
+      : !access.data ? <p className="m-0">{OPEN_THE_LINK}</p>
       : manual && !view.candidates.length ? <div><p className="m-0">No monitored policy is currently eligible. Review its saved definition, active load and proof on the Policies page.</p><AppLink href="/policies">Review policies</AppLink></div>
       : <>
         {manual && <Field htmlFor="profile-policy" label="Monitored policy" className="w-full">
@@ -115,6 +115,7 @@ export function ProtectionPage() {
   const view = useQuery({ queryKey: KEY, queryFn: () => client.protection.read(), refetchInterval: 5_000 })
   return <>
     <PageHeader seal={<SectionSeal icon="enforce" size={32} />} title="Protection mode" crumb={{ label: 'Policies', to: '/policies' }}>
+      <AppLink href="/protection/egress">Workload egress</AppLink>
       <AppLink href="/protection/autonomous">Autonomous investigation</AppLink>
       <AppLink href="/threats">Threat signals</AppLink>
     </PageHeader>

@@ -323,6 +323,87 @@ func (e AutonomyViewState) Valid() bool {
 	}
 }
 
+// Defines values for EgressChangeAction.
+const (
+	EgressChangeActionConfirm EgressChangeAction = "confirm"
+	EgressChangeActionObserve EgressChangeAction = "observe"
+	EgressChangeActionRestore EgressChangeAction = "restore"
+	EgressChangeActionSave    EgressChangeAction = "save"
+	EgressChangeActionTrial   EgressChangeAction = "trial"
+)
+
+// Valid indicates whether the value is a known member of the EgressChangeAction enum.
+func (e EgressChangeAction) Valid() bool {
+	switch e {
+	case EgressChangeActionConfirm:
+		return true
+	case EgressChangeActionObserve:
+		return true
+	case EgressChangeActionRestore:
+		return true
+	case EgressChangeActionSave:
+		return true
+	case EgressChangeActionTrial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EgressDataSource.
+const (
+	EgressDataSourceDemo      EgressDataSource = "demo"
+	EgressDataSourceLive      EgressDataSource = "live"
+	EgressDataSourceReplay    EgressDataSource = "replay"
+	EgressDataSourceSimulated EgressDataSource = "simulated"
+	EgressDataSourceStored    EgressDataSource = "stored"
+)
+
+// Valid indicates whether the value is a known member of the EgressDataSource enum.
+func (e EgressDataSource) Valid() bool {
+	switch e {
+	case EgressDataSourceDemo:
+		return true
+	case EgressDataSourceLive:
+		return true
+	case EgressDataSourceReplay:
+		return true
+	case EgressDataSourceSimulated:
+		return true
+	case EgressDataSourceStored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EgressViewActions.
+const (
+	EgressViewActionsConfirm EgressViewActions = "confirm"
+	EgressViewActionsObserve EgressViewActions = "observe"
+	EgressViewActionsRestore EgressViewActions = "restore"
+	EgressViewActionsSave    EgressViewActions = "save"
+	EgressViewActionsTrial   EgressViewActions = "trial"
+)
+
+// Valid indicates whether the value is a known member of the EgressViewActions enum.
+func (e EgressViewActions) Valid() bool {
+	switch e {
+	case EgressViewActionsConfirm:
+		return true
+	case EgressViewActionsObserve:
+		return true
+	case EgressViewActionsRestore:
+		return true
+	case EgressViewActionsSave:
+		return true
+	case EgressViewActionsTrial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Gap.
 const (
 	GapFromProcfs     Gap = "from-procfs"
@@ -844,6 +925,7 @@ type AlertOverview struct {
 type AlertRecord struct {
 	Attempts      int                      `json:"attempts"`
 	DeliveryState AlertRecordDeliveryState `json:"delivery_state"`
+	Egress        *EgressAlert             `json:"egress,omitempty"`
 	EvidenceIds   []string                 `json:"evidence_ids"`
 	ID            string                   `json:"id"`
 	Kind          string                   `json:"kind"`
@@ -1209,6 +1291,126 @@ type DeskOverview struct {
 	Cases  []DeskCase `json:"cases"`
 	Clause Sentence   `json:"clause"`
 }
+
+// EgressAlert defines model for EgressAlert.
+type EgressAlert struct {
+	Address    string    `json:"address"`
+	Count      uint64    `json:"count"`
+	Generation string    `json:"generation"`
+	Key        string    `json:"key"`
+	Last       time.Time `json:"last"`
+	Port       uint16    `json:"port"`
+	Revision   string    `json:"revision"`
+}
+
+// EgressAttempt defines model for EgressAttempt.
+type EgressAttempt struct {
+	Address  string    `json:"address"`
+	At       time.Time `json:"at"`
+	Count    uint64    `json:"count"`
+	Port     uint16    `json:"port"`
+	Revision string    `json:"revision"`
+	Verdict  string    `json:"verdict"`
+}
+
+// EgressChange defines model for EgressChange.
+type EgressChange struct {
+	Action     EgressChangeAction `json:"action"`
+	Generation string             `json:"generation"`
+	Key        string             `json:"key"`
+
+	// OperationID Stable across retries of this exact operation.
+	OperationID string        `json:"operation_id"`
+	Reason      string        `json:"reason"`
+	Revision    string        `json:"revision"`
+	Rules       *[]EgressRule `json:"rules,omitempty"`
+}
+
+// EgressChangeAction defines model for EgressChange.Action.
+type EgressChangeAction string
+
+// EgressDataSource Origin of the console data. Stored means only saved firewall records are available. Demo is the read-only sample bundled with the binary. Simulated is the interactive example.
+type EgressDataSource string
+
+// EgressDestination defines model for EgressDestination.
+type EgressDestination struct {
+	Address  string          `json:"address"`
+	Attempts []EgressAttempt `json:"attempts"`
+	Count    uint64          `json:"count"`
+	First    time.Time       `json:"first"`
+	Last     time.Time       `json:"last"`
+	Port     uint16          `json:"port"`
+}
+
+// EgressPreview defines model for EgressPreview.
+type EgressPreview struct {
+	Allowed      uint64    `json:"allowed"`
+	Evicted      uint64    `json:"evicted"`
+	From         time.Time `json:"from"`
+	Gaps         bool      `json:"gaps"`
+	Insufficient bool      `json:"insufficient"`
+	Lost         uint64    `json:"lost"`
+	Outside      uint64    `json:"outside"`
+	Unknown      uint64    `json:"unknown"`
+	Until        time.Time `json:"until"`
+}
+
+// EgressRule defines model for EgressRule.
+type EgressRule struct {
+	// Address Literal IPv4 or IPv6 destination.
+	Address   string     `json:"address"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	Port      uint16     `json:"port"`
+}
+
+// EgressStatus defines model for EgressStatus.
+type EgressStatus struct {
+	Deadline *time.Time `json:"deadline,omitempty"`
+	Ipv4     bool       `json:"ipv4"`
+	Ipv6     bool       `json:"ipv6"`
+	Mode     string     `json:"mode"`
+	Revision string     `json:"revision"`
+}
+
+// EgressTarget defines model for EgressTarget.
+type EgressTarget struct {
+	BootID      string `json:"boot_id"`
+	Cgroup      string `json:"cgroup"`
+	Enforceable bool   `json:"enforceable"`
+	Generation  string `json:"generation"`
+
+	// Inode Unsigned decimal inode of the verified cgroup directory.
+	Inode      string `json:"inode"`
+	Key        string `json:"key"`
+	Kind       string `json:"kind"`
+	Limitation string `json:"limitation"`
+	Name       string `json:"name"`
+}
+
+// EgressView defines model for EgressView.
+type EgressView struct {
+	Actions  []EgressViewActions `json:"actions"`
+	Coverage string              `json:"coverage"`
+
+	// DataSource Origin of the console data. Stored means only saved firewall records are available. Demo is the read-only sample bundled with the binary. Simulated is the interactive example.
+	DataSource   *EgressDataSource   `json:"data_source,omitempty"`
+	Destinations []EgressDestination `json:"destinations"`
+
+	// DiscoveryIssue Explanation of a partial or unavailable live workload inventory.
+	DiscoveryIssue *string        `json:"discovery_issue,omitempty"`
+	ObservedSince  *time.Time     `json:"observed_since,omitempty"`
+	PolicyRevision string         `json:"policy_revision"`
+	Preview        EgressPreview  `json:"preview"`
+	ReadOnly       bool           `json:"read_only"`
+	Revision       string         `json:"revision"`
+	Rules          []EgressRule   `json:"rules"`
+	Status         EgressStatus   `json:"status"`
+	Target         *EgressTarget  `json:"target,omitempty"`
+	Targets        []EgressTarget `json:"targets"`
+}
+
+// EgressViewActions defines model for EgressView.Actions.
+type EgressViewActions string
 
 // Entry One record in the ledger. Its `process` is the process as the event saw it, so `process.exited`, `process.exit_status` and `process.replaced_by` are always null and `process.exit_signal` empty here; an exit entry carries its signal in `exit_signal` and its code in `exit_status`, and the process's end is read from the `process` of `getEntry`.
 type Entry struct {
@@ -2140,6 +2342,9 @@ type BadRequest = Problem
 // Conflict defines model for Conflict.
 type Conflict = Problem
 
+// EgressState defines model for EgressState.
+type EgressState = EgressView
+
 // Forbidden defines model for Forbidden.
 type Forbidden = Problem
 
@@ -2166,6 +2371,14 @@ type GetDensityParams struct {
 	Realtime      *bool `form:"realtime,omitempty" json:"realtime,omitempty"`
 	WindowSeconds *int  `form:"window_seconds,omitempty" json:"window_seconds,omitempty"`
 	Buckets       *int  `form:"buckets,omitempty" json:"buckets,omitempty"`
+}
+
+// GetEgressParams defines parameters for GetEgress.
+type GetEgressParams struct {
+	Target     *string    `form:"target,omitempty" json:"target,omitempty"`
+	Generation *string    `form:"generation,omitempty" json:"generation,omitempty"`
+	From       *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	Until      *time.Time `form:"until,omitempty" json:"until,omitempty"`
 }
 
 // ListEntriesParams defines parameters for ListEntries.
@@ -2241,6 +2454,9 @@ type AskCaseJSONRequestBody = CaseQuestion
 // SealCaseJSONRequestBody defines body for SealCase for application/json ContentType.
 type SealCaseJSONRequestBody = CaseSealRequest
 
+// ChangeEgressJSONRequestBody defines body for ChangeEgress for application/json ContentType.
+type ChangeEgressJSONRequestBody = EgressChange
+
 // LoadPolicyJSONRequestBody defines body for LoadPolicy for application/json ContentType.
 type LoadPolicyJSONRequestBody = PolicyLoad
 
@@ -2315,6 +2531,12 @@ type ServerInterface interface {
 	// GetDensity Count entries per time bucket and severity.
 	// (GET /api/v1/density)
 	GetDensity(w http.ResponseWriter, r *http.Request, params GetDensityParams)
+	// GetEgress Read workload identities, effective egress protection and observed attempts.
+	// (GET /api/v1/egress)
+	GetEgress(w http.ResponseWriter, r *http.Request, params GetEgressParams)
+	// ChangeEgress Stage or change one reviewed generation of a workload's egress control.
+	// (PUT /api/v1/egress)
+	ChangeEgress(w http.ResponseWriter, r *http.Request)
 	// ListEntries List entries, newest first.
 	// (GET /api/v1/entries)
 	ListEntries(w http.ResponseWriter, r *http.Request, params ListEntriesParams)
@@ -2723,6 +2945,92 @@ func (siw *ServerInterfaceWrapper) GetDensity(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDensity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEgress operation middleware
+func (siw *ServerInterfaceWrapper) GetEgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEgressParams
+
+	// ------------- Optional query parameter "target" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "target", r.URL.Query(), &params.Target, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "target"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "target", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "generation" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "generation", r.URL.Query(), &params.Generation, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "generation"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "generation", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEgress(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeEgress operation middleware
+func (siw *ServerInterfaceWrapper) ChangeEgress(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeEgress(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3513,6 +3821,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/insights/process", wrapper.GetProcessInsight)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs", wrapper.GetGraphs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/replay", wrapper.ReplayGraph)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/egress", wrapper.GetEgress)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/egress", wrapper.ChangeEgress)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/overview", wrapper.GetHealthOverview)
@@ -3546,6 +3856,8 @@ type AutonomyStateJSONResponse AutonomyView
 type BadRequestApplicationProblemPlusJSONResponse Problem
 
 type ConflictApplicationProblemPlusJSONResponse Problem
+
+type EgressStateJSONResponse EgressView
 
 type ForbiddenApplicationProblemPlusJSONResponse Problem
 
@@ -4708,6 +5020,242 @@ func (response GetDensity400ApplicationProblemPlusJSONResponse) VisitGetDensityR
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEgressRequestObject struct {
+	Params GetEgressParams
+}
+
+type GetEgressResponseObject interface {
+	VisitGetEgressResponse(w http.ResponseWriter) error
+}
+
+type GetEgress200JSONResponse struct{ EgressStateJSONResponse }
+
+func (response GetEgress200JSONResponse) VisitGetEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.EgressStateJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEgress400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetEgress400ApplicationProblemPlusJSONResponse) VisitGetEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEgress404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEgress404ApplicationProblemPlusJSONResponse) VisitGetEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEgress502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetEgress502ApplicationProblemPlusJSONResponse) VisitGetEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEgress503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetEgress503ApplicationProblemPlusJSONResponse) VisitGetEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgressRequestObject struct {
+	Body *ChangeEgressJSONRequestBody
+}
+
+type ChangeEgressResponseObject interface {
+	VisitChangeEgressResponse(w http.ResponseWriter) error
+}
+
+type ChangeEgress200JSONResponse struct{ EgressStateJSONResponse }
+
+func (response ChangeEgress200JSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.EgressStateJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress400ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress403ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress404ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress409ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress413ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress415ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress502ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeEgress503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeEgress503ApplicationProblemPlusJSONResponse) VisitChangeEgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6313,6 +6861,12 @@ type StrictServerInterface interface {
 	// GetDensity Count entries per time bucket and severity.
 	// (GET /api/v1/density)
 	GetDensity(ctx context.Context, request GetDensityRequestObject) (GetDensityResponseObject, error)
+	// GetEgress Read workload identities, effective egress protection and observed attempts.
+	// (GET /api/v1/egress)
+	GetEgress(ctx context.Context, request GetEgressRequestObject) (GetEgressResponseObject, error)
+	// ChangeEgress Stage or change one reviewed generation of a workload's egress control.
+	// (PUT /api/v1/egress)
+	ChangeEgress(ctx context.Context, request ChangeEgressRequestObject) (ChangeEgressResponseObject, error)
 	// ListEntries List entries, newest first.
 	// (GET /api/v1/entries)
 	ListEntries(ctx context.Context, request ListEntriesRequestObject) (ListEntriesResponseObject, error)
@@ -6885,6 +7439,63 @@ func (sh *strictHandler) GetDensity(w http.ResponseWriter, r *http.Request, para
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDensityResponseObject); ok {
 		if err := validResponse.VisitGetDensityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEgress operation middleware
+func (sh *strictHandler) GetEgress(w http.ResponseWriter, r *http.Request, params GetEgressParams) {
+	var request GetEgressRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEgress(ctx, request.(GetEgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEgressResponseObject); ok {
+		if err := validResponse.VisitGetEgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeEgress operation middleware
+func (sh *strictHandler) ChangeEgress(w http.ResponseWriter, r *http.Request) {
+	var request ChangeEgressRequestObject
+
+	var body ChangeEgressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeEgress(ctx, request.(ChangeEgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeEgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeEgressResponseObject); ok {
+		if err := validResponse.VisitChangeEgressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

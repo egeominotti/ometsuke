@@ -36,6 +36,8 @@ type Config struct {
 	// Replay is the recording of Tetragon JSON events to ingest. It excludes
 	// Tetragon; with neither, the console opens on first run.
 	Replay string
+	// Demo identifies the isolated recording started by the demo command.
+	Demo bool
 	// ReplaySpeed scales the recorded gaps by 1/ReplaySpeed; 0 means as fast
 	// as possible.
 	ReplaySpeed float64
@@ -64,6 +66,8 @@ type Config struct {
 	// Operator is the name every seal is recorded under; by default, the
 	// account that runs Ometsuke.
 	Operator string
+	// PrivateOperatorLink writes the per-run operator URL to the private data directory.
+	PrivateOperatorLink bool
 	// ConfigFile is the KEY=VALUE file that was read, if any.
 	ConfigFile string
 	// MCP serves the agent interface on /mcp of the same listener.
@@ -149,6 +153,7 @@ func newFlagSet(usage io.Writer) *flag.FlagSet {
 	fs.String("policies", "", "`directory` for the kept copies of policies (default <data>/policies) (OMETSUKE_POLICIES)")
 	fs.String("graphs", "", "`directory` of decision graphs besides the built-in one (OMETSUKE_GRAPHS)")
 	fs.String("operator", "", "`name` seals are recorded under (default the account that runs Ometsuke) (OMETSUKE_OPERATOR)")
+	fs.String("operator-link", "stderr", "operator link destination, stderr or file in the private data directory (OMETSUKE_OPERATOR_LINK)")
 	fs.Var(&switchFlag{}, "mcp", "serve the read-only agent interface on /mcp (OMETSUKE_MCP)")
 	fs.String("config", "", "`file` of NAME=VALUE settings and credentials, mode 0600 (OMETSUKE_CONFIG)")
 	fs.Var(&switchFlag{}, "version", "print the version and exit")

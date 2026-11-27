@@ -15,6 +15,7 @@ import { FirstRunPage } from '@/features/first-run/FirstRunPage'
 import { GraphsPage } from '@/features/graphs/GraphsPage'
 import { ThreatsPage } from '@/features/threats/ThreatsPage'
 import { AutonomyPage } from '@/features/autonomy/AutonomyPage'
+import { EgressPage } from '@/features/egress/EgressPage'
 import { ProtectionPage } from '@/features/protection/ProtectionPage'
 import { HealthPage } from '@/features/health/HealthPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
@@ -136,6 +137,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/alerts', element: titled('Alert', <AlertsPage />) },
       { path: '/threats', element: titled('Threat signals', <ThreatsPage />) },
       { path: '/protection/autonomous', element: titled('Autonomous investigation', <AutonomyPage />) },
+      { path: '/protection/egress', element: titled('Firewall', <EgressPage />) },
       { path: '/protection', element: titled('Protection mode', <ProtectionPage />) },
       { path: '/health', element: titled('Health', <HealthPage />) },
       { path: '/audit', element: titled('Audit log', <AuditPage />) },

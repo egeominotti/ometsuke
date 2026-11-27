@@ -90,7 +90,7 @@ func promoteProviderFile(staged, active string) error {
 	if err := os.Rename(staged, active); err != nil {
 		return err
 	}
-	return syncProviderDir(active)
+	return syncParentDir(active)
 }
 
 // Reconcile the running clients as well as both files after an ambiguous

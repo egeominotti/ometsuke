@@ -12,7 +12,7 @@ export type Loadable<T> =
 export const NO_ANSWER = 'Ometsuke did not answer. Try again.'
 
 /** What a change says when the console holds no token, or one an earlier run of Ometsuke drew. */
-export const OPEN_THE_LINK = 'Open the link Ometsuke printed when it started.'
+export const OPEN_THE_LINK = 'Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.'
 
 /** The sentence for a failure: the link to open for a missing or stale token, a problem document's own title, else the one product sentence. */
 export function messageOf(error: unknown): string {

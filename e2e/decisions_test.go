@@ -202,9 +202,26 @@ func TestModelCitesWhatItWasNotGiven(t *testing.T) {
 	p, _ := startLab(t)
 	r := p.waitingDecision()
 	var v casePage
-	p.getJSON("/api/v1/decisions/"+r.ID, &v)
-	if len(v.Explanation) != 0 || v.Seal.Reason != "" || strings.Count(p.stderr.String(), "no usable case explanation") != 1 {
-		t.Error("unsupported citation was not discarded and logged once")
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		p.getJSON("/api/v1/decisions/"+r.ID, &v)
+		if v.ExplanationNote == "The model did not return a usable explanation." {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("case did not report the rejected explanation: %q", v.ExplanationNote)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(v.Explanation) != 0 || v.Seal.Reason != "" {
+		t.Error("the rejected explanation contributed claims or a seal reason")
+	}
+	// Wait for the child's stderr pipe to drain before counting all warnings.
+	if err := p.stop(5 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(p.stderr.String(), "no usable case explanation"); n != 1 {
+		t.Errorf("logged %d rejected explanations, want one", n)
 	}
 }
 func TestGraphs(t *testing.T) {

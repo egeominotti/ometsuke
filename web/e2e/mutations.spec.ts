@@ -1,5 +1,5 @@
 /* A request that changes something, sent by a real browser from the console's own page. The token is
-   in no page: only the link Ometsuke printed carries it, in the fragment. A request with it passes the
+   in no page: only the operator link for this run carries it, in the fragment. A request with it passes the
    guard under the page's own Referrer-Policy (no-referrer), which leaves the Origin of a same-origin
    fetch in place. No operation changes anything yet, so a request that passes gets the router's 405. */
 import AxeBuilder from '@axe-core/playwright'
@@ -106,7 +106,7 @@ test('a link with a token another page made up replaces nothing, and says so', a
     const elsewhere = await context.newPage()
     await elsewhere.goto(site.url)
     const [opened] = await Promise.all([context.waitForEvent('page'), elsewhere.getByRole('button', { name: 'Go' }).click()])
-    await expect(opened.getByRole('alert')).toContainText('Open the link Ometsuke printed when it started.')
+    await expect(opened.getByRole('alert')).toContainText('Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.')
     expect(opened.url()).toBe(`${console.base}/`)
     expect(await held(opened)).toBe(token)
     for (const theme of ['dark', 'light'] as const) {

@@ -107,6 +107,14 @@ func (s sources) resolveLocal(cfg *Config, read FileReader, account func() strin
 		return fmt.Errorf("%s must be 1 to 64 printable characters", name)
 	}
 	cfg.Operator = operator
+	destination, name := s.str("operator-link", "OMETSUKE_OPERATOR_LINK", "stderr")
+	switch destination {
+	case "file":
+		cfg.PrivateOperatorLink = true
+	case "stderr":
+	default:
+		return fmt.Errorf("%s must be stderr or file", name)
+	}
 	if v, name, ok := s.get("mcp", "OMETSUKE_MCP"); ok {
 		// The flag takes what strconv.ParseBool does; the environment and the
 		// file take only these four.

@@ -14,7 +14,7 @@ ometsuke -listen 127.0.0.1:7070 -data /var/lib/ometsuke \
   -tetragon-metrics http://127.0.0.1:2112/metrics
 ```
 
-Create the data directory for the account that runs the service, with mode 0700. SQLite keeps entries, cases, seals and audit records there. A second process needs its own data directory. Ometsuke prints the operator link once to standard error. Treat the link as a credential and restrict access to the terminal or log where it appears. An ordinary loopback URL opens a reader.
+Create the data directory for the account that runs the service, with mode 0700. SQLite keeps entries, cases, seals and audit records there. A second process needs its own data directory. By default, Ometsuke prints the operator link once to standard error. With `-operator-link=file` it writes the URL to `<data>/operator.url` (0600). The directory must be private (0700). Each start rotates the token and orderly shutdown removes the file. An ordinary loopback URL opens a reader. The [systemd service guide](systemd.md) describes unattended startup. The [backup and recovery guide](backup-recovery.md) covers the ledger and a full installation.
 
 For a remote Linux guest, forward the same port over SSH. The application still binds only to the guest's loopback address. A Proxmox host can serve as an SSH jump host:
 

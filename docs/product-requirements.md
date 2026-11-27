@@ -55,7 +55,7 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 | W-3 | Mark an entry that arrived incomplete and say what is missing (truncated arguments, parent not found, read from procfs at startup) | P0 | Implemented |
 | W-4 | Show the process tree of a container, with the path to a selected process lit | P0 | Implemented |
 | W-5 | Open with a summary sentence and an event-density strip, not a row of number tiles | P0 | Implemented. The watch window selects the latest 15, 30 or 60 minutes of ledger data |
-| W-6 | Hold and resume the live stream | P1 | Deferred |
+| W-6 | Hold and resume the live stream | P1 | Available in Events. The view holds its position while ingestion continues and refreshes when the operator resumes updates. |
 
 ### Judge
 
@@ -152,7 +152,7 @@ Two comparisons give the numbers meaning: Tetragon with static rules only, and t
 
 ## 10. Out of scope
 
-- Replacing Tetragon or writing eBPF programs of our own.
+- Replacing Tetragon as the source of runtime events. The unreleased workload firewall uses its own cgroup hooks for outbound TCP. [Firewall scope](workload-egress.md#coverage-and-evidence)
 - Fully automatic response.
 - Long-term storage, search across months, compliance reports.
 - Hosts without Tetragon.

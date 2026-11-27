@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ProblemError } from '@/api/client'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -59,7 +59,7 @@ function Controls({ view, reload }: { view: AutonomyView; reload: () => Promise<
     </> : <p className="m-0">Revocation stops new investigations and requests removal of the monitoring and enforcement policies owned by this delegation. Check the status above for verified cleanup.</p>}
     {access.isPending ? <p role="status" className="m-0">Checking operator access…</p>
       : access.isError ? <StatePanel state="error" onRetry={() => void access.refetch()}>{messageOf(access.error)}</StatePanel>
-        : !access.data ? <p className="m-0">Open the operator link printed by Ometsuke to change this delegation.</p> : <>
+        : !access.data ? <p className="m-0">{OPEN_THE_LINK}</p> : <>
           {off && <Field label="Directory to protect" htmlFor="au-scope" className="w-full">
             <TextInput id="au-scope" maxLength={254} mono className="w-full" value={scope} aria-describedby="au-hint" spellCheck={false} autoComplete="off" disabled={busy} onChange={(e) => edit(setScope, e.target.value)} />
             <span id="au-hint" className="text-caption text-ink-muted">Use an absolute directory under /tmp, /var/tmp or /dev/shm.</span>

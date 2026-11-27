@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Firewall</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;600&amp;family=Jost:wght@500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8db9f7}a:hover{color:#e9e9ec}
+
+.eg-panel{border:1px solid #2a2b30; background:#1a1b1e; padding:16px 20px; display:flex; flex-direction:column; gap:12px; min-width:0}
+.eg-panel h2{font-size:15px; line-height:22px; font-weight:600; margin:0}
+.eg-panel p{margin:0}
+.eg-row{display:flex; flex-wrap:wrap; gap:12px; align-items:center}
+.eg-field{display:flex; flex-direction:column; gap:4px; min-width:200px}
+.eg-label{font-size:11px; line-height:16px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#a3a4ab}
+.eg-code{font-family:'IBM Plex Mono',ui-monospace,monospace; font-size:12px; line-height:16px; overflow-wrap:anywhere}
+.eg-muted{color:#a3a4ab}
+.eg-select{box-sizing:border-box; height:32px; padding:0 8px; border:1px solid #74767e; border-radius:2px; background:#111113; color:#e9e9ec; font-family:inherit; font-size:14px}
+.eg-btn{box-sizing:border-box; height:32px; padding:0 12px; border:1px solid #74767e; border-radius:2px; background:#151619; color:#e9e9ec; font:inherit}
+.eg-record{border-top:1px solid #2a2b30; padding-top:8px}
+.eg-link{border:0; background:transparent; padding:0; font:inherit; color:#8db9f7; text-decoration:underline}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1000px; display: flex; flex-direction: column; background: #151619; color: #e9e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px">
+<dc-import name="Topbar" hint-size="100%,48px"></dc-import>
+<div style="display: flex; flex-wrap: wrap; flex-grow: 1">
+<div style="flex: 1 0 232px; max-width: 232px; background: #1a1b1e; border-right: 1px solid #2a2b30">
+<dc-import name="Sidebar" active="firewall" hint-size="232px,952px"></dc-import>
+</div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px; background-image: radial-gradient(circle, #25262b 1px, transparent 1.5px); background-size: 24px 24px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span data-mark="enforce" aria-hidden="true" style="width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #e9e9ec"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM8 12.5l3 3 5-6"></path></svg></span>
+<div style="display:flex; flex-grow:1; flex-direction:column"><a href="Protection.dc.html" style="font-size:12px; line-height:16px">Protection mode</a>
+<h1 style="margin: 0; font-family: 'Jost', 'Avenir Next', system-ui, sans-serif; font-size: 24px; line-height: 30px; font-weight: 500">Firewall</h1>
+</div>
+<a href="Alert.dc.html">Alert history</a>
+</div>
+<section class="eg-panel">
+<div class="eg-row"><span class="eg-label">Data source</span><strong>Simulated firewall data. Changes apply only to this demo.</strong></div>
+<div class="eg-row"><div class="eg-field"><label class="eg-label" for="workload">Workload</label><select class="eg-select" id="workload"><option>Select a workload</option><option selected value="systemd:backup.service">backup.service · systemd</option><option>archive.service · systemd</option></select></div>
+<div class="eg-field"><label class="eg-label" for="window">Observation window</label><select class="eg-select" id="window"><option>Last 15 minutes</option><option selected value="60">Last hour</option><option>Last 24 hours</option><option value="custom">Custom UTC interval</option></select></div></div>
+<p class="eg-code">systemd:backup.service · fixture-generation-01</p>
+<p><strong>Observing</strong> · IPv4 attached · IPv6 attached</p>
+<p class="eg-muted">Observed since 25 Nov 12:48:00Z · Coverage complete</p>
+<details><summary>Workload identity and coverage</summary></details>
+</section>
+<section class="eg-panel">
+<h2>Allowlist preview</h2>
+<p class="eg-code">25 Nov 13:02:30Z – 25 Nov 14:02:30Z · policy-4</p>
+<div class="eg-row"><strong>8 allowed</strong><strong>2 outside policy</strong><strong>0 unknown</strong></div>
+<p class="eg-muted">Reported drops in window 0 · Records evicted from this generation 0</p>
+<h2>Observed destinations</h2>
+<p>Each record describes an outbound TCP connect attempt. Success and transferred bytes are unknown.</p>
+<div class="eg-record"><button class="eg-link">192.0.2.12 · TCP 5432</button><p class="eg-muted">8 attempts · 25 Nov 13:12:00Z – 25 Nov 13:55:00Z</p></div>
+<div class="eg-record"><button class="eg-link">198.51.100.24 · TCP 443</button><p class="eg-muted">2 attempts · 25 Nov 13:41:00Z – 25 Nov 13:42:00Z</p></div>
+</section>
+<section class="eg-panel">
+<h2>Saved allowlist</h2>
+<p class="eg-code">192.0.2.12 · TCP 5432 · No expiry</p>
+<p class="eg-code">2001:db8::18 · TCP 443 · Expires 26 Nov 08:00:00Z</p>
+<div class="eg-row"><button class="eg-btn">Edit allowlist</button><button class="eg-btn">Review trial</button></div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

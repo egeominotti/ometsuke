@@ -47,6 +47,12 @@ func operatorAccount(current func() (string, error)) string {
 
 // run is main without the process globals; it returns the exit status.
 func run(args []string, getenv func(string) string, read bootstrap.FileReader, account func() string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "backup-ledger" {
+		return runBackupLedger(args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && (args[0] == "egress-restore" || args[0] == "egress-prepare") {
+		return runLocalEgress(args[0], args[1:], stdout, stderr)
+	}
 	if len(args) > 0 && args[0] == "demo" {
 		return runDemo(args[1:], stderr)
 	}
@@ -57,6 +63,7 @@ func run(args []string, getenv func(string) string, read bootstrap.FileReader, a
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stderr, err) // the usage
 		fmt.Fprintln(stderr, "\nRun ometsuke demo to open an isolated, recorded ledger.")
+		fmt.Fprintln(stderr, "Run ometsuke backup-ledger -h for ledger snapshot options.")
 		return 0
 	}
 	if err != nil {

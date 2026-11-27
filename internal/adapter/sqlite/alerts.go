@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -45,26 +46,54 @@ func (r alertRepo) Peer(ctx context.Context, e ledger.Entry) (ledger.Entry, erro
 	return ledger.Entry{}, errs.ErrNotFound
 }
 
-const alertColumns = "id,kind,observed_at,evidence,state,attempts,next_attempt"
+const alertColumns = "id,kind,observed_at,evidence,state,attempts,next_attempt,egress"
 
 func (r alertRepo) Add(ctx context.Context, a alert.Record) error {
 	evidence, err := toJSON(a.EvidenceIDs)
 	if err != nil {
 		return err
 	}
-	_, err = r.tx.ExecContext(ctx, "INSERT INTO alerts ("+alertColumns+") VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", a.ID, string(a.Kind), nanos(a.ObservedAt), evidence, string(a.State), a.Attempts, nanos(a.NextAttempt))
+	var extra, recent any
+	if a.Egress != nil {
+		old, err := scanAlert(r.tx.QueryRowContext(ctx, "SELECT "+alertColumns+" FROM alerts WHERE id=?", a.ID))
+		if err != nil && !errors.Is(err, errs.ErrNotFound) {
+			return err
+		}
+		if err == nil && old.Egress != nil {
+			merged := old.MergeEgress(a)
+			b, err := json.Marshal(merged.Egress)
+			if err != nil {
+				return err
+			}
+			_, err = r.tx.ExecContext(ctx, "UPDATE alerts SET egress=?,kind=?,observed_at=?,egress_last=? WHERE id=?", string(b), string(merged.Kind), nanos(merged.ObservedAt), nanos(merged.Latest()), a.ID)
+			return err
+		}
+		b, err := json.Marshal(a.Egress)
+		if err != nil {
+			return err
+		}
+		extra = string(b)
+		recent = nanos(a.Latest())
+	}
+	_, err = r.tx.ExecContext(ctx, "INSERT INTO alerts ("+alertColumns+",egress_last) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING", a.ID, string(a.Kind), nanos(a.ObservedAt), evidence, string(a.State), a.Attempts, nanos(a.NextAttempt), extra, recent)
 	return err
 }
 func scanAlert(s scanner) (alert.Record, error) {
 	var a alert.Record
 	var observed, next int64
 	var evidence string
-	err := s.Scan(&a.ID, &a.Kind, &observed, &evidence, &a.State, &a.Attempts, &next)
+	var extra sql.NullString
+	err := s.Scan(&a.ID, &a.Kind, &observed, &evidence, &a.State, &a.Attempts, &next, &extra)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, errs.ErrNotFound
 	}
 	if err != nil {
 		return a, err
+	}
+	if extra.Valid {
+		if err := json.Unmarshal([]byte(extra.String), &a.Egress); err != nil {
+			return a, err
+		}
 	}
 	a.ObservedAt, a.NextAttempt = fromNanos(observed), fromNanos(next)
 	a.EvidenceIDs, err = fromJSON[ledger.EntryID](evidence)
@@ -74,7 +103,7 @@ func (r alertRepo) Newest(ctx context.Context, limit int) ([]alert.Record, error
 	if limit < 1 {
 		return nil, errs.ErrInvalid
 	}
-	rows, err := r.tx.QueryContext(ctx, "SELECT "+alertColumns+" FROM alerts ORDER BY observed_at DESC,id DESC LIMIT ?", limit)
+	rows, err := r.tx.QueryContext(ctx, "SELECT "+alertColumns+" FROM alerts ORDER BY COALESCE(egress_last,observed_at) DESC,id DESC LIMIT ?", limit)
 	if err != nil {
 		return nil, err
 	}

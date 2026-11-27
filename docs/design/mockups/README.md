@@ -25,6 +25,7 @@ The original boards came from the maintainer's [private canvas](https://claude.a
 | `ExecutableReview.dc.html` | Exact executable, assessed evidence and human confirmation for a proposed socket block |
 | `Autonomous.dc.html` | Directory-scoped monitoring and individually approved socket protection |
 | `Protection.dc.html` | Manual control and a policy eligible for automatic monitoring |
+| `Egress.dc.html` | Firewall, workload identity, outbound TCP evidence and allowlist review |
 | `PageHelp.dc.html` | AI help open over Health |
 | `Assistant.dc.html` | Contextual assistant, open from Policies |
 | `FirstRun.dc.html` | No agent connected yet |

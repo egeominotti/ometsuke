@@ -41,6 +41,10 @@ export const HELP = {
     title: 'Autonomous investigation', guide: 'Choose a directory where programs should never connect to sockets. Review the monitor evidence and model assessment for each executable. An operator must type its exact path and record a reason before the kernel blocks connections.',
     prompts: ['What evidence should I check before approving a block for an executable?', 'How do I revoke this delegation and verify cleanup?'],
   },
+  egress: {
+    title: 'Firewall', guide: 'Choose a workload to review its TCP destinations. Check the observation window, missing evidence and timed exceptions before sealing a trial. Confirm the trial separately to keep enforcement active.',
+    prompts: ['What should I review before a trial?', 'Where can I check a workload change?'],
+  },
   protection: {
     title: 'Protection mode', guide: 'Review the monitored policy, its selectors, enforcement effect and trigger. Automatic protection needs an operator confirmation. You can return the profile to manual control from this page.',
     prompts: ['What should I check before activating automatic protection?', 'How do I return this policy to monitoring?'],

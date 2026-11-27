@@ -145,7 +145,7 @@ describe('useSeal', () => {
       expect(result.current.problem).toEqual({ kind: 'failure', message: OPEN_THE_LINK })
       expect(call).toHaveBeenCalledOnce()
     }
-    expect(OPEN_THE_LINK).toBe('Open the link Ometsuke printed when it started.')
+    expect(OPEN_THE_LINK).toBe('Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.')
     expect(done).not.toHaveBeenCalled()
   })
 })

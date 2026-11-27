@@ -3,7 +3,7 @@ import { OPERATOR_ACCESS, useOperatorAccess } from '@/api/hooks/useOperatorAcces
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ProblemError } from '@/api/client'
-import { messageOf, toLoadable } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf, toLoadable } from '@/api/hooks/loadable'
 import type { ProviderSettings, ProviderUpdate } from '@/api/pending/settings'
 import { useClient } from '@/api/provider'
 import { Button } from '@/components/Button'
@@ -127,7 +127,7 @@ function Editor({ initial, editable }: { initial: ProviderSettings; editable: bo
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex max-w-[960px] flex-col items-start gap-[16px]">
-      {!editable && <p className="m-0 text-ink-muted">Open the operator link printed by Ometsuke to change these settings.</p>}
+      {!editable && <p className="m-0 text-ink-muted">{OPEN_THE_LINK}</p>}
       <fieldset disabled={!editable || busy} className="m-0 flex w-full min-w-0 flex-col gap-[16px] border-0 p-0">
         <legend className="sr-only">Model provider configuration</legend>
         <LanguageModel model={draft.llm} change={changeModel} credential={credential('llm')} editable={editable} />

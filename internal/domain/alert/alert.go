@@ -31,6 +31,7 @@ type Notification struct {
 }
 
 type Record struct {
+	Egress *EgressEvidence
 	Notification
 	EvidenceIDs []ledger.EntryID
 	State       State

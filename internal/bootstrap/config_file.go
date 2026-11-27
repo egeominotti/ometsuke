@@ -17,7 +17,7 @@ var fileKeys = map[string]bool{
 	"OMETSUKE_LISTEN": true, "OMETSUKE_DATA": true, "OMETSUKE_REPLAY": true, "OMETSUKE_REPLAY_SPEED": true,
 	"OMETSUKE_TETRAGON": true, "OMETSUKE_TETRAGON_METRICS": true, "OMETSUKE_TETRAGON_FILTER": true,
 	"OMETSUKE_DOCKER": true, "OMETSUKE_POLICIES": true, "OMETSUKE_GRAPHS": true, "OMETSUKE_OPERATOR": true,
-	"OMETSUKE_MCP": true, "OMETSUKE_JUDGE": true,
+	"OMETSUKE_MCP": true, "OMETSUKE_JUDGE": true, "OMETSUKE_OPERATOR_LINK": true,
 	"TYPESAFE_API_KEY": true, "LIQUID_API_KEY": true, anthropicKey: true, "OPENAI_API_KEY": true, "GEMINI_API_KEY": true,
 	"TYPESAFE_BASE_URL": true, "LIQUID_BASE_URL": true, "ANTHROPIC_BASE_URL": true,
 	llmProviderSetting: true, llmBaseSetting: true, llmModelSetting: true, llmKeySetting: true, llmFormatSetting: true,

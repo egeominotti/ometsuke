@@ -1,6 +1,6 @@
 import type { SectionIcon } from '@/components/SectionSeal'
 
-export type NavId = 'overview' | 'alerts' | 'events' | 'tree' | 'decisions' | 'graphs' | 'policies' | 'health' | 'audit' | 'settings' | 'model-usage'
+export type NavId = 'overview' | 'alerts' | 'events' | 'tree' | 'decisions' | 'graphs' | 'policies' | 'firewall' | 'health' | 'audit' | 'settings' | 'model-usage'
 
 export interface NavItem {
   id: NavId
@@ -34,7 +34,14 @@ export const NAV: NavGroup[] = [
       { id: 'graphs', label: 'Decision graphs', to: '/graphs' },
     ],
   },
-  { seal: 'enforce', label: 'Enforce', items: [{ id: 'policies', label: 'Policies', to: '/policies' }] },
+  {
+    seal: 'enforce',
+    label: 'Enforce',
+    items: [
+      { id: 'policies', label: 'Policies', to: '/policies' },
+      { id: 'firewall', label: 'Firewall', to: '/protection/egress' },
+    ],
+  },
   { seal: 'record', label: 'Record', items: [{ id: 'audit', label: 'Audit log', to: '/audit' }] },
   {
     seal: 'settings',
