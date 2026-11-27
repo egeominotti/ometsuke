@@ -16,7 +16,8 @@ wait_for=$((20 * 60))
 deadline=$((SECONDS + wait_for))
 
 while :; do
-  resp="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=${branch}&event=push&per_page=100")"
+  resp="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs" \
+    -f head_sha="$sha" -f branch="$branch" -f event=push -F per_page=100)"
   runs="$(jq --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" --arg branch "$branch" '
     [.workflow_runs[]
       | select(.head_sha == $sha and .head_branch == $branch and .event == "push"
@@ -24,6 +25,10 @@ while :; do
       | {status, conclusion, url: .html_url}]' <<<"$resp")"
   passed="$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success") | .url][0] // empty' <<<"$runs")"
   if [ -n "$passed" ]; then
+    if [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+      tip="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
+      [ "$tip" = "$sha" ] || { echo "main now points to $tip; refusing to release $sha" >&2; exit 1; }
+    fi
     echo "CI passed for $sha on a push to $branch: $passed"
     exit 0
   fi

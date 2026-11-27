@@ -1,19 +1,33 @@
 name: Console toolchain
-description: Install the Bun version pinned in web/package.json and optionally cache downloaded packages.
+description: Install the verified Bun binary used by the CI service clients.
 inputs:
   cache:
-    description: Cache the Bun executable and its package downloads in CI.
+    description: Cache package downloads in CI.
     default: "false"
 runs:
   using: composite
   steps:
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      with:
-        bun-version-file: web/package.json
-        no-cache: ${{ inputs.cache != 'true' }}
-
+    - name: Install pinned Bun
+      id: install
+      shell: bash
+      run: |
+        version=$(jq -er '.packageManager | capture("^bun@(?<v>[0-9]+\\.[0-9]+\\.[0-9]+)$").v' web/package.json)
+        image=$(awk '$1 == "FROM" {print $2; exit}' .github/actions/service/Dockerfile)
+        [[ "$image" =~ ^oven/bun:$version-slim@sha256:[0-9a-f]{64}$ ]]
+        container=$(docker create "$image")
+        trap 'docker rm "$container" >/dev/null' EXIT
+        bin="$RUNNER_TEMP/ometsuke-bun/bin"
+        mkdir -p "$bin" "$RUNNER_TEMP/ci-cache/bun"
+        docker cp "$container:/usr/local/bin/bun" "$bin/bun"
+        test "$("$bin/bun" --version)" = "$version"
+        ln -s bun "$bin/bunx"
+        ln -s bun "$bin/node"
+        echo "$bin" >> "$GITHUB_PATH"
+        echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP/ci-cache/bun" >> "$GITHUB_ENV"
+        echo "digest=$(sha256sum web/package.json web/bun.lock | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
     - if: inputs.cache == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: ./.github/actions/service
       with:
-        path: ~/.bun/install/cache
-        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('web/package.json', 'web/bun.lock') }}
+        operation: cache
+        path: /github/runner_temp/ci-cache/bun
+        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.digest }}

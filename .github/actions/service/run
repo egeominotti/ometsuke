@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+case "${1:-$INPUT_OPERATION}" in
+  cache) script=cache-restore ;;
+  save) script=cache-save ;;
+  upload) script=upload ;;
+  *) echo "Unknown GitHub service operation" >&2; exit 1 ;;
+esac
+# Caches restored into the runner's temp directory must be writable by the
+# host user. Drop root before extracting any archive or reading job output.
+exec setpriv --reuid="$(stat -c %u "$GITHUB_WORKSPACE")" --regid="$(stat -c %g "$GITHUB_WORKSPACE")" \
+  --clear-groups bun "/opt/actions/$script.cjs"

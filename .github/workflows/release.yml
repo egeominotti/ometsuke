@@ -47,43 +47,27 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - &checkout
+        name: Check out the event revision
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          refspec="$GITHUB_SHA"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then refspec="+$GITHUB_REF:$GITHUB_REF"; fi
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags --depth=1 origin "$refspec"
+          git checkout --quiet --detach "${GITHUB_SHA}^{commit}"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse 'FETCH_HEAD^{commit}')"
 
-      - name: The tag is a version
+      - name: Check the release version
         id: version
         env:
           EVENT: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           DRY_RUN: ${{ inputs.dry_run }}
-        run: |
-          if [ "$EVENT" = push ]; then
-            tag="$REF_NAME"
-          elif [ "$DRY_RUN" = true ]; then
-            tag="v$(jq -r .version web/package.json)"
-          else
-            echo "a run by hand is always a dry run; a release is published only from a tag push"
-            exit 1
-          fi
-          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "tag $tag is not a version vMAJOR.MINOR.PATCH; nothing is released"
-            exit 1
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - name: The sources state the tag's version
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          want="${TAG#v}"
-          web="$(jq -r .version web/package.json)"
-          api="$(awk '/^info:/ { on = 1; next } on && /^[^ ]/ { exit } on && $1 == "version:" { print $2; exit }' api/openapi.yaml)"
-          ok=1
-          [ "$web" = "$want" ] || { echo "web/package.json says version $web, the tag $want"; ok=0; }
-          [ "$api" = "$want" ] || { echo "api/openapi.yaml says info.version $api, the tag $want"; ok=0; }
-          [ "$ok" = 1 ] || exit 1
-          echo "web/package.json and api/openapi.yaml state $want"
+        run: bash .github/scripts/release-version.sh
 
       # The notes are the version's section of CHANGELOG.md; a release whose
       # version has no section there is not made.
@@ -95,12 +79,11 @@ jobs:
           mkdir "$RUNNER_TEMP/notes"
           .github/scripts/release-notes.sh "$TAG" "$VISIBILITY" > "$RUNNER_TEMP/notes/notes.md"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: ./.github/actions/service
         with:
+          operation: upload
           name: notes
-          path: ${{ runner.temp }}/notes/
-          retention-days: 7
-          if-no-files-found: error
+          path: /github/runner_temp/notes/
 
       - name: CI passed on main for this commit
         env:
@@ -122,14 +105,9 @@ jobs:
       TAG: ${{ needs.tag.outputs.tag }}
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
+      - uses: ./.github/actions/go
 
       - name: The checkout is the tagged commit, unchanged
         run: |
@@ -167,12 +145,11 @@ jobs:
             test "$got" = "ometsuke ${TAG}" || { echo "version prints: $got"; exit 1; }
           fi
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: ./.github/actions/service
         with:
+          operation: upload
           name: ${{ env.ARTIFACT }}
-          path: ${{ runner.temp }}/bin/ometsuke
-          retention-days: 7
-          if-no-files-found: error
+          path: /github/runner_temp/bin/ometsuke
 
   # What the binary is made of: the SBOMs and the third-party notices. It needs
   # the console's packages installed, so it runs apart from the job that holds
@@ -182,14 +159,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
+      - uses: ./.github/actions/go
 
       - uses: ./.github/actions/bun
 
@@ -204,48 +176,57 @@ jobs:
       - name: Third-party notices
         run: .github/scripts/third-party-notices.sh > "$RUNNER_TEMP/inventory/THIRD_PARTY_NOTICES"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: ./.github/actions/service
         with:
+          operation: upload
           name: inventory
-          path: ${{ runner.temp }}/inventory/
-          retention-days: 7
-          if-no-files-found: error
+          path: /github/runner_temp/inventory/
 
   # Packs and checks the archives (.github/scripts/archives.sh) and writes
   # checksums.txt. No write permissions; no package code runs here.
   archives:
     needs: [tag, build, inventory]
+    permissions:
+      actions: read
+      contents: read
+    env:
+      ARTIFACTS: inventory bin-linux_amd64 bin-linux_arm64 bin-darwin_arm64
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: inventory
-          path: ${{ runner.temp }}/inventory
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: bin-*
-          path: ${{ runner.temp }}/bin
+      - &download
+        name: Download and verify this run's artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          for name in $ARTIFACTS; do
+            metadata=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f name="$name")
+            fields=$(jq -er --arg name "$name" '
+              [.artifacts[] | select(.name == $name and (.expired | not))]
+              | select(length == 1) | .[0] | [.id, .digest] | @tsv' <<< "$metadata")
+            read -r id digest <<< "$fields"
+            [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$name.zip"
+            printf '%s  %s\n' "${digest#sha256:}" "$name.zip" | sha256sum --strict -c -
+            python3 -m zipfile -e "$name.zip" "$name"
+          done
 
       - name: Archives
         env:
           TAG: ${{ needs.tag.outputs.tag }}
-        run: .github/scripts/archives.sh "$TAG" "$RUNNER_TEMP/bin" "$RUNNER_TEMP/inventory" "$RUNNER_TEMP/dist"
+        run: .github/scripts/archives.sh "$TAG" "$RUNNER_TEMP" "$RUNNER_TEMP/inventory" "$RUNNER_TEMP/dist"
 
       - name: Checksums
         run: cd "$RUNNER_TEMP/dist" && sha256sum ometsuke_*.tar.gz ometsuke_*.cdx.json > checksums.txt && cat checksums.txt
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: ./.github/actions/service
         with:
+          operation: upload
           name: dist
-          path: ${{ runner.temp }}/dist/
-          retention-days: 7
-          if-no-files-found: error
+          path: /github/runner_temp/dist/
 
   # Attests and publishes what the archives job made; only a tag push gets
   # here. It checks nothing out and runs no code of the repository.
@@ -255,19 +236,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read # downloads from this run
       contents: write # the release and its files
       id-token: write # the signing certificate of the attestations
       attestations: write # the attestations themselves
+    env:
+      ARTIFACTS: dist notes
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist
-          path: ${{ runner.temp }}/dist
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: notes
-          path: ${{ runner.temp }}/notes
+      - *download
 
       - name: Checksums
         run: cd "$RUNNER_TEMP/dist" && sha256sum --strict -c checksums.txt
@@ -275,13 +251,28 @@ jobs:
       # Attestations need a public repository (or GitHub Enterprise Cloud), so
       # they are made only while the repository is public; the release notes
       # say which. Verified with the command in the README, "Verifying a release".
-      - if: github.event.repository.visibility == 'public'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Fetch GitHub's pinned signer
+        if: github.event.repository.visibility == 'public'
+        run: |
+          pin=508db95dd578ae2727ebd6217d5ba78e4fbda05d # actions/attest v4.2.1
+          git init --quiet "$RUNNER_TEMP/signer"
+          git -C "$RUNNER_TEMP/signer" fetch --no-tags --depth=1 https://github.com/actions/attest.git "$pin"
+          git -C "$RUNNER_TEMP/signer" checkout --quiet --detach "$pin"
+      - name: Attest the release files
+        if: github.event.repository.visibility == 'public'
+        uses: docker://oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4
         with:
-          subject-path: |
-            ${{ runner.temp }}/dist/ometsuke_*.tar.gz
-            ${{ runner.temp }}/dist/ometsuke_*.cdx.json
-            ${{ runner.temp }}/dist/checksums.txt
+          entrypoint: /usr/local/bin/bun
+          args: /github/runner_temp/signer/dist/index.js
+        env:
+          INPUT_GITHUB-TOKEN: ${{ github.token }}
+          INPUT_PUSH-TO-REGISTRY: "false"
+          INPUT_CREATE-STORAGE-RECORD: "true"
+          INPUT_SHOW-SUMMARY: "true"
+          INPUT_SUBJECT-PATH: |
+            /github/runner_temp/dist/ometsuke_*.tar.gz
+            /github/runner_temp/dist/ometsuke_*.cdx.json
+            /github/runner_temp/dist/checksums.txt
 
       - name: Create the release
         env:
@@ -289,5 +280,5 @@ jobs:
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           cd "$RUNNER_TEMP"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes/notes.md \
+          gh release create "$TAG" --verify-tag --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes/notes.md \
             dist/*.tar.gz dist/*.cdx.json dist/checksums.txt

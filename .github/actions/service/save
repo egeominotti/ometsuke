@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+if [ "$INPUT_OPERATION" = cache ] && [ "$INPUT_SAVE" = true ] && [ "$INPUT_JOB_STATUS" = success ]; then
+  exec /opt/actions/run save
+fi

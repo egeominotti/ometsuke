@@ -1,0 +1,35 @@
+name: GitHub cache and artifacts with Bun
+description: Run GitHub's pinned service clients with the same Bun as the console.
+inputs:
+  operation:
+    description: Restore a cache or upload an artifact (cache or upload).
+    required: true
+  path:
+    description: Paths in the workspace or under /github/runner_temp, one per line.
+    required: true
+  key:
+    description: Immutable primary cache key.
+  restore-keys:
+    description: Optional ordered cache key prefixes.
+  save:
+    description: Save a missed cache after a successful job.
+    default: "true"
+  job_status:
+    description: Current job outcome, evaluated again when the post action runs.
+    default: ${{ job.status }}
+  name:
+    description: Unique artifact name within this run.
+  if-no-files-found:
+    description: How to handle an empty artifact (error or ignore).
+    default: error
+runs:
+  using: docker
+  image: Dockerfile
+  entrypoint: run
+  post-entrypoint: save
+  env:
+    ACTIONS_CACHE_SERVICE_V2: "true"
+    INPUT_OVERWRITE: "false"
+    INPUT_INCLUDE-HIDDEN-FILES: "false"
+    INPUT_ARCHIVE: "true"
+    INPUT_RETENTION-DAYS: "7"
