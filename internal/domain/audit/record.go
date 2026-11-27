@@ -36,8 +36,9 @@ const (
 
 // The actions.
 const (
-	ActAlertSettings Action = "alert-settings"
-	ActProviders     Action = "provider-settings"
+	ActAlertSettings     Action = "alert-settings"
+	ActAlertEmailResolve Action = "alert-email-resolve"
+	ActProviders         Action = "provider-settings"
 	// ActConnect: Ometsuke connected to Tetragon, asked for by the operator
 	// (README, decision 2). Subject: the socket.
 	ActConnect Action = "connect"
@@ -120,7 +121,7 @@ func (r Record) Check() error {
 	if !r.Action.accepts(r.Verdict) {
 		return fmt.Errorf("%w: cannot record %q with verdict %q", errs.ErrInvalid, r.Action, r.Verdict)
 	}
-	if r.Action == ActProviders || r.Action == ActAlertSettings {
+	if r.Action == ActProviders || r.Action == ActAlertSettings || r.Action == ActAlertEmailResolve {
 		if r.Actor.Kind != KindOperator || strings.TrimSpace(r.Actor.Name) == "" || r.Source != FromSettings || r.Reason == "" {
 			return fmt.Errorf("%w: settings changes require an attributed operator request", errs.ErrInvalid)
 		}
@@ -142,7 +143,7 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
@@ -186,4 +187,13 @@ func AlertSettingsChange(at time.Time, operator, channel string, enabled bool) R
 	}
 	return Record{At: at, Actor: Operator(operator), Verdict: Approved, Action: ActAlertSettings,
 		Subject: channel + " delivery", Reason: "Saved from Alert. Delivery is " + state + ".", Source: FromSettings}
+}
+
+func AlertEmailResolution(at time.Time, operator, id, resolution string, attempts int) Record {
+	finding := "Relay confirmed acceptance"
+	if resolution == "retry" || resolution == "failed" {
+		finding = "Relay confirmed non-acceptance"
+	}
+	return Record{At: at, Actor: Operator(operator), Verdict: Approved, Action: ActAlertEmailResolve,
+		Subject: id, Detail: resolution, Reason: fmt.Sprintf("%s for email attempt %d.", finding, attempts), Source: FromSettings}
 }

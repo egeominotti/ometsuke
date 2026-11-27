@@ -36,9 +36,7 @@ func fakeTetragon(t *testing.T) *tetragontest.Server {
 // startWithout runs the binary with neither -tetragon nor -replay on dir.
 func startWithout(t *testing.T, dir string) *proc {
 	t.Helper()
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", dir)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", dir)
 	p.waitReady()
 	return p
 }

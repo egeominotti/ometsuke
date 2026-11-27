@@ -59,5 +59,7 @@ export function fixtureAlerts(): ConsoleClient['alerts'] {
       }),
     update: (change) => updateChannel('webhook', { ...change, remove: change.webhook_url === '' }),
     updateChannel,
+    uncertainEmails: () => Promise.resolve({ emails: [] }),
+    resolveEmail: () => Promise.reject(new ProblemError({ status: 409, title: 'The email receipt is already settled' })),
   }
 }

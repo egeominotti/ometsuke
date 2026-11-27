@@ -97,6 +97,7 @@ func (s *Service) deliverChannel(ctx context.Context, c alert.Channel) (bool, er
 	defer lock.Release()
 	var d alert.Delivery
 	var dest alert.Destination
+	var revision string
 	err := s.store.Read(ctx, func(r port.Repos) error {
 		if c == alert.Webhook {
 			a, err := r.Alerts().Due(ctx, s.now())
@@ -114,7 +115,7 @@ func (s *Service) deliverChannel(ctx context.Context, c alert.Channel) (bool, er
 			return err
 		}
 		config, err := readChannel(ctx, r, c)
-		dest = config.dest
+		dest, revision = config.dest, config.revision
 		return err
 	})
 	if errors.Is(err, errs.ErrNotFound) {
@@ -123,31 +124,54 @@ func (s *Service) deliverChannel(ctx context.Context, c alert.Channel) (bool, er
 	if err != nil {
 		return false, err
 	}
-	if c == alert.Webhook {
+	before := d.Receipt
+	var markErr error
+	switch c {
+	case alert.Webhook:
 		err = s.sink.Send(ctx, dest.WebhookURL, d.Notification)
-	} else {
-		err = s.sender.Send(ctx, dest, d.Notification)
+	case alert.Email:
+		err = s.sender.Send(ctx, dest, d.Notification, func(sendCtx context.Context) error {
+			held := d.Receipt.EmailHandoff(revision)
+			markErr = s.store.Do(sendCtx, func(r port.Repos) error {
+				return r.Alerts().UpdateReceipt(sendCtx, d.ID, d.Receipt, held)
+			})
+			if markErr == nil {
+				before = held
+			}
+			return markErr
+		})
+	case alert.Telegram:
+		err = s.sender.Send(ctx, dest, d.Notification, nil)
+	}
+	if markErr != nil {
+		return false, markErr
 	}
 	delivered := err == nil
-	if !delivered && ctx.Err() != nil {
+	marked := before.State == alert.Uncertain
+	if marked && !delivered && !errors.Is(err, port.ErrEmailRejected) {
+		// The relay may have accepted the final dot. The persisted receipt
+		// already describes this result and excludes it from the queue.
+		return true, nil
+	}
+	if !delivered && !marked && ctx.Err() != nil {
 		return false, ctx.Err()
 	}
 	d.Settle(delivered, s.now())
-	err = s.settle(ctx, d)
-	if err != nil && delivered && ctx.Err() != nil {
-		// The receiver acknowledged the message. Persist that receipt before shutdown.
+	err = s.settle(ctx, before, d)
+	if err != nil && (delivered || marked) && ctx.Err() != nil {
+		// Persist a known receiver outcome before shutdown.
 		finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancel()
-		err = s.settle(finish, d)
+		err = s.settle(finish, before, d)
 	}
 	return true, err
 }
 
-func (s *Service) settle(ctx context.Context, d alert.Delivery) error {
+func (s *Service) settle(ctx context.Context, before alert.Receipt, d alert.Delivery) error {
 	return s.store.Do(ctx, func(r port.Repos) error {
 		if d.Channel == alert.Webhook {
 			return r.Alerts().Settle(ctx, alert.Record{Notification: d.Notification, DeliveryStatus: d.DeliveryStatus})
 		}
-		return r.Alerts().SettleChannel(ctx, d)
+		return r.Alerts().UpdateReceipt(ctx, d.ID, before, d.Receipt)
 	})
 }

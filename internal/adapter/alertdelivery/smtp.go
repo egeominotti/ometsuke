@@ -9,14 +9,16 @@ import (
 	"io"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 )
 
-func sendSMTP(parent context.Context, d alert.Destination, n alert.Notification, roots *x509.CertPool) error {
+func sendSMTP(parent context.Context, d alert.Destination, n alert.Notification, roots *x509.CertPool, beforeHandoff func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(parent, deliveryTimeout)
 	defer cancel()
 	addr := net.JoinHostPort(d.SMTPHost, strconv.Itoa(d.SMTPPort))
@@ -36,14 +38,14 @@ func sendSMTP(parent context.Context, d alert.Destination, n alert.Notification,
 	if d.SMTPMode == "tls" {
 		conn = tls.Client(raw, cfg)
 	}
-	err = smtpExchange(conn, cfg, d, n)
-	if err != nil && ctx.Err() != nil {
+	err = smtpExchange(ctx, conn, cfg, d, n, beforeHandoff)
+	if err != nil && ctx.Err() != nil && !errors.Is(err, port.ErrEmailRejected) {
 		return ctx.Err()
 	}
 	return err
 }
 
-func smtpExchange(conn net.Conn, cfg *tls.Config, d alert.Destination, n alert.Notification) error {
+func smtpExchange(ctx context.Context, conn net.Conn, cfg *tls.Config, d alert.Destination, n alert.Notification, beforeHandoff func(context.Context) error) error {
 	client, err := smtp.NewClient(conn, d.SMTPHost)
 	if err != nil {
 		return errors.New("SMTP greeting or TLS verification failed")
@@ -74,8 +76,26 @@ func smtpExchange(conn net.Conn, cfg *tls.Config, d alert.Destination, n alert.N
 	if _, err = io.WriteString(data, emailMessage(d, n)); err != nil {
 		return errors.New("SMTP message write failed")
 	}
-	if err = data.Close(); err != nil {
-		return errors.New("SMTP server did not accept the message")
+	if err = client.Text.W.Flush(); err != nil {
+		return errors.New("SMTP message write failed")
+	}
+	// Closing data writes the terminator. Until the durable mark succeeds,
+	// abort by closing the socket directly, leaving the message incomplete.
+	if err := beforeHandoff(ctx); err != nil {
+		return err
+	}
+	if err := data.Close(); err != nil {
+		reply, ok := errors.AsType[*textproto.Error](err)
+		if !ok {
+			return errors.New("SMTP acknowledgement unavailable")
+		}
+		switch reply.Code / 100 {
+		case 4, 5:
+			return port.ErrEmailRejected
+		case 2: // net/smtp expects exactly 250. Other positive completions also accept DATA.
+		default:
+			return errors.New("unexpected SMTP acknowledgement")
+		}
 	}
 	// The final DATA reply acknowledges delivery even if QUIT fails.
 	client.Quit()
@@ -83,7 +103,7 @@ func smtpExchange(conn net.Conn, cfg *tls.Config, d alert.Destination, n alert.N
 }
 
 func emailMessage(d alert.Destination, n alert.Notification) string {
-	headers := fmt.Sprintf("From: %s\r\nTo: %s\r\nDate: %s\r\nMessage-ID: <%s@ometsuke.localhost>\r\nSubject: Ometsuke alert\r\nContent-Type: text/plain; charset=us-ascii\r\n",
-		d.From, d.To, n.ObservedAt.UTC().Format(time.RFC1123Z), n.ID)
+	headers := fmt.Sprintf("From: %s\r\nTo: %s\r\nDate: %s\r\nMessage-ID: %s\r\nSubject: Ometsuke alert\r\nContent-Type: text/plain; charset=us-ascii\r\n",
+		d.From, d.To, n.ObservedAt.UTC().Format(time.RFC1123Z), n.EmailMessageID())
 	return headers + "\r\n" + strings.ReplaceAll(notificationText(n), "\n", "\r\n") + "\r\n"
 }

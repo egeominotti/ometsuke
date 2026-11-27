@@ -71,6 +71,9 @@ func (s *Service) alertFacts(ctx context.Context, q *Request) ([]fact, error) {
 		}
 		count := counts[channel]
 		facts = append(facts, reading("%s delivery is %s. The newest local alert records include %d delivered, %d failed, %d pending and %d with delivery disabled on this channel.", channel.Label(), state, count[alert.Delivered], count[alert.Failed], count[alert.Pending], count[alert.Disabled]))
+		if n := count[alert.Uncertain]; n > 0 {
+			facts = append(facts, reading("The newest %s receipts include %d uncertain. The operator can check the relay log before resolving each receipt.", channel.Label(), n))
+		}
 	}
 	return facts, nil
 }

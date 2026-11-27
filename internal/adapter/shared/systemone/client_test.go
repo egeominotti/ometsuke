@@ -161,8 +161,14 @@ func TestAskDoesNotRetryAfterTheRequestWasSent(t *testing.T) {
 
 func TestAskDoesNotFollowRedirects(t *testing.T) {
 	t.Parallel()
-	f := serve(t, reply{307, "", map[string]string{"Location": "https://example.com/steal"}})
-	if _, err := f.ask(); !errors.Is(err, errs.ErrUnavailable) || f.n.Load() != 1 {
-		t.Errorf("307: %v after %d requests; want errs.ErrUnavailable, not followed", err, f.n.Load())
+	var followed atomic.Bool
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		followed.Store(true)
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(target.Close)
+	f := serve(t, reply{307, "", map[string]string{"Location": target.URL}})
+	if _, err := f.ask(); !errors.Is(err, errs.ErrUnavailable) || f.n.Load() != 1 || followed.Load() {
+		t.Errorf("307: %v after %d requests, redirect target contacted: %t", err, f.n.Load(), followed.Load())
 	}
 }

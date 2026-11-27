@@ -83,9 +83,7 @@ func TestBinaryExportsEveryAuditPageInTimeOrder(t *testing.T) {
 func TestTheConnectIsInTheAuditLog(t *testing.T) {
 	fake := fakeTetragon(t)
 	dir := filepath.Join(t.TempDir(), "data")
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", dir, "-operator", "Ada Lovelace")
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", dir, "-operator", "Ada Lovelace")
 	p.waitReady()
 	var log struct{ Rows []wireAuditRow }
 	p.getJSON("/api/v1/audit", &log)

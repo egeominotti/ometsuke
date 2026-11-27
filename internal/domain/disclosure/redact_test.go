@@ -10,6 +10,7 @@ import (
 
 func TestRedacts(t *testing.T) {
 	jwt := "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+	alertID := strings.Repeat("a", 64)
 	tests := []struct {
 		name, in, want string
 		count          int
@@ -31,6 +32,8 @@ func TestRedacts(t *testing.T) {
 		{"an sk- key", "llm sk-ant-api03-abcdefghijklmnopqrstu", "llm [redacted]", 1},
 		{"a TypeSafe key", "jev ts_0123456789abcdef", "jev [redacted]", 1},
 		{"a bare JWT", "check " + jwt, "check [redacted]", 1},
+		{"a local alert Message-ID", "check <" + alertID + "@ometsuke.localhost> in the relay", "check [redacted] in the relay", 1},
+		{"other mailbox references", "<operator@ometsuke.localhost> <" + alertID + "@relay.example>", "<operator@ometsuke.localhost> <" + alertID + "@relay.example>", 0},
 		{"a private key over three lines", "key=-x\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----\ntail", "key=-x\n[redacted]\ntail", 1},
 		{"a private key that never ends", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1r", "[redacted]", 1},
 		{"two secrets count 2", "u --password=a --token b", "u --password=[redacted] --token [redacted]", 2},

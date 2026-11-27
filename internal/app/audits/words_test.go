@@ -30,6 +30,8 @@ func TestEveryRowOfTheContract(t *testing.T) {
 	}{
 		{"connect", audit.ByOmetsuke(at, audit.ActConnect, "unix:///var/run/tetragon/tetragon.sock", "", "Asked for by ada"),
 			"Connected to Tetragon", "unix:///var/run/tetragon/tetragon.sock", "Asked for by ada"},
+		{"failed email", audit.AlertEmailResolution(at, "ada", "original-alert", "failed", 2),
+			"Closed failed email delivery after checking the relay", "original-alert", "Relay confirmed non-acceptance for email attempt 2."},
 		{"load", audit.Sealed(seal(t, audit.Approved, "First load after schema check.", ""), audit.ActPolicyLoad, "shadow-write-guard", ""),
 			"Loaded a policy in watch mode", "shadow-write-guard", "First load after schema check."},
 		{"enforce", audit.Sealed(seal(t, audit.Approved, "Seven clean days in watch mode.", ""), audit.ActPolicyEnforce, "tmp-binary-connect", ""),

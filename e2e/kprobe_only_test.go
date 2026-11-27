@@ -44,9 +44,7 @@ func TestBinaryKnowsAContainerSeenOnlyThroughAKprobe(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", filepath.Join(t.TempDir(), "data"), "-replay", rec)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", filepath.Join(t.TempDir(), "data"), "-replay", rec)
 	p.waitReady()
 	p.entries(1, 5*time.Second)
 

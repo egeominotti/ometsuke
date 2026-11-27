@@ -17,9 +17,7 @@ func TestDemoStartsFromOneCommandAndKeepsTheRealLedgerPrivate(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("OMETSUKE_DATA", filepath.Join(tmp, "user-ledger"))
 	t.Setenv("OMETSUKE_CONFIG", filepath.Join(tmp, "no-user-configuration"))
-	addr := freeAddr(t)
-	p := spawn(t, "demo", "-listen", addr)
-	p.base = "http://" + addr
+	p := spawn(t, "demo", "-listen", testListenAddr)
 	p.waitReady()
 	p.entries(11, 5*time.Second)
 	checkDemoFirewall(t, p)

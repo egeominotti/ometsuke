@@ -8,9 +8,7 @@ import (
 func TestScenarioDownloadRun(t *testing.T) {
 	localDecisionEnv(t)
 	judgeStub(t, .9)
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", t.TempDir(), "-replay", "../testdata/recordings/scenario-download-run.jsonl")
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-replay", "../testdata/recordings/scenario-download-run.jsonl")
 	p.waitReady()
 	p.count(129)
 	r := p.waitingDecision()

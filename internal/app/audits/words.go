@@ -94,6 +94,15 @@ func rowOf(r audit.Record) Row {
 		}
 	case audit.ActAlertSettings:
 		row.What = "Updated alert delivery settings"
+	case audit.ActAlertEmailResolve:
+		switch r.Detail {
+		case "retry":
+			row.What = "Queued an email again after checking the relay"
+		case "failed":
+			row.What = "Closed failed email delivery after checking the relay"
+		case "delivered":
+			row.What = "Confirmed delivery from the email relay log"
+		}
 	case audit.ActProviders:
 		row.What = "Updated model provider settings"
 	case audit.ActCaseSeal:

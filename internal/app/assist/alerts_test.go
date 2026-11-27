@@ -34,7 +34,9 @@ func TestAlertHelpReportsDeliveryFromTheVisibleHistory(t *testing.T) {
 		Alerts: func(context.Context) (alerts.Overview, error) {
 			var page alerts.Overview
 			page.Settings.Enabled = true
-			page.Alerts = []alert.Record{{State: alert.Delivered}, {State: alert.Failed}, {State: alert.Failed}, {State: alert.Pending}}
+			page.Alerts = []alert.Record{{State: alert.Delivered, Deliveries: []alert.Receipt{
+				{Channel: alert.Webhook, State: alert.Delivered}, {Channel: alert.Email, State: "uncertain"},
+			}}, {State: alert.Failed}, {State: alert.Failed}, {State: alert.Pending}}
 			return page, nil
 		},
 	})
@@ -42,7 +44,7 @@ func TestAlertHelpReportsDeliveryFromTheVisibleHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"enabled", "1 delivered", "2 failed", "1 pending", "0 with delivery disabled"} {
+	for _, want := range []string{"enabled", "1 delivered", "2 failed", "1 pending", "0 with delivery disabled", "1 uncertain"} {
 		if !strings.Contains(model.brief.Document, want) {
 			t.Fatalf("missing %q in assistant delivery facts", want)
 		}
@@ -84,6 +86,29 @@ func TestSelectedAlertKeepsEvidenceAndDestinationLocal(t *testing.T) {
 	q.Section = "events"
 	if _, err := service.Ask(t.Context(), q); !errors.Is(err, errs.ErrInvalid) {
 		t.Fatalf("cross-section selection: %v", err)
+	}
+}
+
+func TestAlertHelpKeepsAnOlderEmailMessageIDLocal(t *testing.T) {
+	model := &reader{claims: []casework.Claim{{Text: "Check the relay log.", Refs: []int{1}}}}
+	service := assist.NewLive(porttest.NewStore(), model, time.Now, assist.Runtime{
+		Alerts: func(context.Context) (alerts.Overview, error) {
+			return alerts.Overview{
+				Settings:          alerts.Settings{DestinationHost: "localhost"},
+				HasUncertainEmail: true,
+				Alerts:            []alert.Record{{ID: strings.Repeat("b", 64), State: alert.Delivered}},
+			}, nil
+		},
+	})
+	old := alert.Notification{ID: strings.Repeat("a", 64)}
+	foreign := "<" + strings.Repeat("c", 64) + "@relay.example>"
+	question := "Compare " + old.EmailMessageID() + " with " + foreign + "."
+	_, err := service.Ask(t.Context(), assist.Request{Section: "alerts", Question: question})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(model.brief.Document+model.question, old.ID) || !strings.Contains(model.question, foreign) {
+		t.Fatal("the model request must screen the local receipt and preserve the other relay's reference")
 	}
 }
 

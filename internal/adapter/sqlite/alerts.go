@@ -84,7 +84,7 @@ func (r alertRepo) Add(ctx context.Context, a alert.Record) error {
 		return err
 	}
 	for _, d := range a.Deliveries {
-		_, err := r.tx.ExecContext(ctx, "INSERT INTO alert_deliveries(alert_id,channel,state,attempts,next_attempt) VALUES(?,?,?,?,?)", a.ID, d.Channel, d.State, d.Attempts, nanos(d.NextAttempt))
+		_, err := r.tx.ExecContext(ctx, "INSERT INTO alert_deliveries(alert_id,channel,state,attempts,next_attempt,attempt_revision) VALUES(?,?,?,?,?,?)", a.ID, d.Channel, d.State, d.Attempts, nanos(d.NextAttempt), d.AttemptRevision)
 		if err != nil {
 			return err
 		}

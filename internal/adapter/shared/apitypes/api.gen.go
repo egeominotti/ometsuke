@@ -71,6 +71,7 @@ const (
 	AlertChannelReceiptStateDisabled  AlertChannelReceiptState = "disabled"
 	AlertChannelReceiptStateFailed    AlertChannelReceiptState = "failed"
 	AlertChannelReceiptStatePending   AlertChannelReceiptState = "pending"
+	AlertChannelReceiptStateUncertain AlertChannelReceiptState = "uncertain"
 )
 
 // Valid indicates whether the value is a known member of the AlertChannelReceiptState enum.
@@ -83,6 +84,8 @@ func (e AlertChannelReceiptState) Valid() bool {
 	case AlertChannelReceiptStateFailed:
 		return true
 	case AlertChannelReceiptStatePending:
+		return true
+	case AlertChannelReceiptStateUncertain:
 		return true
 	default:
 		return false
@@ -104,6 +107,27 @@ func (e AlertChannelUpdateSMTPMode) Valid() bool {
 	case AlertChannelUpdateSMTPModeStarttls:
 		return true
 	case AlertChannelUpdateSMTPModeTLS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertEmailResolutionResolution.
+const (
+	AlertEmailResolutionResolutionDelivered AlertEmailResolutionResolution = "delivered"
+	AlertEmailResolutionResolutionFailed    AlertEmailResolutionResolution = "failed"
+	AlertEmailResolutionResolutionRetry     AlertEmailResolutionResolution = "retry"
+)
+
+// Valid indicates whether the value is a known member of the AlertEmailResolutionResolution enum.
+func (e AlertEmailResolutionResolution) Valid() bool {
+	switch e {
+	case AlertEmailResolutionResolutionDelivered:
+		return true
+	case AlertEmailResolutionResolutionFailed:
+		return true
+	case AlertEmailResolutionResolutionRetry:
 		return true
 	default:
 		return false
@@ -986,9 +1010,14 @@ type AlertChannel string
 
 // AlertChannelReceipt defines model for AlertChannelReceipt.
 type AlertChannelReceipt struct {
-	Attempts int                      `json:"attempts"`
-	Channel  AlertChannel             `json:"channel"`
-	State    AlertChannelReceiptState `json:"state"`
+	// AttemptRevision Email settings revision at the uncertain attempt.
+	AttemptRevision *string      `json:"attempt_revision,omitempty"`
+	Attempts        int          `json:"attempts"`
+	Channel         AlertChannel `json:"channel"`
+
+	// MessageID Exact SMTP Message-ID to look up in the relay log for an uncertain email.
+	MessageID *string                  `json:"message_id,omitempty"`
+	State     AlertChannelReceiptState `json:"state"`
 }
 
 // AlertChannelReceiptState defines model for AlertChannelReceipt.State.
@@ -1025,11 +1054,28 @@ type AlertChannelUpdate struct {
 // AlertChannelUpdateSMTPMode defines model for AlertChannelUpdate.SMTPMode.
 type AlertChannelUpdateSMTPMode string
 
+// AlertEmailResolution defines model for AlertEmailResolution.
+type AlertEmailResolution struct {
+	ExpectedAttempts int `json:"expected_attempts" nonnull:"true"`
+
+	// ExpectedRevision Current email settings revision shown to the operator.
+	ExpectedRevision string `json:"expected_revision" nonnull:"true"`
+
+	// Resolution Record the original relay's verified acceptance or non-delivery. Retry queues a verified non-delivery for its original destination.
+	Resolution AlertEmailResolutionResolution `json:"resolution" nonnull:"true"`
+}
+
+// AlertEmailResolutionResolution Record the original relay's verified acceptance or non-delivery. Retry queues a verified non-delivery for its original destination.
+type AlertEmailResolutionResolution string
+
 // AlertOverview defines model for AlertOverview.
 type AlertOverview struct {
 	Alerts   []AlertRecord           `json:"alerts"`
 	Channels *[]AlertChannelSettings `json:"channels,omitempty"`
-	Settings AlertSettings           `json:"settings"`
+
+	// HasUncertainEmail Set when an email in the full history needs relay verification.
+	HasUncertainEmail *bool         `json:"has_uncertain_email,omitempty"`
+	Settings          AlertSettings `json:"settings"`
 }
 
 // AlertRecord defines model for AlertRecord.
@@ -2431,6 +2477,21 @@ type TreeNode struct {
 	Process Process `json:"process"`
 }
 
+// UncertainEmail defines model for UncertainEmail.
+type UncertainEmail struct {
+	ID         string              `json:"id"`
+	ObservedAt time.Time           `json:"observed_at"`
+	Receipt    AlertChannelReceipt `json:"receipt"`
+}
+
+// UncertainEmailPage defines model for UncertainEmailPage.
+type UncertainEmailPage struct {
+	Emails []UncertainEmail `json:"emails"`
+
+	// Next Pass as after to read the next page.
+	Next *string `json:"next,omitempty"`
+}
+
 // WaitingCase defines model for WaitingCase.
 type WaitingCase struct {
 	Action     string    `json:"action"`
@@ -2477,6 +2538,11 @@ type TooLarge = Problem
 
 // Unavailable defines model for Unavailable.
 type Unavailable = Problem
+
+// ListUncertainEmailsParams defines parameters for ListUncertainEmails.
+type ListUncertainEmailsParams struct {
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
 
 // GetDensityParams defines parameters for GetDensity.
 type GetDensityParams struct {
@@ -2557,6 +2623,9 @@ type UpdateAlertChannelJSONRequestBody = AlertChannelUpdate
 // UpdateAlertSettingsJSONRequestBody defines body for UpdateAlertSettings for application/json ContentType.
 type UpdateAlertSettingsJSONRequestBody = AlertSettingsUpdate
 
+// ResolveAlertEmailJSONRequestBody defines body for ResolveAlertEmail for application/json ContentType.
+type ResolveAlertEmailJSONRequestBody = AlertEmailResolution
+
 // AssistJSONRequestBody defines body for Assist for application/json ContentType.
 type AssistJSONRequestBody = AssistRequest
 
@@ -2607,9 +2676,15 @@ type ServerInterface interface {
 	// UpdateAlertChannel Configure one delivery channel for future alerts.
 	// (PUT /api/v1/alerts/channels/{channel})
 	UpdateAlertChannel(w http.ResponseWriter, r *http.Request, channel AlertChannel)
+	// ListUncertainEmails Read unresolved email receipts across the entire alert history, ordered by alert ID.
+	// (GET /api/v1/alerts/email/uncertain)
+	ListUncertainEmails(w http.ResponseWriter, r *http.Request, params ListUncertainEmailsParams)
 	// UpdateAlertSettings Configure webhook delivery for new alerts.
 	// (PUT /api/v1/alerts/settings)
 	UpdateAlertSettings(w http.ResponseWriter, r *http.Request)
+	// ResolveAlertEmail Record the operator's verification of an uncertain SMTP delivery.
+	// (POST /api/v1/alerts/{id}/email/resolve)
+	ResolveAlertEmail(w http.ResponseWriter, r *http.Request, id string)
 	// Assist Ask the configured language model about a bounded local snapshot.
 	// (POST /api/v1/assist)
 	Assist(w http.ResponseWriter, r *http.Request)
@@ -2809,11 +2884,70 @@ func (siw *ServerInterfaceWrapper) UpdateAlertChannel(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListUncertainEmails operation middleware
+func (siw *ServerInterfaceWrapper) ListUncertainEmails(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUncertainEmailsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUncertainEmails(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateAlertSettings operation middleware
 func (siw *ServerInterfaceWrapper) UpdateAlertSettings(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAlertSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveAlertEmail operation middleware
+func (siw *ServerInterfaceWrapper) ResolveAlertEmail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveAlertEmail(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3952,6 +4086,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/alerts/settings", wrapper.UpdateAlertSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/alerts/channels/{channel}", wrapper.UpdateAlertChannel)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/alerts/email/uncertain", wrapper.ListUncertainEmails)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/alerts/{id}/email/resolve", wrapper.ResolveAlertEmail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/assist", wrapper.Assist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
@@ -4307,6 +4443,60 @@ func (response UpdateAlertChannel503ApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ListUncertainEmailsRequestObject struct {
+	Params ListUncertainEmailsParams
+}
+
+type ListUncertainEmailsResponseObject interface {
+	VisitListUncertainEmailsResponse(w http.ResponseWriter) error
+}
+
+type ListUncertainEmails200JSONResponse UncertainEmailPage
+
+func (response ListUncertainEmails200JSONResponse) VisitListUncertainEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUncertainEmails400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListUncertainEmails400ApplicationProblemPlusJSONResponse) VisitListUncertainEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUncertainEmails503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListUncertainEmails503ApplicationProblemPlusJSONResponse) VisitListUncertainEmailsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateAlertSettingsRequestObject struct {
 	Body *UpdateAlertSettingsJSONRequestBody
 }
@@ -4414,6 +4604,135 @@ type UpdateAlertSettings503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateAlertSettings503ApplicationProblemPlusJSONResponse) VisitUpdateAlertSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmailRequestObject struct {
+	ID   string `json:"id"`
+	Body *ResolveAlertEmailJSONRequestBody
+}
+
+type ResolveAlertEmailResponseObject interface {
+	VisitResolveAlertEmailResponse(w http.ResponseWriter) error
+}
+
+type ResolveAlertEmail204Response struct {
+}
+
+func (response ResolveAlertEmail204Response) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResolveAlertEmail400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail400ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmail403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail403ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmail404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail404ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmail409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail409ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmail413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail413ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmail415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail415ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveAlertEmail503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ResolveAlertEmail503ApplicationProblemPlusJSONResponse) VisitResolveAlertEmailResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
@@ -7086,9 +7405,15 @@ type StrictServerInterface interface {
 	// UpdateAlertChannel Configure one delivery channel for future alerts.
 	// (PUT /api/v1/alerts/channels/{channel})
 	UpdateAlertChannel(ctx context.Context, request UpdateAlertChannelRequestObject) (UpdateAlertChannelResponseObject, error)
+	// ListUncertainEmails Read unresolved email receipts across the entire alert history, ordered by alert ID.
+	// (GET /api/v1/alerts/email/uncertain)
+	ListUncertainEmails(ctx context.Context, request ListUncertainEmailsRequestObject) (ListUncertainEmailsResponseObject, error)
 	// UpdateAlertSettings Configure webhook delivery for new alerts.
 	// (PUT /api/v1/alerts/settings)
 	UpdateAlertSettings(ctx context.Context, request UpdateAlertSettingsRequestObject) (UpdateAlertSettingsResponseObject, error)
+	// ResolveAlertEmail Record the operator's verification of an uncertain SMTP delivery.
+	// (POST /api/v1/alerts/{id}/email/resolve)
+	ResolveAlertEmail(ctx context.Context, request ResolveAlertEmailRequestObject) (ResolveAlertEmailResponseObject, error)
 	// Assist Ask the configured language model about a bounded local snapshot.
 	// (POST /api/v1/assist)
 	Assist(ctx context.Context, request AssistRequestObject) (AssistResponseObject, error)
@@ -7365,6 +7690,32 @@ func (sh *strictHandler) UpdateAlertChannel(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListUncertainEmails operation middleware
+func (sh *strictHandler) ListUncertainEmails(w http.ResponseWriter, r *http.Request, params ListUncertainEmailsParams) {
+	var request ListUncertainEmailsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListUncertainEmails(ctx, request.(ListUncertainEmailsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUncertainEmails")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUncertainEmailsResponseObject); ok {
+		if err := validResponse.VisitListUncertainEmailsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // UpdateAlertSettings operation middleware
 func (sh *strictHandler) UpdateAlertSettings(w http.ResponseWriter, r *http.Request) {
 	var request UpdateAlertSettingsRequestObject
@@ -7389,6 +7740,39 @@ func (sh *strictHandler) UpdateAlertSettings(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAlertSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateAlertSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveAlertEmail operation middleware
+func (sh *strictHandler) ResolveAlertEmail(w http.ResponseWriter, r *http.Request, id string) {
+	var request ResolveAlertEmailRequestObject
+
+	request.ID = id
+
+	var body ResolveAlertEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResolveAlertEmail(ctx, request.(ResolveAlertEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveAlertEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveAlertEmailResponseObject); ok {
+		if err := validResponse.VisitResolveAlertEmailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

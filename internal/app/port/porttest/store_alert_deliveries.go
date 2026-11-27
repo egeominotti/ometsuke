@@ -28,16 +28,53 @@ func (r alertRepo) DueChannel(_ context.Context, c alert.Channel, at time.Time) 
 	return first, nil
 }
 
-func (r alertRepo) SettleChannel(_ context.Context, d alert.Delivery) error {
+func (r alertRepo) EmailReceipt(_ context.Context, id string) (alert.Receipt, error) {
+	for _, receipt := range r.d.alerts[id].Deliveries {
+		if receipt.Channel == alert.Email {
+			return receipt, nil
+		}
+	}
+	return alert.Receipt{}, errs.ErrNotFound
+}
+
+func (r alertRepo) HasUncertainEmail(ctx context.Context) (bool, error) {
+	for id := range r.d.alerts {
+		if receipt, _ := r.EmailReceipt(ctx, id); receipt.State == alert.Uncertain {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (r alertRepo) UncertainEmails(ctx context.Context, after string, limit int) ([]alert.Record, error) {
+	if limit < 1 {
+		return nil, errs.ErrInvalid
+	}
+	var records []alert.Record
+	for id, a := range r.d.alerts {
+		if id > after {
+			if receipt, _ := r.EmailReceipt(ctx, id); receipt.State == alert.Uncertain {
+				records = append(records, alert.Record{Notification: a.Notification, Deliveries: []alert.Receipt{receipt}})
+			}
+		}
+	}
+	slices.SortFunc(records, func(a, b alert.Record) int { return cmp.Compare(a.ID, b.ID) })
+	return records[:min(len(records), limit)], nil
+}
+
+func (r alertRepo) UpdateReceipt(_ context.Context, id string, before, after alert.Receipt) error {
 	if r.readOnly {
 		return errReadOnly
 	}
-	record := r.d.alerts[d.ID]
+	if before.Channel != after.Channel {
+		return errs.ErrInvalid
+	}
+	record := r.d.alerts[id]
 	for i, old := range record.Deliveries {
-		if old.Channel == d.Channel && old.State == alert.Pending && old.Attempts+1 == d.Attempts {
+		if old.Channel == before.Channel && old.State == before.State && old.Attempts == before.Attempts && old.AttemptRevision == before.AttemptRevision {
 			record.Deliveries = slices.Clone(record.Deliveries)
-			record.Deliveries[i] = d.Receipt
-			r.d.alerts[d.ID] = record
+			record.Deliveries[i] = after
+			r.d.alerts[id] = record
 			return nil
 		}
 	}

@@ -79,7 +79,7 @@ func TestPrivateOperatorLinkRefusesOccupiedPathAndSharedDirectory(t *testing.T) 
 					t.Fatal(err)
 				}
 			}
-			p := spawn(t, "-operator-link=file", "-data", dir, "-replay", fixture(t), "-listen", freeAddr(t))
+			p := spawn(t, "-operator-link=file", "-data", dir, "-replay", fixture(t), "-listen", testListenAddr)
 			if exited(t, p) == 0 || strings.Contains(p.stderr.String(), "#k=") {
 				t.Fatal("an unusable private link destination must fail without publishing a token")
 			}

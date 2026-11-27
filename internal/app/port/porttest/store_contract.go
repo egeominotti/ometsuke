@@ -22,6 +22,7 @@ func RunStoreContract(t *testing.T, open func(*testing.T) port.UnitOfWork) {
 	}{
 		{"AlertOutbox", alertOutbox},
 		{"AlertChannelReceipts", alertChannelReceipts},
+		{"AlertEmailHandoff", alertEmailHandoff},
 		{"EgressRoundTrip", egressRoundTrip},
 		{"AlertPeer", alertPeer},
 		{"AddIgnoresDuplicates", addIgnoresDuplicates},

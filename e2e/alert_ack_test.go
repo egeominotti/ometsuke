@@ -6,15 +6,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/textproto"
 	"strings"
 	"testing"
 	"time"
 )
 
-// The relay accepts DATA, then holds the QUIT response until the worker stops.
-func holdAfterSMTPAcceptance(conn net.Conn, accepted chan<- struct{}) error {
-	defer conn.Close()
+// readSMTPMessage returns only after receiving the DATA terminator.
+func readSMTPMessage(conn net.Conn) (*mail.Message, *textproto.Reader, error) {
 	conn.SetDeadline(time.Now().Add(15 * time.Second))
 	reader := textproto.NewReader(bufio.NewReader(conn))
 	send := func(line string) error {
@@ -22,24 +22,40 @@ func holdAfterSMTPAcceptance(conn net.Conn, accepted chan<- struct{}) error {
 		return err
 	}
 	if err := send("220 test ESMTP"); err != nil {
-		return err
+		return nil, nil, err
 	}
 	for _, command := range []string{"EHLO ", "MAIL FROM:", "RCPT TO:", "DATA"} {
 		line, err := reader.ReadLine()
 		if err != nil || !strings.HasPrefix(line, command) {
-			return fmt.Errorf("expected SMTP %s, got %q, error %v", command, line, err)
+			return nil, nil, fmt.Errorf("expected SMTP %s, got %q, error %v", command, line, err)
 		}
 		if command == "DATA" {
 			if err := send("354 ready"); err != nil {
-				return err
+				return nil, nil, err
 			}
-			if _, err := reader.ReadDotBytes(); err != nil {
-				return err
+			body, err := reader.ReadDotBytes()
+			if err != nil {
+				return nil, nil, err
 			}
+			message, err := mail.ReadMessage(strings.NewReader(string(body)))
+			return message, reader, err
 		}
 		if err := send("250 accepted"); err != nil {
-			return err
+			return nil, nil, err
 		}
+	}
+	return nil, nil, fmt.Errorf("SMTP DATA missing")
+}
+
+// The relay accepts DATA, then holds the QUIT response until the worker stops.
+func holdAfterSMTPAcceptance(conn net.Conn, accepted chan<- struct{}) error {
+	defer conn.Close()
+	_, reader, err := readSMTPMessage(conn)
+	if err != nil {
+		return err
+	}
+	if _, err := io.WriteString(conn, "250 accepted\r\n"); err != nil {
+		return err
 	}
 	line, err := reader.ReadLine()
 	if err != nil || line != "QUIT" {
@@ -51,6 +67,15 @@ func holdAfterSMTPAcceptance(conn net.Conn, accepted chan<- struct{}) error {
 }
 
 func TestShutdownKeepsAcknowledgedEmailAcrossRestart(t *testing.T) {
+	interruptAfterEmailAcceptance(t, false)
+}
+
+func TestSIGKILLAfterPositiveSMTPReplyPreventsAutomaticResend(t *testing.T) {
+	interruptAfterEmailAcceptance(t, true)
+}
+
+func interruptAfterEmailAcceptance(t *testing.T, hard bool) {
+	t.Helper()
 	localDecisionEnv(t)
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -82,7 +107,12 @@ func TestShutdownKeepsAcknowledgedEmailAcrossRestart(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("relay did not acknowledge email")
 	}
-	if err := p.stop(5 * time.Second); err != nil {
+	if hard {
+		if err := p.cmd.Process.Kill(); err != nil {
+			t.Fatal(err)
+		}
+		<-p.exited
+	} else if err := p.stop(5 * time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-done; err != nil {
@@ -103,7 +133,7 @@ func TestShutdownKeepsAcknowledgedEmailAcrossRestart(t *testing.T) {
 	}
 	for _, r := range view.Alerts[0].Deliveries {
 		if r.Channel == "email" {
-			if r.State != "delivered" || r.Attempts != 1 {
+			if r.Attempts != 1 || (r.State != "delivered" && !(hard && r.State == "uncertain")) {
 				t.Fatalf("after restart, acknowledged email was %s with %d attempts", r.State, r.Attempts)
 			}
 			return

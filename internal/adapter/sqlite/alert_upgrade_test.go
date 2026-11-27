@@ -73,3 +73,51 @@ func TestUpgradeRetainsPendingWebhookAndItsDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestUpgradePreservesExistingChannelReceipts(t *testing.T) {
+	ctx := t.Context()
+	all, err := loadMigrations(migrationFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "ometsuke.db")
+	before, err := sql.Open("sqlite", dsn(path, writerPragmas))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer before.Close()
+	if err := migrate(ctx, before, all[:18]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := before.ExecContext(ctx, `
+		INSERT INTO alerts (id,kind,observed_at,evidence,state,attempts,next_attempt)
+		VALUES ('existing','temporary-exec',1,'[]','disabled',0,0);
+		INSERT INTO alert_deliveries (alert_id,channel,state,attempts,next_attempt)
+		VALUES ('existing','email','pending',2,60),('existing','telegram','delivered',1,0);`); err != nil {
+		t.Fatal(err)
+	}
+	if err := before.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.Read(ctx, func(r port.Repos) error {
+		rows, err := r.Alerts().Newest(ctx, 1)
+		if err != nil || len(rows) != 1 || len(rows[0].Deliveries) != 3 {
+			t.Fatalf("lost legacy receipts: %+v, %v", rows, err)
+		}
+		email, telegram := rows[0].Deliveries[1], rows[0].Deliveries[2]
+		if email.Channel != alert.Email || email.State != alert.Pending || email.Attempts != 2 || email.AttemptRevision != "" || email.NextAttempt.UnixNano() != 60 {
+			t.Fatalf("changed legacy email: %+v", email)
+		}
+		if telegram.Channel != alert.Telegram || telegram.State != alert.Delivered || telegram.Attempts != 1 {
+			t.Fatalf("changed legacy Telegram: %+v", telegram)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

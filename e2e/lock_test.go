@@ -14,7 +14,7 @@ func TestBinaryRefusesASecondInstance(t *testing.T) {
 	first := start(t, dir)
 	first.entries(11, 5*time.Second)
 
-	second := spawn(t, "-listen", freeAddr(t), "-data", dir, "-replay", fixture(t))
+	second := spawn(t, "-listen", testListenAddr, "-data", dir, "-replay", fixture(t))
 	select {
 	case <-second.exited:
 	case <-time.After(5 * time.Second):

@@ -54,8 +54,15 @@ func TestReceiversRecordMatchingAlertOnAllChannels(t *testing.T) {
 		{Channel: alert.Telegram, BotToken: demoBotToken, ChatID: "-1234"},
 	}
 	for _, d := range destinations {
-		if err := sink.Send(t.Context(), d, n); err != nil {
+		marked := false
+		if err := sink.Send(t.Context(), d, n, func(context.Context) error {
+			marked = true
+			return nil
+		}); err != nil {
 			t.Fatalf("send %s: %v", d.Channel, err)
+		}
+		if marked != (d.Channel == alert.Email) {
+			t.Fatalf("unexpected email handoff for %s: %v", d.Channel, marked)
 		}
 	}
 	rows := inbox.snapshot()

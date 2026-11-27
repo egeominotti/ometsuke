@@ -153,7 +153,7 @@ func TestBinaryRefusesNonLoopback(t *testing.T) {
 
 func TestBinaryRefusesARecordingThatIsNotAFile(t *testing.T) {
 	data := filepath.Join(t.TempDir(), "data")
-	p := spawn(t, "-replay", t.TempDir(), "-data", data, "-listen", freeAddr(t))
+	p := spawn(t, "-replay", t.TempDir(), "-data", data, "-listen", testListenAddr)
 	select {
 	case <-p.exited:
 	case <-time.After(5 * time.Second):

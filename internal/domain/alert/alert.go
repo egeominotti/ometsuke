@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ type State string
 const (
 	Disabled  State = "disabled"
 	Pending   State = "pending"
+	Uncertain State = "uncertain"
 	Delivered State = "delivered"
 	Failed    State = "failed"
 )
@@ -29,6 +31,11 @@ type Notification struct {
 	Kind       ledger.SignalKind
 	ObservedAt time.Time
 }
+
+var alertID = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// ValidID recognizes the SHA-256 IDs generated for signal and egress alerts.
+func ValidID(id string) bool { return alertID.MatchString(id) }
 
 type Record struct {
 	Egress *EgressEvidence

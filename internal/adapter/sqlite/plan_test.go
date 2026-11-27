@@ -54,6 +54,14 @@ func TestAuditExportSeeksWithinTimestampTies(t *testing.T) {
 	}
 }
 
+func TestUncertainEmailReadsUseThePartialIndex(t *testing.T) {
+	for _, got := range []string{plan(t, hasUncertainEmail), plan(t, listUncertainEmails, "cursor", 51)} {
+		if !strings.Contains(got, "alert_uncertain_email") || strings.Contains(got, "TEMP B-TREE") {
+			t.Fatalf("uncertain email query should read the partial index in order: %s", got)
+		}
+	}
+}
+
 // TestTreeQueryReadsOnlyWhatItReturns: the process tree's query walks an
 // index in the order it returns, so a container with tens of thousands of
 // processes costs the limit, not a sort of them all.

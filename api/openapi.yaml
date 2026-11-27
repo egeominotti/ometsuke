@@ -155,6 +155,45 @@ paths:
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/alerts/email/uncertain:
+    get:
+      operationId: listUncertainEmails
+      summary: Read unresolved email receipts across the entire alert history, ordered by alert ID.
+      parameters:
+        - in: query
+          name: after
+          schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+      responses:
+        '200':
+          description: Up to 50 receipts and a cursor if further receipts exist.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UncertainEmailPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/alerts/{id}/email/resolve:
+    post:
+      operationId: resolveAlertEmail
+      summary: Record the operator's verification of an uncertain SMTP delivery.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, pattern: '^[0-9a-f]{64}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertEmailResolution'}
+      responses:
+        '204': {description: The verified outcome was recorded in the audit log.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/assist:
     post:
       operationId: assist
@@ -790,6 +829,7 @@ components:
       required: [settings, alerts]
       properties:
         channels: {type: array, items: {$ref: '#/components/schemas/AlertChannelSettings'}}
+        has_uncertain_email: {type: boolean, description: Set when an email in the full history needs relay verification.}
         settings: {$ref: '#/components/schemas/AlertSettings'}
         alerts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AlertRecord'}}
     AlertSettings:
@@ -848,8 +888,45 @@ components:
       required: [channel, state, attempts]
       properties:
         channel: {$ref: '#/components/schemas/AlertChannel'}
-        state: {type: string, enum: [pending, delivered, failed, disabled]}
+        state: {type: string, enum: [pending, delivered, failed, disabled, uncertain]}
         attempts: {type: integer, minimum: 0}
+        attempt_revision: {type: string, description: Email settings revision at the uncertain attempt.}
+        message_id: {type: string, description: Exact SMTP Message-ID to look up in the relay log for an uncertain email.}
+    AlertEmailResolution:
+      type: object
+      additionalProperties: false
+      required: [expected_attempts, expected_revision, resolution]
+      properties:
+        expected_attempts:
+          type: integer
+          minimum: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        expected_revision:
+          type: string
+          minLength: 1
+          description: Current email settings revision shown to the operator.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        resolution:
+          type: string
+          enum: [delivered, failed, retry]
+          description: Record the original relay's verified acceptance or non-delivery. Retry queues a verified non-delivery for its original destination.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    UncertainEmailPage:
+      type: object
+      required: [emails]
+      properties:
+        next: {type: string, description: Pass as after to read the next page.}
+        emails:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/UncertainEmail'}
+    UncertainEmail:
+      type: object
+      required: [id, observed_at, receipt]
+      properties:
+        id: {type: string}
+        observed_at: {type: string, format: date-time}
+        receipt: {$ref: '#/components/schemas/AlertChannelReceipt'}
     AlertChannelUpdate:
       type: object
       additionalProperties: false

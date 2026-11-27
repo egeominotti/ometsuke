@@ -54,9 +54,7 @@ func TestLabLive(t *testing.T) {
 	if err = f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", t.TempDir(), "-tetragon", socket, "-tetragon-metrics", metrics, "-docker", docker)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-tetragon", socket, "-tetragon-metrics", metrics, "-docker", docker)
 	p.waitReady()
 	p.waitAgent("connected")
 	h := p.health()

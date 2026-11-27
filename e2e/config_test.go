@@ -40,7 +40,7 @@ func TestBinaryRefusesAConfigFileOthersCanRead(t *testing.T) {
 	if err := os.Chmod(conf, 0o640); err != nil {
 		t.Fatal(err)
 	}
-	p := spawn(t, "-config", conf, "-replay", fixture(t), "-data", filepath.Join(t.TempDir(), "data"), "-listen", freeAddr(t))
+	p := spawn(t, "-config", conf, "-replay", fixture(t), "-data", filepath.Join(t.TempDir(), "data"), "-listen", testListenAddr)
 	if code := exited(t, p); code != 2 {
 		t.Errorf("exit status = %d, want 2", code)
 	}
@@ -63,7 +63,7 @@ func TestBinaryRefusesAConfigFileThatIsALink(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	p := spawn(t, "-config", link, "-replay", fixture(t), "-data", filepath.Join(dir, "data"), "-listen", freeAddr(t))
+	p := spawn(t, "-config", link, "-replay", fixture(t), "-data", filepath.Join(dir, "data"), "-listen", testListenAddr)
 	if code := exited(t, p); code != 2 {
 		t.Errorf("exit status = %d, want 2", code)
 	}
@@ -92,9 +92,7 @@ func TestBinaryServesFromAConfigFile(t *testing.T) {
 	if err := os.WriteFile(conf, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	addr := freeAddr(t)
-	p := spawn(t, "-config", conf, "-listen", addr)
-	p.base = "http://" + addr
+	p := spawn(t, "-config", conf, "-listen", testListenAddr)
 	p.waitReady()
 	p.entries(11, 5*time.Second)
 	if err := p.stop(5 * time.Second); err != nil {

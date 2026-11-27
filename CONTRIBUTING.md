@@ -22,6 +22,8 @@ For the threat-to-policy integration on a disposable Linux VM, run `OMETSUKE_LAB
 
 Run verification on the Debian `ometsuke-lab` Proxmox guest through Tailscale. Transfer the exact revision there before running the checks. CI uses fakes and loopback stubs for external systems. The real Tetragon checks run only when their lab environment is supplied. [Lab report](docs/research/lab-validation-v0.1.0.md)
 
+The guest has a user timer that reclaims old Go build objects when disk space runs low. [Lab cache maintenance](docs/lab-cache.md)
+
 On the lab guest, with Tetragon's metrics enabled and permission to use the Unix sockets, run the monitor-only checks with:
 
 ```sh

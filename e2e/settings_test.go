@@ -109,10 +109,8 @@ func startSettings(t *testing.T, keys []string, extra ...string) *proc {
 
 func startSettingsIn(t *testing.T, data string, keys []string, extra ...string) *proc {
 	t.Helper()
-	addr := freeAddr(t)
-	p := spawn(t, append([]string{"-listen", addr, "-data", data, "-docker", "off"}, extra...)...)
+	p := spawn(t, append([]string{"-listen", testListenAddr, "-data", data, "-docker", "off"}, extra...)...)
 	scrubSettingsLogs(t, p, keys)
-	p.base = "http://" + addr
 	p.waitReady()
 	return p
 }

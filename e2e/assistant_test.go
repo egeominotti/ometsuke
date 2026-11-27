@@ -63,6 +63,11 @@ func TestContextualAssistantUsesLocalEvidenceAndAnExplicitDraftRequest(t *testin
 		}
 		Draft *struct{ Activity, Scope, Path string }
 	}
+	oldAlertID := strings.Repeat("a6", 32)
+	mailHelp := map[string]string{"section": "alerts", "question": "Verify <" + oldAlertID + "@ometsuke.localhost> in the relay."}
+	if status := p.casePost("/api/v1/assist", mailHelp, nil); status != http.StatusOK || calls.matches(oldAlertID) || !calls.matches("Verify [redacted] in the relay.") {
+		t.Fatal("help must screen a copied email receipt even when the alert is outside the recent history")
+	}
 	for _, section := range []string{"overview", "events", "tree", "graphs", "health", "policies", "decisions", "audit", "settings", "providers", "onboarding", "navigation"} {
 		q := map[string]any{"section": section, "question": "What is recorded?"}
 		var out response

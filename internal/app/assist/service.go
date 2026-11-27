@@ -77,6 +77,8 @@ func (s *Service) Ask(ctx context.Context, q Request) (Response, error) {
 	if err := q.checkContext(); err != nil {
 		return out, err
 	}
+	// A hostname alias such as localhost could otherwise split a Message-ID.
+	q.Question, _ = disclosure.RedactAlertMessageIDs(q.Question)
 	q.aliasSelection()
 	var facts []fact
 	err := s.store.Read(ctx, func(r port.Repos) (err error) {

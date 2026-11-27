@@ -48,7 +48,7 @@ func NewWithTelegramLoopback(raw string) (*Sink, error) {
 
 var notificationID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
-func (s *Sink) Send(ctx context.Context, d alert.Destination, n alert.Notification) error {
+func (s *Sink) Send(ctx context.Context, d alert.Destination, n alert.Notification, beforeEmailHandoff func(context.Context) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -60,7 +60,10 @@ func (s *Sink) Send(ctx context.Context, d alert.Destination, n alert.Notificati
 	}
 	switch d.Channel {
 	case alert.Email:
-		return sendSMTP(ctx, d, n, nil)
+		if beforeEmailHandoff == nil {
+			return errors.New("email delivery requires a durable handoff")
+		}
+		return sendSMTP(ctx, d, n, nil, beforeEmailHandoff)
 	case alert.Telegram:
 		return s.sendTelegram(ctx, d, n)
 	default:

@@ -25,9 +25,7 @@ func TestLabTetragonRestart(t *testing.T) {
 	if socket == "" || unit == "" {
 		t.Skip("set OMETSUKE_LAB_TETRAGON and OMETSUKE_LAB_RESTART=tetragon to restart the lab's Tetragon")
 	}
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", filepath.Join(t.TempDir(), "data"), "-tetragon", socket)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", filepath.Join(t.TempDir(), "data"), "-tetragon", socket)
 	p.waitReady()
 	p.waitAgent("connected")
 	before := p.agent()

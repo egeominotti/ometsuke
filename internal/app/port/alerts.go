@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
@@ -12,9 +13,15 @@ type AlertSink interface {
 	Send(ctx context.Context, destination string, notification alert.Notification) error
 }
 
-// ChannelSender delivers a notification to the configured email or Telegram receiver.
+// ErrEmailRejected identifies a definitive 4xx or 5xx reply to the DATA terminator.
+var ErrEmailRejected = errors.New("SMTP server rejected the completed message")
+
+// ChannelSender calls beforeEmailHandoff once, after writing email content and
+// before sending SMTP's DATA terminator. A callback error aborts the connection.
+// After the callback succeeds, only nil or ErrEmailRejected is a known outcome.
+// Telegram does not call the callback.
 type ChannelSender interface {
-	Send(context.Context, alert.Destination, alert.Notification) error
+	Send(ctx context.Context, dest alert.Destination, n alert.Notification, beforeEmailHandoff func(context.Context) error) error
 }
 
 type AlertRepository interface {
@@ -29,6 +36,13 @@ type AlertRepository interface {
 
 	// Email and Telegram deliveries are attached only on the first Add of an ID.
 	DueChannel(context.Context, alert.Channel, time.Time) (alert.Delivery, error)
-	SettleChannel(context.Context, alert.Delivery) error
+	EmailReceipt(context.Context, string) (alert.Receipt, error)
+	HasUncertainEmail(context.Context) (bool, error)
+	// UncertainEmails lists held notifications and their email receipts in
+	// ascending alert ID order, starting strictly after the cursor.
+	UncertainEmails(ctx context.Context, after string, limit int) ([]alert.Record, error)
+	// UpdateReceipt replaces a receipt only if its state, attempt count and
+	// handoff revision still match before. A stale write returns ErrConflict.
+	UpdateReceipt(ctx context.Context, id string, before, after alert.Receipt) error
 	DisableChannel(context.Context, alert.Channel) error
 }

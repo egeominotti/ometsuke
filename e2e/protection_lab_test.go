@@ -47,10 +47,8 @@ func TestLabThreatToProtection(t *testing.T) {
 	localDecisionEnv(t)
 	t.Setenv("OMETSUKE_CONFIG", "")
 	t.Setenv("OMETSUKE_BUDGET_USD", "0")
-	addr := freeAddr(t)
 	filter := fmt.Sprintf("(process_exec != null && process_exec.process.binary == %q) || (process_kprobe != null && process_kprobe.process.binary == %q)", target, target)
-	p := spawn(t, "-listen", addr, "-data", t.TempDir(), "-tetragon", socket, "-tetragon-filter", filter, "-docker", "off", "-operator", "Lab operator")
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-tetragon", socket, "-tetragon-filter", filter, "-docker", "off", "-operator", "Lab operator")
 	p.waitReady()
 	p.waitAgent("connected")
 	watchName := "lab-connect-" + strings.ToLower(rand.Text()[:12])

@@ -87,9 +87,7 @@ func (p *proc) instruments() wireStatus {
 func TestHealthCountsALossOnItsStage(t *testing.T) {
 	fake := fakeTetragon(t)
 	metrics := startMetrics(t)
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", filepath.Join(t.TempDir(), "data"), "-tetragon", fake.Addr(), "-tetragon-metrics", metrics.url)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", filepath.Join(t.TempDir(), "data"), "-tetragon", fake.Addr(), "-tetragon-metrics", metrics.url)
 	p.waitReady()
 	p.waitAgent("connected")
 	// The sampler reads the meter at once on a new connection: that read is

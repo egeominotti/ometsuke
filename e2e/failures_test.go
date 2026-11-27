@@ -21,9 +21,7 @@ func TestTetragonAbsentAtStart(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	socket := filepath.Join(dir, "agent.sock")
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", t.TempDir(), "-tetragon", "unix://"+socket)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-tetragon", "unix://"+socket)
 	p.waitReady()
 	p.waitAgent("reconnecting")
 	a := p.agent()
@@ -50,13 +48,13 @@ steps:
 	if err := os.WriteFile(filepath.Join(dir, "cycle.yaml"), []byte(cycle), 0600); err != nil {
 		t.Fatal(err)
 	}
-	p := spawn(t, "-listen", freeAddr(t), "-data", t.TempDir(), "-graphs", dir)
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-graphs", dir)
 	if exited(t, p) != 1 || !strings.Contains(p.stderr.String(), "cycle.yaml") || !strings.Contains(p.stderr.String(), "entry") {
 		t.Error("cyclic graph did not identify its file and step")
 	}
 }
 func TestBadConfigRejectsTCPSource(t *testing.T) {
-	p := spawn(t, "-listen", freeAddr(t), "-data", t.TempDir(), "-tetragon", "tcp://127.0.0.1:40000")
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-tetragon", "tcp://127.0.0.1:40000")
 	if exited(t, p) != 2 {
 		t.Fatal("TCP source was not rejected as a configuration error")
 	}

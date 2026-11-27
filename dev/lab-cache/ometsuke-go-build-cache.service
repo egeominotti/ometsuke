@@ -1,0 +1,15 @@
+[Unit]
+Description=Reclaim old Go build objects under disk pressure on the Ometsuke lab guest
+ConditionPathIsDirectory=%h/.cache/go-build
+
+[Service]
+Type=oneshot
+NoNewPrivileges=yes
+Nice=10
+IOSchedulingClass=idle
+ExecCondition=/usr/bin/python3 -c 'import os, sys; vfs = os.statvfs(sys.argv[1]); sys.exit(vfs.f_bavail * vfs.f_frsize >= 16 * 1024**3)' %h/.cache/go-build
+ExecCondition=/usr/bin/test -O %h/.cache/go-build
+ExecCondition=:/bin/sh -c 'test "$(/usr/bin/realpath -e "$1")" = "$1" && test "$(/usr/local/go/bin/go env GOCACHE)" = "$1"' go-cache %h/.cache/go-build
+ExecCondition=/usr/bin/grep -Fqx 'This directory holds cached build artifacts from the Go build system.' %h/.cache/go-build/README
+ExecCondition=:/bin/sh -c '/usr/bin/pgrep -x "go|compile|link|cgo|asm" >/dev/null; test "$?" = 1'
+ExecStart=/usr/bin/find %h/.cache/go-build -xdev -regextype posix-extended -mindepth 2 -maxdepth 2 -type f -uid %U -regex '.*/[0-9a-f]{2}/[0-9a-f]{64}-[ad]' -mmin +360 -delete

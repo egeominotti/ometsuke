@@ -41,7 +41,8 @@ Keep Ometsuke running. Open **Recent alerts** to see the receipt and attempt cou
 |---|---|
 | Pending | Ometsuke has queued the notification or is waiting to retry. |
 | Delivered | The destination acknowledged this notification as described above. |
-| Failed | Five attempts ended without an acknowledgement. Check the destination's settings and receiver logs. |
+| Failed | The channel exhausted five attempts, or an operator verified non-delivery and closed the receipt. Check the receiver log and the alert audit. |
+| Uncertain | Ometsuke recorded the SMTP attempt and has no conclusive result. Automatic retries are paused for this email. |
 | Disabled | This channel was off when the alert was recorded, or a settings change cancelled its pending delivery. |
 
 Every notification carries an opaque alert ID, rule kind, severity and UTC observation time. Webhooks receive these fields as JSON. Email and Telegram receive them as text. Routing uses the configured mailbox or Telegram chat. Local evidence stays in the console.
@@ -55,13 +56,23 @@ Every notification carries an opaque alert ID, rule kind, severity and UTC obser
 }
 ```
 
-An interrupted acknowledgement can cause a repeat. Webhook receivers can deduplicate on the `Idempotency-Key` header. Email uses a stable `Message-ID` derived from the alert ID. The same alert ID appears in the Telegram message.
+Webhook receivers can deduplicate interrupted attempts on the `Idempotency-Key` header. The same alert ID appears in the Telegram message.
+
+SMTP transfers responsibility for a message at the final positive reply to DATA. Ometsuke records the attempt before it lets the relay accept the message. A lost reply or process crash at this point leaves an **Uncertain** receipt. A definite refusal or a connection failure before this point follows the normal retry schedule. [SMTP transaction rules](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.2.5)
+
+Open **Review evidence** on the alert, or **Review uncertain emails** to find receipts across the entire history. Search the original relay log for the exact **Message-ID** shown. If the relay accepted it, select **The relay accepted this message** and **Record delivery**. If the log confirms non-delivery, select **The relay did not accept this message**. **Record non-delivery** closes the receipt as Failed. **Queue email again** schedules another attempt and is available while the original email configuration is active. Each decision enters the audit log. Leave the receipt open while the outcome is unknown.
+
+This tracking starts with v0.1.0. The upgrade preserves existing pending deliveries. For an interruption that happened on an earlier version, consult the original relay's log to establish whether it accepted the message.
 
 ## Delivery API
 
 `GET /api/v1/alerts` returns up to 100 recent findings and the public configuration for all three channels. Each alert's `deliveries` array contains a channel, state and attempt count. Each configuration exposes the destination hostname, whether it is configured and enabled, and its revision.
 
 A guarded `PUT /api/v1/alerts/channels/{channel}` accepts `webhook`, `email` or `telegram` as the path value. Send `enabled` and the fields you want to change. Send the displayed `expected_revision` to guard against concurrent edits. HTTP 409 means another session changed that channel. Reload the settings and review them before saving again. To delete a destination, send `enabled: false` and `remove: true` with the revision and omit the destination fields. The existing `PUT /api/v1/alerts/settings` continues to configure the webhook. Protect the data directory and its backups, which contain the saved private routing information. [API schema](../api/openapi/alerts.yaml)
+
+`POST /api/v1/alerts/{id}/email/resolve` requires an operator session. Send the receipt's `expected_attempts`, the current email settings' `expected_revision`, and a `resolution` of `delivered`, `failed` or `retry`. HTTP 204 confirms the decision. A stale attempt or revision returns HTTP 409. The uncertain receipt includes `message_id` and the settings revision used for that attempt in `attempt_revision`.
+
+`GET /api/v1/alerts/email/uncertain` reads up to 50 unresolved receipts. When the response includes `next`, pass it as the next request's `after` query parameter. The recent-alert overview includes `has_uncertain_email` when the full history contains any such receipt.
 
 ## Verify on a Tetragon host
 

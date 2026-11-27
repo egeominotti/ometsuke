@@ -19,9 +19,10 @@ type Settings struct {
 	DestinationHost string
 }
 type Overview struct {
-	Settings Settings
-	Channels []ChannelSettings
-	Alerts   []alert.Record
+	Settings          Settings
+	Channels          []ChannelSettings
+	Alerts            []alert.Record
+	HasUncertainEmail bool
 }
 
 type Service struct {
@@ -79,6 +80,10 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 			return err
 		}
 		out.Settings = legacy(out.Channels[0])
+		out.HasUncertainEmail, err = r.Alerts().HasUncertainEmail(ctx)
+		if err != nil {
+			return err
+		}
 		out.Alerts, err = r.Alerts().Newest(ctx, 100)
 		return err
 	})

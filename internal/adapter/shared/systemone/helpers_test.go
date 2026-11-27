@@ -81,6 +81,9 @@ func serve(t *testing.T, replies ...reply) fixture {
 	}))
 	t.Cleanup(srv.Close)
 	c, clk := client(srv.URL + "/v1/systemone")
+	// Closing a parallel httptest server also clears the default transport's pool.
+	c.HTTP = srv.Client()
+	c.HTTP.CheckRedirect = systemone.RefuseRedirects
 	return fixture{c, &n, clk}
 }
 

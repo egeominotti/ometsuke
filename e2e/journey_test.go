@@ -62,9 +62,7 @@ func TestEverySection(t *testing.T) {
 	t.Setenv("LIQUID_BASE_URL", "http://127.0.0.1:1")
 	dir := t.TempDir()
 	fake := startJourneyGateway(t)
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", dir, "-mcp", "-tetragon-metrics", fake.Metrics)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", dir, "-mcp", "-tetragon-metrics", fake.Metrics)
 	p.waitReady()
 	if p.agent().State != "none" {
 		t.Fatal("first run already has a source")

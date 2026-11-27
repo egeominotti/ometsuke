@@ -5,6 +5,8 @@ package disclosure
 import (
 	"regexp"
 	"strings"
+
+	"github.com/egeominotti/ometsuke/internal/domain/alert"
 )
 
 // Redacted replaces a secret in the disclosed text.
@@ -17,14 +19,15 @@ var (
 	credentialHint = regexp.MustCompile(`(?i)(?:` + secretWord + `|cookie|curl|mysql|mariadb|openssl|sshpass|redis-cli|-pass)`)
 	privateKey     = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)`)
 	keyShape       = regexp.MustCompile(`\b(?:(?:AKIA|ASIA)[0-9A-Z]{16}\b|gh[pousr]_[A-Za-z0-9]{36,}|xox[baprs]-[A-Za-z0-9-]+|sk-[A-Za-z0-9_-]{20,}|ts_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)`)
+	messageID      = regexp.MustCompile(`<([^<>@\s]+)@[^<>@\s]+>`)
 	userInfo       = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]*:([^\s]+)@`)
 	assignment     = regexp.MustCompile(`(` + secretName + `)[ \t]*[:=][ \t]*`)
 	onlyName       = regexp.MustCompile(`^` + secretName + `$`)
 	jsonName       = regexp.MustCompile(`(?:\\?"` + secretName + `\\?"|'` + secretName + `')[ \t]*:[ \t]*`)
 )
 
-// Redact removes recognizable credentials from rendered arguments, headers,
-// structured values, URLs and standalone keys. This is best-effort screening.
+// Redact removes recognizable credentials and local alert Message-IDs from
+// text prepared for disclosure. This is best-effort screening.
 func Redact(text string) (string, int) {
 	var total int
 	for _, step := range []func(string) (string, int){
@@ -33,12 +36,26 @@ func Redact(text string) (string, int) {
 		func(s string) (string, int) { return redactCommand(s, false) },
 		func(s string) (string, int) { return replaceMatches(s, userInfo, 1) },
 		func(s string) (string, int) { return replaceMatches(s, keyShape, 0) },
+		RedactAlertMessageIDs,
 	} {
 		var n int
 		text, n = step(text)
 		total += n
 	}
 	return text, total
+}
+
+// RedactAlertMessageIDs screens copied receipts using the sender's canonical
+// format, including receipts whose alerts have left the recent history.
+func RedactAlertMessageIDs(text string) (string, int) {
+	e := edits{source: text}
+	for _, m := range messageID.FindAllStringSubmatchIndex(text, -1) {
+		n := alert.Notification{ID: text[m[2]:m[3]]}
+		if alert.ValidID(n.ID) && n.EmailMessageID() == text[m[0]:m[1]] {
+			e.replace(m[0], m[1])
+		}
+	}
+	return e.result()
 }
 
 // edits writes nonoverlapping replacements in source order. A second pass

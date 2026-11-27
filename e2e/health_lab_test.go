@@ -21,9 +21,7 @@ func TestLabHealth(t *testing.T) {
 	if socket == "" || metrics == "" {
 		t.Skip("set OMETSUKE_LAB_TETRAGON and OMETSUKE_LAB_TETRAGON_METRICS")
 	}
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", filepath.Join(t.TempDir(), "data"), "-tetragon", socket, "-tetragon-metrics", metrics)
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", filepath.Join(t.TempDir(), "data"), "-tetragon", socket, "-tetragon-metrics", metrics)
 	p.waitReady()
 	p.waitAgent("connected")
 	time.Sleep(2 * time.Second) // the sampler's baseline

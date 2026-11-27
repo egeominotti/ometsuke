@@ -27,6 +27,9 @@ func (s *server) GetAlerts(ctx context.Context, _ apitypes.GetAlertsRequestObjec
 		Settings: alertSettings(overview.Settings),
 		Alerts:   make([]apitypes.AlertRecord, 0, len(overview.Alerts)),
 	}
+	if overview.HasUncertainEmail {
+		out.HasUncertainEmail = new(true)
+	}
 	for _, a := range overview.Alerts {
 		evidence := make([]string, len(a.EvidenceIDs))
 		for i, id := range a.EvidenceIDs {
@@ -34,7 +37,7 @@ func (s *server) GetAlerts(ctx context.Context, _ apitypes.GetAlertsRequestObjec
 		}
 		receipts := make([]apitypes.AlertChannelReceipt, 0, len(a.Deliveries))
 		for _, r := range a.Deliveries {
-			receipts = append(receipts, apitypes.AlertChannelReceipt{Channel: apitypes.AlertChannel(r.Channel), State: apitypes.AlertChannelReceiptState(r.State), Attempts: r.Attempts})
+			receipts = append(receipts, alertReceipt(a.Notification, r))
 		}
 		row := apitypes.AlertRecord{
 			Deliveries: &receipts,
@@ -46,6 +49,42 @@ func (s *server) GetAlerts(ctx context.Context, _ apitypes.GetAlertsRequestObjec
 			row.Egress = &apitypes.EgressAlert{Key: e.Key, Generation: e.Generation, Address: e.Address, Port: e.Port, Revision: e.Revision, Count: e.Count, Last: e.Last}
 		}
 		out.Alerts = append(out.Alerts, row)
+	}
+	return out, nil
+}
+
+func alertReceipt(n alert.Notification, r alert.Receipt) apitypes.AlertChannelReceipt {
+	out := apitypes.AlertChannelReceipt{Channel: apitypes.AlertChannel(r.Channel), State: apitypes.AlertChannelReceiptState(r.State), Attempts: r.Attempts}
+	if r.Channel == alert.Email && r.State == alert.Uncertain {
+		out.AttemptRevision = new(r.AttemptRevision)
+		out.MessageID = new(n.EmailMessageID())
+	}
+	return out
+}
+
+func (s *server) ListUncertainEmails(ctx context.Context, req apitypes.ListUncertainEmailsRequestObject) (apitypes.ListUncertainEmailsResponseObject, error) {
+	if s.alerts == nil {
+		return nil, notBuilt()
+	}
+	after := ""
+	if req.Params.After != nil {
+		after = *req.Params.After
+		if after == "" {
+			return nil, errs.Invalid(invalidTitle, "Provide a cursor from the preceding page or omit it.")
+		}
+	}
+	records, next, err := s.alerts.UncertainEmails(ctx, after)
+	if err != nil {
+		return nil, err
+	}
+	out := apitypes.ListUncertainEmails200JSONResponse{Emails: make([]apitypes.UncertainEmail, 0, len(records))}
+	for _, record := range records {
+		for _, r := range record.Deliveries {
+			out.Emails = append(out.Emails, apitypes.UncertainEmail{ID: record.ID, ObservedAt: record.ObservedAt, Receipt: alertReceipt(record.Notification, r)})
+		}
+	}
+	if next != "" {
+		out.Next = new(next)
 	}
 	return out, nil
 }
@@ -89,4 +128,18 @@ func (s *server) UpdateAlertChannel(ctx context.Context, req apitypes.UpdateAler
 
 func alertChannelSettings(s alerts.ChannelSettings) apitypes.AlertChannelSettings {
 	return apitypes.AlertChannelSettings{Channel: apitypes.AlertChannel(s.Channel), Enabled: s.Enabled, Configured: s.Configured, DestinationHost: s.DestinationHost, Revision: s.Revision}
+}
+
+func (s *server) ResolveAlertEmail(ctx context.Context, req apitypes.ResolveAlertEmailRequestObject) (apitypes.ResolveAlertEmailResponseObject, error) {
+	b := req.Body
+	if b == nil {
+		return nil, errs.Invalid(invalidTitle, "Provide the verified email delivery outcome.")
+	}
+	if s.alerts == nil {
+		return nil, notBuilt()
+	}
+	if err := s.alerts.ResolveEmail(ctx, req.ID, b.ExpectedAttempts, b.ExpectedRevision, string(b.Resolution)); err != nil {
+		return nil, err
+	}
+	return apitypes.ResolveAlertEmail204Response{}, nil
 }

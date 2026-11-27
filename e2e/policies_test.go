@@ -63,9 +63,7 @@ func policyBinary(t *testing.T) (*proc, *tetragontest.Server, string) {
 		t.Fatal(err)
 	}
 	fake := tetragontest.Start(t, tetragontest.Options{PolicySchema: policyschema.New()})
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", t.TempDir(), "-policies", dir, "-operator", "Ada", "-tetragon", fake.Addr())
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-policies", dir, "-operator", "Ada", "-tetragon", fake.Addr())
 	p.waitReady()
 	p.waitAgent("connected")
 	return p, fake, text
@@ -141,9 +139,7 @@ func TestRefusedSwitch(t *testing.T) {
 	}
 }
 func TestPoliciesWhileReplaying(t *testing.T) {
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", t.TempDir(), "-replay", "../testdata/recordings/lab-docker-exec.jsonl")
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", t.TempDir(), "-replay", "../testdata/recordings/lab-docker-exec.jsonl")
 	p.waitReady()
 	resp, body := p.fetch("GET", policyBase, "")
 	if resp.StatusCode != 503 || !strings.Contains(body, "not_configured") || !strings.Contains(body, "This instance replays a recording") {

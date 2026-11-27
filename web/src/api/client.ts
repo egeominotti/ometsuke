@@ -89,6 +89,8 @@ export interface ConsoleClient {
     read: () => Promise<S['AlertOverview']>
     update: (request: S['AlertSettingsUpdate']) => Promise<S['AlertSettings']>
     updateChannel: (channel: S['AlertChannel'], request: S['AlertChannelUpdate']) => Promise<S['AlertChannelSettings']>
+    resolveEmail: (id: string, request: S['AlertEmailResolution']) => Promise<void>
+    uncertainEmails: (after?: string) => Promise<S['UncertainEmailPage']>
   }
   threats(): Promise<S['ThreatSignals']>
   autonomy: { read: () => Promise<S['AutonomyView']>; update: (request: S['AutonomyChange']) => Promise<S['AutonomyView']> }

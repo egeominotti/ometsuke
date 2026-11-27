@@ -21,6 +21,8 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 )
 
+func acceptHandoff(context.Context) error { return nil }
+
 func smtpListener(t *testing.T, serve func(net.Conn) error) alert.Destination {
 	t.Helper()
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -131,10 +133,10 @@ func TestSMTPDeliversOverLocalRelayAndAuthenticatedTLS(t *testing.T) {
 			d.SMTPMode = mode
 			var err error
 			if mode == "loopback" {
-				err = New().Send(t.Context(), d, notification)
+				err = New().Send(t.Context(), d, notification, acceptHandoff)
 			} else {
 				d.SMTPUser, d.SMTPPassword = "robot", "test-secret"
-				err = sendSMTP(t.Context(), d, notification, roots)
+				err = sendSMTP(t.Context(), d, notification, roots, acceptHandoff)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -161,7 +163,7 @@ func TestSMTPRefusesUntrustedCertificate(t *testing.T) {
 		return nil
 	})
 	d.SMTPMode = "tls"
-	if err := New().Send(t.Context(), d, notification); err == nil {
+	if err := New().Send(t.Context(), d, notification, acceptHandoff); err == nil {
 		t.Fatal("accepted untrusted certificate")
 	}
 }
@@ -182,7 +184,7 @@ func TestSMTPRejectsMissingSTARTTLSWithoutSendingCredentials(t *testing.T) {
 	})
 	d.SMTPMode = "starttls"
 	d.SMTPUser, d.SMTPPassword = "robot", "test-secret"
-	err := New().Send(t.Context(), d, notification)
+	err := New().Send(t.Context(), d, notification, acceptHandoff)
 	if err == nil || strings.Contains(err.Error(), d.SMTPPassword) {
 		t.Fatalf("missing or unsafe error: %v", err)
 	}
@@ -194,7 +196,7 @@ func TestSMTPCancellationInterruptsStalledGreeting(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- New().Send(ctx, d, notification) }()
+	go func() { done <- New().Send(ctx, d, notification, acceptHandoff) }()
 	select {
 	case <-accepted:
 	case err := <-done:

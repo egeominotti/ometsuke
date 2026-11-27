@@ -62,6 +62,33 @@ func TestAskHonoursRetryAfter(t *testing.T) {
 	}
 }
 
+func TestAskHonoursRetryAfterWithAnIncomplete429Body(t *testing.T) {
+	t.Parallel()
+	f := serve(t,
+		reply{429, "busy", map[string]string{"Content-Length": "64", "Retry-After": "4"}},
+		reply{200, good, nil},
+	)
+	ans, err := f.ask()
+	if err != nil || ans.Probability != 0.94 || f.n.Load() != 2 {
+		t.Fatalf("incomplete 429 then 200: %+v, %v after %d requests", ans, err, f.n.Load())
+	}
+	if n, total := f.clk.slept(); n != 1 || total != 4*time.Second {
+		t.Errorf("waited %d times for %v; want one 4s Retry-After", n, total)
+	}
+}
+
+func TestAskDoesNotRetryAnIncomplete200Body(t *testing.T) {
+	t.Parallel()
+	f := serve(t, reply{200, good, map[string]string{"Content-Length": "512"}})
+	ans, err := f.ask()
+	if !errors.Is(err, errs.ErrUnavailable) || ans.Probability != 0 || f.n.Load() != 1 {
+		t.Fatalf("incomplete 200: %+v, %v after %d requests", ans, err, f.n.Load())
+	}
+	if n, _ := f.clk.slept(); n != 0 {
+		t.Errorf("waited %d times after an incomplete 200", n)
+	}
+}
+
 func TestAskSkipsARetryWithTooLittleTimeLeft(t *testing.T) {
 	t.Parallel()
 	// 20s less 19s leaves 1s, under the 2s an attempt needs.

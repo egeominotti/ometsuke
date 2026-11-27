@@ -51,9 +51,7 @@ func TestTheBinaryRestoresOnlyPreviouslyLoadedPolicies(t *testing.T) {
 	copy := policy.Copy{Spec: spec, Hash: hash, AddedAt: then, CheckedAt: then, LoadedAt: then,
 		Binding: policy.LoadBinding{Socket: fake.Addr(), Session: "earlier session", Namespace: "", Domain: "grpc", PolicyID: 42, Hash: hash}}
 	seedKeptPolicy(t, dir, copy)
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", dir, "-tetragon", fake.Addr(), "-docker", "off")
-	p.base = "http://" + addr
+	p := spawn(t, "-listen", testListenAddr, "-data", dir, "-tetragon", fake.Addr(), "-docker", "off")
 	p.waitReady()
 	p.count(53) // Reconcile runs before opening the event stream.
 	var log struct{ Rows []wireAuditRow }

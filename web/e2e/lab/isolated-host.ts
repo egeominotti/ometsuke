@@ -6,6 +6,7 @@ import { type AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect } from '@playwright/test'
+import { listeningPort } from '../binary.ts'
 
 const exec = promisify(execFile)
 
@@ -40,7 +41,6 @@ export async function isolatedHost(run: (host: {
   const log = join(dir, 'private.log')
   const owned = new Set<string>()
   const listener = createServer((_request, response) => { response.writeHead(204).end() })
-  const reserve = createServer()
   const failures: unknown[] = []
   let started = false
   try {
@@ -48,22 +48,21 @@ export async function isolatedHost(run: (host: {
     await writeFile(log, '', { mode: 0o600 })
     await new Promise<void>((done) => listener.listen(0, '127.0.0.1', done))
     const port = (listener.address() as AddressInfo).port
-    await new Promise<void>((done) => reserve.listen(0, '127.0.0.1', done))
-    const consolePort = (reserve.address() as AddressInfo).port
-    await new Promise<void>((done) => reserve.close(() => done()))
-    const base = 'http://127.0.0.1:' + String(consolePort)
     const filter = ['process_exec', 'process_kprobe'].map((kind) => '(' + kind + ' != null && ' + kind + '.process.binary == ' + JSON.stringify(target) + ')').join(' || ')
     await exec('sudo', ['-n', 'systemd-run', '--quiet', '--unit=' + unit, '--property=RuntimeMaxSec=240', '--property=NoNewPrivileges=yes',
       '--property=UMask=0077', '--property=RuntimeDirectory=' + unit, '--property=StandardOutput=null', '--property=StandardError=append:' + log,
       '/usr/bin/env', '-i', 'PATH=/usr/local/bin:/usr/bin:/bin', bin, '-config', process.env.OMETSUKE_LAB_MODEL_CONFIG ?? '/run/ometsuke-dashboard-preview/model.env',
-      '-data', '/run/' + unit + '/ledger', '-listen', '127.0.0.1:' + String(consolePort), '-docker', 'off',
+      '-data', '/run/' + unit + '/ledger', '-listen', '127.0.0.1:0', '-docker', 'off',
       '-operator', 'Browser lab operator', '-tetragon', 'unix:///var/run/tetragon/tetragon.sock', '-tetragon-filter', filter])
     started = true
     let token = ''
+    let base = ''
     await expect.poll(async () => {
       const content = await readFile(log, 'utf8')
       token = /#k=([A-Za-z0-9_-]+)/u.exec(content)?.[1] ?? ''
-      if (!token) return false
+      const consolePort = listeningPort(content)
+      if (!token || consolePort === undefined) return false
+      base = 'http://127.0.0.1:' + String(consolePort)
       try { return (await fetch(base + '/api/v1/agent')).ok } catch { return false }
     }, { message: 'isolated console started', timeout: 12_000 }).toBe(true)
     await run({ target, watcher, base, operatorToken: token,
@@ -87,7 +86,6 @@ export async function isolatedHost(run: (host: {
       } catch (err) { failures.push(err) }
     }
     listener.close()
-    reserve.close()
     await rm(dir, { recursive: true, force: true })
   }
   if (failures.length === 1) throw failures[0]

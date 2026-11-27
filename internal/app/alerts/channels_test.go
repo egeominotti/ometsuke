@@ -19,10 +19,13 @@ type testSender struct {
 	sent []alert.Destination
 }
 
-func (s *testSender) Send(_ context.Context, dest alert.Destination, _ alert.Notification) error {
+func (s *testSender) Send(ctx context.Context, dest alert.Destination, _ alert.Notification, beforeHandoff func(context.Context) error) error {
 	s.sent = append(s.sent, dest)
 	if dest.Channel == s.fail {
 		return errors.New("offline")
+	}
+	if dest.Channel == alert.Email {
+		return beforeHandoff(ctx)
 	}
 	return nil
 }

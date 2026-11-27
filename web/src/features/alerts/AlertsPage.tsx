@@ -13,17 +13,39 @@ import { count, printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 import { NAMES } from './ChannelFields'
 import { DeliverySettings } from './DeliverySettings'
+import { EmailReview } from './EmailReview'
+import { UncertainEmails } from './UncertainEmails'
 
 type AlertRecord = components['schemas']['AlertRecord']
-const DELIVERY = { pending: 'Pending', delivered: 'Delivered', failed: 'Failed', disabled: 'Disabled' } satisfies Record<
-  AlertRecord['delivery_state'],
-  string
->
+const DELIVERY = {
+  pending: 'Pending',
+  delivered: 'Delivered',
+  failed: 'Failed',
+  disabled: 'Disabled',
+  uncertain: 'Uncertain',
+} satisfies Record<components['schemas']['AlertChannelReceipt']['state'], string>
 
-function AlertEntry({ record, selected, review }: { record: AlertRecord; selected: boolean; review: () => void }) {
+function AlertEntry({
+  record,
+  email,
+  selected,
+  review,
+}: {
+  record: AlertRecord
+  email?: components['schemas']['AlertChannelSettings']
+  selected: boolean
+  review: () => void
+}) {
   const deliveries = record.deliveries?.length
     ? record.deliveries
-    : [{ channel: 'webhook' as const, state: record.delivery_state, attempts: record.attempts }]
+    : [
+        {
+          channel: 'webhook' as const,
+          state: record.delivery_state,
+          attempts: record.attempts,
+        },
+      ]
+  const uncertain = record.deliveries?.find((item) => item.channel === 'email' && item.state === 'uncertain')
   return (
     <Panel as="article" ticks={selected} aria-label={printable(record.title)} className="flex flex-col items-start gap-[12px] p-[20px]">
       <div className="flex flex-wrap items-center gap-[12px]">
@@ -47,6 +69,9 @@ function AlertEntry({ record, selected, review }: { record: AlertRecord; selecte
       </Button>
       {selected && (
         <>
+          {uncertain?.message_id && email && (
+            <EmailReview key={uncertain.attempts + '/' + email.revision} id={record.id} receipt={uncertain} settings={email} />
+          )}
           {record.egress && (
             <div className="flex max-w-full flex-wrap items-baseline gap-[12px]">
               <span className="text-label text-ink-muted uppercase">Workload evidence</span>
@@ -89,6 +114,7 @@ export function AlertsPage() {
   const view = usePending(['alerts'], (client) => client.alerts.read(), true, 5_000)
   const [params, setParams] = useSearchParams()
   const selected = view.status === 'ready' ? view.data.alerts.find((record) => record.id === params.get('alert_id'))?.id : undefined
+  const email = view.status === 'ready' ? view.data.channels?.find((item) => item.channel === 'email') : undefined
   useHelpSelection({ alert_id: selected })
   return (
     <>
@@ -108,6 +134,7 @@ export function AlertsPage() {
             </StatePanel>
           )}
           <DeliverySettings view={view.data} />
+          {view.data.has_uncertain_email && email && <UncertainEmails settings={email} />}
           <h2 className="m-0 text-subtitle">Recent alerts</h2>
           {view.data.alerts.length === 0 && (
             <Panel className="flex flex-col items-start gap-[12px] p-[20px]">
@@ -119,6 +146,7 @@ export function AlertsPage() {
             <AlertEntry
               key={record.id}
               record={record}
+              email={email}
               selected={record.id === selected}
               review={() => setParams(record.id === selected ? {} : { alert_id: record.id }, { preventScrollReset: true })}
             />

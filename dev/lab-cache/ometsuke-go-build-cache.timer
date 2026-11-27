@@ -1,0 +1,10 @@
+[Unit]
+Description=Check free space for the Ometsuke lab user's Go build cache
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

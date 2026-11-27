@@ -35,7 +35,7 @@ func TestTelegramPostsOnlyNotificationMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Send(t.Context(), telegramDest, notification); err != nil {
+	if err := s.Send(t.Context(), telegramDest, notification, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -58,7 +58,7 @@ func TestTelegramRejectsFailuresWithoutExposingRecipientOrToken(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = s.Send(t.Context(), telegramDest, notification)
+			err = s.Send(t.Context(), telegramDest, notification, nil)
 			if err == nil || strings.Contains(err.Error(), telegramDest.BotToken) || strings.Contains(err.Error(), telegramDest.ChatID) {
 				t.Fatalf("unsafe or missing error: %v", err)
 			}
@@ -94,7 +94,7 @@ func TestTelegramCancellationInterruptsTheRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	result := make(chan error, 1)
-	go func() { result <- s.Send(ctx, telegramDest, notification) }()
+	go func() { result <- s.Send(ctx, telegramDest, notification, nil) }()
 	select {
 	case <-received:
 	case err := <-result:

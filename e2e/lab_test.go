@@ -45,10 +45,8 @@ func startLab(t *testing.T) (*proc, []labEntry) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr := freeAddr(t)
-	p := spawn(t, "-listen", addr, "-data", filepath.Join(t.TempDir(), "data"),
+	p := spawn(t, "-listen", testListenAddr, "-data", filepath.Join(t.TempDir(), "data"),
 		"-replay", filepath.Join(root, "testdata", "recordings", "lab-docker-exec.jsonl"))
-	p.base = "http://" + addr
 	p.waitReady()
 	deadline := time.Now().Add(5 * time.Second)
 	for {

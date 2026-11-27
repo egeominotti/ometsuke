@@ -36,7 +36,7 @@ func TestSavedProviderSettingsSurviveAnAbsentStartupKey(t *testing.T) {
 			for k, v := range tc.env {
 				t.Setenv(k, v)
 			}
-			fresh := spawn(t, "-data", t.TempDir(), "-listen", freeAddr(t))
+			fresh := spawn(t, "-data", t.TempDir(), "-listen", testListenAddr)
 			if code := exited(t, fresh); code != 2 || !strings.Contains(fresh.stderr.String(), tc.missing) {
 				t.Fatalf("first run with missing startup credential: %d", code)
 			}
@@ -50,7 +50,7 @@ func TestSavedProviderSettingsSurviveAnAbsentStartupKey(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Setenv("TYPESAFE_BASE_URL", "http://unsafe.example")
-			unsafe := spawn(t, "-data", data, "-listen", freeAddr(t))
+			unsafe := spawn(t, "-data", data, "-listen", testListenAddr)
 			if code := exited(t, unsafe); code != 2 || !strings.Contains(unsafe.stderr.String(), "TYPESAFE_BASE_URL") {
 				t.Fatalf("unsafe endpoint with saved settings: %d", code)
 			}

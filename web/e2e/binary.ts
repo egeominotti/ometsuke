@@ -4,7 +4,6 @@
    embedded console exactly as an operator would. */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test as base } from '@playwright/test'
@@ -49,18 +48,10 @@ export interface Console {
 
 const READY_WITHIN = 5_000
 const STOP_WITHIN = 5_000
-const ATTEMPTS = 3
 
-/** A loopback port that was free a moment ago: listen on port 0, read it, close. */
-async function freePort(): Promise<number> {
-  const server = createServer()
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', resolve)
-  })
-  const { port } = server.address() as AddressInfo
-  await new Promise<void>((resolve) => server.close(() => resolve()))
-  return port
+export function listeningPort(stderr: string): number | undefined {
+  const port = / level=INFO msg=listening addr=127\.0\.0\.1:([1-9]\d{0,4})\r?\n/.exec(stderr)?.[1]
+  return port === undefined ? undefined : Number(port)
 }
 
 function testEnvironment(extra: Record<string, string>): NodeJS.ProcessEnv {
@@ -84,30 +75,23 @@ class Run {
     return this.child.exitCode === null && this.child.signalCode === null
   }
 
-  /** Whether this run said it listens on `address` (`127.0.0.1:7070`): the port is its own. */
-  listensOn(address: string): boolean {
-    return this.stderr.includes(`msg=listening addr=${address}`)
-  }
-
-  /**
-   * Polls `GET /api/v1/entries` until it answers 200 from this run; false if the process exited
-   * first or time ran out. A 200 counts only while this process is alive and has said it listens
-   * on the port: a port free a moment ago may be another test's binary by now.
-   */
-  async ready(origin: string): Promise<boolean> {
+  /** Return the port the child actually bound once its entries endpoint answers. */
+  async ready(): Promise<number | undefined> {
     const deadline = Date.now() + READY_WITHIN
-    const address = new URL(origin).host
     while (Date.now() < deadline && this.running) {
-      try {
-        const response = await fetch(`${origin}/api/v1/entries`, { signal: AbortSignal.timeout(1_000) })
-        await response.body?.cancel()
-        if (response.status === 200 && this.running && this.listensOn(address)) return true
-      } catch {
-        // Not listening yet.
+      const port = listeningPort(this.stderr)
+      if (port !== undefined) {
+        try {
+          const response = await fetch(`http://127.0.0.1:${String(port)}/api/v1/entries`, { signal: AbortSignal.timeout(1_000) })
+          await response.body?.cancel()
+          if (response.status === 200 && this.running) return port
+        } catch {
+          // The listener has opened and the HTTP server is still starting.
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 25))
     }
-    return false
+    return undefined
   }
 
   /** SIGINT, then SIGKILL after five seconds. False when it had to be killed. */
@@ -183,19 +167,19 @@ class Binary {
   /** Starts on `port`; true once the API answers, false (stopped) when it did not. */
   private async launch(port: number): Promise<boolean> {
     const run = new Run(this.bin, ['-listen', `127.0.0.1:${String(port)}`, ...this.args], this.env)
-    this.port = port
     this.run = run
-    const ok = await run.ready(this.base)
-    if (!ok) await this.stop()
-    return ok
+    const bound = await run.ready()
+    if (bound !== undefined && (port === 0 || port === bound)) {
+      this.port = bound
+      return true
+    }
+    await this.stop()
+    return false
   }
 
-  /** The first start: a port free a moment ago can be taken before the binary binds it, so another is tried. */
+  /** Let the kernel assign the first port. Restarts keep the same browser origin. */
   async first(): Promise<void> {
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      if (await this.launch(await freePort())) return
-      if (!this.log.includes('address already in use')) break
-    }
+    if (await this.launch(0)) return
     throw new Error(`ometsuke did not answer within ${String(READY_WITHIN)} ms`)
   }
 

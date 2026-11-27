@@ -178,7 +178,12 @@ func (c Client) send(ctx context.Context, key string, body []byte) (reply, bool,
 	defer res.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(res.Body, maxBody+1))
 	if err != nil {
-		return reply{}, true, err
+		// A 429 explicitly refused the request. Its headers still govern the
+		// retry even if its optional explanation was cut short.
+		if res.StatusCode != http.StatusTooManyRequests || ctx.Err() != nil {
+			return reply{}, true, err
+		}
+		b = nil
 	}
 	return reply{status: res.StatusCode, body: b[:min(len(b), maxBody)], tooLarge: len(b) > maxBody,
 		retryAfter: retryAfter(res.Header.Get("Retry-After"), time.Now())}, true, nil

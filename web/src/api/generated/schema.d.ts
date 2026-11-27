@@ -91,6 +91,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/email/uncertain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read unresolved email receipts across the entire alert history, ordered by alert ID. */
+        get: operations["listUncertainEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/{id}/email/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the operator's verification of an uncertain SMTP delivery. */
+        post: operations["resolveAlertEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assist": {
         parameters: {
             query?: never;
@@ -753,6 +787,8 @@ export interface components {
         };
         AlertOverview: {
             channels?: components["schemas"]["AlertChannelSettings"][];
+            /** @description Set when an email in the full history needs relay verification. */
+            has_uncertain_email?: boolean;
             settings: components["schemas"]["AlertSettings"];
             alerts: components["schemas"]["AlertRecord"][];
         };
@@ -797,8 +833,33 @@ export interface components {
         AlertChannelReceipt: {
             channel: components["schemas"]["AlertChannel"];
             /** @enum {string} */
-            state: "pending" | "delivered" | "failed" | "disabled";
+            state: "pending" | "delivered" | "failed" | "disabled" | "uncertain";
             attempts: number;
+            /** @description Email settings revision at the uncertain attempt. */
+            attempt_revision?: string;
+            /** @description Exact SMTP Message-ID to look up in the relay log for an uncertain email. */
+            message_id?: string;
+        };
+        AlertEmailResolution: {
+            expected_attempts: number;
+            /** @description Current email settings revision shown to the operator. */
+            expected_revision: string;
+            /**
+             * @description Record the original relay's verified acceptance or non-delivery. Retry queues a verified non-delivery for its original destination.
+             * @enum {string}
+             */
+            resolution: "delivered" | "failed" | "retry";
+        };
+        UncertainEmailPage: {
+            /** @description Pass as after to read the next page. */
+            next?: string;
+            emails: components["schemas"]["UncertainEmail"][];
+        };
+        UncertainEmail: {
+            id: string;
+            /** Format: date-time */
+            observed_at: string;
+            receipt: components["schemas"]["AlertChannelReceipt"];
         };
         /** @description Omitted destination fields retain their saved values. Remove deletes this channel's configuration when disabled. */
         AlertChannelUpdate: {
@@ -2159,6 +2220,61 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    listUncertainEmails: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 50 receipts and a cursor if further receipts exist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UncertainEmailPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    resolveAlertEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertEmailResolution"];
+            };
+        };
+        responses: {
+            /** @description The verified outcome was recorded in the audit log. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];

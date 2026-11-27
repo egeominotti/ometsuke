@@ -18,7 +18,7 @@ func TestBinaryRejectsAnInvalidDecisionGraph(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "broken.yaml"), []byte("unknown: key\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	p := spawn(t, "-data", filepath.Join(t.TempDir(), "data"), "-listen", freeAddr(t), "-graphs", dir)
+	p := spawn(t, "-data", filepath.Join(t.TempDir(), "data"), "-listen", testListenAddr, "-graphs", dir)
 	if code := exited(t, p); code != 1 || !strings.Contains(p.stderr.String(), "broken.yaml") {
 		t.Fatalf("status %d: %s", code, p.stderr.String())
 	}

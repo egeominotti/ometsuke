@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sync"
 	"syscall"
 	"testing"
@@ -28,15 +28,27 @@ func fixture(t *testing.T) string {
 	return filepath.Join(root, "testdata", "recordings", "checkout-attack.jsonl")
 }
 
-// freeAddr returns a loopback address that was free a moment ago.
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+const testListenAddr = "127.0.0.1:0"
+
+var listeningAddress = regexp.MustCompile(` level=INFO msg=listening addr=(127\.0\.0\.1:[1-9][0-9]{0,4})\r?\n`)
+
+func TestReadinessWaitsForCompleteListeningLine(t *testing.T) {
+	const partial = "time=2026-11-27T12:00:00Z level=INFO msg=listening addr=127.0.0.1:54"
+	if match := listeningAddress.FindStringSubmatch(partial); match != nil {
+		t.Fatalf("readiness accepted a partial address: %s", match[1])
 	}
-	defer ln.Close()
-	return ln.Addr().String()
+	match := listeningAddress.FindStringSubmatch(partial + "321\n")
+	if match == nil || match[1] != "127.0.0.1:54321" {
+		t.Fatalf("complete listening address: %v", match)
+	}
+}
+
+func TestReadinessUsesThePortBoundByTheChild(t *testing.T) {
+	p := spawn(t, "-listen", "127.0.0.1:0", "-data", t.TempDir(), "-replay", fixture(t))
+	p.waitReady()
+	if p.base == "" || p.base == "http://127.0.0.1:0" || p.token() == "" {
+		t.Fatal("readiness did not identify the process that issued the console link")
+	}
 }
 
 // proc is one running ometsuke process.
@@ -111,15 +123,14 @@ func start(t *testing.T, dir string, extra ...string) *proc {
 	if dir == "" {
 		dir = filepath.Join(t.TempDir(), "data")
 	}
-	addr := freeAddr(t)
-	args := append([]string{"-listen", addr, "-data", dir, "-replay", fixture(t)}, extra...)
+	args := append([]string{"-listen", testListenAddr, "-data", dir, "-replay", fixture(t)}, extra...)
 	p := spawn(t, args...)
-	p.base = "http://" + addr
 	p.waitReady()
 	return p
 }
 
-// waitReady polls GET /api/v1/entries until it answers 200, at most 5 s.
+// waitReady uses the port the child actually bound, including in private-link
+// mode, then checks that its entries endpoint is serving.
 func (p *proc) waitReady() {
 	p.t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -128,6 +139,14 @@ func (p *proc) waitReady() {
 		case <-p.exited:
 			p.t.Fatalf("ometsuke exited before it answered: %v", p.err)
 		default:
+		}
+		if p.base == "" {
+			match := listeningAddress.FindStringSubmatch(p.stderr.String())
+			if match == nil {
+				time.Sleep(25 * time.Millisecond)
+				continue
+			}
+			p.base = "http://" + match[1]
 		}
 		resp, err := client.Get(p.base + "/api/v1/entries")
 		if err == nil {
