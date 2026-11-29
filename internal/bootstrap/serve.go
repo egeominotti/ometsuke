@@ -202,7 +202,10 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err != nil {
 		return fmt.Errorf("load curated catalog: %w", err)
 	}
-	fleetSvc, fleetHandler := wireFleet(cfg, store, publisher)
+	fleetWire, err := wireFleet(cfg, store, watchedPub)
+	if err != nil {
+		return err
+	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
 			Egress: egressService, EgressSource: egressSource(cfg), Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
@@ -210,7 +213,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
-			Fleet: fleetHandler, FleetService: fleetSvc, Actions: wireActions(cfg, store),
+			Fleet: fleetWire.handler, FleetService: fleetWire.svc, FleetPQ: fleetWire.pq, FleetBroker: fleetWire.broker, SSHDeploy: fleetWire.sshDeploy, AllowSSHDeploy: cfg.Enterprise.AllowSSHDeploy, HubPublicURL: cfg.Enterprise.HubPublicURL, Actions: wireActions(cfg, store),
 			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: decodeSigningSeed(cfg.Enterprise.SigningKey), ExposeMetrics: cfg.Enterprise.ExposeMetrics, Operator: cfg.Operator,
 		})
 	})

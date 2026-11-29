@@ -13,11 +13,14 @@ import (
 // EnterpriseConfig holds optional DFIR scheduling, CRI, retention, Prometheus metrics, and signing settings.
 // All fields stay comparable so Config remains comparable in unit tests.
 type EnterpriseConfig struct {
-	CRI           string // "", "off", or unix:///path/to/containerd.sock
-	DFIRInterval  time.Duration
-	RetentionDays int
-	ExposeMetrics bool
-	SigningKey    Secret // optional 64-hex-char (32-byte) Ed25519 signing seed for evidence bundles
+	CRI            string // "", "off", or unix:///path/to/containerd.sock
+	DFIRInterval   time.Duration
+	RetentionDays  int
+	ExposeMetrics  bool
+	SigningKey     Secret // optional 64-hex-char (32-byte) Ed25519 signing seed for evidence bundles
+	AgentBinDir    string // optional directory holding ometsuke-linux-{amd64,arm64} for /api/v1/fleet/binary
+	AllowSSHDeploy bool   // opt-in flag enabling ephemeral SSH deploy on non-loopback hubs
+	HubPublicURL   string // optional externally reachable hub URL advertised in install.sh
 }
 
 func registerEnterpriseFlags(fs *flag.FlagSet) {
@@ -25,6 +28,9 @@ func registerEnterpriseFlags(fs *flag.FlagSet) {
 	fs.String("dfir-interval", "", "periodic DFIR baseline sweep & drift interval, e.g. 15m; 0 disables (OMETSUKE_DFIR_INTERVAL)")
 	fs.String("retention-days", "", "delete ledger entries older than N days automatically; 0 disables (OMETSUKE_RETENTION_DAYS)")
 	fs.Var(&switchFlag{}, "metrics-expose", "expose Ometsuke Prometheus /metrics on the loopback listener (OMETSUKE_METRICS_EXPOSE)")
+	fs.String("agent-binaries", "", "directory containing ometsuke-linux-{amd64,arm64} binaries served to enrolling nodes (OMETSUKE_AGENT_BINARIES)")
+	fs.Var(&switchFlag{}, "allow-ssh-deploy", "allow admin ephemeral SSH agent deployment on non-loopback hubs (OMETSUKE_ALLOW_SSH_DEPLOY)")
+	fs.String("hub-public-url", "", "default externally reachable hub URL advertised in generated install commands (OMETSUKE_HUB_PUBLIC_URL)")
 }
 
 func (s sources) resolveEnterprise(cfg *Config) error {
@@ -69,6 +75,15 @@ func (s sources) resolveEnterprise(cfg *Config) error {
 			return fmt.Errorf("OMETSUKE_SIGNING_KEY must be a 64-character hex Ed25519 seed")
 		}
 	}
+	if raw, name, ok := s.get("allow-ssh-deploy", "OMETSUKE_ALLOW_SSH_DEPLOY"); ok {
+		v, err := parseStrictBool(raw)
+		if err != nil {
+			return fmt.Errorf("%s must be true or false", name)
+		}
+		e.AllowSSHDeploy = v
+	}
+	e.AgentBinDir, _ = s.str("agent-binaries", "OMETSUKE_AGENT_BINARIES", "")
+	e.HubPublicURL, _ = s.str("hub-public-url", "OMETSUKE_HUB_PUBLIC_URL", "")
 	cfg.Enterprise = e
 	return nil
 }

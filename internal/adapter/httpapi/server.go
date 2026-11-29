@@ -97,6 +97,12 @@ type Deps struct {
 	SigningSeed []byte
 	// ExposeMetrics enables GET /metrics in Prometheus exposition format on the loopback listener.
 	ExposeMetrics bool
+	// FleetPQ, FleetBroker, SSHDeploy, AllowSSHDeploy and HubPublicURL power Post-Quantum multi-node management.
+	FleetPQ        *appfleet.HubSecurity
+	FleetBroker    *appfleet.Broker
+	SSHDeploy      SSHDeployer
+	AllowSSHDeploy bool
+	HubPublicURL   string
 	// Operator is the default operator name when Auth is disabled.
 	Operator string
 }
@@ -142,6 +148,11 @@ type server struct {
 	enterprise     EnterpriseStore
 	fimReader      FIMReader
 	signingSeed    []byte
+	fleetPQ        *appfleet.HubSecurity
+	fleetBroker    *appfleet.Broker
+	sshDeploy      SSHDeployer
+	allowSSHDeploy bool
+	hubPublicURL   string
 	operator       string
 }
 
@@ -159,7 +170,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, enterprise: d.Enterprise, fimReader: d.FIM, signingSeed: d.SigningSeed, operator: d.Operator}
+	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, enterprise: d.Enterprise, fimReader: d.FIM, signingSeed: d.SigningSeed, fleetPQ: d.FleetPQ, fleetBroker: d.FleetBroker, sshDeploy: d.SSHDeploy, allowSSHDeploy: d.AllowSSHDeploy, hubPublicURL: d.HubPublicURL, operator: d.Operator}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{
@@ -175,6 +186,7 @@ func New(d Deps) http.Handler {
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
 	s.registerEnterpriseRoutes(mux, d.ExposeMetrics)
+	s.registerFleetAdminRoutes(mux)
 	if d.Fleet != nil {
 		mux.Handle("/api/v1/fleet/", d.Fleet)
 	}
