@@ -1,0 +1,102 @@
+{
+  "schema": "ometsuke.agent-harness.v1",
+  "single_source_instructions": "AGENTS.md",
+  "instruction_imports": ["CLAUDE.md", "GEMINI.md"],
+  "skills_dir": ".agents/skills",
+  "skills_symlink": ".claude/skills",
+  "invariants": {
+    "max_file_lines": 300,
+    "zero_auto_enforce": true,
+    "committed_embedded_dist": "internal/adapter/web/dist",
+    "pinned_bun_manifest": "web/package.json",
+    "tla_runner": "specs/tla/verify.sh",
+    "tla_specs": [
+      "FourEyesSeal",
+      "ZeroAutoEnforce",
+      "PQFleetEnrollment",
+      "AuditHashChain",
+      "ReverseRPCBroker",
+      "PQKeyRotation"
+    ],
+    "catalog_counts": {
+      "policies": 116,
+      "packs": 7,
+      "graphs_total": 18,
+      "graphs_catalog": 17,
+      "mcp_tools": 28,
+      "docs": 37
+    }
+  },
+  "skills": [
+    {
+      "name": "writing-tracing-policies",
+      "path": ".agents/skills/writing-tracing-policies/SKILL.md",
+      "match_globs": ["policies/**", "internal/adapter/policyschema/**"],
+      "recommended_profiles": ["go", "fast"]
+    },
+    {
+      "name": "ometsuke-architecture-and-api",
+      "path": ".agents/skills/ometsuke-architecture-and-api/SKILL.md",
+      "match_globs": ["cmd/**", "internal/**", "api/**", "graphs/**", "e2e/**"],
+      "recommended_profiles": ["fast", "go"]
+    },
+    {
+      "name": "ometsuke-web-console-and-docs",
+      "path": ".agents/skills/ometsuke-web-console-and-docs/SKILL.md",
+      "match_globs": ["web/**", "docs/**", "site/**", "brand/**"],
+      "recommended_profiles": ["fast", "web", "docs"]
+    },
+    {
+      "name": "formal-verification-tla",
+      "path": ".agents/skills/formal-verification-tla/SKILL.md",
+      "match_globs": [
+        "specs/tla/**",
+        "internal/domain/seal/**",
+        "internal/adapter/sqlite/seals.go",
+        "internal/adapter/sqlite/fleet_pq.go",
+        "internal/app/fleet/broker.go",
+        "internal/app/fleet/rollout.go",
+        "internal/domain/audit/**"
+      ],
+      "recommended_profiles": ["formal", "go"]
+    },
+    {
+      "name": "compose-dev-simulation",
+      "path": ".agents/skills/compose-dev-simulation/SKILL.md",
+      "match_globs": ["compose.dev.yaml", "dev/**"],
+      "recommended_profiles": ["compose", "go"]
+    },
+    {
+      "name": "proxmox-linux-lab-verification",
+      "path": ".agents/skills/proxmox-linux-lab-verification/SKILL.md",
+      "match_globs": ["policies/**", "internal/adapter/tetragon/**", "internal/adapter/response/**", "cmd/ometsuke/agent.go"],
+      "recommended_profiles": ["go"]
+    },
+    {
+      "name": "ometsuke-security-review",
+      "path": ".agents/skills/ometsuke-security-review/SKILL.md",
+      "match_globs": [
+        "SECURITY.md",
+        "internal/adapter/httpapi/**",
+        "internal/adapter/fleethttp/**",
+        "internal/adapter/mcp/**",
+        "internal/domain/auth/**",
+        "internal/domain/pqc/**"
+      ],
+      "recommended_profiles": ["formal", "go", "web"]
+    }
+  ],
+  "profiles": {
+    "doctor": "Validate toolchain, symlinks, skill frontmatter, harness schema, and 300-line ceiling",
+    "context": "Inspect git working tree and recommend exact skills and verification profiles",
+    "fast": "Rapid inner-loop check: gofmt, go fix, go vet, archtest, web lint/types/fmt, site generate/test/typecheck",
+    "go": "Go checks, codegen cleanliness, go test -short -race ./..., and 3-platform static cross-builds",
+    "web": "Web lint, typecheck, fmt:check, Vitest (--maxWorkers=4), and deterministic generate/build check",
+    "docs": "Regenerate site/, run generate.test.ts, typecheck, build:pages, and SSR build",
+    "formal": "Run all 6 TLA+ specs via TLC 2.19 (./specs/tla/verify.sh)",
+    "compose": "Run 9-stage live Docker Compose enterprise simulation (./dev/ctl simulate-all)",
+    "visual": "Run Playwright visual mockup identity suite in dark & light themes (195 tests)",
+    "e2e": "Run Playwright E2E suite against the real built binary in Chromium (170 tests)",
+    "ci": "Full local CI parity (doctor + go + web + docs + formal + github-scripts + visual + e2e)"
+  }
+}
