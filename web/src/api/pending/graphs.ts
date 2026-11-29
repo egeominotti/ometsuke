@@ -82,8 +82,17 @@ export interface GraphsView {
 }
 
 export type GraphReplay = components['schemas']['GraphReplay']
+export type GraphCompareRequest = components['schemas']['GraphCompareRequest']
+export type GraphCompareResult = components['schemas']['GraphCompareResult']
+export type GraphSource = components['schemas']['GraphSource']
+export type GraphValidation = components['schemas']['GraphValidation']
+export type GraphSaveResult = components['schemas']['GraphSaveResult']
 
 export interface GraphsApi {
   replay(graph: string): Promise<GraphReplay>
   view(graph?: string): Promise<GraphsView>
+  compare(request: GraphCompareRequest): Promise<GraphCompareResult>
+  source(graph: string): Promise<GraphSource>
+  validate(yaml: string): Promise<GraphValidation>
+  save(graph: string, yaml: string, reason: string): Promise<GraphSaveResult>
 }

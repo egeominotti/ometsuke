@@ -57,7 +57,7 @@ func TestDisabledWorkersSleepAndWakeForNewAlerts(t *testing.T) {
 			t.Fatalf("missing alert: %v", err)
 		}
 		receipts := view.Alerts[0].Deliveries
-		if len(receipts) != 3 || receipts[2].Channel != alert.Telegram || receipts[2].State != alert.Delivered || receipts[2].Attempts != 1 {
+		if len(receipts) != len(alert.Channels()) || receipts[2].Channel != alert.Telegram || receipts[2].State != alert.Delivered || receipts[2].Attempts != 1 {
 			t.Fatalf("missed first delivery after enabling: %+v", receipts)
 		}
 		if _, err := s.ConfigureChannel(ctx, alert.Telegram, ChannelUpdate{}); err != nil {

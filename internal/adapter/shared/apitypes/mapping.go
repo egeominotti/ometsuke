@@ -277,6 +277,9 @@ func ToQuery(p ListEntriesParams) (ledger.Query, error) {
 	if p.Policy != nil {
 		q.Policy = *p.Policy
 	}
+	if p.Node != nil {
+		q.Node = *p.Node
+	}
 	if p.Before != nil {
 		c, err := DecodeCursor(*p.Before)
 		if err != nil {

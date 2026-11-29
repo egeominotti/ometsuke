@@ -74,6 +74,10 @@ func alertChannelReceipts(t *testing.T, u port.UnitOfWork) {
 			{Channel: alert.Webhook, State: alert.Pending, NextAttempt: epoch},
 			{Channel: alert.Email, State: alert.Disabled, Attempts: 1},
 			{Channel: alert.Telegram, State: alert.Disabled},
+			{Channel: alert.Slack, State: alert.Disabled},
+			{Channel: alert.PagerDuty, State: alert.Disabled},
+			{Channel: alert.Syslog, State: alert.Disabled},
+			{Channel: alert.OTLP, State: alert.Disabled},
 		}
 		got := rows[0].Deliveries
 		if len(got) != len(want) {

@@ -25,6 +25,27 @@ func Lineage(start Process, get func(ExecID) (Process, bool), limit int) []Proce
 	return out
 }
 
+// FoldExecReplacements collapses consecutive in-place execve image replacements
+// (where an ancestor's ReplacedBy equals the newer image's ExecID) in a
+// nearest-first lineage slice, keeping the newest image of each OS process.
+func FoldExecReplacements(lineage []Process) []Process {
+	if len(lineage) <= 1 {
+		return slices.Clone(lineage)
+	}
+	out := make([]Process, 0, len(lineage))
+	prev := lineage[0]
+	out = append(out, prev)
+	for _, cur := range lineage[1:] {
+		if cur.ReplacedBy != "" && cur.ReplacedBy == prev.ExecID {
+			prev = cur
+			continue
+		}
+		out = append(out, cur)
+		prev = cur
+	}
+	return out
+}
+
 // TreeLimit is the most processes a container's tree holds: the most
 // recently started ones.
 const TreeLimit = 2000

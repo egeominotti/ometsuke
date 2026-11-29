@@ -17,6 +17,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ActionKind.
+const (
+	ActionKindIsolateContainer ActionKind = "isolate-container"
+	ActionKindKillProcess      ActionKind = "kill-process"
+	ActionKindPauseContainer   ActionKind = "pause-container"
+)
+
+// Valid indicates whether the value is a known member of the ActionKind enum.
+func (e ActionKind) Valid() bool {
+	switch e {
+	case ActionKindIsolateContainer:
+		return true
+	case ActionKindKillProcess:
+		return true
+	case ActionKindPauseContainer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentState.
 const (
 	AgentStateConnected    AgentState = "connected"
@@ -46,15 +67,27 @@ func (e AgentState) Valid() bool {
 
 // Defines values for AlertChannel.
 const (
-	AlertChannelEmail    AlertChannel = "email"
-	AlertChannelTelegram AlertChannel = "telegram"
-	AlertChannelWebhook  AlertChannel = "webhook"
+	AlertChannelEmail     AlertChannel = "email"
+	AlertChannelOtlp      AlertChannel = "otlp"
+	AlertChannelPagerduty AlertChannel = "pagerduty"
+	AlertChannelSlack     AlertChannel = "slack"
+	AlertChannelSyslog    AlertChannel = "syslog"
+	AlertChannelTelegram  AlertChannel = "telegram"
+	AlertChannelWebhook   AlertChannel = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the AlertChannel enum.
 func (e AlertChannel) Valid() bool {
 	switch e {
 	case AlertChannelEmail:
+		return true
+	case AlertChannelOtlp:
+		return true
+	case AlertChannelPagerduty:
+		return true
+	case AlertChannelSlack:
+		return true
+	case AlertChannelSyslog:
 		return true
 	case AlertChannelTelegram:
 		return true
@@ -329,6 +362,48 @@ func (e AuditVerdict) Valid() bool {
 	}
 }
 
+// Defines values for AuthRole.
+const (
+	AuthRoleAdmin    AuthRole = "admin"
+	AuthRoleOperator AuthRole = "operator"
+	AuthRoleViewer   AuthRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the AuthRole enum.
+func (e AuthRole) Valid() bool {
+	switch e {
+	case AuthRoleAdmin:
+		return true
+	case AuthRoleOperator:
+		return true
+	case AuthRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthSource.
+const (
+	AuthSourceLoopback AuthSource = "loopback"
+	AuthSourceOidc     AuthSource = "oidc"
+	AuthSourceToken    AuthSource = "token"
+)
+
+// Valid indicates whether the value is a known member of the AuthSource enum.
+func (e AuthSource) Valid() bool {
+	switch e {
+	case AuthSourceLoopback:
+		return true
+	case AuthSourceOidc:
+		return true
+	case AuthSourceToken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutonomyChangeAction.
 const (
 	AutonomyChangeActionApprove AutonomyChangeAction = "approve"
@@ -407,6 +482,75 @@ func (e AutonomyViewState) Valid() bool {
 	case AutonomyViewStateProving:
 		return true
 	case AutonomyViewStateReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CasePolicyDraftActivity.
+const (
+	CasePolicyDraftActivityConnections CasePolicyDraftActivity = "connections"
+	CasePolicyDraftActivityFiles       CasePolicyDraftActivity = "files"
+)
+
+// Valid indicates whether the value is a known member of the CasePolicyDraftActivity enum.
+func (e CasePolicyDraftActivity) Valid() bool {
+	switch e {
+	case CasePolicyDraftActivityConnections:
+		return true
+	case CasePolicyDraftActivityFiles:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CasePolicyDraftMode.
+const (
+	CasePolicyDraftModeMonitor CasePolicyDraftMode = "monitor"
+)
+
+// Valid indicates whether the value is a known member of the CasePolicyDraftMode enum.
+func (e CasePolicyDraftMode) Valid() bool {
+	switch e {
+	case CasePolicyDraftModeMonitor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CasePolicyDraftStanding.
+const (
+	CasePolicyDraftStandingUnproven CasePolicyDraftStanding = "unproven"
+)
+
+// Valid indicates whether the value is a known member of the CasePolicyDraftStanding enum.
+func (e CasePolicyDraftStanding) Valid() bool {
+	switch e {
+	case CasePolicyDraftStandingUnproven:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CaseRecommendationVerdict.
+const (
+	CaseRecommendationVerdictApproved CaseRecommendationVerdict = "approved"
+	CaseRecommendationVerdictRejected CaseRecommendationVerdict = "rejected"
+	CaseRecommendationVerdictReview   CaseRecommendationVerdict = "review"
+)
+
+// Valid indicates whether the value is a known member of the CaseRecommendationVerdict enum.
+func (e CaseRecommendationVerdict) Valid() bool {
+	switch e {
+	case CaseRecommendationVerdictApproved:
+		return true
+	case CaseRecommendationVerdictRejected:
+		return true
+	case CaseRecommendationVerdictReview:
 		return true
 	default:
 		return false
@@ -494,6 +638,45 @@ func (e EgressViewActions) Valid() bool {
 	}
 }
 
+// Defines values for FleetNodeStatus.
+const (
+	FleetNodeStatusDegraded FleetNodeStatus = "degraded"
+	FleetNodeStatusOffline  FleetNodeStatus = "offline"
+	FleetNodeStatusOnline   FleetNodeStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the FleetNodeStatus enum.
+func (e FleetNodeStatus) Valid() bool {
+	switch e {
+	case FleetNodeStatusDegraded:
+		return true
+	case FleetNodeStatusOffline:
+		return true
+	case FleetNodeStatusOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FleetPolicyMode.
+const (
+	FleetPolicyModeEnforce FleetPolicyMode = "enforce"
+	FleetPolicyModeMonitor FleetPolicyMode = "monitor"
+)
+
+// Valid indicates whether the value is a known member of the FleetPolicyMode enum.
+func (e FleetPolicyMode) Valid() bool {
+	switch e {
+	case FleetPolicyModeEnforce:
+		return true
+	case FleetPolicyModeMonitor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Gap.
 const (
 	GapFromProcfs     Gap = "from-procfs"
@@ -544,11 +727,12 @@ func (e GraphBranch) Valid() bool {
 
 // Defines values for GraphNodeKind.
 const (
-	GraphNodeKindAction GraphNodeKind = "action"
-	GraphNodeKindCheck  GraphNodeKind = "check"
-	GraphNodeKindClose  GraphNodeKind = "close"
-	GraphNodeKindJudged GraphNodeKind = "judged"
-	GraphNodeKindRead   GraphNodeKind = "read"
+	GraphNodeKindAction       GraphNodeKind = "action"
+	GraphNodeKindCheck        GraphNodeKind = "check"
+	GraphNodeKindClose        GraphNodeKind = "close"
+	GraphNodeKindInvestigated GraphNodeKind = "investigated"
+	GraphNodeKindJudged       GraphNodeKind = "judged"
+	GraphNodeKindRead         GraphNodeKind = "read"
 )
 
 // Valid indicates whether the value is a known member of the GraphNodeKind enum.
@@ -559,6 +743,8 @@ func (e GraphNodeKind) Valid() bool {
 	case GraphNodeKindCheck:
 		return true
 	case GraphNodeKindClose:
+		return true
+	case GraphNodeKindInvestigated:
 		return true
 	case GraphNodeKindJudged:
 		return true
@@ -617,6 +803,36 @@ func (e Kind) Valid() bool {
 	case KindUSDT:
 		return true
 	case KindUprobe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyDraftMode.
+const (
+	PolicyDraftModeMonitor PolicyDraftMode = "monitor"
+)
+
+// Valid indicates whether the value is a known member of the PolicyDraftMode enum.
+func (e PolicyDraftMode) Valid() bool {
+	switch e {
+	case PolicyDraftModeMonitor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyDraftStanding.
+const (
+	PolicyDraftStandingUnproven PolicyDraftStanding = "unproven"
+)
+
+// Valid indicates whether the value is a known member of the PolicyDraftStanding enum.
+func (e PolicyDraftStanding) Valid() bool {
+	switch e {
+	case PolicyDraftStandingUnproven:
 		return true
 	default:
 		return false
@@ -971,6 +1187,27 @@ func (e Tone) Valid() bool {
 	}
 }
 
+// ActionExecuteOutcome defines model for ActionExecuteOutcome.
+type ActionExecuteOutcome struct {
+	Detail     string     `json:"detail"`
+	ExecutedAt time.Time  `json:"executed_at"`
+	Kind       ActionKind `json:"kind"`
+	Success    bool       `json:"success"`
+	Target     string     `json:"target"`
+}
+
+// ActionExecuteRequest defines model for ActionExecuteRequest.
+type ActionExecuteRequest struct {
+	CaseID      *string    `json:"case_id,omitempty" nonnull:"true"`
+	ContainerID *string    `json:"container_id,omitempty" nonnull:"true"`
+	Kind        ActionKind `json:"kind" nonnull:"true"`
+	PID         *int64     `json:"pid,omitempty" nonnull:"true"`
+	Reason      string     `json:"reason" nonnull:"true"`
+}
+
+// ActionKind defines model for ActionKind.
+type ActionKind string
+
 // Agent defines model for Agent.
 type Agent struct {
 	// Filter The event filter Tetragon applies; empty for none.
@@ -1036,19 +1273,27 @@ type AlertChannelSettings struct {
 
 // AlertChannelUpdate Omitted destination fields retain their saved values. Remove deletes this channel's configuration when disabled.
 type AlertChannelUpdate struct {
-	BotToken         *string                     `json:"bot_token,omitempty" nonnull:"true"`
-	ChatID           *string                     `json:"chat_id,omitempty" nonnull:"true"`
-	Enabled          bool                        `json:"enabled" nonnull:"true"`
-	ExpectedRevision *string                     `json:"expected_revision,omitempty" nonnull:"true"`
-	From             *string                     `json:"from,omitempty" nonnull:"true"`
-	Remove           *bool                       `json:"remove,omitempty" nonnull:"true"`
-	SMTPHost         *string                     `json:"smtp_host,omitempty" nonnull:"true"`
-	SMTPMode         *AlertChannelUpdateSMTPMode `json:"smtp_mode,omitempty" nonnull:"true"`
-	SMTPPassword     *string                     `json:"smtp_password,omitempty" nonnull:"true"`
-	SMTPPort         *int                        `json:"smtp_port,omitempty" nonnull:"true"`
-	SMTPUser         *string                     `json:"smtp_user,omitempty" nonnull:"true"`
-	To               *string                     `json:"to,omitempty" nonnull:"true"`
-	WebhookURL       *string                     `json:"webhook_url,omitempty" nonnull:"true"`
+	BotToken            *string                     `json:"bot_token,omitempty" nonnull:"true"`
+	ChatID              *string                     `json:"chat_id,omitempty" nonnull:"true"`
+	Enabled             bool                        `json:"enabled" nonnull:"true"`
+	ExpectedRevision    *string                     `json:"expected_revision,omitempty" nonnull:"true"`
+	From                *string                     `json:"from,omitempty" nonnull:"true"`
+	OtlpBearerToken     *string                     `json:"otlp_bearer_token,omitempty" nonnull:"true"`
+	OtlpEndpoint        *string                     `json:"otlp_endpoint,omitempty" nonnull:"true"`
+	PagerdutyEndpoint   *string                     `json:"pagerduty_endpoint,omitempty" nonnull:"true"`
+	PagerdutyRoutingKey *string                     `json:"pagerduty_routing_key,omitempty" nonnull:"true"`
+	Remove              *bool                       `json:"remove,omitempty" nonnull:"true"`
+	SlackWebhookURL     *string                     `json:"slack_webhook_url,omitempty" nonnull:"true"`
+	SMTPHost            *string                     `json:"smtp_host,omitempty" nonnull:"true"`
+	SMTPMode            *AlertChannelUpdateSMTPMode `json:"smtp_mode,omitempty" nonnull:"true"`
+	SMTPPassword        *string                     `json:"smtp_password,omitempty" nonnull:"true"`
+	SMTPPort            *int                        `json:"smtp_port,omitempty" nonnull:"true"`
+	SMTPUser            *string                     `json:"smtp_user,omitempty" nonnull:"true"`
+	SyslogHost          *string                     `json:"syslog_host,omitempty" nonnull:"true"`
+	SyslogPort          *int                        `json:"syslog_port,omitempty" nonnull:"true"`
+	SyslogTLS           *bool                       `json:"syslog_tls,omitempty" nonnull:"true"`
+	To                  *string                     `json:"to,omitempty" nonnull:"true"`
+	WebhookURL          *string                     `json:"webhook_url,omitempty" nonnull:"true"`
 }
 
 // AlertChannelUpdateSMTPMode defines model for AlertChannelUpdate.SMTPMode.
@@ -1233,6 +1478,21 @@ type AuditRow struct {
 // AuditVerdict A person approved or rejected, or Ometsuke acted by itself (`machine`).
 type AuditVerdict string
 
+// AuthIdentity defines model for AuthIdentity.
+type AuthIdentity struct {
+	Email   string     `json:"email"`
+	Name    string     `json:"name"`
+	Role    AuthRole   `json:"role"`
+	Source  AuthSource `json:"source"`
+	Subject string     `json:"subject"`
+}
+
+// AuthRole defines model for AuthRole.
+type AuthRole string
+
+// AuthSource defines model for AuthSource.
+type AuthSource string
+
 // AutonomyChange defines model for AutonomyChange.
 type AutonomyChange struct {
 	Action       AutonomyChangeAction `json:"action"`
@@ -1349,10 +1609,51 @@ type CaseLink struct {
 	To    string `json:"to"`
 }
 
+// CasePolicyDraft defines model for CasePolicyDraft.
+type CasePolicyDraft struct {
+	Activity CasePolicyDraftActivity `json:"activity"`
+	CaseID   int                     `json:"case_id"`
+	Mode     CasePolicyDraftMode     `json:"mode"`
+	Name     string                  `json:"name"`
+	Problems []PolicyProblem         `json:"problems"`
+	Standing CasePolicyDraftStanding `json:"standing"`
+	Summary  string                  `json:"summary"`
+	Target   string                  `json:"target"`
+	Title    string                  `json:"title"`
+	Yaml     string                  `json:"yaml"`
+}
+
+// CasePolicyDraftActivity defines model for CasePolicyDraft.Activity.
+type CasePolicyDraftActivity string
+
+// CasePolicyDraftMode defines model for CasePolicyDraft.Mode.
+type CasePolicyDraftMode string
+
+// CasePolicyDraftStanding defines model for CasePolicyDraft.Standing.
+type CasePolicyDraftStanding string
+
 // CaseQuestion defines model for CaseQuestion.
 type CaseQuestion struct {
 	Question string `json:"question"`
 }
+
+// CaseRecommendation defines model for CaseRecommendation.
+type CaseRecommendation struct {
+	AgentName string                    `json:"agent_name"`
+	CaseID    int                       `json:"case_id"`
+	CreatedAt time.Time                 `json:"created_at"`
+	ID        int64                     `json:"id"`
+	Summary   string                    `json:"summary"`
+	Verdict   CaseRecommendationVerdict `json:"verdict"`
+}
+
+// CaseRecommendationList defines model for CaseRecommendationList.
+type CaseRecommendationList struct {
+	Recommendations []CaseRecommendation `json:"recommendations"`
+}
+
+// CaseRecommendationVerdict defines model for CaseRecommendationVerdict.
+type CaseRecommendationVerdict string
 
 // CaseSealRequest defines model for CaseSealRequest.
 type CaseSealRequest struct {
@@ -1378,6 +1679,36 @@ type CaseStep struct {
 	Probability *float64 `json:"probability,omitempty"`
 	Question    string   `json:"question"`
 	Target      *string  `json:"target,omitempty"`
+}
+
+// CatalogGraph defines model for CatalogGraph.
+type CatalogGraph struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Revision int    `json:"revision"`
+	Summary  string `json:"summary"`
+	Title    string `json:"title"`
+	Yaml     string `json:"yaml"`
+}
+
+// CatalogGraphList defines model for CatalogGraphList.
+type CatalogGraphList struct {
+	Graphs []CatalogGraph `json:"graphs"`
+}
+
+// CatalogPolicy defines model for CatalogPolicy.
+type CatalogPolicy struct {
+	ID      string `json:"id"`
+	Mode    string `json:"mode"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+	Title   string `json:"title"`
+	Yaml    string `json:"yaml"`
+}
+
+// CatalogPolicyList defines model for CatalogPolicyList.
+type CatalogPolicyList struct {
+	Policies []CatalogPolicy `json:"policies"`
 }
 
 // Container defines model for Container.
@@ -1643,6 +1974,58 @@ type EvidenceRow struct {
 	Text     string     `json:"text"`
 }
 
+// FleetDesiredPolicy defines model for FleetDesiredPolicy.
+type FleetDesiredPolicy struct {
+	Mode FleetPolicyMode `json:"mode"`
+	Name string          `json:"name"`
+
+	// NodeID Empty when assigned to every node in the fleet.
+	NodeID   string    `json:"node_id"`
+	Reason   string    `json:"reason"`
+	Revision int64     `json:"revision"`
+	SealedBy string    `json:"sealed_by"`
+	Updated  time.Time `json:"updated"`
+	Yaml     string    `json:"yaml"`
+}
+
+// FleetNode defines model for FleetNode.
+type FleetNode struct {
+	Capabilities    []string          `json:"capabilities"`
+	Cluster         string            `json:"cluster"`
+	Hostname        string            `json:"hostname"`
+	ID              string            `json:"id"`
+	KernelVersion   string            `json:"kernel_version"`
+	Labels          map[string]string `json:"labels"`
+	LastSeen        time.Time         `json:"last_seen"`
+	LossCount       int64             `json:"loss_count"`
+	Status          FleetNodeStatus   `json:"status"`
+	TetragonVersion string            `json:"tetragon_version"`
+}
+
+// FleetNodeList defines model for FleetNodeList.
+type FleetNodeList struct {
+	Nodes []FleetNode `json:"nodes"`
+}
+
+// FleetNodeStatus defines model for FleetNodeStatus.
+type FleetNodeStatus string
+
+// FleetPolicyAssignRequest defines model for FleetPolicyAssignRequest.
+type FleetPolicyAssignRequest struct {
+	Mode   FleetPolicyMode `json:"mode" nonnull:"true"`
+	Name   string          `json:"name" nonnull:"true"`
+	Reason string          `json:"reason" nonnull:"true"`
+	Yaml   string          `json:"yaml" nonnull:"true"`
+}
+
+// FleetPolicyList defines model for FleetPolicyList.
+type FleetPolicyList struct {
+	Policies []FleetDesiredPolicy `json:"policies"`
+}
+
+// FleetPolicyMode defines model for FleetPolicyMode.
+type FleetPolicyMode string
+
 // Gap Information that was missing when an entry was recorded.
 type Gap string
 
@@ -1664,6 +2047,40 @@ type GraphAnswers struct {
 
 // GraphBranch defines model for GraphBranch.
 type GraphBranch string
+
+// GraphCompareDiff defines model for GraphCompareDiff.
+type GraphCompareDiff struct {
+	At               time.Time `json:"at"`
+	Binary           string    `json:"binary"`
+	EntryID          string    `json:"entry_id"`
+	LeftOutcome      string    `json:"left_outcome"`
+	LeftProbability  *float64  `json:"left_probability,omitempty"`
+	RightOutcome     string    `json:"right_outcome"`
+	RightProbability *float64  `json:"right_probability,omitempty"`
+}
+
+// GraphCompareRequest defines model for GraphCompareRequest.
+type GraphCompareRequest struct {
+	LeftGraph  *string  `json:"left_graph,omitempty"`
+	LeftNoAt   *float64 `json:"left_no_at,omitempty"`
+	LeftYaml   *string  `json:"left_yaml,omitempty"`
+	LeftYesAt  *float64 `json:"left_yes_at,omitempty"`
+	Limit      *int     `json:"limit,omitempty"`
+	LiveJudge  *bool    `json:"live_judge,omitempty"`
+	RightGraph *string  `json:"right_graph,omitempty"`
+	RightNoAt  *float64 `json:"right_no_at,omitempty"`
+	RightYaml  *string  `json:"right_yaml,omitempty"`
+	RightYesAt *float64 `json:"right_yes_at,omitempty"`
+}
+
+// GraphCompareResult defines model for GraphCompareResult.
+type GraphCompareResult struct {
+	ChangedCount int                `json:"changed_count"`
+	Diffs        []GraphCompareDiff `json:"diffs"`
+	Left         GraphReplay        `json:"left"`
+	Right        GraphReplay        `json:"right"`
+	Sampled      int                `json:"sampled"`
+}
 
 // GraphEdge defines model for GraphEdge.
 type GraphEdge struct {
@@ -1750,6 +2167,29 @@ type GraphReplay struct {
 	Unavailable int `json:"unavailable"`
 }
 
+// GraphSaveRequest defines model for GraphSaveRequest.
+type GraphSaveRequest struct {
+	Reason string `json:"reason"`
+	Yaml   string `json:"yaml"`
+}
+
+// GraphSaveResult defines model for GraphSaveResult.
+type GraphSaveResult struct {
+	Name     string         `json:"name"`
+	Revision int            `json:"revision"`
+	Topology *GraphTopology `json:"topology,omitempty"`
+	Yaml     string         `json:"yaml"`
+}
+
+// GraphSource defines model for GraphSource.
+type GraphSource struct {
+	About    string         `json:"about"`
+	Name     string         `json:"name"`
+	Revision int            `json:"revision"`
+	Topology *GraphTopology `json:"topology,omitempty"`
+	Yaml     string         `json:"yaml"`
+}
+
 // GraphStep defines model for GraphStep.
 type GraphStep struct {
 	Action   bool        `json:"action"`
@@ -1783,6 +2223,20 @@ type GraphTopology struct {
 
 	// Start Identifier of the first graph step.
 	Start string `json:"start"`
+}
+
+// GraphValidateRequest defines model for GraphValidateRequest.
+type GraphValidateRequest struct {
+	Yaml string `json:"yaml"`
+}
+
+// GraphValidation defines model for GraphValidation.
+type GraphValidation struct {
+	Name     string         `json:"name"`
+	Problems []string       `json:"problems"`
+	Revision int            `json:"revision"`
+	Topology *GraphTopology `json:"topology,omitempty"`
+	Valid    bool           `json:"valid"`
 }
 
 // Graphs defines model for Graphs.
@@ -1994,6 +2448,28 @@ type PoliciesOverview struct {
 type PolicyConfirm struct {
 	Confirm string `json:"confirm"`
 	Reason  string `json:"reason"`
+}
+
+// PolicyDraft defines model for PolicyDraft.
+type PolicyDraft struct {
+	AgentName string              `json:"agent_name"`
+	CreatedAt time.Time           `json:"created_at"`
+	Mode      PolicyDraftMode     `json:"mode"`
+	Name      string              `json:"name"`
+	Reason    string              `json:"reason"`
+	Standing  PolicyDraftStanding `json:"standing"`
+	Yaml      string              `json:"yaml"`
+}
+
+// PolicyDraftMode defines model for PolicyDraft.Mode.
+type PolicyDraftMode string
+
+// PolicyDraftStanding defines model for PolicyDraft.Standing.
+type PolicyDraftStanding string
+
+// PolicyDraftList defines model for PolicyDraftList.
+type PolicyDraftList struct {
+	Drafts []PolicyDraft `json:"drafts"`
 }
 
 // PolicyEnforceConfirm defines model for PolicyEnforceConfirm.
@@ -2573,6 +3049,9 @@ type ListEntriesParams struct {
 	// Policy Keep only entries recorded by this tracing policy.
 	Policy *string `form:"policy,omitempty" json:"policy,omitempty"`
 
+	// Node Keep only entries recorded by this host node.
+	Node *string `form:"node,omitempty" json:"node,omitempty"`
+
 	// Before Opaque cursor; the `next` of a previous page.
 	Before *string `form:"before,omitempty" json:"before,omitempty"`
 
@@ -2614,6 +3093,9 @@ type GetEnforcePreviewParams struct {
 	ProtectionRevision *string `form:"protection_revision,omitempty" json:"protection_revision,omitempty"`
 }
 
+// ExecuteActionJSONRequestBody defines body for ExecuteAction for application/json ContentType.
+type ExecuteActionJSONRequestBody = ActionExecuteRequest
+
 // ConnectAgentJSONRequestBody defines body for ConnectAgent for application/json ContentType.
 type ConnectAgentJSONRequestBody = AgentConnect
 
@@ -2641,6 +3123,18 @@ type SealCaseJSONRequestBody = CaseSealRequest
 // ChangeEgressJSONRequestBody defines body for ChangeEgress for application/json ContentType.
 type ChangeEgressJSONRequestBody = EgressChange
 
+// CompareGraphsJSONRequestBody defines body for CompareGraphs for application/json ContentType.
+type CompareGraphsJSONRequestBody = GraphCompareRequest
+
+// ValidateGraphJSONRequestBody defines body for ValidateGraph for application/json ContentType.
+type ValidateGraphJSONRequestBody = GraphValidateRequest
+
+// SaveGraphJSONRequestBody defines body for SaveGraph for application/json ContentType.
+type SaveGraphJSONRequestBody = GraphSaveRequest
+
+// AssignNodePolicyJSONRequestBody defines body for AssignNodePolicy for application/json ContentType.
+type AssignNodePolicyJSONRequestBody = FleetPolicyAssignRequest
+
 // LoadPolicyJSONRequestBody defines body for LoadPolicy for application/json ContentType.
 type LoadPolicyJSONRequestBody = PolicyLoad
 
@@ -2664,6 +3158,9 @@ type UpdateProviderConfigurationJSONRequestBody = ProviderUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ExecuteAction Execute an explicitly sealed response action on a process or container.
+	// (POST /api/v1/actions/execute)
+	ExecuteAction(w http.ResponseWriter, r *http.Request)
 	// GetAgent Where the connection to the Tetragon agent stands.
 	// (GET /api/v1/agent)
 	GetAgent(w http.ResponseWriter, r *http.Request)
@@ -2694,12 +3191,21 @@ type ServerInterface interface {
 	// ExportAudit Every record of the audit log, oldest first, as JSON lines.
 	// (GET /api/v1/audit/export)
 	ExportAudit(w http.ResponseWriter, r *http.Request)
+	// GetAuthIdentity Read the current caller identity, role and authentication source.
+	// (GET /api/v1/auth/me)
+	GetAuthIdentity(w http.ResponseWriter, r *http.Request)
 	// GetAutonomy Read the delegated directory, selected executables and observed policy effects.
 	// (GET /api/v1/autonomy)
 	GetAutonomy(w http.ResponseWriter, r *http.Request)
 	// ChangeAutonomy Start or stop observation, or seal one exact executable for socket rejection.
 	// (PUT /api/v1/autonomy)
 	ChangeAutonomy(w http.ResponseWriter, r *http.Request)
+	// ListCatalogGraphs List curated decision graph templates shipped with Ometsuke.
+	// (GET /api/v1/catalog/graphs)
+	ListCatalogGraphs(w http.ResponseWriter, r *http.Request)
+	// ListCatalogPolicies List curated monitor-first TracingPolicy templates shipped with Ometsuke.
+	// (GET /api/v1/catalog/policies)
+	ListCatalogPolicies(w http.ResponseWriter, r *http.Request)
 	// ListContainers List the containers the ledger has seen.
 	// (GET /api/v1/containers)
 	ListContainers(w http.ResponseWriter, r *http.Request)
@@ -2715,9 +3221,15 @@ type ServerInterface interface {
 	// GetCase Route, evidence, explanation and seal for one case.
 	// (GET /api/v1/decisions/{id})
 	GetCase(w http.ResponseWriter, r *http.Request, id string)
+	// DraftCasePolicy Build a monitor-first, unproven TracingPolicy draft from one case's evidence.
+	// (GET /api/v1/decisions/{id}/policy-draft)
+	DraftCasePolicy(w http.ResponseWriter, r *http.Request, id string)
 	// AskCase Ask the configured language model about the numbered evidence.
 	// (POST /api/v1/decisions/{id}/questions)
 	AskCase(w http.ResponseWriter, r *http.Request, id string)
+	// ListCaseRecommendations Non-binding recommendations submitted by MCP agents for one case.
+	// (GET /api/v1/decisions/{id}/recommendations)
+	ListCaseRecommendations(w http.ResponseWriter, r *http.Request, id string)
 	// SealCase Record a human decision about a case.
 	// (POST /api/v1/decisions/{id}/seal)
 	SealCase(w http.ResponseWriter, r *http.Request, id string)
@@ -2742,9 +3254,21 @@ type ServerInterface interface {
 	// GetGraphs The selected decision graph and recent answers.
 	// (GET /api/v1/graphs)
 	GetGraphs(w http.ResponseWriter, r *http.Request, params GetGraphsParams)
+	// CompareGraphs Compare two decision graphs, candidate YAML revisions, or threshold overrides on one ledger snapshot.
+	// (POST /api/v1/graphs/compare)
+	CompareGraphs(w http.ResponseWriter, r *http.Request)
+	// ValidateGraph Validate decision graph YAML syntax, graph structure, and CEL expressions without saving.
+	// (POST /api/v1/graphs/validate)
+	ValidateGraph(w http.ResponseWriter, r *http.Request)
+	// SaveGraph Seal and save a validated decision graph revision, hot-reloading active evaluators.
+	// (PUT /api/v1/graphs/{name})
+	SaveGraph(w http.ResponseWriter, r *http.Request, name string)
 	// ReplayGraph Preview this graph on the newest 200 local ledger entries using recorded judgments.
 	// (GET /api/v1/graphs/{name}/replay)
 	ReplayGraph(w http.ResponseWriter, r *http.Request, name string)
+	// GetGraphSource Read the editable YAML source and topology of a loaded decision graph.
+	// (GET /api/v1/graphs/{name}/source)
+	GetGraphSource(w http.ResponseWriter, r *http.Request, name string)
 	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -2757,6 +3281,18 @@ type ServerInterface interface {
 	// GetModelUsage Read observed provider calls and local cost estimates for an inclusive UTC date range.
 	// (GET /api/v1/model-usage)
 	GetModelUsage(w http.ResponseWriter, r *http.Request, params GetModelUsageParams)
+	// ListNodes List managed fleet nodes reporting to this hub.
+	// (GET /api/v1/nodes)
+	ListNodes(w http.ResponseWriter, r *http.Request)
+	// GetNode Read one managed fleet node.
+	// (GET /api/v1/nodes/{id})
+	GetNode(w http.ResponseWriter, r *http.Request, id string)
+	// ListNodePolicies List desired TracingPolicy assignments for one node or all nodes.
+	// (GET /api/v1/nodes/{id}/policies)
+	ListNodePolicies(w http.ResponseWriter, r *http.Request, id string)
+	// AssignNodePolicy Assign a sealed TracingPolicy to one node or all nodes ("all").
+	// (POST /api/v1/nodes/{id}/policies)
+	AssignNodePolicy(w http.ResponseWriter, r *http.Request, id string)
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(w http.ResponseWriter, r *http.Request)
@@ -2781,6 +3317,9 @@ type ServerInterface interface {
 	// WatchPolicy Seal a return to watch mode.
 	// (POST /api/v1/policies/{name}/watch)
 	WatchPolicy(w http.ResponseWriter, r *http.Request, name string)
+	// ListPolicyDrafts Unproven monitor-mode policy drafts submitted by MCP agents for human review.
+	// (GET /api/v1/proposals/policies)
+	ListPolicyDrafts(w http.ResponseWriter, r *http.Request)
 	// GetProtection Read the operator's response profile and eligible live policy loads.
 	// (GET /api/v1/protection)
 	GetProtection(w http.ResponseWriter, r *http.Request)
@@ -2815,6 +3354,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ExecuteAction operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteAction(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecuteAction(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAgent operation middleware
 func (siw *ServerInterfaceWrapper) GetAgent(w http.ResponseWriter, r *http.Request) {
@@ -2999,6 +3552,20 @@ func (siw *ServerInterfaceWrapper) ExportAudit(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuthIdentity operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthIdentity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthIdentity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAutonomy operation middleware
 func (siw *ServerInterfaceWrapper) GetAutonomy(w http.ResponseWriter, r *http.Request) {
 
@@ -3018,6 +3585,34 @@ func (siw *ServerInterfaceWrapper) ChangeAutonomy(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeAutonomy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCatalogGraphs operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogGraphs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogGraphs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCatalogPolicies operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogPolicies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogPolicies(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3121,6 +3716,32 @@ func (siw *ServerInterfaceWrapper) GetCase(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// DraftCasePolicy operation middleware
+func (siw *ServerInterfaceWrapper) DraftCasePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DraftCasePolicy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AskCase operation middleware
 func (siw *ServerInterfaceWrapper) AskCase(w http.ResponseWriter, r *http.Request) {
 
@@ -3138,6 +3759,32 @@ func (siw *ServerInterfaceWrapper) AskCase(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AskCase(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCaseRecommendations operation middleware
+func (siw *ServerInterfaceWrapper) ListCaseRecommendations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCaseRecommendations(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3379,6 +4026,19 @@ func (siw *ServerInterfaceWrapper) ListEntries(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "node" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "node", r.URL.Query(), &params.Node, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "before" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -3501,6 +4161,60 @@ func (siw *ServerInterfaceWrapper) GetGraphs(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// CompareGraphs operation middleware
+func (siw *ServerInterfaceWrapper) CompareGraphs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompareGraphs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ValidateGraph operation middleware
+func (siw *ServerInterfaceWrapper) ValidateGraph(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ValidateGraph(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveGraph operation middleware
+func (siw *ServerInterfaceWrapper) SaveGraph(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveGraph(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReplayGraph operation middleware
 func (siw *ServerInterfaceWrapper) ReplayGraph(w http.ResponseWriter, r *http.Request) {
 
@@ -3518,6 +4232,32 @@ func (siw *ServerInterfaceWrapper) ReplayGraph(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReplayGraph(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGraphSource operation middleware
+func (siw *ServerInterfaceWrapper) GetGraphSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGraphSource(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3664,6 +4404,98 @@ func (siw *ServerInterfaceWrapper) GetModelUsage(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetModelUsage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNodes operation middleware
+func (siw *ServerInterfaceWrapper) ListNodes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNodes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNode operation middleware
+func (siw *ServerInterfaceWrapper) GetNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNode(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNodePolicies operation middleware
+func (siw *ServerInterfaceWrapper) ListNodePolicies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNodePolicies(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AssignNodePolicy operation middleware
+func (siw *ServerInterfaceWrapper) AssignNodePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AssignNodePolicy(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3840,6 +4672,20 @@ func (siw *ServerInterfaceWrapper) WatchPolicy(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WatchPolicy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPolicyDrafts operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicyDrafts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicyDrafts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4081,6 +4927,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/actions/execute", wrapper.ExecuteAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgent)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/connect", wrapper.ConnectAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/alerts", wrapper.GetAlerts)
@@ -4091,8 +4938,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/assist", wrapper.Assist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/audit/export", wrapper.ExportAudit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/me", wrapper.GetAuthIdentity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/autonomy", wrapper.GetAutonomy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/autonomy", wrapper.ChangeAutonomy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/catalog/policies", wrapper.ListCatalogPolicies)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/catalog/graphs", wrapper.ListCatalogGraphs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions", wrapper.ListDecisions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/overview", wrapper.GetDeskOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}", wrapper.GetCase)
@@ -4104,6 +4954,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/replay", wrapper.ReplayGraph)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/egress", wrapper.GetEgress)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/egress", wrapper.ChangeEgress)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes", wrapper.ListNodes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes/{id}", wrapper.GetNode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes/{id}/policies", wrapper.ListNodePolicies)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/nodes/{id}/policies", wrapper.AssignNodePolicy)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/graphs/compare", wrapper.CompareGraphs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/source", wrapper.GetGraphSource)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/graphs/validate", wrapper.ValidateGraph)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/graphs/{name}", wrapper.SaveGraph)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/overview", wrapper.GetHealthOverview)
@@ -4121,6 +4979,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/{name}/watch", wrapper.WatchPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/validate", wrapper.ValidatePolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/load", wrapper.LoadPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/proposals/policies", wrapper.ListPolicyDrafts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}/recommendations", wrapper.ListCaseRecommendations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}/policy-draft", wrapper.DraftCasePolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/protection", wrapper.GetProtection)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/protection", wrapper.ChangeProtection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/session", wrapper.CheckSession)
@@ -4153,6 +5014,124 @@ type ProtectionStateJSONResponse ProtectionView
 type TooLargeApplicationProblemPlusJSONResponse Problem
 
 type UnavailableApplicationProblemPlusJSONResponse Problem
+
+type ExecuteActionRequestObject struct {
+	Body *ExecuteActionJSONRequestBody
+}
+
+type ExecuteActionResponseObject interface {
+	VisitExecuteActionResponse(w http.ResponseWriter) error
+}
+
+type ExecuteAction200JSONResponse ActionExecuteOutcome
+
+func (response ExecuteAction200JSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteAction400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExecuteAction400ApplicationProblemPlusJSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteAction403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExecuteAction403ApplicationProblemPlusJSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteAction404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExecuteAction404ApplicationProblemPlusJSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteAction413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ExecuteAction413ApplicationProblemPlusJSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteAction415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ExecuteAction415ApplicationProblemPlusJSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteAction503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ExecuteAction503ApplicationProblemPlusJSONResponse) VisitExecuteActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAgentRequestObject struct {
 }
@@ -4979,6 +5958,43 @@ func (response ExportAudit200ApplicationXNdjsonResponse) VisitExportAuditRespons
 	}
 }
 
+type GetAuthIdentityRequestObject struct {
+}
+
+type GetAuthIdentityResponseObject interface {
+	VisitGetAuthIdentityResponse(w http.ResponseWriter) error
+}
+
+type GetAuthIdentity200JSONResponse AuthIdentity
+
+func (response GetAuthIdentity200JSONResponse) VisitGetAuthIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthIdentity401ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuthIdentity401ApplicationProblemPlusJSONResponse) VisitGetAuthIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAutonomyRequestObject struct {
 }
 
@@ -5139,6 +6155,80 @@ type ChangeAutonomy503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ChangeAutonomy503ApplicationProblemPlusJSONResponse) VisitChangeAutonomyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogGraphsRequestObject struct {
+}
+
+type ListCatalogGraphsResponseObject interface {
+	VisitListCatalogGraphsResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogGraphs200JSONResponse CatalogGraphList
+
+func (response ListCatalogGraphs200JSONResponse) VisitListCatalogGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogGraphs503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogGraphs503ApplicationProblemPlusJSONResponse) VisitListCatalogGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogPoliciesRequestObject struct {
+}
+
+type ListCatalogPoliciesResponseObject interface {
+	VisitListCatalogPoliciesResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogPolicies200JSONResponse CatalogPolicyList
+
+func (response ListCatalogPolicies200JSONResponse) VisitListCatalogPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogPolicies503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogPolicies503ApplicationProblemPlusJSONResponse) VisitListCatalogPoliciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
@@ -5321,6 +6411,76 @@ func (response GetCase404ApplicationProblemPlusJSONResponse) VisitGetCaseRespons
 	return err
 }
 
+type DraftCasePolicyRequestObject struct {
+	ID string `json:"id"`
+}
+
+type DraftCasePolicyResponseObject interface {
+	VisitDraftCasePolicyResponse(w http.ResponseWriter) error
+}
+
+type DraftCasePolicy200JSONResponse CasePolicyDraft
+
+func (response DraftCasePolicy200JSONResponse) VisitDraftCasePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftCasePolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DraftCasePolicy400ApplicationProblemPlusJSONResponse) VisitDraftCasePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftCasePolicy404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DraftCasePolicy404ApplicationProblemPlusJSONResponse) VisitDraftCasePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftCasePolicy409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DraftCasePolicy409ApplicationProblemPlusJSONResponse) VisitDraftCasePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AskCaseRequestObject struct {
 	ID   string `json:"id"`
 	Body *AskCaseJSONRequestBody
@@ -5452,6 +6612,44 @@ func (response AskCase503ApplicationProblemPlusJSONResponse) VisitAskCaseRespons
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCaseRecommendationsRequestObject struct {
+	ID string `json:"id"`
+}
+
+type ListCaseRecommendationsResponseObject interface {
+	VisitListCaseRecommendationsResponse(w http.ResponseWriter) error
+}
+
+type ListCaseRecommendations200JSONResponse CaseRecommendationList
+
+func (response ListCaseRecommendations200JSONResponse) VisitListCaseRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCaseRecommendations400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCaseRecommendations400ApplicationProblemPlusJSONResponse) VisitListCaseRecommendationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6011,6 +7209,297 @@ func (response GetGraphs404ApplicationProblemPlusJSONResponse) VisitGetGraphsRes
 	return err
 }
 
+type CompareGraphsRequestObject struct {
+	Body *CompareGraphsJSONRequestBody
+}
+
+type CompareGraphsResponseObject interface {
+	VisitCompareGraphsResponse(w http.ResponseWriter) error
+}
+
+type CompareGraphs200JSONResponse GraphCompareResult
+
+func (response CompareGraphs200JSONResponse) VisitCompareGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGraphs400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CompareGraphs400ApplicationProblemPlusJSONResponse) VisitCompareGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGraphs403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CompareGraphs403ApplicationProblemPlusJSONResponse) VisitCompareGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGraphs404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CompareGraphs404ApplicationProblemPlusJSONResponse) VisitCompareGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGraphs413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response CompareGraphs413ApplicationProblemPlusJSONResponse) VisitCompareGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompareGraphs415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response CompareGraphs415ApplicationProblemPlusJSONResponse) VisitCompareGraphsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateGraphRequestObject struct {
+	Body *ValidateGraphJSONRequestBody
+}
+
+type ValidateGraphResponseObject interface {
+	VisitValidateGraphResponse(w http.ResponseWriter) error
+}
+
+type ValidateGraph200JSONResponse GraphValidation
+
+func (response ValidateGraph200JSONResponse) VisitValidateGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateGraph400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ValidateGraph400ApplicationProblemPlusJSONResponse) VisitValidateGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateGraph403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ValidateGraph403ApplicationProblemPlusJSONResponse) VisitValidateGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateGraph413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response ValidateGraph413ApplicationProblemPlusJSONResponse) VisitValidateGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ValidateGraph415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response ValidateGraph415ApplicationProblemPlusJSONResponse) VisitValidateGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveGraphRequestObject struct {
+	Name string `json:"name"`
+	Body *SaveGraphJSONRequestBody
+}
+
+type SaveGraphResponseObject interface {
+	VisitSaveGraphResponse(w http.ResponseWriter) error
+}
+
+type SaveGraph200JSONResponse GraphSaveResult
+
+func (response SaveGraph200JSONResponse) VisitSaveGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveGraph400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SaveGraph400ApplicationProblemPlusJSONResponse) VisitSaveGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveGraph403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SaveGraph403ApplicationProblemPlusJSONResponse) VisitSaveGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveGraph413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response SaveGraph413ApplicationProblemPlusJSONResponse) VisitSaveGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveGraph415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response SaveGraph415ApplicationProblemPlusJSONResponse) VisitSaveGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveGraph503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response SaveGraph503ApplicationProblemPlusJSONResponse) VisitSaveGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReplayGraphRequestObject struct {
 	Name string `json:"name"`
 }
@@ -6038,6 +7527,44 @@ type ReplayGraph404ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ReplayGraph404ApplicationProblemPlusJSONResponse) VisitReplayGraphResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGraphSourceRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetGraphSourceResponseObject interface {
+	VisitGetGraphSourceResponse(w http.ResponseWriter) error
+}
+
+type GetGraphSource200JSONResponse GraphSource
+
+func (response GetGraphSource200JSONResponse) VisitGetGraphSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGraphSource404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetGraphSource404ApplicationProblemPlusJSONResponse) VisitGetGraphSourceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
@@ -6195,6 +7722,270 @@ func (response GetModelUsage400ApplicationProblemPlusJSONResponse) VisitGetModel
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNodesRequestObject struct {
+}
+
+type ListNodesResponseObject interface {
+	VisitListNodesResponse(w http.ResponseWriter) error
+}
+
+type ListNodes200JSONResponse FleetNodeList
+
+func (response ListNodes200JSONResponse) VisitListNodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNodes503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListNodes503ApplicationProblemPlusJSONResponse) VisitListNodesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNodeRequestObject struct {
+	ID string `json:"id"`
+}
+
+type GetNodeResponseObject interface {
+	VisitGetNodeResponse(w http.ResponseWriter) error
+}
+
+type GetNode200JSONResponse FleetNode
+
+func (response GetNode200JSONResponse) VisitGetNodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNode400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetNode400ApplicationProblemPlusJSONResponse) VisitGetNodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNode404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetNode404ApplicationProblemPlusJSONResponse) VisitGetNodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNode503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetNode503ApplicationProblemPlusJSONResponse) VisitGetNodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNodePoliciesRequestObject struct {
+	ID string `json:"id"`
+}
+
+type ListNodePoliciesResponseObject interface {
+	VisitListNodePoliciesResponse(w http.ResponseWriter) error
+}
+
+type ListNodePolicies200JSONResponse FleetPolicyList
+
+func (response ListNodePolicies200JSONResponse) VisitListNodePoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNodePolicies400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListNodePolicies400ApplicationProblemPlusJSONResponse) VisitListNodePoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNodePolicies503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListNodePolicies503ApplicationProblemPlusJSONResponse) VisitListNodePoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignNodePolicyRequestObject struct {
+	ID   string `json:"id"`
+	Body *AssignNodePolicyJSONRequestBody
+}
+
+type AssignNodePolicyResponseObject interface {
+	VisitAssignNodePolicyResponse(w http.ResponseWriter) error
+}
+
+type AssignNodePolicy201JSONResponse FleetDesiredPolicy
+
+func (response AssignNodePolicy201JSONResponse) VisitAssignNodePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignNodePolicy400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AssignNodePolicy400ApplicationProblemPlusJSONResponse) VisitAssignNodePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignNodePolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AssignNodePolicy403ApplicationProblemPlusJSONResponse) VisitAssignNodePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignNodePolicy413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response AssignNodePolicy413ApplicationProblemPlusJSONResponse) VisitAssignNodePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignNodePolicy415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response AssignNodePolicy415ApplicationProblemPlusJSONResponse) VisitAssignNodePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignNodePolicy503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response AssignNodePolicy503ApplicationProblemPlusJSONResponse) VisitAssignNodePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -7004,6 +8795,27 @@ func (response WatchPolicy503ApplicationProblemPlusJSONResponse) VisitWatchPolic
 	return err
 }
 
+type ListPolicyDraftsRequestObject struct {
+}
+
+type ListPolicyDraftsResponseObject interface {
+	VisitListPolicyDraftsResponse(w http.ResponseWriter) error
+}
+
+type ListPolicyDrafts200JSONResponse PolicyDraftList
+
+func (response ListPolicyDrafts200JSONResponse) VisitListPolicyDraftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProtectionRequestObject struct {
 }
 
@@ -7393,6 +9205,9 @@ func (response ListThreatSignals200JSONResponse) VisitListThreatSignalsResponse(
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ExecuteAction Execute an explicitly sealed response action on a process or container.
+	// (POST /api/v1/actions/execute)
+	ExecuteAction(ctx context.Context, request ExecuteActionRequestObject) (ExecuteActionResponseObject, error)
 	// GetAgent Where the connection to the Tetragon agent stands.
 	// (GET /api/v1/agent)
 	GetAgent(ctx context.Context, request GetAgentRequestObject) (GetAgentResponseObject, error)
@@ -7423,12 +9238,21 @@ type StrictServerInterface interface {
 	// ExportAudit Every record of the audit log, oldest first, as JSON lines.
 	// (GET /api/v1/audit/export)
 	ExportAudit(ctx context.Context, request ExportAuditRequestObject) (ExportAuditResponseObject, error)
+	// GetAuthIdentity Read the current caller identity, role and authentication source.
+	// (GET /api/v1/auth/me)
+	GetAuthIdentity(ctx context.Context, request GetAuthIdentityRequestObject) (GetAuthIdentityResponseObject, error)
 	// GetAutonomy Read the delegated directory, selected executables and observed policy effects.
 	// (GET /api/v1/autonomy)
 	GetAutonomy(ctx context.Context, request GetAutonomyRequestObject) (GetAutonomyResponseObject, error)
 	// ChangeAutonomy Start or stop observation, or seal one exact executable for socket rejection.
 	// (PUT /api/v1/autonomy)
 	ChangeAutonomy(ctx context.Context, request ChangeAutonomyRequestObject) (ChangeAutonomyResponseObject, error)
+	// ListCatalogGraphs List curated decision graph templates shipped with Ometsuke.
+	// (GET /api/v1/catalog/graphs)
+	ListCatalogGraphs(ctx context.Context, request ListCatalogGraphsRequestObject) (ListCatalogGraphsResponseObject, error)
+	// ListCatalogPolicies List curated monitor-first TracingPolicy templates shipped with Ometsuke.
+	// (GET /api/v1/catalog/policies)
+	ListCatalogPolicies(ctx context.Context, request ListCatalogPoliciesRequestObject) (ListCatalogPoliciesResponseObject, error)
 	// ListContainers List the containers the ledger has seen.
 	// (GET /api/v1/containers)
 	ListContainers(ctx context.Context, request ListContainersRequestObject) (ListContainersResponseObject, error)
@@ -7444,9 +9268,15 @@ type StrictServerInterface interface {
 	// GetCase Route, evidence, explanation and seal for one case.
 	// (GET /api/v1/decisions/{id})
 	GetCase(ctx context.Context, request GetCaseRequestObject) (GetCaseResponseObject, error)
+	// DraftCasePolicy Build a monitor-first, unproven TracingPolicy draft from one case's evidence.
+	// (GET /api/v1/decisions/{id}/policy-draft)
+	DraftCasePolicy(ctx context.Context, request DraftCasePolicyRequestObject) (DraftCasePolicyResponseObject, error)
 	// AskCase Ask the configured language model about the numbered evidence.
 	// (POST /api/v1/decisions/{id}/questions)
 	AskCase(ctx context.Context, request AskCaseRequestObject) (AskCaseResponseObject, error)
+	// ListCaseRecommendations Non-binding recommendations submitted by MCP agents for one case.
+	// (GET /api/v1/decisions/{id}/recommendations)
+	ListCaseRecommendations(ctx context.Context, request ListCaseRecommendationsRequestObject) (ListCaseRecommendationsResponseObject, error)
 	// SealCase Record a human decision about a case.
 	// (POST /api/v1/decisions/{id}/seal)
 	SealCase(ctx context.Context, request SealCaseRequestObject) (SealCaseResponseObject, error)
@@ -7471,9 +9301,21 @@ type StrictServerInterface interface {
 	// GetGraphs The selected decision graph and recent answers.
 	// (GET /api/v1/graphs)
 	GetGraphs(ctx context.Context, request GetGraphsRequestObject) (GetGraphsResponseObject, error)
+	// CompareGraphs Compare two decision graphs, candidate YAML revisions, or threshold overrides on one ledger snapshot.
+	// (POST /api/v1/graphs/compare)
+	CompareGraphs(ctx context.Context, request CompareGraphsRequestObject) (CompareGraphsResponseObject, error)
+	// ValidateGraph Validate decision graph YAML syntax, graph structure, and CEL expressions without saving.
+	// (POST /api/v1/graphs/validate)
+	ValidateGraph(ctx context.Context, request ValidateGraphRequestObject) (ValidateGraphResponseObject, error)
+	// SaveGraph Seal and save a validated decision graph revision, hot-reloading active evaluators.
+	// (PUT /api/v1/graphs/{name})
+	SaveGraph(ctx context.Context, request SaveGraphRequestObject) (SaveGraphResponseObject, error)
 	// ReplayGraph Preview this graph on the newest 200 local ledger entries using recorded judgments.
 	// (GET /api/v1/graphs/{name}/replay)
 	ReplayGraph(ctx context.Context, request ReplayGraphRequestObject) (ReplayGraphResponseObject, error)
+	// GetGraphSource Read the editable YAML source and topology of a loaded decision graph.
+	// (GET /api/v1/graphs/{name}/source)
+	GetGraphSource(ctx context.Context, request GetGraphSourceRequestObject) (GetGraphSourceResponseObject, error)
 	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -7486,6 +9328,18 @@ type StrictServerInterface interface {
 	// GetModelUsage Read observed provider calls and local cost estimates for an inclusive UTC date range.
 	// (GET /api/v1/model-usage)
 	GetModelUsage(ctx context.Context, request GetModelUsageRequestObject) (GetModelUsageResponseObject, error)
+	// ListNodes List managed fleet nodes reporting to this hub.
+	// (GET /api/v1/nodes)
+	ListNodes(ctx context.Context, request ListNodesRequestObject) (ListNodesResponseObject, error)
+	// GetNode Read one managed fleet node.
+	// (GET /api/v1/nodes/{id})
+	GetNode(ctx context.Context, request GetNodeRequestObject) (GetNodeResponseObject, error)
+	// ListNodePolicies List desired TracingPolicy assignments for one node or all nodes.
+	// (GET /api/v1/nodes/{id}/policies)
+	ListNodePolicies(ctx context.Context, request ListNodePoliciesRequestObject) (ListNodePoliciesResponseObject, error)
+	// AssignNodePolicy Assign a sealed TracingPolicy to one node or all nodes ("all").
+	// (POST /api/v1/nodes/{id}/policies)
+	AssignNodePolicy(ctx context.Context, request AssignNodePolicyRequestObject) (AssignNodePolicyResponseObject, error)
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(ctx context.Context, request ListPoliciesRequestObject) (ListPoliciesResponseObject, error)
@@ -7510,6 +9364,9 @@ type StrictServerInterface interface {
 	// WatchPolicy Seal a return to watch mode.
 	// (POST /api/v1/policies/{name}/watch)
 	WatchPolicy(ctx context.Context, request WatchPolicyRequestObject) (WatchPolicyResponseObject, error)
+	// ListPolicyDrafts Unproven monitor-mode policy drafts submitted by MCP agents for human review.
+	// (GET /api/v1/proposals/policies)
+	ListPolicyDrafts(ctx context.Context, request ListPolicyDraftsRequestObject) (ListPolicyDraftsResponseObject, error)
 	// GetProtection Read the operator's response profile and eligible live policy loads.
 	// (GET /api/v1/protection)
 	GetProtection(ctx context.Context, request GetProtectionRequestObject) (GetProtectionResponseObject, error)
@@ -7576,6 +9433,37 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ExecuteAction operation middleware
+func (sh *strictHandler) ExecuteAction(w http.ResponseWriter, r *http.Request) {
+	var request ExecuteActionRequestObject
+
+	var body ExecuteActionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExecuteAction(ctx, request.(ExecuteActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExecuteAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExecuteActionResponseObject); ok {
+		if err := validResponse.VisitExecuteActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAgent operation middleware
@@ -7859,6 +9747,30 @@ func (sh *strictHandler) ExportAudit(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetAuthIdentity operation middleware
+func (sh *strictHandler) GetAuthIdentity(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthIdentityRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthIdentity(ctx, request.(GetAuthIdentityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthIdentity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthIdentityResponseObject); ok {
+		if err := validResponse.VisitGetAuthIdentityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAutonomy operation middleware
 func (sh *strictHandler) GetAutonomy(w http.ResponseWriter, r *http.Request) {
 	var request GetAutonomyRequestObject
@@ -7907,6 +9819,54 @@ func (sh *strictHandler) ChangeAutonomy(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeAutonomyResponseObject); ok {
 		if err := validResponse.VisitChangeAutonomyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCatalogGraphs operation middleware
+func (sh *strictHandler) ListCatalogGraphs(w http.ResponseWriter, r *http.Request) {
+	var request ListCatalogGraphsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCatalogGraphs(ctx, request.(ListCatalogGraphsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogGraphs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogGraphsResponseObject); ok {
+		if err := validResponse.VisitListCatalogGraphsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCatalogPolicies operation middleware
+func (sh *strictHandler) ListCatalogPolicies(w http.ResponseWriter, r *http.Request) {
+	var request ListCatalogPoliciesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCatalogPolicies(ctx, request.(ListCatalogPoliciesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogPolicies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogPoliciesResponseObject); ok {
+		if err := validResponse.VisitListCatalogPoliciesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8038,6 +9998,32 @@ func (sh *strictHandler) GetCase(w http.ResponseWriter, r *http.Request, id stri
 	}
 }
 
+// DraftCasePolicy operation middleware
+func (sh *strictHandler) DraftCasePolicy(w http.ResponseWriter, r *http.Request, id string) {
+	var request DraftCasePolicyRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DraftCasePolicy(ctx, request.(DraftCasePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DraftCasePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DraftCasePolicyResponseObject); ok {
+		if err := validResponse.VisitDraftCasePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AskCase operation middleware
 func (sh *strictHandler) AskCase(w http.ResponseWriter, r *http.Request, id string) {
 	var request AskCaseRequestObject
@@ -8064,6 +10050,32 @@ func (sh *strictHandler) AskCase(w http.ResponseWriter, r *http.Request, id stri
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AskCaseResponseObject); ok {
 		if err := validResponse.VisitAskCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCaseRecommendations operation middleware
+func (sh *strictHandler) ListCaseRecommendations(w http.ResponseWriter, r *http.Request, id string) {
+	var request ListCaseRecommendationsRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCaseRecommendations(ctx, request.(ListCaseRecommendationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCaseRecommendations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCaseRecommendationsResponseObject); ok {
+		if err := validResponse.VisitListCaseRecommendationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8291,6 +10303,101 @@ func (sh *strictHandler) GetGraphs(w http.ResponseWriter, r *http.Request, param
 	}
 }
 
+// CompareGraphs operation middleware
+func (sh *strictHandler) CompareGraphs(w http.ResponseWriter, r *http.Request) {
+	var request CompareGraphsRequestObject
+
+	var body CompareGraphsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompareGraphs(ctx, request.(CompareGraphsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompareGraphs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompareGraphsResponseObject); ok {
+		if err := validResponse.VisitCompareGraphsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ValidateGraph operation middleware
+func (sh *strictHandler) ValidateGraph(w http.ResponseWriter, r *http.Request) {
+	var request ValidateGraphRequestObject
+
+	var body ValidateGraphJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ValidateGraph(ctx, request.(ValidateGraphRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ValidateGraph")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ValidateGraphResponseObject); ok {
+		if err := validResponse.VisitValidateGraphResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveGraph operation middleware
+func (sh *strictHandler) SaveGraph(w http.ResponseWriter, r *http.Request, name string) {
+	var request SaveGraphRequestObject
+
+	request.Name = name
+
+	var body SaveGraphJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveGraph(ctx, request.(SaveGraphRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveGraph")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveGraphResponseObject); ok {
+		if err := validResponse.VisitSaveGraphResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReplayGraph operation middleware
 func (sh *strictHandler) ReplayGraph(w http.ResponseWriter, r *http.Request, name string) {
 	var request ReplayGraphRequestObject
@@ -8310,6 +10417,32 @@ func (sh *strictHandler) ReplayGraph(w http.ResponseWriter, r *http.Request, nam
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReplayGraphResponseObject); ok {
 		if err := validResponse.VisitReplayGraphResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGraphSource operation middleware
+func (sh *strictHandler) GetGraphSource(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetGraphSourceRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGraphSource(ctx, request.(GetGraphSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGraphSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGraphSourceResponseObject); ok {
+		if err := validResponse.VisitGetGraphSourceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8410,6 +10543,115 @@ func (sh *strictHandler) GetModelUsage(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetModelUsageResponseObject); ok {
 		if err := validResponse.VisitGetModelUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNodes operation middleware
+func (sh *strictHandler) ListNodes(w http.ResponseWriter, r *http.Request) {
+	var request ListNodesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNodes(ctx, request.(ListNodesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNodes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNodesResponseObject); ok {
+		if err := validResponse.VisitListNodesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNode operation middleware
+func (sh *strictHandler) GetNode(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetNodeRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNode(ctx, request.(GetNodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNodeResponseObject); ok {
+		if err := validResponse.VisitGetNodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNodePolicies operation middleware
+func (sh *strictHandler) ListNodePolicies(w http.ResponseWriter, r *http.Request, id string) {
+	var request ListNodePoliciesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNodePolicies(ctx, request.(ListNodePoliciesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNodePolicies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNodePoliciesResponseObject); ok {
+		if err := validResponse.VisitListNodePoliciesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AssignNodePolicy operation middleware
+func (sh *strictHandler) AssignNodePolicy(w http.ResponseWriter, r *http.Request, id string) {
+	var request AssignNodePolicyRequestObject
+
+	request.ID = id
+
+	var body AssignNodePolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AssignNodePolicy(ctx, request.(AssignNodePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AssignNodePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AssignNodePolicyResponseObject); ok {
+		if err := validResponse.VisitAssignNodePolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8639,6 +10881,30 @@ func (sh *strictHandler) WatchPolicy(w http.ResponseWriter, r *http.Request, nam
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WatchPolicyResponseObject); ok {
 		if err := validResponse.VisitWatchPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPolicyDrafts operation middleware
+func (sh *strictHandler) ListPolicyDrafts(w http.ResponseWriter, r *http.Request) {
+	var request ListPolicyDraftsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPolicyDrafts(ctx, request.(ListPolicyDraftsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPolicyDrafts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPolicyDraftsResponseObject); ok {
+		if err := validResponse.VisitListPolicyDraftsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

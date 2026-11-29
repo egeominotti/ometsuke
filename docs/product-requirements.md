@@ -38,7 +38,7 @@ Not for: organisations that need a full SIEM, a compliance reporting tool, or pr
 4. **Everything is an API.** Tetragon, the judge, the language model and Docker each sit behind an interface. The web UI is only a client of Ometsuke's own API.
 5. **Local by default.** Tetragon's socket has no authentication, so Ometsuke listens on loopback only until sign-in exists.
 6. **Its own look.** The interface follows the Ometsuke design language in [design/](design/README.md), not a stock dashboard.
-7. **Read access for agents.** The MCP interface exposes read-only views and policy validation. An agent sees the same records as the console, with untrusted text marked. Agent proposals remain deferred.
+7. **Read and non-enforcing proposal access for agents.** The MCP interface exposes read-only views, policy validation and two audited proposal tools (`policy_propose`, `case_recommend`). Untrusted text is marked, agent drafts remain `Unproven` outside `kept_policies`, and only an operator can seal.
 
 ## 5. Requirements
 
@@ -67,9 +67,9 @@ Priority **P0** is the first prototype. **P1** follows it. The split is *propose
 | J-4 | Open a case when a graph reaches an action, showing the route taken, each judgment with its thresholds, and the entries it rests on | P0 | Implemented |
 | J-5 | Show the language model's explanation of a case and of a selected entry, with numbered references to entries | P0 | Implemented |
 | J-6 | Let the operator ask the language model a question about a case | P0 | Implemented |
-| J-7 | Send an uncertain judgment to the language model for investigation, then to a person | P1 | Deferred |
-| J-8 | Replay recorded events through a graph revision and compare the answers of two judges or two revisions | P1 | Partial. The local read-only preview walks up to 200 entries using judgments recorded for the selected revision and pinned judge. Comparing judges or revisions with fresh judgments is deferred |
-| J-9 | Edit a graph from the interface | P1 | Deferred |
+| J-7 | Send an uncertain judgment to the language model for investigation, then to a person | P1 | Implemented (`kind: investigated` step with screened evidence, budget metering and safe `uncertain` fallback) |
+| J-8 | Replay recorded events through a graph revision and compare the answers of two judges or two revisions | P1 | Implemented (`POST /api/v1/graphs/compare` and `/graphs/compare` for revisions, candidate YAML, thresholds and optional live judge) |
+| J-9 | Edit a graph from the interface | P1 | Implemented (`/graphs/editor` with live DAG preview, YAML/CEL validation, human-sealed `0600` save and hot-reload) |
 
 ### Enforce
 
@@ -83,8 +83,8 @@ The operator may choose manual control, proposal-only monitoring or autonomous i
 | E-4 | Show what a watching policy would have done, from Tetragon's own counters | P0 | Implemented |
 | E-5 | Switch a policy between watch and enforce, with a seal, a reason and the policy name typed to confirm | P0 | Implemented |
 | E-6 | Keep a copy of every policy and load it again after Tetragon restarts | P0 | Implemented for previously managed policies. An operator can also edit a copy as a new draft and seal its watch-mode load under a distinct name |
-| E-7 | Carry out a sealed action on a process or container (kill, isolate) | P1 | Deferred |
-| E-8 | Draft a policy from a case; it is labelled Unproven until it has loaded | P1 | Deferred |
+| E-7 | Carry out a sealed action on a process or container (kill, isolate) | P1 | Implemented (`POST /api/v1/actions/execute` and `/actions/execute` requiring explicit confirmation, reason and seal) |
+| E-8 | Draft a policy from a case; it is labelled Unproven until it has loaded | P1 | Implemented (`GET /api/v1/decisions/{id}/policy-draft` and `/policies/load?case=<id>`, always monitor-mode and `Unproven`) |
 
 ### Agents
 
@@ -93,8 +93,8 @@ The operator may choose manual control, proposal-only monitoring or autonomous i
 | A-1 | Serve an MCP interface for AI agents from Ometsuke itself, on the same loopback listener. Off unless turned on in configuration | P0 | Implemented |
 | A-2 | Read tools: query the ledger, an entry with its lineage, a container's process tree; later, policies with their standing, cases, and health | P0 for the ledger, the rest as each area lands | Implemented |
 | A-3 | Every tool result marks command lines, paths and other event text as untrusted data | P0 | Implemented |
-| A-4 | Propose tools: draft a policy (labelled Unproven), attach a recommendation to a case. Nothing an agent sends changes the kernel; a person seals | P1 | Deferred |
-| A-5 | Every proposal from an agent is in the audit log, with the agent's name as the client gave it | P1 | Deferred |
+| A-4 | Propose tools: draft a policy (labelled Unproven), attach a recommendation to a case. Nothing an agent sends changes the kernel; a person seals | P1 | Implemented (`policy_propose` and `case_recommend`, stored separately from `kept_policies` and seals) |
+| A-5 | Every proposal from an agent is in the audit log, with the agent's name as the client gave it | P1 | Implemented (`agent-proposal` audit records attributed to `KindAgent`) |
 | A-6 | Agents see the same data as the web interface, in the same shapes, from the same contract | P0 | Implemented. MCP shares the wire shapes and screens result text |
 
 ### Record and system
@@ -108,8 +108,8 @@ The operator may choose manual control, proposal-only monitoring or autonomous i
 | S-4 | Cap the daily spend on judgments and explanations; when the cap is reached, stop judging and bring uncertain events to a person | P0 | Implemented |
 | S-5 | Screen event text before it reaches a model, and redact secrets in arguments | P0 | Implemented |
 | S-6 | A dark and a light theme | Dark P0, light P1 | Implemented |
-| S-7 | Sign-in, so the interface can be reached from another machine | P1 | Deferred |
-| S-8 | Kubernetes: one instance per node, and a view across nodes | P1 | Deferred |
+| S-7 | Sign-in, so the interface can be reached from another machine | P1 | Implemented (OIDC PKCE+JWKS, static bearer tokens, RBAC `viewer`/`operator`/`admin`, TLS and non-loopback gating) |
+| S-8 | Kubernetes: one instance per node, and a view across nodes | P1 | Implemented (Helm chart, `ometsuke agent` DaemonSet mode, `/nodes` hub UI and ledger `node` filter) |
 
 ## 6. Scope of the first prototype
 
@@ -145,7 +145,7 @@ Two comparisons give the numbers meaning: Tetragon with static rules only, and t
 
 - **`Override` on arm64 is unconfirmed.** The development machine is an Apple Silicon Mac, so enforcement tests may need another host.
 - **Provider evidence.** The judge and model adapters pass loopback contract tests. The lab report records any real calls and gives the limits of that evidence. The shipped thresholds are untuned on the operator's workload. [Decision-model research](research/decision-models.md) · [Lab report](research/lab-validation-v0.1.0.md)
-- **Container image membership.** The shipped graph reads where a binary ran from. Image membership still needs a reliable source.
+- **Container image membership.** When Docker is available, read-only `GET /containers/{id}/changes` enriches CEL with `image.changes_known` and `image.added_files` (overlay layer additions/modifications). Overlay diffs do not cover bind mounts or `tmpfs` volumes, and stay unknown in replay mode or without Docker.
 - **Event content leaves the host** when it is sent to a judge or a hosted model. Redaction reduces this; a local language model would remove it for explanations but not for judgments.
 - **A flood of events** is the one attack a workload can mount on Tetragon. The spending cap protects the budget, not the operator's attention.
 - **The numbers in section 7 may come out against the idea.** That is a result, not a failure.

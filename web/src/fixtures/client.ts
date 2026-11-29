@@ -1,5 +1,8 @@
 import { fixtureAlerts } from './alerts'
 import { fixtureAutonomy, fixtureReview } from './autonomy'
+import { fixtureCatalog } from './catalog'
+import { fixtureFleet } from './fleet'
+import { fixtureProposals } from './proposals'
 import { fixtureModelUsage } from './usage'
 import { fixtureThreats } from './threats'
 import { fixtureEgress } from './egress'
@@ -42,6 +45,22 @@ export function createFixtureClient(options: { reviewExecutable?: boolean } = {}
     protection,
     egress: fixtureEgress(),
     autonomy: fixtureAutonomy(options.reviewExecutable ? fixtureReview : undefined),
+    auth: {
+      me: () => Promise.resolve({ subject: '', name: 'operator', email: '', role: 'admin', source: 'loopback' }),
+    },
+    fleet: fixtureFleet(),
+    actions: {
+      execute: (req) =>
+        Promise.resolve({
+          executed_at: NOW,
+          kind: req.kind,
+          target: req.kind === 'kill-process' ? `pid:${String(req.pid ?? 0)}` : `container:${req.container_id ?? ''}`,
+          success: true,
+          detail: `Simulated ${req.kind} sealed for fixture review.`,
+        }),
+    },
+    catalog: fixtureCatalog(),
+    proposals: fixtureProposals(),
     ledger: { ...fixtureLedger },
     status: { ...fixtureStatus },
     desk: { ...fixtureDesk },

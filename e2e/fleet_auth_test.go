@@ -139,6 +139,28 @@ func TestTokenAuthRBACAndFleetHubEndToEnd(t *testing.T) {
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("kill pid 1 status = %d, want 400", resp.StatusCode)
 	}
+
+	// Curated policy and graph catalogs are readable by viewers too.
+	for _, tc := range []struct {
+		path, key string
+		want      int
+	}{
+		{"/api/v1/catalog/policies", "policies", 5},
+		{"/api/v1/catalog/graphs", "graphs", 4},
+	} {
+		req, _ := http.NewRequest(http.MethodGet, p.base+tc.path, nil)
+		req.Header.Set("Authorization", "Bearer viewer-tok")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string][]any
+		_ = json.NewDecoder(resp.Body).Decode(&doc)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || len(doc[tc.key]) != tc.want {
+			t.Fatalf("GET %s = %d len=%d, want %d", tc.path, resp.StatusCode, len(doc[tc.key]), tc.want)
+		}
+	}
 }
 
 func waitAuthReady(t *testing.T, p *proc, token string) {

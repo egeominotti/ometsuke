@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 // Desk joins stored cases to ledger evidence and the corresponding graph revision.
 type Desk struct {
 	*Service
+	graphMu    sync.RWMutex
 	graphs     map[string]decision.Graph
 	configured atomic.Bool
 }
@@ -33,11 +35,20 @@ func NewDesk(s *Service, graphs []decision.Graph, configured bool) *Desk {
 	return d
 }
 
+// ReplaceGraph updates the graph definition held by the desk after a live edit.
+func (d *Desk) ReplaceGraph(g decision.Graph) {
+	d.graphMu.Lock()
+	defer d.graphMu.Unlock()
+	d.graphs[g.Name()] = g
+}
+
 // SetConfigured updates whether there is a judge or model to budget for.
 func (d *Desk) SetConfigured(configured bool) { d.configured.Store(configured) }
 
 func (d *Desk) definition(c casework.Case) decision.Graph {
+	d.graphMu.RLock()
 	g := d.graphs[c.Graph]
+	d.graphMu.RUnlock()
 	if g.Revision() != c.Revision {
 		return decision.Graph{}
 	}

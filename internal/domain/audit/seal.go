@@ -36,6 +36,8 @@ const (
 	DraftEdited ReasonSource = "draft-edited"
 	// FromMachine: Ometsuke gave the reason for its own act.
 	FromMachine ReasonSource = "machine"
+	// FromAgent: an MCP agent submitted a non-enforcing proposal.
+	FromAgent ReasonSource = "agent"
 	// FromSettings is the operator's explicit save in the provider form.
 	FromSettings ReasonSource = "settings"
 )

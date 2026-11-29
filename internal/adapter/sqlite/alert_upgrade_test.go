@@ -51,13 +51,14 @@ func TestUpgradeRetainsPendingWebhookAndItsDestination(t *testing.T) {
 			t.Fatal("lost pending webhook retry", err)
 		}
 		rows, err := repo.Newest(ctx, 1)
-		if err != nil || len(rows) != 1 || len(rows[0].Deliveries) != 3 {
+		if err != nil || len(rows) != 1 || len(rows[0].Deliveries) != len(alert.Channels()) {
 			t.Fatal("lost webhook history", err)
 		}
 		if d := rows[0].Deliveries[0]; d.Channel != alert.Webhook || d.Attempts != 1 || d.State != alert.Pending {
 			t.Fatal("wrong webhook receipt")
 		}
-		for _, c := range []alert.Channel{alert.Email, alert.Telegram} {
+		allChannels := alert.Channels()
+		for _, c := range allChannels[1:] {
 			if _, err := repo.DueChannel(ctx, c, at); !errors.Is(err, errs.ErrNotFound) {
 				t.Fatal("created historical delivery", c, err)
 			}
@@ -106,7 +107,7 @@ func TestUpgradePreservesExistingChannelReceipts(t *testing.T) {
 	defer store.Close()
 	if err := store.Read(ctx, func(r port.Repos) error {
 		rows, err := r.Alerts().Newest(ctx, 1)
-		if err != nil || len(rows) != 1 || len(rows[0].Deliveries) != 3 {
+		if err != nil || len(rows) != 1 || len(rows[0].Deliveries) != len(alert.Channels()) {
 			t.Fatalf("lost legacy receipts: %+v, %v", rows, err)
 		}
 		email, telegram := rows[0].Deliveries[1], rows[0].Deliveries[2]

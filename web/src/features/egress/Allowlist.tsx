@@ -102,7 +102,7 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
     <h2 className="m-0 text-subtitle">Saved allowlist</h2>
     {view.rules.length === 0 && <p className="m-0">No permitted pairs saved.</p>}
     {view.rules.map((r) => <p key={r.address + '/' + String(r.port)} className={'m-0 ' + code}>
-      {printable(r.address)} · TCP {r.port} · {r.expires_at ? 'Expires ' + daySecond(r.expires_at) : 'No expiry'}
+      {`${printable(r.address)} · TCP ${String(r.port)} · ${r.expires_at ? 'Expires ' + daySecond(r.expires_at) : 'No expiry'}`}
     </p>)}
     {message && <p className="m-0">{message}</p>}
     {failure && <p className="m-0 text-danger" role="alert">{failure}</p>}

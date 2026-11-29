@@ -9,6 +9,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
@@ -24,6 +25,11 @@ type ChannelUpdate struct {
 	ExpectedRevision                                                                   *string
 	WebhookURL, SMTPHost, SMTPMode, SMTPUser, SMTPPassword, From, To, BotToken, ChatID *string
 	SMTPPort                                                                           *int
+	SlackWebhookURL, PagerDutyRoutingKey, PagerDutyEndpoint                            *string
+	SyslogHost                                                                         *string
+	SyslogPort                                                                         *int
+	SyslogTLS                                                                          *bool
+	OTLPEndpoint, OTLPBearerToken                                                      *string
 }
 
 type channelConfig struct {
@@ -105,7 +111,7 @@ func (s *Service) Channels(ctx context.Context) ([]ChannelSettings, error) {
 func (s *Service) ConfigureChannel(ctx context.Context, c alert.Channel, update ChannelUpdate) (ChannelSettings, error) {
 	lock := s.locks[c]
 	if lock == nil {
-		return ChannelSettings{}, errs.Invalid("Unknown alert channel", "Choose webhook, email or Telegram.")
+		return ChannelSettings{}, errs.Invalid("Unknown alert channel", "Choose webhook, email, Telegram, Slack, PagerDuty, Syslog or OTLP.")
 	}
 	if err := lock.Acquire(ctx); err != nil {
 		return ChannelSettings{}, err
@@ -163,7 +169,7 @@ func (s *Service) ConfigureChannel(ctx context.Context, c alert.Channel, update 
 		if err := r.Settings().Put(ctx, channelRevisionKey(c), out.Revision); err != nil {
 			return err
 		}
-		_, err = r.Audit().Append(ctx, audit.AlertSettingsChange(s.now().UTC(), s.operator, c.Label(), cfg.enabled))
+		_, err = r.Audit().Append(ctx, audit.AlertSettingsChange(s.now().UTC(), domainauth.OperatorName(ctx, s.operator), c.Label(), cfg.enabled))
 		return err
 	})
 	if err == nil && enabledChanged {

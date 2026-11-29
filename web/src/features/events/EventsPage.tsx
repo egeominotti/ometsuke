@@ -108,13 +108,14 @@ export function EventsPage() {
   const kind = params.get('kind') ?? undefined
   const policy = params.get('policy') ?? undefined
   const container = params.get('container') ?? undefined
+  const node = params.get('node') ?? undefined
   const asked = params.get('severity')
   const severity = asked === 'medium' || asked === 'critical' ? asked : undefined
 
   const filters = useMemo<LedgerFilters>(
     // The kind goes to the API as the address wrote it; an unknown one is the API's to refuse.
-    () => ({ kind: kind === undefined ? undefined : [kind as S['Kind']], minSeverity: severity, container, policy }),
-    [kind, severity, container, policy],
+    () => ({ kind: kind === undefined ? undefined : [kind as S['Kind']], minSeverity: severity, container, policy, node }),
+    [kind, severity, container, policy, node],
   )
   const ledger = useLedger(filters)
   const policies = useSeenPolicies(ledger.rows)
@@ -157,7 +158,7 @@ export function EventsPage() {
           {ledger.held ? 'Resume live updates' : 'Pause live updates'}
         </Button>
       </PageHeader>
-      <Filters kind={kind} policy={policy} severity={severity} container={shownContainer} policies={policies} onChange={write} />
+      <Filters kind={kind} policy={policy} severity={severity} container={shownContainer} node={node} policies={policies} onChange={write} />
       <div className="flex flex-wrap items-start gap-[16px]">
         {ledger.status === 'ready' && ledger.rows.length > 0 ? (
           <Panel as="section" aria-label="Ledger" className={LEDGER}>

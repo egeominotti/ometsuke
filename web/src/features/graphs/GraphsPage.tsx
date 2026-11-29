@@ -4,6 +4,7 @@ import { usePending } from '@/api/hooks/usePending'
 import type { GraphsView } from '@/api/pending/graphs'
 import type { ReactNode } from 'react'
 import { Replay } from './Replay'
+import { AppLink } from '@/components/AppLink'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStates } from '@/components/PageStates'
 import { SectionSeal } from '@/components/SectionSeal'
@@ -18,8 +19,18 @@ import { QuestionPanel } from './QuestionPanel'
 const TITLE = 'Decision graphs'
 const NO_GRAPH = 'No decision graph is defined yet.'
 
-function Header({ children }: { children?: ReactNode }) {
-  return <PageHeader seal={<SectionSeal icon="decision" size={32} />} title={TITLE}><AssistLink section="graphs" />{children}</PageHeader>
+function Header({ graph, children }: { graph?: string; children?: ReactNode }) {
+  const editHref = graph ? '/graphs/editor?graph=' + encodeURIComponent(graph) : '/graphs/editor'
+  const compareHref = graph ? '/graphs/compare?graph=' + encodeURIComponent(graph) : '/graphs/compare'
+  return (
+    <PageHeader seal={<SectionSeal icon="decision" size={32} />} title={TITLE}>
+      <AppLink href={compareHref}>Compare</AppLink>
+      <AppLink href={editHref}>Edit</AppLink>
+      <AppLink href="/graphs/catalog">Catalog</AppLink>
+      <AssistLink section="graphs" />
+      {children}
+    </PageHeader>
+  )
 }
 
 function Graph({ view }: { view: GraphsView }) {
@@ -61,7 +72,7 @@ export function GraphsPage() {
           </>
         ) : (
           <>
-            <Replay key={graph ?? ''} graph={data.graphs.find((g) => g.selected)?.name} header={(button) => <Header>{button}</Header>} />
+            <Replay key={graph ?? ''} graph={data.graphs.find((g) => g.selected)?.name} header={(button) => <Header graph={data.graphs.find((g) => g.selected)?.name}>{button}</Header>} />
             <Graph view={data} />
           </>
         )

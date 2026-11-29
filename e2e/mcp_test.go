@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/mcptest"
+	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
 )
 
 func mcpHTTP(t *testing.T, base string) *mcptest.Session {
@@ -24,12 +25,20 @@ func checkMCPTools(t *testing.T, cs *mcptest.Session) {
 	var names []string
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		if tool.Annotations == nil {
+			t.Errorf("%s has no annotations", tool.Name)
+			continue
+		}
+		if protocol.IsProposal(tool.Name) {
+			if tool.Annotations.ReadOnlyHint || tool.Annotations.DestructiveHint == nil || *tool.Annotations.DestructiveHint {
+				t.Errorf("%s has invalid proposal annotations: %+v", tool.Name, tool.Annotations)
+			}
+		} else if !tool.Annotations.ReadOnlyHint {
 			t.Errorf("%s is not declared read-only", tool.Name)
 		}
 	}
 	slices.Sort(names)
-	want := []string{"audit_read", "case_read", "cases_list", "health_read", "ledger_entry", "ledger_query", "policies_list", "policy_validate", "process_tree"}
+	want := []string{"audit_read", "case_read", "case_recommend", "cases_list", "health_read", "ledger_entry", "ledger_query", "policies_list", "policy_propose", "policy_validate", "process_tree"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("advertised %v", names)
 	}

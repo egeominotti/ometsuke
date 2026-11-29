@@ -87,17 +87,31 @@ export function heldToken(win: Window = window): string {
   return ''
 }
 
+/** Whether the current page is backed by an authenticated OIDC or token session (no loopback operator token needed). */
+let sessionAuthenticated = false
+
+export function setSessionAuthenticated(active: boolean): void {
+  sessionAuthenticated = active
+}
+
+export function isSessionAuthenticated(): boolean {
+  return sessionAuthenticated
+}
+
 /**
  * The API of the page's own origin; a request that changes something carries the token, and without
- * one it is not sent: it rejects with `MissingTokenError`. The header is set in the fetch it is
- * handed, not in a middleware, which would delay every request by a turn.
+ * one (unless an OIDC/token session is active) it is not sent: it rejects with `MissingTokenError`.
+ * The header is set in the fetch it is handed, not in a middleware, which would delay every request by a turn.
  */
-export function createApi(send: typeof fetch, token: () => string = heldToken) {
+export function createApi(send: typeof fetch, token: () => string = heldToken, allowSession: () => boolean = isSessionAuthenticated) {
   const signed: typeof fetch = (input, init) => {
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
     if (READS.has(method.toUpperCase())) return send(input, init)
     const value = token()
-    if (value === '') return Promise.reject(new MissingTokenError())
+    if (value === '') {
+      if (allowSession()) return send(input, init)
+      return Promise.reject(new MissingTokenError())
+    }
     const request = new Request(input, init)
     request.headers.set(TOKEN_HEADER, value)
     return send(request)

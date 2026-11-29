@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -69,6 +70,11 @@ const (
 	ActCaseSeal Action = "case-seal"
 	// ActCaseAction: a person executed a sealed response action (E-7).
 	ActCaseAction Action = "case-action"
+	// ActAgentProposal: an MCP agent submitted a non-enforcing policy draft or
+	// case recommendation (A-4/A-5). It never alters kernel state and never seals.
+	ActAgentProposal Action = "agent-proposal"
+	// ActGraphEdit: an operator sealed and saved a decision graph revision (J-9).
+	ActGraphEdit Action = "graph-edit"
 )
 
 // The acts a policy-refused record names in its Detail.
@@ -117,6 +123,15 @@ func ByOmetsuke(at time.Time, a Action, subject, detail, reason string) Record {
 	}
 }
 
+// ByAgent is the record of a non-enforcing proposal submitted by an MCP agent.
+// An agent can never produce an Approved or Rejected seal.
+func ByAgent(at time.Time, agentName string, a Action, subject, detail, reason string) Record {
+	return Record{
+		At: at, Actor: Agent(strings.TrimSpace(agentName)), Verdict: Machine, Action: a,
+		Subject: subject, Detail: detail, Reason: strings.TrimSpace(reason), Source: FromAgent,
+	}
+}
+
 // Check verifies the actor, verdict and reason provenance for this action
 // before either store appends the record.
 func (r Record) Check() error {
@@ -126,6 +141,15 @@ func (r Record) Check() error {
 	if r.Action == ActProviders || r.Action == ActAlertSettings || r.Action == ActAlertEmailResolve {
 		if r.Actor.Kind != KindOperator || strings.TrimSpace(r.Actor.Name) == "" || r.Source != FromSettings || r.Reason == "" {
 			return fmt.Errorf("%w: settings changes require an attributed operator request", errs.ErrInvalid)
+		}
+		return checkTime(r.At)
+	}
+	if r.Action == ActAgentProposal {
+		if r.Actor.Kind != KindAgent || strings.TrimSpace(r.Actor.Name) == "" || r.Source != FromAgent || strings.TrimSpace(r.Reason) == "" {
+			return fmt.Errorf("%w: an agent proposal requires an attributed agent and reason", errs.ErrInvalid)
+		}
+		if utf8.RuneCountInString(r.Reason) > MaxReason {
+			return fmt.Errorf("%w: agent proposal reason exceeds %d characters", errs.ErrInvalid, MaxReason)
 		}
 		return checkTime(r.At)
 	}
@@ -145,12 +169,12 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
 	case ActEgressResult, ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
-		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved:
+		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal:
 		return v == Machine
 	}
 	return false

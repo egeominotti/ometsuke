@@ -37,8 +37,8 @@ async function audit(page: Page, info: TestInfo, path: string, prepare?: (page: 
 }
 
 const TREE = `/tree/${CHECKOUT_CONTAINER}?process=${encodeURIComponent(KWORKERD_EXEC)}`
-const ROUTES = ['/', '/events', '/alerts', `/tree/${CHECKOUT_CONTAINER}`, TREE, '/decisions', '/decisions/9999', '/graphs', '/policies']
-  .concat(['/policies/no-such-policy', '/policies/no-such-policy/enforce', '/health', '/audit', '/settings', '/settings/providers', '/no-such-page'])
+const ROUTES = ['/', '/events', '/alerts', `/tree/${CHECKOUT_CONTAINER}`, TREE, '/decisions', '/decisions/9999', '/graphs', '/graphs/catalog', '/graphs/compare', '/graphs/editor', '/policies', '/policies/load?catalog=1']
+  .concat(['/policies/no-such-policy', '/policies/no-such-policy/enforce', '/actions/execute?kind=kill-process&pid=52714', '/health', '/nodes', '/audit', '/settings', '/settings/providers', '/no-such-page'])
 
 test.describe('on the checkout story', () => {
   for (const path of ROUTES) {

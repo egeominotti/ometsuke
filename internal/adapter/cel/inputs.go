@@ -12,7 +12,7 @@ func storedInputs(tree *ast.AST) port.PredicateInputs {
 	for _, ident := range ast.MatchDescendants(ast.NavigateAST(tree), ast.KindMatcher(ast.IdentKind)) {
 		name := ident.AsIdent()
 		switch strings.TrimPrefix(name, ".") {
-		case varContainer:
+		case varContainer, varImage:
 			inputs.Container = inputs.Container || !localIterator(ident, name)
 		case varEntries:
 			inputs.Entries = inputs.Entries || !localIterator(ident, name)

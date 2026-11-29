@@ -18,6 +18,7 @@ type judgeBinding struct {
 // Each walk captures one configuration. Old calls can finish and settle their
 // reservations without putting answers into the new provider's cache.
 type judgeConfig struct {
+	providers     map[string]port.Judge
 	pins          map[decision.JudgePin]judgeBinding
 	names         []string
 	whenBudgetOut string
@@ -28,11 +29,12 @@ type judgeConfig struct {
 // budget policy together. The scheduler and its pending entries stay in place.
 func (s *Service) SetJudge(judges map[string]port.Judge, whenOut string) {
 	cfg := &judgeConfig{
+		providers:     maps.Clone(judges),
 		pins:          make(map[decision.JudgePin]judgeBinding),
 		names:         slices.Sorted(maps.Keys(judges)),
 		whenBudgetOut: whenOut,
 	}
-	for _, p := range s.programs {
+	for _, p := range s.loadedPrograms() {
 		pin := p.Graph.Judge()
 		if _, ok := cfg.pins[pin]; !p.needsJudge || ok {
 			continue
@@ -60,8 +62,9 @@ func (s *Service) bindJudge(pin decision.JudgePin, provider port.Judge) judgeBin
 func (s *Service) Graphs() []GraphState { return s.graphStates(s.judging.Load()) }
 
 func (s *Service) graphStates(cfg *judgeConfig) []GraphState {
-	states := make([]GraphState, len(s.programs))
-	for i, p := range s.programs {
+	progs := s.loadedPrograms()
+	states := make([]GraphState, len(progs))
+	for i, p := range progs {
 		binding := cfg.pins[p.Graph.Judge()]
 		states[i] = GraphState{Graph: p.Graph, Runnable: true}
 		if p.needsJudge {

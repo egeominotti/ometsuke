@@ -163,6 +163,10 @@ func listFilter(q ledger.Query) (string, []any) {
 		conds = append(conds, "policy = ?")
 		args = append(args, q.Policy)
 	}
+	if q.Node != "" {
+		conds = append(conds, "node = ?")
+		args = append(args, q.Node)
+	}
 	if q.Before != nil {
 		// The row comparison lets SQLite seek straight to the cursor in entries_at_id.
 		conds = append(conds, "(at, id) < (?, ?)")

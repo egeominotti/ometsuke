@@ -26,15 +26,15 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 
 | Area | Available |
 |---|---|
-| Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger, live updates, process lineage and container names when Docker is available |
+| Overview, Events and Process tree | Event density over 1, 5, 15, 30 or 60 recorded minutes, or the current minute in real time, SQLite ledger with host/node filtering, live updates, folded `exec` process lineage and container names/overlay diffs when Docker is available |
 | Threat signals | Local correlation of temporary executable starts, TCP connect attempts and credential-file observations, with links to each supporting entry and a scoped policy draft |
-| Alert | Local findings and evidence with independent webhook, SMTP email and Telegram notifications. Open **Watch → Alert → Notification channels** to configure delivery and inspect per-channel receipts. [Configure delivery](docs/alerts.md) |
-| Decisions and graphs | Interactive maps of installed graph revisions, labeled outcomes, a recorded case route when available, case evidence and a local preview on up to 200 recent entries |
+| Alert | Local findings and evidence with independent webhook, SMTP email, Telegram, Slack, PagerDuty, Syslog (RFC 5424) and OTLP/HTTP notifications. Open **Watch → Alert → Notification channels** to configure delivery and inspect per-channel receipts. [Configure delivery](docs/alerts.md) |
+| Decisions and graphs | Interactive DAG maps, `investigated` LLM graph steps (`J-7`), comparative replay across revisions or thresholds (`J-8`), live sealed graph editor (`J-9`), curated graph catalog, case evidence, case policy drafts (`E-8`) and sealed response actions (`E-7`) |
 | Firewall | Observe outbound TCP by container or service. Review allowed destinations, authorize a 60-second trial and restore access locally. Open **Enforce → Firewall**. [Operator guide](docs/workload-egress.md) |
 | Protection | Automatic review of one verified load, or AI-assisted investigation and individually approved socket responses in a named temporary directory |
-| Policies and Health | Evidence-based AI suggestions and guided setup for file and TCP observation policies, live status, editable copies of kept policies, schema validation, watch-mode loads, sealed mode changes, event loss and kernel feature probes |
-| Audit log, Settings and Model usage | Append-only audit and NDJSON export, provider settings, token counts, HTTP attempts, errors, latency and estimated cost over a selected UTC period |
-| MCP | Nine read-only tools on the same loopback listener, disabled by default |
+| Policies, Nodes and Health | Curated monitor-first policy catalog, unproven MCP agent policy drafts, guided watch setup, live status, editable copies, schema validation, sealed mode changes, multi-node fleet management (`S-8`), event loss and kernel feature probes |
+| Audit log, Auth, Settings and Model usage | Append-only audit and NDJSON export, optional OIDC/bearer RBAC sign-in (`S-7`), provider settings, token counts, HTTP attempts, latency and estimated cost |
+| MCP | Nine read-only tools plus two audited non-enforcing proposal tools (`policy_propose`, `case_recommend`, `A-4`/`A-5`) on loopback, disabled by default |
 
 Open **Settings → Model providers** with the operator link to select an LLM or judge, set its endpoint and credential, and adjust the daily budget. Changes apply to new calls and survive restart. Sections that need a live agent or a configured provider say what is missing. The [roadmap](docs/superpowers/plans/README.md) lists the actions and controls still deferred. The scope of real-kernel verification is recorded in the [lab report](docs/research/lab-validation-v0.1.0.md).
 

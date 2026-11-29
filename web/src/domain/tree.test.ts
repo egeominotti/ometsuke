@@ -112,3 +112,25 @@ describe('marks', () => {
     expect(marks([odd]).get(odd.process.exec_id)?.severity).toBe('catastrophic')
   })
 })
+
+describe('exec replacement folding', () => {
+  it('folds linear in-place exec replacements into a single row', () => {
+    const base = TREE.roots[0]!.process
+    const finalNode: S['TreeNode'] = {
+      process: { ...base, exec_id: 'exec-3', parent_exec_id: 'exec-2', binary: '/usr/bin/containerd', replaced_by: null },
+      children: [],
+    }
+    const midNode: S['TreeNode'] = {
+      process: { ...base, exec_id: 'exec-2', parent_exec_id: 'exec-1', binary: '/dev/fd/6', replaced_by: 'exec-3' },
+      children: [finalNode],
+    }
+    const firstNode: S['TreeNode'] = {
+      process: { ...base, exec_id: 'exec-1', parent_exec_id: '', binary: '/proc/self/exe', replaced_by: 'exec-2' },
+      children: [midNode],
+    }
+    const rows = flatten({ roots: [firstNode], truncated: false }, 'exec-3')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'process', depth: 0, onPath: true, replacedCount: 2 })
+    if (rows[0]?.kind === 'process') expect(rows[0].process.exec_id).toBe('exec-3')
+  })
+})

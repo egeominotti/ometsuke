@@ -18,6 +18,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
+	"github.com/egeominotti/ometsuke/internal/domain/proposal"
 )
 
 // LedgerReader reads entries and process trees.
@@ -125,14 +126,28 @@ type Desk interface {
 	Overview(context.Context) (cases.Overview, error)
 	Seal(context.Context, int, audit.Verdict, string) error
 	Ask(context.Context, int, string) (cases.Answer, error)
+	DraftPolicy(context.Context, int) (cases.PolicyDraft, error)
 	EntryInsight(context.Context, ledger.EntryID) (cases.EntryView, error)
 	ProcessInsight(context.Context, ledger.ExecID) (cases.ProcessView, error)
 }
 
-// Graphs reads a loaded graph revision and its recent evaluations.
+// Proposals manages non-enforcing agent policy drafts and case recommendations.
+type Proposals interface {
+	ProposePolicy(ctx context.Context, agentName, yamlText, reason string) (proposal.PolicyDraft, []policy.Problem, error)
+	RecommendCase(ctx context.Context, agentName string, caseID int, verdict proposal.Verdict, summary string) (proposal.CaseRecommendation, error)
+	ListPolicyDrafts(ctx context.Context) ([]proposal.PolicyDraft, error)
+	GetPolicyDraft(ctx context.Context, name string) (proposal.PolicyDraft, error)
+	ListCaseRecommendations(ctx context.Context, caseID int) ([]proposal.CaseRecommendation, error)
+}
+
+// Graphs reads a loaded graph revision, replays/compares candidates, and seals edits.
 type Graphs interface {
 	View(context.Context, string) (decide.GraphView, error)
 	Replay(context.Context, string) (decide.Replay, error)
+	Compare(context.Context, decide.CompareRequest) (decide.CompareResult, error)
+	Source(context.Context, string) (decide.GraphSource, error)
+	ValidateYAML(context.Context, string) decide.GraphValidation
+	SaveGraph(ctx context.Context, name, yamlText, reason string) (decide.SaveGraphResult, error)
 }
 
 // Settings reads the configuration in force and the sources of credentials.

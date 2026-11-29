@@ -20,6 +20,9 @@ const (
 	// KindJudged is answered by the judge: a probability against two
 	// thresholds.
 	KindJudged Kind = "judged"
+	// KindInvestigated is answered by an LLM investigation of the screened
+	// evidence before human review (J-7).
+	KindInvestigated Kind = "investigated"
 	// KindCheck is answered by an expression that also sees the route's
 	// confidence so far.
 	KindCheck Kind = "check"
@@ -92,10 +95,11 @@ var answerOrder = []Answer{Yes, No, Uncertain}
 
 // exitsOf is the answers each kind of step must have an exit for.
 var exitsOf = map[Kind][]Answer{
-	KindRead:   {Yes, No},
-	KindCheck:  {Yes, No},
-	KindJudged: {Yes, No, Uncertain},
-	KindAction: nil,
+	KindRead:         {Yes, No},
+	KindCheck:        {Yes, No},
+	KindJudged:       {Yes, No, Uncertain},
+	KindInvestigated: {Yes, No, Uncertain},
+	KindAction:       nil,
 }
 
 // validate checks what s says on its own; what its exits lead to is
@@ -104,11 +108,15 @@ func (s Step) validate() error {
 	want, known := exitsOf[s.Kind]
 	switch {
 	case !known:
-		return fmt.Errorf("kind %q is not read, judged, check or action", s.Kind)
+		return fmt.Errorf("kind %q is not read, judged, investigated, check or action", s.Kind)
 	case (s.Kind == KindRead || s.Kind == KindCheck) && strings.TrimSpace(s.Expr) == "":
 		return fmt.Errorf("a %s step needs an expression", s.Kind)
 	case s.Kind == KindJudged:
 		if err := s.validateJudged(); err != nil {
+			return err
+		}
+	case s.Kind == KindInvestigated:
+		if err := s.validateInvestigated(); err != nil {
 			return err
 		}
 	case s.Kind == KindAction && !slices.Contains([]string{ProposeIsolate, ProposeKill, ProposeReview}, s.Propose):
@@ -135,6 +143,17 @@ func (s Step) validateJudged() error {
 	if err := checkThresholds(s.Thresholds.No, s.Thresholds.Yes); err != nil {
 		return err
 	}
+	return s.validateEvidence()
+}
+
+func (s Step) validateInvestigated() error {
+	if strings.TrimSpace(s.Proposition) == "" {
+		return fmt.Errorf("an investigated step needs a proposition")
+	}
+	return s.validateEvidence()
+}
+
+func (s Step) validateEvidence() error {
 	e := s.Evidence
 	switch {
 	case e.Scope != ScopeContainer && e.Scope != ScopeProcessTree:

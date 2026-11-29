@@ -140,7 +140,7 @@ func (s *Service) deliverChannel(ctx context.Context, c alert.Channel) (bool, er
 			}
 			return markErr
 		})
-	case alert.Telegram:
+	case alert.Telegram, alert.Slack, alert.PagerDuty, alert.Syslog, alert.OTLP:
 		err = s.sender.Send(ctx, dest, d.Notification, nil)
 	}
 	if markErr != nil {

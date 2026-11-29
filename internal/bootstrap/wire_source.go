@@ -53,6 +53,8 @@ type wired struct {
 	finished func()
 	// dockerAvailable is captured once, when the directory adapter is selected.
 	dockerAvailable bool
+	// changes inspects container overlay diffs against base OCI images when Docker is enabled.
+	changes port.ContainerChanges
 }
 
 // wire builds what reads src into store and publishes to pub. connected,
@@ -74,6 +76,10 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 	// and an entry stored already is not stored again (EntryRepository.Add).
 	// The connections share one container directory, and so its cache.
 	containers, dockerAvailable := containerDirectory(src.cfg, log)
+	var changes port.ContainerChanges
+	if ch, ok := containers.(port.ContainerChanges); ok {
+		changes = ch
+	}
 	run := func(ctx context.Context, a port.Agent) error {
 		return ingest.New(a, containers, store, pub, ingest.Config{}, log).Run(ctx)
 	}
@@ -86,7 +92,7 @@ func (src *source) wire(store port.UnitOfWork, pub port.Publisher, log *slog.Log
 			return fmt.Errorf("Tetragon refused the event filter (-tetragon-filter); correct it and start Ometsuke again: %w", err)
 		}
 		return err
-	}, finished: func() {}, dockerAvailable: dockerAvailable}
+	}, finished: func() {}, dockerAvailable: dockerAvailable, changes: changes}
 }
 
 // containerDirectory names the live agent's containers: Docker does, when

@@ -158,6 +158,8 @@ func draw(g decision.Graph) ([]DrawnStep, decision.Step) {
 				question = s
 				v.Selected = true
 			}
+		case decision.KindInvestigated:
+			v.Rule = s.Proposition
 		case decision.KindAction:
 			v.Action = true
 			v.Rule = "never done without a person"

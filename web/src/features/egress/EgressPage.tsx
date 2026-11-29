@@ -30,9 +30,9 @@ function Identity({ view }: { view: View }) {
   if (!target) return null
   const modes: Record<string, string> = { inactive: 'Inactive', observe: 'Observing', trial: 'Trial', enforced: 'Enforced' }
   return <>
-    <p className={'m-0 ' + code}>{printable(target.key)} · {printable(target.generation)}</p>
-    <p className="m-0"><strong>{modes[status.mode] ?? printable(status.mode)}</strong> · IPv4 {status.ipv4 ? 'attached' : 'unverified'} · IPv6 {status.ipv6 ? 'attached' : 'unverified'}</p>
-    <p className="m-0 text-ink-muted">{view.observed_since && <>Observed since {daySecond(view.observed_since)} · </>}Coverage {printable(view.coverage)}</p>
+    <p className={'m-0 ' + code}>{`${printable(target.key)} · ${printable(target.generation)}`}</p>
+    <p className="m-0"><strong>{modes[status.mode] ?? printable(status.mode)}</strong>{` · IPv4 ${status.ipv4 ? 'attached' : 'unverified'} · IPv6 ${status.ipv6 ? 'attached' : 'unverified'}`}</p>
+    <p className="m-0 text-ink-muted">{`${view.observed_since ? `Observed since ${daySecond(view.observed_since)} · ` : ''}Coverage ${printable(view.coverage)}`}</p>
     {target.limitation && <p className="m-0 text-warning">{printable(target.limitation)}</p>}
     {status.deadline && <p className="m-0 text-warning">Trial expires {daySecond(status.deadline)}</p>}
     <details>

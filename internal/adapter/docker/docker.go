@@ -55,13 +55,14 @@ type Directory struct {
 	timeout time.Duration
 	limit   int
 
-	mu     sync.Mutex
-	found  map[ledger.ContainerID]ledger.Container // for the life of the process
-	missed map[ledger.ContainerID]time.Time        // until when a miss stands
-	failed map[ledger.ContainerID]failure          // answers that were errors
-	down   failure                                 // Docker could not be reached
-	warned time.Time                               // the last warning
-	held   int                                     // warnings not logged since
+	mu      sync.Mutex
+	found   map[ledger.ContainerID]ledger.Container // for the life of the process
+	missed  map[ledger.ContainerID]time.Time        // until when a miss stands
+	failed  map[ledger.ContainerID]failure          // answers that were errors
+	changes map[ledger.ContainerID]cachedChanges    // short-TTL /changes cache
+	down    failure                                 // Docker could not be reached
+	warned  time.Time                               // the last warning
+	held    int                                     // warnings not logged since
 }
 
 // New returns a directory that asks the Docker daemon at socket, which is

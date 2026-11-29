@@ -32,7 +32,8 @@ function page(q: EntryQuery): S['EntryPage'] {
       (q.kind === undefined || q.kind.length === 0 || q.kind.includes(e.kind)) &&
       (q.minSeverity === undefined || severityRank(e.severity) >= severityRank(q.minSeverity)) &&
       (q.container === undefined || e.process.container_id === q.container) &&
-      (q.policy === undefined || e.policy === q.policy),
+      (q.policy === undefined || e.policy === q.policy) &&
+      (q.node === undefined || e.node === q.node),
   )
   const start = q.before === undefined ? 0 : Number(q.before)
   const end = start + (q.limit ?? PAGE)

@@ -62,7 +62,7 @@ func Run(ctx context.Context, endpoint string, in io.ReadCloser, out io.WriteClo
 		if err != nil {
 			return fmt.Errorf("Ometsuke is not answering at %s: start it with -mcp", endpoint)
 		}
-		if !protocol.Known(tool.Name) || tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		if !allowedTool(tool) {
 			continue
 		}
 		local.AddTool(tool, func(request context.Context, r *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -83,6 +83,19 @@ func Run(ctx context.Context, endpoint string, in io.ReadCloser, out io.WriteClo
 		})
 	}
 	return local.Run(ctx, &mcp.IOTransport{Reader: in, Writer: out})
+}
+
+func allowedTool(t *mcp.Tool) bool {
+	if !protocol.Known(t.Name) || t.Annotations == nil {
+		return false
+	}
+	if protocol.IsReadOnly(t.Name) {
+		return t.Annotations.ReadOnlyHint
+	}
+	if protocol.IsProposal(t.Name) {
+		return !t.Annotations.ReadOnlyHint && t.Annotations.DestructiveHint != nil && !*t.Annotations.DestructiveHint
+	}
+	return false
 }
 
 // The SDK decodes StructuredContent into any, rounding large integers to

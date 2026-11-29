@@ -38,6 +38,7 @@ func (p *program) read(ctx context.Context, step decision.Step, f decision.Facts
 			return false, err
 		}
 		f.Container, f.Entries = facts.Container, facts.Entries
+		f.ImageChangesKnown, f.ImageAddedFiles = facts.ImageChangesKnown, facts.ImageAddedFiles
 	}
 	return pred.Eval(ctx, f)
 }
@@ -179,6 +180,12 @@ func (o *oracle) load(ctx context.Context) error {
 	err := o.s.store.Read(ctx, func(r port.Repos) (err error) { f, err = evidence(ctx, r, o.facts.Entry, o.p); return })
 	if err != nil {
 		return err
+	}
+	if ch := o.s.containerChanges(); ch != nil && f.Entry.Process.Container != "" {
+		if added, known, cerr := ch.AddedFiles(ctx, f.Entry.Process.Container); cerr == nil && known {
+			f.ImageChangesKnown = true
+			f.ImageAddedFiles = added
+		}
 	}
 	o.loaded = true
 	o.facts = f

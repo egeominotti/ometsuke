@@ -5,6 +5,7 @@ import { AppLink } from '@/components/AppLink'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { printable } from '@/domain/ids'
+import { ActionExecutePage } from '@/features/actions/ActionExecutePage'
 import { AlertsPage } from '@/features/alerts/AlertsPage'
 import { AssistantPage } from '@/features/assistant/AssistantPage'
 import { AuditPage } from '@/features/audit/AuditPage'
@@ -12,12 +13,16 @@ import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
 import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
+import { CatalogGraphsPage } from '@/features/graphs/CatalogGraphsPage'
+import { GraphComparePage } from '@/features/graphs/GraphComparePage'
+import { GraphEditorPage } from '@/features/graphs/GraphEditorPage'
 import { GraphsPage } from '@/features/graphs/GraphsPage'
 import { ThreatsPage } from '@/features/threats/ThreatsPage'
 import { AutonomyPage } from '@/features/autonomy/AutonomyPage'
 import { EgressPage } from '@/features/egress/EgressPage'
 import { ProtectionPage } from '@/features/protection/ProtectionPage'
 import { HealthPage } from '@/features/health/HealthPage'
+import { NodesPage } from '@/features/nodes/NodesPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { EnforcePage } from '@/features/policies/EnforcePage'
 import { PoliciesPage } from '@/features/policies/PoliciesPage'
@@ -130,6 +135,9 @@ export const appRoutes: RouteObject[] = [
       { path: '/tree/:container?', element: titled('Process tree', <TreePage />) },
       { path: '/decisions', element: titled('Decisions', <DecisionsPage />) },
       { path: '/decisions/:id', element: <DecisionDetail /> },
+      { path: '/graphs/catalog', element: titled('Graph catalog', <CatalogGraphsPage />) },
+      { path: '/graphs/compare', element: titled('Compare decision graphs', <GraphComparePage />) },
+      { path: '/graphs/editor', element: titled('Graph editor', <GraphEditorPage />) },
       { path: '/graphs', element: titled('Decision graphs', <GraphsPage />) },
       { path: '/policies', element: titled('Policies', <PoliciesPage />) },
       { path: '/policies/:name', element: <PolicyDetail /> },
@@ -140,6 +148,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/protection/egress', element: titled('Firewall', <EgressPage />) },
       { path: '/protection', element: titled('Protection mode', <ProtectionPage />) },
       { path: '/health', element: titled('Health', <HealthPage />) },
+      { path: '/nodes', element: titled('Nodes', <NodesPage />) },
       { path: '/audit', element: titled('Audit log', <AuditPage />) },
       { path: '/model-usage', element: titled('Model usage', <ModelUsagePage />) },
       { path: '/settings/providers', element: titled('Model providers', <ProvidersPage />) },
@@ -156,6 +165,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/policies/:name/enforce', element: <ConfirmEnforcement /> },
       { path: '/policies/:name/watch', element: <ConfirmEnforcement watching /> },
       { path: '/policies/load', element: titled('Load a policy in watch mode', <LoadPage />) },
+      { path: '/actions/execute', element: titled('Execute response action', <ActionExecutePage />) },
     ],
   },
 ]

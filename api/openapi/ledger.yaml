@@ -8,6 +8,7 @@ paths:
         - {name: min_severity, in: query, description: Keep only entries at or above this severity., schema: {$ref: '#/components/schemas/Severity'}}
         - {name: container, in: query, description: 'Keep only entries of processes in this container, named as described above; one that matches no stored container gives an empty page.', schema: {$ref: '#/components/schemas/ContainerRef'}}
         - {name: policy, in: query, description: Keep only entries recorded by this tracing policy., schema: {type: string}}
+        - {name: node, in: query, description: Keep only entries recorded by this host node., schema: {type: string}}
         - {name: before, in: query, description: 'Opaque cursor; the `next` of a previous page.', schema: {type: string}}
         - {name: limit, in: query, description: 'Page size; the server picks one when absent.', schema: {type: integer, minimum: 1, maximum: 500}}
       responses:

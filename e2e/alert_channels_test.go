@@ -39,17 +39,17 @@ func readDeliveryChannels(t *testing.T, p *proc, secrets []string) map[string]wi
 	for _, c := range overview.Channels {
 		channels[c.Channel] = c
 	}
-	for _, c := range []string{"webhook", "email", "telegram"} {
+	for _, c := range []string{"webhook", "email", "telegram", "slack", "pagerduty", "syslog", "otlp"} {
 		if channels[c].Revision == "" {
 			t.Fatalf("missing %s settings or revision", c)
 		}
 	}
 	webhook := channels["webhook"]
-	if len(overview.Channels) != 3 || overview.Settings.Revision != webhook.Revision || overview.Settings.Enabled != webhook.Enabled || overview.Settings.Host != webhook.Host {
+	if len(overview.Channels) != 7 || overview.Settings.Revision != webhook.Revision || overview.Settings.Enabled != webhook.Enabled || overview.Settings.Host != webhook.Host {
 		t.Fatal("legacy settings disagree with the webhook channel")
 	}
-	if len(overview.Alerts) != 1 || len(overview.Alerts[0].Deliveries) != 3 {
-		t.Fatal("expected three receipts on the historical local-only alert")
+	if len(overview.Alerts) != 1 || len(overview.Alerts[0].Deliveries) != 7 {
+		t.Fatal("expected seven receipts on the historical local-only alert")
 	}
 	seen := map[string]bool{}
 	for _, r := range overview.Alerts[0].Deliveries {
@@ -116,6 +116,22 @@ func TestBinaryAlertChannelsGuardPersistAndRedactConfiguration(t *testing.T) {
 		t.Fatal("missing public Telegram state")
 	}
 	saved["webhook"] = update("webhook", map[string]any{"enabled": false, "webhook_url": "http://127.0.0.1:1/" + secrets[6]}, true, http.StatusOK)
+	saved["slack"] = update("slack", map[string]any{"enabled": false, "slack_webhook_url": "https://hooks.slack.com/services/T/B/" + secrets[6], "expected_revision": before["slack"].Revision}, true, http.StatusOK)
+	if !saved["slack"].Configured || saved["slack"].Host != "hooks.slack.com" {
+		t.Fatal("missing public Slack state")
+	}
+	saved["pagerduty"] = update("pagerduty", map[string]any{"enabled": false, "pagerduty_routing_key": "0123456789abcdef" + secrets[6], "expected_revision": before["pagerduty"].Revision}, true, http.StatusOK)
+	if !saved["pagerduty"].Configured || saved["pagerduty"].Host != "events.pagerduty.com" {
+		t.Fatal("missing public PagerDuty state")
+	}
+	saved["syslog"] = update("syslog", map[string]any{"enabled": false, "syslog_host": "127.0.0.1", "syslog_port": 6514, "syslog_tls": true, "expected_revision": before["syslog"].Revision}, true, http.StatusOK)
+	if !saved["syslog"].Configured || saved["syslog"].Host != "127.0.0.1" {
+		t.Fatal("missing public Syslog state")
+	}
+	saved["otlp"] = update("otlp", map[string]any{"enabled": false, "otlp_endpoint": "https://otlp.example.test/v1/logs", "otlp_bearer_token": password, "expected_revision": before["otlp"].Revision}, true, http.StatusOK)
+	if !saved["otlp"].Configured || saved["otlp"].Host != "otlp.example.test" {
+		t.Fatal("missing public OTLP state")
+	}
 	if got := readDeliveryChannels(t, p, secrets); !maps.Equal(got, saved) {
 		t.Fatal("a channel edit changed an independent configuration")
 	}

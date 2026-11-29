@@ -171,4 +171,16 @@ describe('the API of the page', () => {
     await http.GET('/api/v1/entries')
     expect(fetch).toHaveBeenCalledOnce()
   })
+
+  it('sends mutations without Ometsuke-Token when an OIDC/token session is active', async () => {
+    const { fetch, request } = sent()
+    const http = createApi(
+      fetch as unknown as typeof globalThis.fetch,
+      () => '',
+      () => true,
+    ) as unknown as Loose
+    await http.POST('/api/v1/actions/execute', { body: { kind: 'kill-process', pid: 42, reason: 'confirmed' } })
+    expect(request().method).toBe('POST')
+    expect(request().headers.has(TOKEN_HEADER)).toBe(false)
+  })
 })

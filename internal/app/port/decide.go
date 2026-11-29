@@ -6,6 +6,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
 	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
 // Screener looks for words addressed to a model in a text taken from an
@@ -60,4 +61,23 @@ type Judge interface {
 	// Offers says whether the judge lists the model; a judge that cannot
 	// say answers true.
 	Offers(ctx context.Context, model string) (bool, error)
+}
+
+// GraphCodec parses and formats decision graph YAML files.
+type GraphCodec interface {
+	Parse(name string, data []byte) (decision.Graph, error)
+	Format(g decision.Graph) (string, error)
+}
+
+// GraphWriter persists a validated decision graph YAML revision atomically.
+type GraphWriter interface {
+	Write(name, yamlText string) error
+}
+
+// ContainerChanges reads a container's overlay filesystem diff against its base
+// OCI image (e.g. Docker GET /containers/{id}/changes). Known is false when the
+// container runtime is unavailable or in replay mode. Note: overlay diffs report
+// files added or modified in the container layer, not bind mounts or tmpfs.
+type ContainerChanges interface {
+	AddedFiles(ctx context.Context, id ledger.ContainerID) (paths []string, known bool, err error)
 }

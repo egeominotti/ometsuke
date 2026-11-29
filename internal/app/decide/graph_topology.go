@@ -43,6 +43,8 @@ func graphTopology(ctx context.Context, repo port.CaseRepository, g decision.Gra
 		switch s.Kind {
 		case decision.KindJudged:
 			rule = fmt.Sprintf("%s (no at %g, yes at %g)", s.Proposition, s.Thresholds.No, s.Thresholds.Yes)
+		case decision.KindInvestigated:
+			rule = s.Proposition
 		case decision.KindAction:
 			rule = s.Propose
 		}
@@ -76,7 +78,8 @@ func recordedRoute(g decision.Graph, c port.CaseRoute) *RecordedRoute {
 	for _, h := range c.Route.Hops {
 		s, ok := g.Step(next)
 		if !ok || h.Step != next || h.Kind != s.Kind || h.Ask != s.Ask ||
-			(h.Rule != "" && h.Rule != s.Expr) || (h.Judgment != nil && h.Judgment.Pin != g.Judge()) ||
+			((h.Kind == decision.KindRead || h.Kind == decision.KindCheck) && h.Rule != "" && h.Rule != s.Expr) ||
+			(h.Judgment != nil && h.Judgment.Pin != g.Judge()) ||
 			(h.Thresholds != (decision.Thresholds{}) && h.Thresholds != s.Thresholds) ||
 			(h.Scope != "" && h.Scope != s.Evidence.Scope) || (h.Says != "" && h.Says != s.Says[h.Answer]) {
 			return nil

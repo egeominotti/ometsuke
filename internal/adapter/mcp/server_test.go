@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -28,7 +29,7 @@ func session(t *testing.T, u Uses) *sdk.ClientSession {
 	t.Cleanup(func() { cs.Close() })
 	return cs
 }
-func TestNineReadOnlyTools(t *testing.T) {
+func TestElevenReadAndProposalTools(t *testing.T) {
 	cs := session(t, Uses{})
 	res, err := cs.ListTools(t.Context(), nil)
 	if err != nil {
@@ -38,12 +39,20 @@ func TestNineReadOnlyTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 		a := tool.Annotations
-		if tool.Description == "" || tool.InputSchema == nil || a == nil || !a.ReadOnlyHint || !a.IdempotentHint || a.OpenWorldHint == nil || *a.OpenWorldHint {
+		if tool.Description == "" || tool.InputSchema == nil || a == nil || a.OpenWorldHint == nil || *a.OpenWorldHint {
 			t.Errorf("declaration: %+v", tool)
+			continue
+		}
+		if protocol.IsProposal(tool.Name) {
+			if a.ReadOnlyHint || a.DestructiveHint == nil || *a.DestructiveHint {
+				t.Errorf("proposal tool annotations: %+v", tool)
+			}
+		} else if !a.ReadOnlyHint || !a.IdempotentHint {
+			t.Errorf("read tool annotations: %+v", tool)
 		}
 	}
 	slices.Sort(names)
-	want := []string{"audit_read", "case_read", "cases_list", "health_read", "ledger_entry", "ledger_query", "policies_list", "policy_validate", "process_tree"}
+	want := []string{"audit_read", "case_read", "case_recommend", "cases_list", "health_read", "ledger_entry", "ledger_query", "policies_list", "policy_propose", "policy_validate", "process_tree"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("advertised %v", names)
 	}

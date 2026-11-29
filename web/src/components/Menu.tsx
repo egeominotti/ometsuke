@@ -74,3 +74,20 @@ export function MenuChoiceItem({ value, children }: { value: string; children: R
     </DropdownMenu.RadioItem>
   )
 }
+
+export function MenuSeparator() {
+  return <DropdownMenu.Separator className="my-[4px] h-px bg-border" />
+}
+
+export function MenuLinkItem({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <DropdownMenu.Item asChild>
+      <a
+        href={href}
+        className="flex h-[32px] cursor-pointer items-center gap-[8px] px-[12px] text-body text-ink no-underline outline-none data-[highlighted]:bg-accent-soft"
+      >
+        {children}
+      </a>
+    </DropdownMenu.Item>
+  )
+}

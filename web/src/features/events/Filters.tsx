@@ -36,7 +36,7 @@ const SEVERITIES = [
 
 const FILTER_REFRESH_MS = 5_000
 
-export type FilterName = 'kind' | 'policy' | 'severity' | 'container'
+export type FilterName = 'kind' | 'policy' | 'severity' | 'container' | 'node'
 
 /** The container the address filters on, as shown: its name (printable, empty when it has none) and ID. */
 export interface ContainerFilter {
@@ -51,6 +51,8 @@ export interface FiltersProps {
   severity?: string
   /** The container the address filters on; no mockup draws it, so without one the bar is the mockup's. */
   container?: ContainerFilter
+  /** The fleet node the address filters on; shown only when present. */
+  node?: string
   /** The policy names seen in the entries loaded so far. */
   policies: string[]
   onChange: (name: FilterName, value: string | undefined) => void
@@ -64,7 +66,7 @@ const withCurrent = (choices: string[], current: string | undefined): string[] =
  * The filter bar (Events:32-52). The address holds the filters; each option is its own value, as
  * in the mockup, and the first one of a list writes no parameter.
  */
-export function Filters({ kind, policy, severity, container, policies, onChange }: FiltersProps) {
+export function Filters({ kind, policy, severity, container, node, policies, onChange }: FiltersProps) {
   const client = useClient()
   const filter = useQuery({ queryKey: ['agent', 'filter'], queryFn: () => client.agent.filter(), refetchInterval: FILTER_REFRESH_MS })
   const filterText = filter.isSuccess ? printable(filter.data) : ''
@@ -122,7 +124,22 @@ export function Filters({ kind, policy, severity, container, policies, onChange 
         </Select>
       </Field>
       {container !== undefined && <ContainerChip container={container} onClear={() => onChange('container', undefined)} />}
+      {node !== undefined && <NodeChip node={node} onClear={() => onChange('node', undefined)} />}
     </Panel>
+  )
+}
+
+function NodeChip({ node, onClear }: { node: string; onClear: () => void }) {
+  return (
+    <div role="group" aria-labelledby="ev-node" className="flex min-w-0 flex-[1_1_150px] flex-col gap-[4px]">
+      <span id="ev-node" className="text-label text-ink-muted uppercase">
+        Node
+      </span>
+      <div className="flex h-[32px] min-w-0 items-center gap-[12px]">
+        <span className="min-w-0 truncate font-mono text-[12px] text-ink">{printable(node)}</span>
+        <TextButton onClick={onClear}>Clear</TextButton>
+      </div>
+    </div>
   )
 }
 

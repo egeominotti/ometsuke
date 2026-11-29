@@ -33,12 +33,22 @@ func (c Channel) Label() string {
 		return "Email"
 	case Telegram:
 		return "Telegram"
+	case Slack:
+		return "Slack"
+	case PagerDuty:
+		return "PagerDuty"
+	case Syslog:
+		return "Syslog"
+	case OTLP:
+		return "OTLP"
 	default:
 		return ""
 	}
 }
 
-func Channels() [3]Channel { return [3]Channel{Webhook, Email, Telegram} }
+func Channels() [7]Channel {
+	return [7]Channel{Webhook, Email, Telegram, Slack, PagerDuty, Syslog, OTLP}
+}
 
 func (n Notification) EmailMessageID() string { return "<" + n.ID + "@ometsuke.localhost>" }
 
@@ -79,7 +89,8 @@ func (r Receipt) ResolveEmail(resolution string, enabled bool, currentRevision s
 func (r *Record) CompleteReceipts() {
 	extra := r.Deliveries
 	r.Deliveries = []Receipt{{Channel: Webhook, DeliveryStatus: r.DeliveryStatus}}
-	for _, channel := range []Channel{Email, Telegram} {
+	all := Channels()
+	for _, channel := range all[1:] {
 		receipt := Receipt{Channel: channel, State: Disabled}
 		for _, stored := range extra {
 			if stored.Channel == channel {

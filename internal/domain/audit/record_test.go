@@ -34,6 +34,36 @@ func TestByOmetsukeIsMachine(t *testing.T) {
 	if r != want {
 		t.Errorf("ByOmetsuke = %+v, want %+v", r, want)
 	}
+	if err := r.Check(); err != nil {
+		t.Errorf("ByOmetsuke Check = %v", err)
+	}
+}
+
+func TestByAgentRecordsProposalsOnly(t *testing.T) {
+	r := audit.ByAgent(sealAt, "claude", audit.ActAgentProposal, "watch-tmp", "policy-draft", "Monitor /tmp binary connect")
+	if err := r.Check(); err != nil {
+		t.Fatalf("ByAgent Check = %v", err)
+	}
+	if r.Actor != audit.Agent("claude") || r.Verdict != audit.Machine || r.Source != audit.FromAgent {
+		t.Fatalf("unexpected record %+v", r)
+	}
+	for _, bad := range []audit.Record{
+		audit.ByAgent(sealAt, " ", audit.ActAgentProposal, "p", "policy-draft", "reason"),
+		audit.ByAgent(sealAt, "claude", audit.ActAgentProposal, "p", "policy-draft", " "),
+		audit.ByAgent(sealAt, "claude", audit.ActPolicyLoad, "p", "", "reason"),
+		audit.ByOmetsuke(sealAt, audit.ActAgentProposal, "p", "policy-draft", "reason"),
+	} {
+		if err := bad.Check(); !errors.Is(err, errs.ErrInvalid) {
+			t.Errorf("expected ErrInvalid for %+v, got %v", bad, err)
+		}
+	}
+	s, err := audit.NewSeal(audit.Operator("ada"), sealAt, audit.Approved, "Revise graph", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := audit.Sealed(s, audit.ActGraphEdit, "exec-in-container", "2").Check(); err != nil {
+		t.Fatalf("ActGraphEdit sealed check = %v", err)
+	}
 }
 
 func TestTheActionsAreTheWiresWords(t *testing.T) {

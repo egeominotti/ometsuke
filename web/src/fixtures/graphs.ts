@@ -80,6 +80,56 @@ export const GRAPHS_VIEW: GraphsView = {
   },
 }
 
+const SAMPLE_GRAPH_YAML = `graph: exec-in-container
+revision: 7
+about: When a program starts in a container, check whether it came with the image.
+judge:
+  name: jev
+  version: jev-1.13.0
+enter:
+  when: 'event.kind == "exec" && process.container_id != ""'
+  settle: 3s
+start: image
+steps:
+  image:
+    kind: read
+    ask: Is the binary part of the container image?
+    expr: image.files.contains(process.binary)
+    yes: close
+    no: download
+  download:
+    kind: judged
+    ask: Was it downloaded from the network and then executed?
+    proposition: The binary was fetched from a network address in the previous 60 seconds.
+    evidence:
+      scope: process-tree
+      window: 1m
+      max_entries: 30
+    no_at: 0.15
+    yes_at: 0.85
+    yes: connect
+    no: close
+    uncertain: review
+  connect:
+    kind: read
+    ask: Did it open a connection to the outside?
+    expr: 'entries.exists(e, e.hook == "tcp_connect")'
+    yes: isolate
+    no: kill
+  isolate:
+    kind: action
+    ask: Propose to isolate the container
+    propose: isolate-container
+  kill:
+    kind: action
+    ask: Propose to terminate the process
+    propose: kill-process
+  review:
+    kind: action
+    ask: Send for human review
+    propose: review
+`
+
 /** The graphs of the mockup. */
 export const fixtureGraphs: GraphsApi = {
   replay: (graph) => Promise.resolve({
@@ -87,4 +137,57 @@ export const fixtureGraphs: GraphsApi = {
     sampled: 0, skipped: 0, closed: 0, review: 0, isolate: 0, kill: 0, unavailable: 0,
   }),
   view: (graph) => Promise.resolve(graph ? { ...GRAPHS_VIEW, topology: graph === SAMPLE_TOPOLOGY.name ? SAMPLE_TOPOLOGY : undefined, graphs: GRAPHS_VIEW.graphs.map((tab) => ({ ...tab, selected: tab.name === graph })) } : GRAPHS_VIEW),
+  compare: (req) => {
+    const leftGraph = req.left_graph || 'exec-in-container'
+    const rightGraph = req.right_graph || leftGraph
+    const tightened = req.right_yes_at !== undefined && req.right_yes_at > 0.9
+    return Promise.resolve({
+      sampled: 58,
+      left: { graph: leftGraph, revision: 7, sampled: 58, skipped: 12, closed: 34, review: 4, isolate: 6, kill: 2, unavailable: 0 },
+      right: { graph: rightGraph, revision: 7, sampled: 58, skipped: 12, closed: 34, review: tightened ? 6 : 4, isolate: tightened ? 4 : 6, kill: 2, unavailable: 0 },
+      changed_count: tightened ? 2 : 0,
+      diffs: tightened
+        ? [
+            {
+              entry_id: 'e-52714',
+              at: '2026-11-25T14:02:11.480Z',
+              binary: '/tmp/.x/kworkerd',
+              left_outcome: 'isolate-container',
+              right_outcome: 'review',
+              left_probability: 0.92,
+              right_probability: 0.92,
+            },
+          ]
+        : [],
+    })
+  },
+  source: (graph) =>
+    Promise.resolve({
+      name: graph,
+      revision: graph === 'exec-in-container' ? 7 : 2,
+      about: GRAPHS_VIEW.intro,
+      yaml: SAMPLE_GRAPH_YAML.replace('graph: exec-in-container', `graph: ${graph}`),
+      topology: SAMPLE_TOPOLOGY,
+    }),
+  validate: (yaml) => {
+    const invalid = !yaml.includes('steps:') || !yaml.includes('graph:')
+    const nameMatch = /^graph:\s*([^\s]+)/m.exec(yaml)
+    const revMatch = /^revision:\s*(\d+)/m.exec(yaml)
+    return Promise.resolve({
+      valid: !invalid,
+      name: nameMatch?.[1] ?? 'exec-in-container',
+      revision: revMatch?.[1] ? Number.parseInt(revMatch[1], 10) : 7,
+      problems: invalid ? ['Graph YAML must declare graph: and steps: sections.'] : [],
+      ...(invalid ? {} : { topology: SAMPLE_TOPOLOGY }),
+    })
+  },
+  save: (graph, yaml) => {
+    const revMatch = /^revision:\s*(\d+)/m.exec(yaml)
+    return Promise.resolve({
+      name: graph,
+      revision: revMatch?.[1] ? Number.parseInt(revMatch[1], 10) : 8,
+      yaml,
+      topology: SAMPLE_TOPOLOGY,
+    })
+  },
 }

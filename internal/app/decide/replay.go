@@ -19,7 +19,7 @@ type Replay struct {
 // Replay samples the newest ledger entries in the same read snapshot as their
 // evidence and recorded judgments. It works with or without a configured judge.
 func (s *Service) Replay(ctx context.Context, name string) (Replay, error) {
-	for _, p := range s.programs {
+	for _, p := range s.loadedPrograms() {
 		if p.Graph.Name() != name {
 			continue
 		}

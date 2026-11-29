@@ -42,9 +42,9 @@ func (s fleetEntrySink) RecordBatch(ctx context.Context, entries []ledger.Entry)
 	return nil
 }
 
-func wireFleet(cfg Config, store *sqlite.Store, pub port.Publisher) http.Handler {
+func wireFleet(cfg Config, store *sqlite.Store, pub port.Publisher) (*appfleet.Service, http.Handler) {
 	svc := appfleet.New(store, fleetEntrySink{uow: store, pub: pub}, time.Now)
-	return fleethttp.New(svc, cfg.FleetNodeToken.Reveal(), cfg.Operator)
+	return svc, fleethttp.New(svc, cfg.FleetNodeToken.Reveal(), cfg.Operator)
 }
 
 func wireActions(cfg Config, store *sqlite.Store) *actions.Service {

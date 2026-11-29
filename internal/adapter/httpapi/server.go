@@ -17,6 +17,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/alerts"
 	"github.com/egeominotti/ometsuke/internal/app/assist"
 	"github.com/egeominotti/ometsuke/internal/app/egresscontrol"
+	appfleet "github.com/egeominotti/ometsuke/internal/app/fleet"
 	"github.com/egeominotti/ometsuke/internal/app/policies"
 	"github.com/egeominotti/ometsuke/internal/app/settings"
 	"github.com/egeominotti/ometsuke/internal/app/spend"
@@ -48,8 +49,9 @@ type Deps struct {
 	// getHealth and getHealthOverview.
 	Health app.Health
 	// Audit is the audit log: listAudit and exportAudit.
-	Audit    app.Audit
-	Policies app.Policies
+	Audit     app.Audit
+	Policies  app.Policies
+	Proposals app.Proposals
 	// Shutdown, when closed, ends the open streams, which only the stream
 	// watches, so the server's other requests keep their grace; nil never
 	// fires.
@@ -65,10 +67,16 @@ type Deps struct {
 	Auth AuthHandler
 	// AllowedHosts lists non-loopback Host headers permitted when Auth is set.
 	AllowedHosts []string
-	// Fleet serves multi-host hub endpoints (/api/v1/nodes and /api/v1/fleet/*) when non-nil.
+	// Fleet serves node-agent endpoints (/api/v1/fleet/*) when non-nil.
 	Fleet http.Handler
+	// FleetService serves operator fleet endpoints (/api/v1/nodes*) when non-nil.
+	FleetService *appfleet.Service
 	// Actions executes explicitly sealed E-7 response actions when non-nil.
 	Actions *actions.Service
+	// Catalog serves built-in policy and decision graph templates when non-nil.
+	Catalog Catalog
+	// Operator is the default operator name when Auth is disabled.
+	Operator string
 }
 
 // server implements the generated strict server interface and the stream.
@@ -90,6 +98,7 @@ type server struct {
 	health       app.Health
 	audit        app.Audit
 	policies     app.Policies
+	proposals    app.Proposals
 	shutdown     <-chan struct{}
 	log          *slog.Logger
 	// token is this run's mutation token, which guarded requires.
@@ -98,7 +107,10 @@ type server struct {
 	refusals     *refusals
 	auth         AuthHandler
 	allowedHosts []string
+	fleetSvc     *appfleet.Service
 	actions      *actions.Service
+	catalog      Catalog
+	operator     string
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)
@@ -115,7 +127,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, actions: d.Actions}
+	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, operator: d.Operator}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{
@@ -130,11 +142,8 @@ func New(d Deps) http.Handler {
 	// Without a method in the pattern, so that the handler, not the mux's
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
-	mux.HandleFunc("/api/v1/actions/execute", s.handleActionExecute)
 	if d.Fleet != nil {
 		mux.Handle("/api/v1/fleet/", d.Fleet)
-		mux.Handle("/api/v1/nodes", d.Fleet)
-		mux.Handle("/api/v1/nodes/", d.Fleet)
 	}
 	return secured(s.loopbackOnly(s.authMiddleware(s.mcpRoute(d.MCP, s.guarded(routed(mux, console))))))
 }

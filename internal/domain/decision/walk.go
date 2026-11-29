@@ -1,6 +1,7 @@
 package decision
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -12,10 +13,12 @@ import (
 // its container, the entries related to it, and the confidence of the
 // route so far, which Walk sets before every read and check.
 type Facts struct {
-	Entry           ledger.Entry
-	Container       ledger.Container
-	Entries         []ledger.Entry
-	RouteConfidence float64
+	Entry             ledger.Entry
+	Container         ledger.Container
+	ImageChangesKnown bool
+	ImageAddedFiles   []string
+	Entries           []ledger.Entry
+	RouteConfidence   float64
 }
 
 // Oracle answers a graph's questions. Read answers read and check steps;
@@ -25,6 +28,13 @@ type Facts struct {
 type Oracle interface {
 	Read(ctx context.Context, s Step, f Facts) (bool, error)
 	Judge(ctx context.Context, s Step, f Facts) (Judgment, error)
+}
+
+// Investigator is an optional Oracle capability that answers KindInvestigated
+// steps using an LLM investigation of the screened evidence. Oracles that do
+// not implement Investigator follow the uncertain exit.
+type Investigator interface {
+	Investigate(ctx context.Context, s Step, f Facts) (Answer, string, error)
 }
 
 // Outcome is how a walk ended: Closed when an exit led to Close, or the
@@ -58,7 +68,12 @@ func Walk(ctx context.Context, g Graph, f Facts, o Oracle) (Route, Outcome, erro
 		if err != nil {
 			return r, Outcome{}, fmt.Errorf("graph %q, step %q: %w", g.f.Name, s.Name, err)
 		}
-		hop.Rule, hop.Says = s.Expr, s.Says[hop.Answer]
+		if s.Kind == KindInvestigated {
+			hop.Rule = cmp.Or(hop.Rule, s.Proposition)
+		} else {
+			hop.Rule = s.Expr
+		}
+		hop.Says = s.Says[hop.Answer]
 		hop.Thresholds, hop.Scope = s.Thresholds, s.Evidence.Scope
 		r.Hops = append(r.Hops, hop)
 		if name = s.Exits[hop.Answer]; name == Close {
@@ -72,7 +87,42 @@ func Walk(ctx context.Context, g Graph, f Facts, o Oracle) (Route, Outcome, erro
 // ask puts step s to o and returns the hop it answered.
 func ask(ctx context.Context, s Step, f Facts, r Route, o Oracle) (Hop, error) {
 	hop := Hop{Step: s.Name, Kind: s.Kind, Ask: s.Ask}
-	if s.Kind != KindJudged {
+	switch s.Kind {
+	case KindInvestigated:
+		inv, ok := o.(Investigator)
+		if !ok {
+			hop.Answer = Uncertain
+			return hop, nil
+		}
+		ans, note, err := inv.Investigate(ctx, s, f)
+		if err != nil {
+			return Hop{}, err
+		}
+		switch ans {
+		case Yes, No, Uncertain:
+			hop.Answer = ans
+		default:
+			hop.Answer = Uncertain
+		}
+		hop.Rule = note
+		return hop, nil
+	case KindJudged:
+		j, err := o.Judge(ctx, s, f)
+		if err != nil {
+			return Hop{}, err
+		}
+		hop.Judgment = &j
+		if !j.Judged {
+			hop.Answer = Uncertain
+			return hop, nil
+		}
+		// Written so that NaN, which fails every comparison, is refused.
+		if !(j.Probability >= 0 && j.Probability <= 1) {
+			return Hop{}, fmt.Errorf("the judge answered %v, which is not a probability from 0 to 1: %w", j.Probability, errs.ErrInvalid)
+		}
+		hop.Answer = s.Thresholds.Verdict(j.Probability)
+		return hop, nil
+	default:
 		f.RouteConfidence = r.Confidence()
 		yes, err := o.Read(ctx, s, f)
 		if err != nil {
@@ -84,19 +134,4 @@ func ask(ctx context.Context, s Step, f Facts, r Route, o Oracle) (Hop, error) {
 		}
 		return hop, nil
 	}
-	j, err := o.Judge(ctx, s, f)
-	if err != nil {
-		return Hop{}, err
-	}
-	hop.Judgment = &j
-	if !j.Judged {
-		hop.Answer = Uncertain
-		return hop, nil
-	}
-	// Written so that NaN, which fails every comparison, is refused.
-	if !(j.Probability >= 0 && j.Probability <= 1) {
-		return Hop{}, fmt.Errorf("the judge answered %v, which is not a probability from 0 to 1: %w", j.Probability, errs.ErrInvalid)
-	}
-	hop.Answer = s.Thresholds.Verdict(j.Probability)
-	return hop, nil
 }

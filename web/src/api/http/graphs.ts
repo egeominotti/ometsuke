@@ -19,5 +19,17 @@ export function createHttpGraphs(deps: { fetch?: typeof fetch } = {}): GraphsApi
         answers: { ...answers, barLabel: bar_label },
       }
     },
+    async compare(body) {
+      return unwrap('graphs', await http.POST('/api/v1/graphs/compare', { body }))
+    },
+    async source(graph) {
+      return unwrap('graphs', await http.GET('/api/v1/graphs/{name}/source', { params: { path: { name: graph } } }))
+    },
+    async validate(yaml) {
+      return unwrap('graphs', await http.POST('/api/v1/graphs/validate', { body: { yaml } }))
+    },
+    async save(graph, yaml, reason) {
+      return unwrap('graphs', await http.PUT('/api/v1/graphs/{name}', { params: { path: { name: graph } }, body: { yaml, reason } }))
+    },
   }
 }

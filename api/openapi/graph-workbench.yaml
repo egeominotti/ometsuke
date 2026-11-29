@@ -1,0 +1,152 @@
+paths:
+  /api/v1/graphs/compare:
+    post:
+      operationId: compareGraphs
+      summary: Compare two decision graphs, candidate YAML revisions, or threshold overrides on one ledger snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphCompareRequest'}
+      responses:
+        '200':
+          description: Side-by-side replay counts and diverging entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphCompareResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/graphs/{name}/source:
+    get:
+      operationId: getGraphSource
+      summary: Read the editable YAML source and topology of a loaded decision graph.
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Graph YAML source and topology.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphSource'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/graphs/validate:
+    post:
+      operationId: validateGraph
+      summary: Validate decision graph YAML syntax, graph structure, and CEL expressions without saving.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphValidateRequest'}
+      responses:
+        '200':
+          description: Validation problems or compiled topology preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphValidation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/graphs/{name}:
+    put:
+      operationId: saveGraph
+      summary: Seal and save a validated decision graph revision, hot-reloading active evaluators.
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphSaveRequest'}
+      responses:
+        '200':
+          description: The newly saved and loaded graph revision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphSaveResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+
+components:
+  schemas:
+    GraphCompareRequest:
+      type: object
+      properties:
+        left_graph: {type: string}
+        left_yaml: {type: string}
+        left_no_at: {type: number, format: double, minimum: 0, maximum: 1}
+        left_yes_at: {type: number, format: double, minimum: 0, maximum: 1}
+        right_graph: {type: string}
+        right_yaml: {type: string}
+        right_no_at: {type: number, format: double, minimum: 0, maximum: 1}
+        right_yes_at: {type: number, format: double, minimum: 0, maximum: 1}
+        limit: {type: integer, minimum: 1, maximum: 200}
+        live_judge: {type: boolean}
+    GraphCompareDiff:
+      type: object
+      required: [entry_id, at, binary, left_outcome, right_outcome]
+      properties:
+        entry_id: {type: string}
+        at: {type: string, format: date-time}
+        binary: {type: string}
+        left_outcome: {type: string}
+        right_outcome: {type: string}
+        left_probability: {type: number, format: double}
+        right_probability: {type: number, format: double}
+    GraphCompareResult:
+      type: object
+      required: [sampled, left, right, changed_count, diffs]
+      properties:
+        sampled: {type: integer, minimum: 0}
+        left: {$ref: '#/components/schemas/GraphReplay'}
+        right: {$ref: '#/components/schemas/GraphReplay'}
+        changed_count: {type: integer, minimum: 0}
+        diffs:
+          type: array
+          items: {$ref: '#/components/schemas/GraphCompareDiff'}
+    GraphSource:
+      type: object
+      required: [name, revision, about, yaml]
+      properties:
+        name: {type: string}
+        revision: {type: integer, minimum: 1}
+        about: {type: string}
+        yaml: {type: string}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
+    GraphValidateRequest:
+      type: object
+      required: [yaml]
+      properties:
+        yaml: {type: string}
+    GraphValidation:
+      type: object
+      required: [valid, name, revision, problems]
+      properties:
+        valid: {type: boolean}
+        name: {type: string}
+        revision: {type: integer}
+        problems:
+          type: array
+          items: {type: string}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
+    GraphSaveRequest:
+      type: object
+      required: [yaml, reason]
+      properties:
+        yaml: {type: string}
+        reason: {type: string}
+    GraphSaveResult:
+      type: object
+      required: [name, revision, yaml]
+      properties:
+        name: {type: string}
+        revision: {type: integer, minimum: 1}
+        yaml: {type: string}
+        topology: {$ref: '#/components/schemas/GraphTopology'}

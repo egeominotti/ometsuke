@@ -1,0 +1,135 @@
+paths:
+  /api/v1/nodes:
+    get:
+      operationId: listNodes
+      summary: List managed fleet nodes reporting to this hub.
+      responses:
+        '200':
+          description: Registered nodes with computed online, degraded or offline status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetNodeList'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/nodes/{id}:
+    get:
+      operationId: getNode
+      summary: Read one managed fleet node.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Node metadata and health.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetNode'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/nodes/{id}/policies:
+    get:
+      operationId: listNodePolicies
+      summary: List desired TracingPolicy assignments for one node or all nodes.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Desired policies reconciled by the target node.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetPolicyList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    post:
+      operationId: assignNodePolicy
+      summary: Assign a sealed TracingPolicy to one node or all nodes ("all").
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FleetPolicyAssignRequest'}
+      responses:
+        '201':
+          description: Sealed policy assignment saved for reconciliation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetDesiredPolicy'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+components:
+  schemas:
+    FleetNodeStatus:
+      type: string
+      enum: [online, degraded, offline]
+    FleetNode:
+      type: object
+      required: [id, hostname, cluster, labels, tetragon_version, kernel_version, capabilities, loss_count, last_seen, status]
+      properties:
+        id: {type: string}
+        hostname: {type: string}
+        cluster: {type: string}
+        labels:
+          type: object
+          additionalProperties: {type: string}
+        tetragon_version: {type: string}
+        kernel_version: {type: string}
+        capabilities:
+          type: array
+          items: {type: string}
+        loss_count: {type: integer, format: int64, minimum: 0}
+        last_seen: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/FleetNodeStatus'}
+    FleetNodeList:
+      type: object
+      required: [nodes]
+      properties:
+        nodes:
+          type: array
+          items: {$ref: '#/components/schemas/FleetNode'}
+    FleetPolicyMode:
+      type: string
+      enum: [monitor, enforce]
+    FleetDesiredPolicy:
+      type: object
+      required: [name, node_id, yaml, mode, revision, sealed_by, reason, updated]
+      properties:
+        name: {type: string}
+        node_id: {type: string, description: Empty when assigned to every node in the fleet.}
+        yaml: {type: string}
+        mode: {$ref: '#/components/schemas/FleetPolicyMode'}
+        revision: {type: integer, format: int64, minimum: 0}
+        sealed_by: {type: string}
+        reason: {type: string}
+        updated: {type: string, format: date-time}
+    FleetPolicyList:
+      type: object
+      required: [policies]
+      properties:
+        policies:
+          type: array
+          items: {$ref: '#/components/schemas/FleetDesiredPolicy'}
+    FleetPolicyAssignRequest:
+      type: object
+      additionalProperties: false
+      required: [name, yaml, mode, reason]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        yaml:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        mode:
+          $ref: '#/components/schemas/FleetPolicyMode'
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        reason:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}

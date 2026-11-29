@@ -89,6 +89,7 @@ describe('the sidebar', () => {
       'Firewall',
       'Audit log',
       'Health',
+      'Nodes',
       'Settings',
       'Model usage',
     ])
@@ -103,6 +104,7 @@ describe('the sidebar', () => {
       '/protection/egress',
       '/audit',
       '/health',
+      '/nodes',
       '/settings',
       '/model-usage',
     ])
@@ -157,5 +159,25 @@ describe('the skip link', () => {
     await userEvent.tab()
     await userEvent.keyboard('{Enter}')
     expect(screen.getByRole('main')).toHaveFocus()
+  })
+})
+
+describe('OIDC and RBAC identity in the operator menu', () => {
+  it('shows the authenticated user, role and sign out link when OIDC auth is active', async () => {
+    const client = createFixtureClient()
+    client.auth.me = () =>
+      Promise.resolve({
+        subject: 'sub-1',
+        name: 'Alice Admin',
+        email: 'alice@example.test',
+        role: 'admin',
+        source: 'oidc',
+      })
+    await renderAt('/policies', client)
+    const trigger = await screen.findByRole('button', { name: 'Alice Admin' })
+    await userEvent.click(trigger)
+    expect(screen.getByText('alice@example.test')).toBeInTheDocument()
+    expect(screen.getByText('admin')).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveAttribute('href', '/auth/logout')
   })
 })

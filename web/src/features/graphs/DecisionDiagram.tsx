@@ -10,7 +10,7 @@ import './diagram.css'
 type Node = GraphTopology['nodes'][number]
 type Edge = GraphTopology['edges'][number]
 const KIND: Record<Node['kind'], string> = {
-  read: 'Event evidence', judged: 'Judgment', check: 'Rule check', action: 'Proposed action', close: 'Close',
+  read: 'Event evidence', judged: 'Judgment', investigated: 'AI investigation', check: 'Rule check', action: 'Proposed action', close: 'Close',
 }
 const ANSWER = { yes: 'Yes', no: 'No', uncertain: 'Uncertain' }
 
@@ -24,7 +24,7 @@ function StepDetails({ node, graph, choose }: { node: Node; graph: GraphTopology
       {'Pinned judge · ' + printable(graph.judge.name) + ' ' + printable(graph.judge.version)}
     </p>}
     {node.kind === 'action' && <p className="m-0">This proposal requires operator review.</p>}
-    {node.rule && (node.kind === 'judged'
+    {node.rule && (node.kind === 'judged' || node.kind === 'investigated'
       ? <p className="m-0">{printable(node.rule)}</p>
       : <details key={node.id}><summary>View technical rule</summary><p className="diagram-rule">{printable(node.rule)}</p></details>)}
     {exits.length > 0 && <ul className="diagram-exits" aria-label="Possible outcomes">
@@ -96,7 +96,7 @@ export function DecisionDiagram({ graph }: { graph: GraphTopology }) {
           return <foreignObject key={step.id} x={at.x} y={at.y} width={NODE_WIDTH} height={NODE_HEIGHT}>
             <button type="button" ref={(el) => { if (el) buttons.current.set(step.id, el); else buttons.current.delete(step.id) }} className="diagram-node" data-recorded={trace?.nodes.includes(step.id) ?? false}
               aria-pressed={selected === step.id} onClick={() => choose(step.id)}>
-              <span className="diagram-kind"><i data-terminal={terminal} aria-hidden="true" />{step.id === graph.start ? 'Start · ' : step.id === last?.id && outcome ? 'Outcome · ' : ''}{KIND[step.kind]}</span>
+              <span className="diagram-kind"><i data-terminal={terminal} aria-hidden="true" />{`${step.id === graph.start ? 'Start · ' : step.id === last?.id && outcome ? 'Outcome · ' : ''}${KIND[step.kind]}`}</span>
               <span className="diagram-node-label">{printable(step.label)}</span>
             </button>
           </foreignObject>

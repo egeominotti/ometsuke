@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/apptest"
@@ -13,6 +14,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/policies"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
+	"github.com/egeominotti/ometsuke/internal/domain/proposal"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -27,6 +29,28 @@ func (p policyReader) View(context.Context) (policies.ListView, error) {
 	return policies.ListView{}, p.err
 }
 func (policyReader) Validate(string) (string, []policy.Problem) { return "sample", nil }
+
+type proposalStub struct {
+	lastAgent string
+}
+
+func (p *proposalStub) ProposePolicy(_ context.Context, agent, text, reason string) (proposal.PolicyDraft, []policy.Problem, error) {
+	p.lastAgent = agent
+	return proposal.PolicyDraft{Name: "watch-tmp", AgentName: agent, YAML: text, Reason: reason, CreatedAt: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)}, nil, nil
+}
+func (p *proposalStub) RecommendCase(_ context.Context, agent string, caseID int, verdict proposal.Verdict, summary string) (proposal.CaseRecommendation, error) {
+	p.lastAgent = agent
+	return proposal.CaseRecommendation{ID: 3, CaseID: caseID, AgentName: agent, Verdict: verdict, Summary: summary, CreatedAt: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)}, nil
+}
+func (*proposalStub) ListPolicyDrafts(context.Context) ([]proposal.PolicyDraft, error) {
+	return nil, nil
+}
+func (*proposalStub) GetPolicyDraft(context.Context, string) (proposal.PolicyDraft, error) {
+	return proposal.PolicyDraft{}, errs.ErrNotFound
+}
+func (*proposalStub) ListCaseRecommendations(context.Context, int) ([]proposal.CaseRecommendation, error) {
+	return nil, nil
+}
 
 func call(t *testing.T, cs *sdk.ClientSession, name string, args any) *sdk.CallToolResult {
 	t.Helper()
@@ -100,5 +124,22 @@ func TestToolProblemsDoNotBecomeProtocolErrors(t *testing.T) {
 	}
 	if got := call(t, cs, "policy_validate", map[string]any{"text": "test"}); got.IsError {
 		t.Fatal("validation required a connection")
+	}
+}
+
+func TestProposalToolsForwardAgentNameAndRequireHumanSeal(t *testing.T) {
+	stub := &proposalStub{}
+	cs := session(t, Uses{Proposals: stub})
+	got := call(t, cs, "policy_propose", map[string]any{"text": "apiVersion: cilium.io/v1alpha1", "reason": "observe binary"})
+	if got.IsError || stub.lastAgent != "test" {
+		t.Fatalf("policy_propose failed: %+v, agent=%q", got, stub.lastAgent)
+	}
+	rec := call(t, cs, "case_recommend", map[string]any{"case_id": 12, "verdict": "review", "summary": "investigate parent"})
+	if rec.IsError {
+		t.Fatalf("case_recommend failed: %+v", rec)
+	}
+	data, _ := json.Marshal(rec.StructuredContent)
+	if !strings.Contains(string(data), `"requires_human_seal":true`) {
+		t.Fatalf("missing requires_human_seal flag: %s", data)
 	}
 }

@@ -57,6 +57,7 @@ type Repos interface {
 	Audit() AuditLog
 	Budget() BudgetRepository
 	Policies() PolicyRepository
+	Proposals() ProposalRepository
 }
 
 // AuditLog is append-only: it has no update and no delete. A record is

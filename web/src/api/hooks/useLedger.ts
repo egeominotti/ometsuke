@@ -37,7 +37,7 @@ const MAX_INFLIGHT_BUFFER = 5000
 const REFETCH_EVERY = 1000
 
 const hasFilters = (f: LedgerFilters): boolean =>
-  Boolean(f.kind?.length || f.minSeverity || f.container || f.policy)
+  Boolean(f.kind?.length || f.minSeverity || f.container || f.policy || f.node)
 
 interface FreshNode {
   readonly head: Entry
@@ -108,7 +108,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   const queries = useQueryClient()
   const limit = options.limit ?? PAGE
   const filtered = hasFilters(filters)
-  const key = JSON.stringify([filters.kind, filters.minSeverity, filters.container, filters.policy, limit])
+  const key = JSON.stringify([filters.kind, filters.minSeverity, filters.container, filters.policy, filters.node, limit])
   const queryKey = useMemo(() => ['ledger', key], [key])
 
   const [fresh, setFresh] = useState<Fresh>({ key, head: null, length: 0 })

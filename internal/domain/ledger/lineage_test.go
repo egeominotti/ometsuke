@@ -93,3 +93,19 @@ func TestForest(t *testing.T) {
 		t.Errorf("children = %+v", kids)
 	}
 }
+
+func TestFoldExecReplacementsCollapsesSameProcessChain(t *testing.T) {
+	sh := proc("sh", "runc", 4)
+	runcFinal := proc("runc", "runc-init", 3)
+	runcInit := proc("runc-init", "runc-exe", 2)
+	runcInit.ReplacedBy = "runc"
+	runcExe := proc("runc-exe", "systemd", 1)
+	runcExe.ReplacedBy = "runc-init"
+	systemd := proc("systemd", "", 0)
+
+	raw := []ledger.Process{sh, runcFinal, runcInit, runcExe, systemd}
+	folded := ledger.FoldExecReplacements(raw)
+	if !sameIDs(folded, "sh", "runc", "systemd") {
+		t.Fatalf("folded = %v, want [sh runc systemd]", ids(folded))
+	}
+}

@@ -1,0 +1,29 @@
+paths:
+  /api/v1/auth/me:
+    get:
+      operationId: getAuthIdentity
+      summary: Read the current caller identity, role and authentication source.
+      responses:
+        '200':
+          description: Caller identity and effective role.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthIdentity'}
+        '401': {$ref: '#/components/responses/Forbidden'}
+components:
+  schemas:
+    AuthRole:
+      type: string
+      enum: [viewer, operator, admin]
+    AuthSource:
+      type: string
+      enum: [loopback, oidc, token]
+    AuthIdentity:
+      type: object
+      required: [subject, name, email, role, source]
+      properties:
+        subject: {type: string}
+        name: {type: string}
+        email: {type: string}
+        role: {$ref: '#/components/schemas/AuthRole'}
+        source: {$ref: '#/components/schemas/AuthSource'}

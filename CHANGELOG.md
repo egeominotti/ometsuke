@@ -11,6 +11,10 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 - Curated monitor-first TracingPolicy catalog (`policies/`: reverse-shell, credential-theft, crypto-miner, container-escape, anomalous-egress), curated decision graphs (`graphs/catalog/`), and the `ometsuke benchmark` Section 7 evaluation harness.
 - Enterprise alert & SIEM delivery channels (Slack Block Kit, PagerDuty Events API v2, Syslog RFC 5424 over TCP/TLS, OTLP/HTTP `/v1/logs`) and explicitly sealed response actions (`E-7`: `POST /api/v1/actions/execute` for `kill-process`, `pause-container`, `isolate-container`).
 - Turnkey Kubernetes Helm chart (`deploy/helm/ometsuke/`) and single-command Linux stack installer (`scripts/install-stack.sh`). [Fleet and Auth guide](docs/fleet-and-auth.md)
+- Unified OpenAPI contracts and React console UI for enterprise alert channels (Slack, PagerDuty, Syslog, OTLP), OIDC/token RBAC identity and sign-out in Operator menu, multi-node Fleet management (`/nodes` + ledger `node` filter), curated policy and graph catalogs (`/policies/load?catalog=1`, `/graphs/catalog`), and sealed E-7 response execution (`/actions/execute`).
+- MCP non-enforcing proposal tools (`policy_propose`, `case_recommend`) stored outside `kept_policies` with mandatory `agent-proposal` audit attribution (`A-4`/`A-5`), plus local monitor-first unproven policy drafting directly from any case (`E-8`: `/api/v1/decisions/{id}/policy-draft`).
+- Decision graph `investigated` step (`J-7`), comparative replay across graph revisions or thresholds (`J-8`: `POST /api/v1/graphs/compare` and `/graphs/compare`), and visual/YAML Decision Graph Editor with atomic `0600` sealed saves and hot-reload (`J-9`: `/api/v1/graphs/{name}/source`, `POST /api/v1/graphs/validate`, `PUT /api/v1/graphs/{name}`, and `/graphs/editor`).
+- Linear in-place `exec` replacement folding (`ledger.FoldExecReplacements` and Process tree folding) and read-only Docker container overlay diff enrichment (`GET /containers/{id}/changes` exposed as `image.changes_known` and `image.added_files` in CEL).
 
 ## [0.1.0] - 2026-11-27
 

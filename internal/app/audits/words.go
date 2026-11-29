@@ -3,6 +3,7 @@ package audits
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/egeominotti/ometsuke/internal/app/words"
@@ -94,6 +95,21 @@ func rowOf(r audit.Record) Row {
 		}
 	case audit.ActCaseAction:
 		row.What = "Executed sealed response action: " + r.Detail
+	case audit.ActAgentProposal:
+		switch {
+		case r.Detail == "policy-draft":
+			row.What = "Proposed an unproven policy draft"
+		case strings.HasPrefix(r.Detail, "case-recommendation:"):
+			verdict := strings.TrimPrefix(r.Detail, "case-recommendation:")
+			row.What = "Recommended " + verdict + " on case " + caseID(r.Subject)
+		default:
+			row.What = "Submitted an agent proposal"
+		}
+	case audit.ActGraphEdit:
+		row.What = "Saved decision graph revision"
+		if r.Detail != "" {
+			row.Target = r.Subject + " (revision " + r.Detail + ")"
+		}
 	case audit.ActAlertSettings:
 		row.What = "Updated alert delivery settings"
 	case audit.ActAlertEmailResolve:
@@ -144,6 +160,9 @@ func caseID(id string) string {
 func by(r audit.Record) string {
 	if r.Actor.Kind == audit.KindOmetsuke {
 		return "Ometsuke"
+	}
+	if r.Actor.Kind == audit.KindAgent {
+		return r.Actor.Name + " (agent)"
 	}
 	switch r.Source {
 	case audit.DraftAccepted:

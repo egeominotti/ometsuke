@@ -55,11 +55,11 @@ func (r Route) Confidence() float64 {
 	return c
 }
 
-// Uncertain reports whether any judged hop answered uncertain, also one
-// that could not be judged.
+// Uncertain reports whether any judged or investigated hop answered uncertain,
+// also one that could not be judged.
 func (r Route) Uncertain() bool {
 	for _, h := range r.Hops {
-		if h.Kind == KindJudged && h.Answer == Uncertain {
+		if (h.Kind == KindJudged || h.Kind == KindInvestigated) && h.Answer == Uncertain {
 			return true
 		}
 	}

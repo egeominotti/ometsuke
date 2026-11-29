@@ -105,6 +105,19 @@ export function SelectedProcess(props: SelectedProcessProps) {
         <ButtonLink variant="outline" href={process.container_id === '' ? '/events' : `/events?container=${encodeURIComponent(process.container_id)}`}>
           Its entries in the ledger
         </ButtonLink>
+        <ButtonLink
+          variant="outline"
+          href={
+            '/actions/execute?' +
+            new URLSearchParams({
+              kind: 'kill-process',
+              pid: String(process.pid),
+              ...(process.container_id === '' ? {} : { container: process.container_id }),
+            }).toString()
+          }
+        >
+          Respond
+        </ButtonLink>
       </div>
     </Panel>
   )

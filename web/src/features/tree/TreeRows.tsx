@@ -88,7 +88,9 @@ interface RowProps {
  * so they are compared by what they show, the process by identity (it is the tree's own object).
  */
 function sameRow(a: TreeRow, b: TreeRow): boolean {
-  if (a.kind === 'process' && b.kind === 'process') return a.process === b.process && a.depth === b.depth && a.onPath === b.onPath
+  if (a.kind === 'process' && b.kind === 'process') {
+    return a.process === b.process && a.depth === b.depth && a.onPath === b.onPath && a.replacedCount === b.replacedCount
+  }
   if (a.kind === 'runs' && b.kind === 'runs') {
     return a.depth === b.depth && a.command === b.command && a.count === b.count && a.everySeconds === b.everySeconds && a.first === b.first
   }
@@ -151,6 +153,11 @@ const TreeLine = memo(function TreeLine({ row, mark, since, selected, expanded, 
           ? `${printable(row.command)} ${String(row.count)} runs, one every ${String(row.everySeconds)} s`
           : printable(commandLine(row.process))}
       </span>
+      {row.kind === 'process' && (row.replacedCount ?? 0) > 0 && (
+        <span role="gridcell" className="contents">
+          <Tag tone="info" className="shrink-0">{`exec ×${String((row.replacedCount ?? 0) + 1)}`}</Tag>
+        </span>
+      )}
       {tag !== null && <span role="gridcell" className="contents">{tag}</span>}
       <span role="gridcell" className={cx(SMALL_MONO, 'w-[76px]')}>
         {process === undefined ? '' : `pid ${String(process.pid)}`}

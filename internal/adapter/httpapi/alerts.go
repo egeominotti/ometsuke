@@ -119,6 +119,9 @@ func (s *server) UpdateAlertChannel(ctx context.Context, req apitypes.UpdateAler
 		Enabled: b.Enabled, Remove: b.Remove != nil && *b.Remove, ExpectedRevision: b.ExpectedRevision,
 		WebhookURL: b.WebhookURL, SMTPHost: b.SMTPHost, SMTPPort: b.SMTPPort, SMTPMode: (*string)(b.SMTPMode),
 		SMTPUser: b.SMTPUser, SMTPPassword: b.SMTPPassword, From: b.From, To: b.To, BotToken: b.BotToken, ChatID: b.ChatID,
+		SlackWebhookURL: b.SlackWebhookURL, PagerDutyRoutingKey: b.PagerdutyRoutingKey, PagerDutyEndpoint: b.PagerdutyEndpoint,
+		SyslogHost: b.SyslogHost, SyslogPort: b.SyslogPort, SyslogTLS: b.SyslogTLS,
+		OTLPEndpoint: b.OtlpEndpoint, OTLPBearerToken: b.OtlpBearerToken,
 	})
 	if err != nil {
 		return nil, err

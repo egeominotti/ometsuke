@@ -20,6 +20,7 @@ function Header({ load = false }: { load?: boolean }) {
     <PageHeader seal={<SectionSeal icon="enforce" size={32} />} title={TITLE}>
       <AppLink href="/protection">Protection mode</AppLink>
       <AssistLink section="policies" />
+      <AppLink href="/policies/load?catalog=1">Catalog</AppLink>
       {load && <AppLink href="/policies/load?guide=1">Guided setup</AppLink>}
       {load && (
         <ButtonLink variant="primary" href="/policies/load">

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/alertdelivery"
+	curatedcatalog "github.com/egeominotti/ometsuke/internal/adapter/catalog"
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp"
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
@@ -28,6 +29,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/live"
 	"github.com/egeominotti/ometsuke/internal/app/policies"
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/app/proposals"
 	"github.com/egeominotti/ometsuke/internal/app/view"
 )
 
@@ -154,6 +156,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 		health.Wake()
 		policyService.Reconcile(ctx, a)
 	})
+	decisions.evaluation.SetContainerChanges(events.changes)
 	policyService = policies.New(events.agent.Agent, policyschema.New(), store, time.Now, policies.Options{Operator: cfg.Operator, Dir: cfg.PoliciesDir, Connection: events.agent.State}, log)
 	delegated := policies.NewAutonomy(policyService, observations, func(ctx context.Context) (assist.AutonomousAssessment, error) {
 		return assist.AssessAutonomous(ctx, decisions.cases)
@@ -163,6 +166,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	}
 	viewer := view.New(store)
 	desk := cases.NewDesk(decisions.cases, decisions.graphs, decisions.configured)
+	decisions.evaluation.SetOnGraphSaved(desk.ReplaceGraph)
 	settings := wireSettings(providers, ln.Addr().String(), events, decisions)
 	providers.prepare = decisions.providerChange(desk, log)
 	health, err = wireHealth(cfg, events.agent, store, viewer, policyService.Enforcing, log, desk.Status)
@@ -176,23 +180,30 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	// Each start issues a fresh mutation token through one operator channel.
 	token := rand.Text()
 	audit := audits.New(store)
+	proposalSvc := proposals.New(store, policyschema.New(), time.Now)
 	catalog := policies.Console{Service: policyService}
 	var agentTools http.Handler
 	if cfg.MCP {
-		agentTools = mcp.Handler(mcp.Uses{Viewer: viewer, Policies: catalog, Desk: desk, Health: health, Audit: audit}, cfg.BuildVersion, log)
+		agentTools = mcp.Handler(mcp.Uses{Viewer: viewer, Policies: catalog, Desk: desk, Health: health, Audit: audit, Proposals: proposalSvc}, cfg.BuildVersion, log)
 	}
 	authn, err := wireAuth(cfg.Auth)
 	if err != nil {
 		return fmt.Errorf("configure auth: %w", err)
 	}
+	curatedCatalog, err := curatedcatalog.Load()
+	if err != nil {
+		return fmt.Errorf("load curated catalog: %w", err)
+	}
+	fleetSvc, fleetHandler := wireFleet(cfg, store, publisher)
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
 			Egress: egressService, EgressSource: egressSource(cfg), Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
-			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
+			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, Proposals: proposalSvc, MCP: agentTools,
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
-			Fleet: wireFleet(cfg, store, publisher), Actions: wireActions(cfg, store),
+			Fleet: fleetHandler, FleetService: fleetSvc, Actions: wireActions(cfg, store),
+			Catalog: curatedCatalog, Operator: cfg.Operator,
 		})
 	})
 	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)

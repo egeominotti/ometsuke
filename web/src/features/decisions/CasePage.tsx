@@ -9,6 +9,7 @@ import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { caseStatusLook } from '@/domain/words'
 import { CaseEvidence } from './CaseEvidence'
+import { CaseRecommendations } from './CaseRecommendations'
 import { CaseRoute } from './CaseRoute'
 import { CaseSeal } from './CaseSeal'
 import { CaseSummary } from './CaseSummary'
@@ -45,6 +46,7 @@ function Case({ view }: { view: CaseView }) {
       </Header>
       <CaseSummary view={view} />
       <CaseRoute view={view} />
+      <CaseRecommendations caseId={view.id} />
       <div className="flex flex-wrap items-start gap-[16px]">
         {/* Keyed by the case, so a question or a reason typed for one case never goes with another. */}
         <CaseEvidence key={`evidence-${view.id}`} view={view} />

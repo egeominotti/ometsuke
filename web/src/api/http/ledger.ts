@@ -15,6 +15,7 @@ function query(q: EntryQuery) {
     ...(q.minSeverity ? { min_severity: q.minSeverity } : {}),
     ...(q.container ? { container: q.container } : {}),
     ...(q.policy ? { policy: q.policy } : {}),
+    ...(q.node ? { node: q.node } : {}),
     ...(q.before ? { before: q.before } : {}),
     ...(q.limit ? { limit: q.limit } : {}),
   }

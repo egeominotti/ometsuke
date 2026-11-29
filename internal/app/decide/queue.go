@@ -122,7 +122,7 @@ func (s *Service) matchBatch(ctx context.Context, ids []ledger.EntryID, h *sched
 			continue
 		}
 		batch := &matched{entry: item.id}
-		for _, p := range s.programs {
+		for _, p := range s.loadedPrograms() {
 			yes, err := p.enter.Eval(ctx, item.facts)
 			if !yes && err == nil {
 				continue
@@ -155,7 +155,7 @@ func (s *Service) Run(ctx context.Context) error {
 			}
 		})
 	}
-	needContainer := slices.ContainsFunc(s.programs, func(p *program) bool { return p.enter.Inputs().Container })
+	needContainer := slices.ContainsFunc(s.loadedPrograms(), func(p *program) bool { return p.enter.Inputs().Container })
 	var pending schedule
 	defer func() {
 		close(jobs)

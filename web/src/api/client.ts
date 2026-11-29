@@ -52,6 +52,7 @@ export interface EntryQuery {
   minSeverity?: S['Severity']
   container?: string
   policy?: string
+  node?: string
   before?: string
   limit?: number
 }
@@ -99,6 +100,27 @@ export interface ConsoleClient {
     update: (request: S['EgressChange']) => Promise<S['EgressView']>
   }
   protection: { read: () => Promise<S['ProtectionView']>; update: (request: S['ProtectionChange']) => Promise<S['ProtectionView']> }
+  auth: {
+    me: () => Promise<S['AuthIdentity']>
+  }
+  fleet: {
+    listNodes: () => Promise<S['FleetNode'][]>
+    node: (id: string) => Promise<S['FleetNode']>
+    policies: (id: string) => Promise<S['FleetDesiredPolicy'][]>
+    assignPolicy: (id: string, request: S['FleetPolicyAssignRequest']) => Promise<S['FleetDesiredPolicy']>
+  }
+  actions: {
+    execute: (request: S['ActionExecuteRequest']) => Promise<S['ActionExecuteOutcome']>
+  }
+  catalog: {
+    policies: () => Promise<S['CatalogPolicy'][]>
+    graphs: () => Promise<S['CatalogGraph'][]>
+  }
+  proposals: {
+    policyDrafts: () => Promise<S['PolicyDraft'][]>
+    caseRecommendations: (caseId: string) => Promise<S['CaseRecommendation'][]>
+    draftCasePolicy: (caseId: string) => Promise<S['CasePolicyDraft']>
+  }
   ledger: LedgerApi
   status: StatusApi
   desk: DeskApi

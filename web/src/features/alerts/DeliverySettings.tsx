@@ -3,6 +3,7 @@ import { type FormEvent, useRef, useState } from 'react'
 import { ProblemError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { Button } from '@/components/Button'
@@ -55,12 +56,12 @@ function DeliveryForm({ settings, writable, busy, conflict, onEdit, review, save
       <fieldset disabled={locked} className="m-0 flex w-full min-w-0 box-border flex-col gap-[12px] border-0 p-0">
         <label className="flex items-start gap-[8px]">
           <Checkbox checked={enabled} disabled={remove} onChange={(e) => setEnabled(e.currentTarget.checked)} />
-          Enable {channel} delivery
+          {`Enable ${channel} delivery`}
         </label>
         {!enabled && settings.configured && (
           <label className="flex items-start gap-[8px]">
             <Checkbox checked={remove} onChange={(e) => setRemove(e.currentTarget.checked)} />
-            Remove saved {channel}
+            {`Remove saved ${channel}`}
           </label>
         )}
         {!remove && (
@@ -81,7 +82,7 @@ function DeliveryForm({ settings, writable, busy, conflict, onEdit, review, save
         </>
       )}
       <Button type="submit" variant={writable ? 'primary' : 'outline'} disabled={locked}>
-        Save {channel} settings
+        {`Save ${channel} settings`}
       </Button>
     </form>
   )
@@ -91,6 +92,7 @@ export function DeliverySettings({ view }: { view: View }) {
   const client = useClient()
   const cache = useQueryClient()
   const access = useOperatorAccess()
+  const auth = useAuthIdentity()
   const [channel, setChannel] = useState<Channel>('webhook')
   const [draft, setDraft] = useState<Settings>()
   const [version, setVersion] = useState(0)
@@ -103,7 +105,7 @@ export function DeliverySettings({ view }: { view: View }) {
   const settings = draft ?? settingsFor(view, channel)
   const legacy = view.channels === undefined
   const available = !legacy || channel === 'webhook'
-  const writable = access.data === true && !access.isError && available
+  const writable = access.data === true && !access.isError && available && auth.canAdmin
 
   function reset() {
     setVersion((value) => value + 1)
@@ -141,7 +143,9 @@ export function DeliverySettings({ view }: { view: View }) {
       )
       reset()
       setFeedback(NAMES[channel] + ' settings saved.')
-      requestAnimationFrame(() => channelButton.current?.focus())
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) channelButton.current?.focus()
+      })
       void cache.invalidateQueries({ queryKey })
     } catch (failure) {
       if (failure instanceof ProblemError && failure.problem.status === 409) {
@@ -188,7 +192,7 @@ export function DeliverySettings({ view }: { view: View }) {
               }
             }}
           >
-            {NAMES[name]} · {settingsFor(view, name).enabled ? 'On' : 'Off'}
+            {`${NAMES[name]} · ${settingsFor(view, name).enabled ? 'On' : 'Off'}`}
           </Button>
         ))}
       </div>
@@ -197,7 +201,12 @@ export function DeliverySettings({ view }: { view: View }) {
           {messageOf(access.error)}
         </StatePanel>
       )}
-      {access.data === false && <p className="m-0 text-ink-muted">To change notification settings, use operator access. {OPEN_THE_LINK}</p>}
+      {auth.authenticated && !auth.canAdmin && (
+        <p className="m-0 text-ink-muted">Changing notification settings requires the admin role (current role: {auth.identity.role}).</p>
+      )}
+      {!auth.authenticated && access.data === false && (
+        <p className="m-0 text-ink-muted">To change notification settings, use operator access. {OPEN_THE_LINK}</p>
+      )}
       {!available && <p className="m-0 text-ink-muted">This server supports webhook delivery only.</p>}
       <DeliveryForm
         key={channel + settings.revision + String(version)}

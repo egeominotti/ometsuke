@@ -1,7 +1,7 @@
 package httpapi
 
 import (
-	"encoding/json"
+	"context"
 	"net/http"
 	"strings"
 
@@ -56,17 +56,6 @@ func (s *server) authMiddleware(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/auth/login", http.StatusFound)
 			return
 		}
-		if r.URL.Path == "/api/v1/auth/me" && r.Method == http.MethodGet {
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"subject": id.Subject,
-				"name":    id.Name,
-				"email":   id.Email,
-				"role":    string(id.Role),
-				"source":  string(id.Source),
-			})
-			return
-		}
 		perm := requiredPermission(r.Method, r.URL.Path)
 		if !id.Role.Allows(perm) {
 			code := apitypes.ProblemCodeForbiddenToken
@@ -81,6 +70,25 @@ func (s *server) authMiddleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(domainauth.WithIdentity(r.Context(), id)))
 	})
+}
+
+func (s *server) GetAuthIdentity(ctx context.Context, _ apitypes.GetAuthIdentityRequestObject) (apitypes.GetAuthIdentityResponseObject, error) {
+	if id, ok := domainauth.FromContext(ctx); ok {
+		return apitypes.GetAuthIdentity200JSONResponse{
+			Subject: id.Subject,
+			Name:    id.Name,
+			Email:   id.Email,
+			Role:    apitypes.AuthRole(id.Role),
+			Source:  apitypes.AuthSource(id.Source),
+		}, nil
+	}
+	return apitypes.GetAuthIdentity200JSONResponse{
+		Subject: "",
+		Name:    s.operator,
+		Email:   "",
+		Role:    apitypes.AuthRoleAdmin,
+		Source:  apitypes.AuthSourceLoopback,
+	}, nil
 }
 
 func requiredPermission(method, path string) domainauth.Permission {

@@ -1,0 +1,96 @@
+paths:
+  /api/v1/proposals/policies:
+    get:
+      operationId: listPolicyDrafts
+      summary: Unproven monitor-mode policy drafts submitted by MCP agents for human review.
+      responses:
+        '200':
+          description: Pending unproven agent policy drafts, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyDraftList'}
+  /api/v1/decisions/{id}/recommendations:
+    get:
+      operationId: listCaseRecommendations
+      summary: Non-binding recommendations submitted by MCP agents for one case.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Non-binding agent recommendations for the case, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaseRecommendationList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/decisions/{id}/policy-draft:
+    get:
+      operationId: draftCasePolicy
+      summary: Build a monitor-first, unproven TracingPolicy draft from one case's evidence.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Locally constructed, schema-validated, unproven TracingPolicy draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CasePolicyDraft'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+components:
+  schemas:
+    PolicyDraft:
+      type: object
+      required: [name, agent_name, yaml, reason, standing, mode, created_at]
+      properties:
+        name: {type: string}
+        agent_name: {type: string}
+        yaml: {type: string}
+        reason: {type: string}
+        standing: {type: string, enum: [unproven]}
+        mode: {type: string, enum: [monitor]}
+        created_at: {type: string, format: date-time}
+    PolicyDraftList:
+      type: object
+      required: [drafts]
+      properties:
+        drafts:
+          type: array
+          items: {$ref: '#/components/schemas/PolicyDraft'}
+    CaseRecommendationVerdict:
+      type: string
+      enum: [approved, rejected, review]
+    CaseRecommendation:
+      type: object
+      required: [id, case_id, agent_name, verdict, summary, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        case_id: {type: integer}
+        agent_name: {type: string}
+        verdict: {$ref: '#/components/schemas/CaseRecommendationVerdict'}
+        summary: {type: string}
+        created_at: {type: string, format: date-time}
+    CaseRecommendationList:
+      type: object
+      required: [recommendations]
+      properties:
+        recommendations:
+          type: array
+          items: {$ref: '#/components/schemas/CaseRecommendation'}
+    CasePolicyDraft:
+      type: object
+      required: [case_id, name, title, summary, mode, standing, activity, target, yaml, problems]
+      properties:
+        case_id: {type: integer}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        mode: {type: string, enum: [monitor]}
+        standing: {type: string, enum: [unproven]}
+        activity: {type: string, enum: [connections, files]}
+        target: {type: string}
+        yaml: {type: string}
+        problems:
+          type: array
+          items: {$ref: '#/components/schemas/PolicyProblem'}

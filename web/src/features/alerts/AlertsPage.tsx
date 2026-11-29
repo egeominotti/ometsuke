@@ -37,7 +37,14 @@ function AlertEntry({
   review: () => void
 }) {
   const deliveries = record.deliveries?.length
-    ? record.deliveries
+    ? record.deliveries.filter(
+        (item) =>
+          item.channel === 'webhook' ||
+          item.channel === 'email' ||
+          item.channel === 'telegram' ||
+          item.state !== 'disabled' ||
+          item.attempts > 0,
+      )
     : [
         {
           channel: 'webhook' as const,
@@ -60,7 +67,7 @@ function AlertEntry({
         <span className="text-label text-ink-muted uppercase">Delivery</span>
         {deliveries.map((item) => (
           <span key={item.channel}>
-            {NAMES[item.channel]} · {DELIVERY[item.state]} · {count(item.attempts)} {item.attempts === 1 ? 'attempt' : 'attempts'}
+            {`${NAMES[item.channel]} · ${DELIVERY[item.state]} · ${count(item.attempts)} ${item.attempts === 1 ? 'attempt' : 'attempts'}`}
           </span>
         ))}
       </div>

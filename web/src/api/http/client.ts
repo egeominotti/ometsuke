@@ -1,5 +1,5 @@
 import type { ConsoleClient } from '../client'
-import { createApi, heldToken } from './api'
+import { createApi, heldToken, setSessionAuthenticated } from './api'
 import { unwrap } from './problem'
 import { createHttpDesk } from './desk'
 import { createHttpGraphs } from './graphs'
@@ -24,8 +24,19 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
   return {
     now: deps.now ?? (() => new Date()),
     async canOperate() {
-      if (!heldToken()) return false
-      return (await http.POST('/api/v1/session', { body: {} })).response.status === 204
+      if (heldToken()) {
+        return (await http.POST('/api/v1/session', { body: {} })).response.status === 204
+      }
+      try {
+        const me = unwrap(undefined, await http.GET('/api/v1/auth/me'))
+        if (me.source !== 'loopback') {
+          setSessionAuthenticated(true)
+          return me.role === 'operator' || me.role === 'admin'
+        }
+      } catch {
+        // Unauthenticated or unavailable: no operator access.
+      }
+      return false
     },
     async assist(body) {
       return unwrap(undefined, await http.POST('/api/v1/assist', { body }))
@@ -59,6 +70,35 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     protection: {
       async read() { return unwrap(undefined, await http.GET('/api/v1/protection')) },
       async update(body) { return unwrap(undefined, await http.PUT('/api/v1/protection', { body })) },
+    },
+    auth: {
+      async me() {
+        const me = unwrap(undefined, await http.GET('/api/v1/auth/me'))
+        setSessionAuthenticated(me.source !== 'loopback')
+        return me
+      },
+    },
+    fleet: {
+      async listNodes() { return unwrap(undefined, await http.GET('/api/v1/nodes')).nodes },
+      async node(id) { return unwrap(undefined, await http.GET('/api/v1/nodes/{id}', { params: { path: { id } } })) },
+      async policies(id) { return unwrap(undefined, await http.GET('/api/v1/nodes/{id}/policies', { params: { path: { id } } })).policies },
+      async assignPolicy(id, body) { return unwrap(undefined, await http.POST('/api/v1/nodes/{id}/policies', { params: { path: { id } }, body })) },
+    },
+    actions: {
+      async execute(body) { return unwrap(undefined, await http.POST('/api/v1/actions/execute', { body })) },
+    },
+    catalog: {
+      async policies() { return unwrap(undefined, await http.GET('/api/v1/catalog/policies')).policies },
+      async graphs() { return unwrap(undefined, await http.GET('/api/v1/catalog/graphs')).graphs },
+    },
+    proposals: {
+      async policyDrafts() { return unwrap(undefined, await http.GET('/api/v1/proposals/policies')).drafts },
+      async caseRecommendations(id) {
+        return unwrap(undefined, await http.GET('/api/v1/decisions/{id}/recommendations', { params: { path: { id } } })).recommendations
+      },
+      async draftCasePolicy(id) {
+        return unwrap(undefined, await http.GET('/api/v1/decisions/{id}/policy-draft', { params: { path: { id } } }))
+      },
     },
     ledger,
     status: createHttpStatus(deps),

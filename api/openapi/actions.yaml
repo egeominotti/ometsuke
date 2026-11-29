@@ -1,0 +1,59 @@
+paths:
+  /api/v1/actions/execute:
+    post:
+      operationId: executeAction
+      summary: Execute an explicitly sealed response action on a process or container.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionExecuteRequest'}
+      responses:
+        '200':
+          description: Executed action result recorded in the audit log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionExecuteOutcome'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+components:
+  schemas:
+    ActionKind:
+      type: string
+      enum: [kill-process, pause-container, isolate-container]
+    ActionExecuteRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, reason]
+      properties:
+        case_id:
+          type: string
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        kind:
+          $ref: '#/components/schemas/ActionKind'
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        pid:
+          type: integer
+          format: int64
+          minimum: 0
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        container_id:
+          type: string
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        reason:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    ActionExecuteOutcome:
+      type: object
+      required: [executed_at, kind, target, success, detail]
+      properties:
+        executed_at: {type: string, format: date-time}
+        kind: {$ref: '#/components/schemas/ActionKind'}
+        target: {type: string}
+        success: {type: boolean}
+        detail: {type: string}

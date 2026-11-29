@@ -1,4 +1,7 @@
-import { Menu, MenuChoice, MenuChoiceItem } from '@/components/Menu'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
+import { Menu, MenuChoice, MenuChoiceItem, MenuLinkItem, MenuSeparator } from '@/components/Menu'
+import { Tag } from '@/components/Tag'
+import { printable } from '@/domain/ids'
 import { type ThemeChoice, useTheme } from '../theme/ThemeProvider'
 
 const CHOICES: [ThemeChoice, string][] = [
@@ -7,9 +10,17 @@ const CHOICES: [ThemeChoice, string][] = [
   ['light', 'Light'],
 ]
 
-/** The Operator button of the top bar (Topbar:43) and the menu it opens: the theme. */
+const ROLE_TONE = {
+  viewer: 'info',
+  operator: 'live',
+  admin: 'warning',
+} as const
+
+/** The Operator button of the top bar (Topbar:43) and the menu it opens: identity/RBAC (when auth is enabled) and theme. */
 export function OperatorMenu() {
   const { choice, setChoice } = useTheme()
+  const { identity, authenticated } = useAuthIdentity()
+  const displayName = authenticated ? printable(identity.name || identity.email || identity.subject || 'Operator') : 'Operator'
   return (
     <Menu
       label="Operator menu"
@@ -18,10 +29,23 @@ export function OperatorMenu() {
           type="button"
           className="box-border h-[28px] cursor-pointer rounded-sm border border-border-strong bg-transparent px-[10px] py-0 text-[13px] leading-5 text-ink [font-family:inherit]"
         >
-          Operator
+          {displayName}
         </button>
       }
     >
+      {authenticated && (
+        <>
+          <div className="flex flex-col gap-[4px] px-[12px] py-[6px]">
+            <span className="text-label text-ink-muted uppercase">Signed in ({identity.source})</span>
+            <span className="truncate font-mono text-code-sm text-ink">{printable(identity.email || identity.name || identity.subject)}</span>
+            <div>
+              <Tag tone={ROLE_TONE[identity.role]}>{identity.role}</Tag>
+            </div>
+          </div>
+          {identity.source === 'oidc' && <MenuLinkItem href="/auth/logout">Sign out</MenuLinkItem>}
+          <MenuSeparator />
+        </>
+      )}
       <MenuChoice label="Theme" value={choice} onValueChange={(value) => setChoice(value as ThemeChoice)}>
         {CHOICES.map(([value, label]) => (
           <MenuChoiceItem key={value} value={value}>

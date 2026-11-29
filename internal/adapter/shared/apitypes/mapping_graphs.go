@@ -40,3 +40,63 @@ func fromTopology(t *decide.Topology) *GraphTopology {
 	}
 	return view
 }
+
+func FromGraphReplay(v decide.Replay) GraphReplay {
+	return GraphReplay{
+		Graph: v.Graph, Revision: v.Revision, Sampled: v.Sampled, Skipped: v.Skipped,
+		Closed: v.Closed, Review: v.Review, Isolate: v.Isolate, Kill: v.Kill, Unavailable: v.Unavailable,
+	}
+}
+
+func FromGraphCompare(v decide.CompareResult) GraphCompareResult {
+	return GraphCompareResult{
+		Sampled:      v.Sampled,
+		Left:         FromGraphReplay(v.Left),
+		Right:        FromGraphReplay(v.Right),
+		ChangedCount: v.ChangedCount,
+		Diffs: mapped(v.Diffs, func(d decide.CompareDiff) GraphCompareDiff {
+			return GraphCompareDiff{
+				EntryID:          d.EntryID,
+				At:               d.At,
+				Binary:           d.Binary,
+				LeftOutcome:      d.LeftOutcome,
+				RightOutcome:     d.RightOutcome,
+				LeftProbability:  d.LeftProbability,
+				RightProbability: d.RightProbability,
+			}
+		}),
+	}
+}
+
+func FromGraphSource(v decide.GraphSource) GraphSource {
+	return GraphSource{
+		Name:     v.Name,
+		Revision: v.Revision,
+		About:    v.About,
+		Yaml:     v.YAML,
+		Topology: fromTopology(v.Topology),
+	}
+}
+
+func FromGraphValidation(v decide.GraphValidation) GraphValidation {
+	probs := v.Problems
+	if probs == nil {
+		probs = []string{}
+	}
+	return GraphValidation{
+		Valid:    v.Valid,
+		Name:     v.Name,
+		Revision: v.Revision,
+		Problems: probs,
+		Topology: fromTopology(v.Topology),
+	}
+}
+
+func FromGraphSave(v decide.SaveGraphResult) GraphSaveResult {
+	return GraphSaveResult{
+		Name:     v.Name,
+		Revision: v.Revision,
+		Yaml:     v.YAML,
+		Topology: fromTopology(v.Topology),
+	}
+}

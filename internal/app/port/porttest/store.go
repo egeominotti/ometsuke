@@ -16,27 +16,31 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
+	"github.com/egeominotti/ometsuke/internal/domain/proposal"
 )
 
 // data is the whole state of the fake store.
 type data struct {
-	egress       map[string][]byte
-	bindings     []string
-	alerts       map[string]alert.Record
-	calls        []budget.Call
-	explanations explanationData
-	cases        map[int]casework.Case
-	evals        map[evaluationKey]port.Evaluation
-	judgments    []port.JudgmentRow
-	drops        map[string]int
-	entries      map[ledger.EntryID]ledger.Entry
-	processes    map[ledger.ExecID]ledger.Process
-	containers   map[ledger.ContainerID]ledger.Container
-	settings     map[string]string
-	loss         []health.LossEvent
-	audit        []audit.Record // in the order appended, so by rising ID
-	budget       map[string]budget.Micros
-	policies     map[string]policy.Copy
+	egress          map[string][]byte
+	bindings        []string
+	alerts          map[string]alert.Record
+	calls           []budget.Call
+	explanations    explanationData
+	cases           map[int]casework.Case
+	evals           map[evaluationKey]port.Evaluation
+	judgments       []port.JudgmentRow
+	drops           map[string]int
+	entries         map[ledger.EntryID]ledger.Entry
+	processes       map[ledger.ExecID]ledger.Process
+	containers      map[ledger.ContainerID]ledger.Container
+	settings        map[string]string
+	loss            []health.LossEvent
+	audit           []audit.Record // in the order appended, so by rising ID
+	budget          map[string]budget.Micros
+	policies        map[string]policy.Copy
+	policyDrafts    map[string]proposal.PolicyDraft
+	recommendations []proposal.CaseRecommendation
+	nextRecID       int64
 }
 
 func (d data) clone() data {
@@ -46,14 +50,17 @@ func (d data) clone() data {
 		calls:        slices.Clone(d.calls),
 		explanations: d.explanations.clone(),
 		cases:        maps.Clone(d.cases), evals: maps.Clone(d.evals), judgments: slices.Clip(d.judgments), drops: maps.Clone(d.drops),
-		entries:    maps.Clone(d.entries),
-		processes:  maps.Clone(d.processes),
-		containers: maps.Clone(d.containers),
-		settings:   maps.Clone(d.settings),
-		loss:       slices.Clone(d.loss),
-		audit:      slices.Clone(d.audit),
-		policies:   maps.Clone(d.policies),
-		budget:     maps.Clone(d.budget),
+		entries:         maps.Clone(d.entries),
+		processes:       maps.Clone(d.processes),
+		containers:      maps.Clone(d.containers),
+		settings:        maps.Clone(d.settings),
+		loss:            slices.Clone(d.loss),
+		audit:           slices.Clone(d.audit),
+		policies:        maps.Clone(d.policies),
+		policyDrafts:    maps.Clone(d.policyDrafts),
+		recommendations: slices.Clone(d.recommendations),
+		nextRecID:       d.nextRecID,
+		budget:          maps.Clone(d.budget),
 	}
 }
 
@@ -80,12 +87,13 @@ func NewStore() port.UnitOfWork {
 		alerts:       map[string]alert.Record{},
 		explanations: newExplanationData(),
 		cases:        map[int]casework.Case{}, evals: map[evaluationKey]port.Evaluation{}, drops: map[string]int{},
-		entries:    map[ledger.EntryID]ledger.Entry{},
-		processes:  map[ledger.ExecID]ledger.Process{},
-		containers: map[ledger.ContainerID]ledger.Container{},
-		settings:   map[string]string{},
-		policies:   map[string]policy.Copy{},
-		budget:     map[string]budget.Micros{},
+		entries:      map[ledger.EntryID]ledger.Entry{},
+		processes:    map[ledger.ExecID]ledger.Process{},
+		containers:   map[ledger.ContainerID]ledger.Container{},
+		settings:     map[string]string{},
+		policies:     map[string]policy.Copy{},
+		policyDrafts: map[string]proposal.PolicyDraft{},
+		budget:       map[string]budget.Micros{},
 	})
 	return s
 }
@@ -132,6 +140,7 @@ func (r repos) Audit() port.AuditLog                 { return auditLog(r) }
 func (r repos) Budget() port.BudgetRepository        { return budgetRepo(r) }
 
 func (r repos) Policies() port.PolicyRepository        { return policyRepo(r) }
+func (r repos) Proposals() port.ProposalRepository     { return proposalRepo(r) }
 func (r repos) Cases() port.CaseRepository             { return caseRepo(r) }
 func (r repos) Evaluations() port.EvaluationRepository { return evaluationRepo(r) }
 

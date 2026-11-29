@@ -4,7 +4,7 @@ import { requireReason, useSeal } from '@/api/hooks/useSeal'
 import type { CaseView, RecordedSeal } from '@/api/pending/desk'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
-import { Button } from '@/components/Button'
+import { Button, ButtonLink } from '@/components/Button'
 import { Field, TextArea } from '@/components/Field'
 import { Panel } from '@/components/Panel'
 import { Seal } from '@/components/Seal'
@@ -23,7 +23,7 @@ const VERDICT_WORDS: Record<Verdict, string> = { approved: 'Approved', rejected:
  * sealed (`canSeal`); otherwise the panel shows the seal the case has, and nothing can seal it.
  */
 export function CaseSeal({ view }: { view: CaseView }) {
-  return view.canSeal ? <OpenSeal view={view} /> : <Recorded status={view.status} sealed={view.sealed} />
+  return view.canSeal ? <OpenSeal view={view} /> : <Recorded view={view} />
 }
 
 /** A verdict this interface draws; a newer server's word is printed as it came, with no seal drawn. */
@@ -36,11 +36,24 @@ function recordedWords(status: string, sealed: RecordedSeal | undefined): string
   return `${verdict} by ${printable(sealed.by)}, ${dayMinute(sealed.at)}`
 }
 
+function actionHref(view: CaseView): string {
+  const params = new URLSearchParams({ case_id: view.id })
+  const pid = view.evidence.find((row) => row.pid !== undefined)?.pid
+  if (pid !== undefined) params.set('pid', String(pid))
+  const match = /^\/tree\/([^/?]+)/.exec(view.seal.lineageTo)
+  if (match?.[1]) {
+    params.set('container', decodeURIComponent(match[1]))
+    params.set('kind', 'isolate-container')
+  }
+  return `/actions/execute?${params.toString()}`
+}
+
 /**
  * A sealed case, or one the desk does not offer to seal: the verdict, who gave it, when and the
  * reason the audit log keeps, in the open seal's layout without its controls. No mockup draws it.
  */
-function Recorded({ status, sealed }: { status: string; sealed: RecordedSeal | undefined }) {
+function Recorded({ view }: { view: CaseView }) {
+  const { status, sealed } = view
   return (
     <Panel as="section" aria-label="The seal" className="flex min-w-0 flex-[2_1_360px] flex-col gap-[14px] p-[20px]">
       <div className="flex items-start gap-[16px]">
@@ -56,6 +69,16 @@ function Recorded({ status, sealed }: { status: string; sealed: RecordedSeal | u
           <p className="m-0 wrap-anywhere">{printable(sealed.reason)}</p>
         </div>
       )}
+      <div className="flex flex-wrap gap-[8px]">
+        {sealed?.verdict === 'approved' && (
+          <ButtonLink variant="outline" href={actionHref(view)}>
+            Execute response action
+          </ButtonLink>
+        )}
+        <ButtonLink variant="outline" href={'/policies/load?case=' + encodeURIComponent(view.id)}>
+          Draft unproven policy
+        </ButtonLink>
+      </div>
     </Panel>
   )
 }
@@ -112,9 +135,14 @@ function OpenSeal({ view }: { view: CaseView }) {
         </Button>
       </div>
       <SealStatus busy={busy} failure={sealing.problemOf('failure')?.message} />
-      <AppLink href={view.seal.lineageTo} className="text-[13px] leading-5">
-        Look at the lineage before deciding
-      </AppLink>
+      <div className="flex flex-wrap gap-[16px]">
+        <AppLink href={view.seal.lineageTo} className="text-[13px] leading-5">
+          Look at the lineage before deciding
+        </AppLink>
+        <AppLink href={'/policies/load?case=' + encodeURIComponent(view.id)} className="text-[13px] leading-5">
+          Draft unproven policy
+        </AppLink>
+      </div>
     </Panel>
   )
 }

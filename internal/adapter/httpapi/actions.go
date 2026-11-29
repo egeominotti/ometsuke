@@ -1,51 +1,49 @@
 package httpapi
 
 import (
-	"encoding/json"
-	"net/http"
+	"context"
+	"math"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/actions"
 	"github.com/egeominotti/ometsuke/internal/domain/action"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
-func (s *server) handleActionExecute(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
-	}
+func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRequestObject) (apitypes.ExecuteActionResponseObject, error) {
 	if s.actions == nil {
-		s.writeError(w, r, notBuilt())
-		return
+		return nil, notBuilt()
 	}
-	var req struct {
-		CaseID      string `json:"case_id"`
-		Kind        string `json:"kind"`
-		PID         uint32 `json:"pid"`
-		ContainerID string `json:"container_id"`
-		Reason      string `json:"reason"`
+	b := req.Body
+	if b == nil {
+		return nil, errs.Invalid(invalidTitle, "Provide the response action and reason.")
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		s.badRequest(w, r, err)
-		return
+	in := actions.Input{
+		Kind:   action.Kind(b.Kind),
+		Reason: b.Reason,
 	}
-	outcome, err := s.actions.Execute(r.Context(), actions.Input{
-		CaseID:      req.CaseID,
-		Kind:        action.Kind(req.Kind),
-		PID:         req.PID,
-		ContainerID: ledger.ContainerID(req.ContainerID),
-		Reason:      req.Reason,
-	})
+	if b.CaseID != nil {
+		in.CaseID = *b.CaseID
+	}
+	if b.PID != nil {
+		if *b.PID < 0 || *b.PID > math.MaxUint32 {
+			return nil, errs.Invalid(invalidTitle, "PID must be between 0 and 4294967295.")
+		}
+		in.PID = uint32(*b.PID)
+	}
+	if b.ContainerID != nil {
+		in.ContainerID = ledger.ContainerID(*b.ContainerID)
+	}
+	outcome, err := s.actions.Execute(ctx, in)
 	if err != nil {
-		s.writeError(w, r, err)
-		return
+		return nil, err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"executed_at": outcome.ExecutedAt,
-		"kind":        string(outcome.Kind),
-		"target":      outcome.Target,
-		"success":     outcome.Success,
-		"detail":      outcome.Detail,
-	})
+	return apitypes.ExecuteAction200JSONResponse{
+		ExecutedAt: outcome.ExecutedAt,
+		Kind:       apitypes.ActionKind(outcome.Kind),
+		Target:     outcome.Target,
+		Success:    outcome.Success,
+		Detail:     outcome.Detail,
+	}, nil
 }

@@ -100,7 +100,7 @@ components:
       required: [id, kind, label, rule]
       properties:
         id: {type: string}
-        kind: {type: string, enum: [read, judged, check, action, close]}
+        kind: {type: string, enum: [read, judged, investigated, check, action, close]}
         label: {type: string}
         rule: {type: string}
     GraphBranch: {type: string, enum: [yes, no, uncertain]}

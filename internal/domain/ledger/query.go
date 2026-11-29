@@ -32,6 +32,7 @@ type Query struct {
 	Container   ContainerID
 	Process     ExecID
 	Policy      string
+	Node        string
 	Before      *Cursor
 	Limit       int
 }
@@ -73,6 +74,9 @@ func (q Query) Matches(e Entry) bool {
 		return false
 	}
 	if q.Policy != "" && e.Policy != q.Policy {
+		return false
+	}
+	if q.Node != "" && e.Node != q.Node {
 		return false
 	}
 	if q.Before != nil && !e.strictlyOlder(*q.Before) {

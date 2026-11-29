@@ -79,7 +79,7 @@ func TestChannelReceiptsSurviveRestartAndRotation(t *testing.T) {
 	send(alert.Telegram, true)
 	send(alert.Telegram, false)
 	overview, err := s.Overview(ctx)
-	if err != nil || len(overview.Alerts) != 2 || len(overview.Channels) != 3 {
+	if err != nil || len(overview.Alerts) != 2 || len(overview.Channels) != 7 {
 		t.Fatalf("overview: %+v, %v", overview, err)
 	}
 	for _, a := range overview.Alerts {
@@ -120,5 +120,51 @@ func TestChannelReceiptsSurviveRestartAndRotation(t *testing.T) {
 	}
 	if _, err := s.ConfigureChannel(ctx, alert.Email, ChannelUpdate{Enabled: true}); err == nil {
 		t.Fatal("removed destination reused")
+	}
+}
+
+func TestEnterpriseChannelsConfigureDeliverAndRemove(t *testing.T) {
+	ctx := t.Context()
+	store := porttest.NewStore()
+	now := time.Now()
+	sender := &testSender{}
+	s := New(store, &porttest.AlertSink{}, "operator", slog.Default())
+	s.now = func() time.Time { return now }
+	s.SetChannelSender(sender)
+
+	if _, err := s.ConfigureChannel(ctx, alert.Slack, ChannelUpdate{Enabled: true, SlackWebhookURL: new("https://hooks.slack.com/services/T/B/X")}); err != nil {
+		t.Fatalf("configure slack: %v", err)
+	}
+	if _, err := s.ConfigureChannel(ctx, alert.PagerDuty, ChannelUpdate{Enabled: true, PagerDutyRoutingKey: new("0123456789abcdef0123456789abcdef")}); err != nil {
+		t.Fatalf("configure pagerduty: %v", err)
+	}
+	if _, err := s.ConfigureChannel(ctx, alert.Syslog, ChannelUpdate{Enabled: true, SyslogHost: new("syslog.example.test"), SyslogPort: new(6514), SyslogTLS: new(true)}); err != nil {
+		t.Fatalf("configure syslog: %v", err)
+	}
+	otlp, err := s.ConfigureChannel(ctx, alert.OTLP, ChannelUpdate{Enabled: true, OTLPEndpoint: new("https://otlp.example.test/v1/logs"), OTLPBearerToken: new("tok-1")})
+	if err != nil {
+		t.Fatalf("configure otlp: %v", err)
+	}
+	// Rotating OTLP endpoint without re-entering bearer token is refused.
+	if _, err := s.ConfigureChannel(ctx, alert.OTLP, ChannelUpdate{Enabled: true, OTLPEndpoint: new("https://other.example.test/v1/logs"), ExpectedRevision: &otlp.Revision}); err == nil {
+		t.Fatal("expected OTLP endpoint rotation without token to fail")
+	}
+	// Cross-channel fields are refused.
+	if _, err := s.ConfigureChannel(ctx, alert.Slack, ChannelUpdate{Enabled: false, SyslogHost: new("syslog.example.test")}); err == nil {
+		t.Fatal("expected cross-channel fields to fail")
+	}
+
+	e := porttest.MakeEntry(t, porttest.Spec{Kind: ledger.KindExec, Exec: "ent-1", Binary: "/tmp/ent", At: now})
+	if err := store.Do(ctx, func(r port.Repos) error { return Observe(ctx, r, []ledger.Entry{e}, now) }); err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range []alert.Channel{alert.Slack, alert.PagerDuty, alert.Syslog, alert.OTLP} {
+		did, err := s.deliverChannel(ctx, ch)
+		if err != nil || !did {
+			t.Fatalf("deliver %s: did=%v err=%v", ch, did, err)
+		}
+	}
+	if len(sender.sent) != 4 {
+		t.Fatalf("sent = %d, want 4", len(sender.sent))
 	}
 }

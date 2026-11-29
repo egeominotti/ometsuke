@@ -21,11 +21,12 @@ import (
 
 // Uses includes only the application methods advertised by these tools.
 type Uses struct {
-	Viewer   app.LedgerReader
-	Policies app.PolicyReader
-	Desk     app.CaseReader
-	Health   app.HealthReader
-	Audit    app.AuditReader
+	Viewer    app.LedgerReader
+	Policies  app.PolicyReader
+	Desk      app.CaseReader
+	Health    app.HealthReader
+	Audit     app.AuditReader
+	Proposals app.Proposals
 }
 
 func Handler(u Uses, version string, log *slog.Logger) http.Handler {
@@ -50,6 +51,7 @@ func newServer(u Uses, version string, log *slog.Logger) *sdk.Server {
 	t.ledgerTools()
 	t.policyTools()
 	t.caseTools()
+	t.proposalTools()
 	t.systemTools()
 	return t.server
 }
@@ -63,10 +65,23 @@ func schema[T any]() *jsonschema.Schema {
 }
 
 func register[T any](t tools, name, description string, s *jsonschema.Schema, read func(context.Context, T) (any, error)) {
-	t.server.AddTool(&sdk.Tool{Name: name, Description: description, InputSchema: s, Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: new(false)}}, func(ctx context.Context, r *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+	ann := &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: new(false)}
+	registerTool(t, name, description, s, ann, func(ctx context.Context, _ string, input T) (any, error) {
+		return read(ctx, input)
+	})
+}
+
+func registerProposal[T any](t tools, name, description string, s *jsonschema.Schema, propose func(context.Context, string, T) (any, error)) {
+	ann := &sdk.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: new(false), IdempotentHint: false, OpenWorldHint: new(false)}
+	registerTool(t, name, description, s, ann, propose)
+}
+
+func registerTool[T any](t tools, name, description string, s *jsonschema.Schema, ann *sdk.ToolAnnotations, run func(context.Context, string, T) (any, error)) {
+	t.server.AddTool(&sdk.Tool{Name: name, Description: description, InputSchema: s, Annotations: ann}, func(ctx context.Context, r *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 		start := time.Now()
+		agent := clientName(r.Session.InitializeParams())
 		defer func() {
-			t.log.InfoContext(ctx, "MCP tool call", "tool", name, "client", clientName(r.Session.InitializeParams()), "duration", time.Since(start))
+			t.log.InfoContext(ctx, "MCP tool call", "tool", name, "client", agent, "duration", time.Since(start))
 		}()
 		var input T
 		raw := bytes.TrimSpace(r.Params.Arguments)
@@ -84,7 +99,7 @@ func register[T any](t tools, name, description string, s *jsonschema.Schema, re
 				return problem(t.log, errs.Invalid("Invalid request", detail)), nil
 			}
 		}
-		v, err := read(ctx, input)
+		v, err := run(ctx, agent, input)
 		if err == nil {
 			var out *sdk.CallToolResult
 			out, err = result(v)

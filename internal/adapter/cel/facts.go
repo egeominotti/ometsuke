@@ -24,6 +24,7 @@ const (
 	varEvent           = "event"
 	varProcess         = "process"
 	varContainer       = "container"
+	varImage           = "image"
 	varEntries         = "entries"
 	varRouteConfidence = "route_confidence"
 )
@@ -35,6 +36,7 @@ func declarations() []celgo.EnvOption {
 		celgo.Variable(varEvent, record),
 		celgo.Variable(varProcess, record),
 		celgo.Variable(varContainer, record),
+		celgo.Variable(varImage, record),
 		celgo.Variable(varEntries, celgo.ListType(record)),
 		celgo.Variable(varRouteConfidence, celgo.DoubleType),
 	}
@@ -161,9 +163,16 @@ func activation(f decision.Facts) (map[string]any, error) {
 			"container_id": b.text("process.container_id", string(p.Container)),
 		},
 		varContainer: map[string]any{
-			"id":    b.text("container.id", string(f.Container.ID)),
-			"name":  b.text("container.name", f.Container.Name),
-			"image": b.text("container.image", f.Container.Image),
+			"id":            b.text("container.id", string(f.Container.ID)),
+			"name":          b.text("container.name", f.Container.Name),
+			"image":         b.text("container.image", f.Container.Image),
+			"changes_known": f.ImageChangesKnown,
+			"added_files":   b.texts("container.added_files", f.ImageAddedFiles),
+		},
+		varImage: map[string]any{
+			"name":          b.text("image.name", f.Container.Image),
+			"changes_known": f.ImageChangesKnown,
+			"added_files":   b.texts("image.added_files", f.ImageAddedFiles),
 		},
 		varEntries:         entries,
 		varRouteConfidence: f.RouteConfidence,

@@ -14,6 +14,7 @@ import (
 type Options struct {
 	Explainer port.Explainer
 	Screener  port.Screener
+	Schema    port.PolicySchema
 	Meter     *spend.Meter
 	Prices    spend.Prices
 }

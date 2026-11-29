@@ -6,7 +6,7 @@ type S = components['schemas']
 
 /** One row of the process tree: a process, or many short-lived equal ones drawn as a single line. */
 export type TreeRow =
-  | { kind: 'process'; depth: number; process: S['Process']; onPath: boolean }
+  | { kind: 'process'; depth: number; process: S['Process']; onPath: boolean; replacedCount?: number }
   | { kind: 'runs'; depth: number; command: string; count: number; everySeconds: number; first: string }
 
 /** The least number of equal, finished siblings that read better as "31 runs, one every 30 s". */
@@ -56,7 +56,7 @@ function runsRow(depth: number, group: S['TreeNode'][]): TreeRow {
   }
 }
 
-function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, rows: TreeRow[]): void {
+function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, selected: string | undefined, rows: TreeRow[]): void {
   let i = 0
   while (i < nodes.length) {
     const node = nodes[i]!
@@ -69,9 +69,30 @@ function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, rows: Tre
     if (group.length >= MIN_RUNS && !group.some((n) => lit.has(n.process.exec_id))) {
       rows.push(runsRow(depth, group))
     } else {
-      for (const { process, children } of group) {
-        rows.push({ kind: 'process', depth, process, onPath: lit.has(process.exec_id) })
-        walk(children, depth + 1, lit, rows)
+      for (const item of group) {
+        // Fold linear in-place execve image replacements (same OS process) into one step,
+        // unless the operator explicitly selected an intermediate replaced image.
+        let cur = item
+        let onPath = lit.has(cur.process.exec_id)
+        let replacedCount = 0
+        while (
+          cur.process.replaced_by !== null &&
+          cur.process.exec_id !== selected &&
+          cur.children.length === 1 &&
+          cur.children[0]!.process.exec_id === cur.process.replaced_by
+        ) {
+          cur = cur.children[0]!
+          replacedCount++
+          if (lit.has(cur.process.exec_id)) onPath = true
+        }
+        rows.push({
+          kind: 'process',
+          depth,
+          process: cur.process,
+          onPath,
+          ...(replacedCount > 0 && { replacedCount }),
+        })
+        walk(cur.children, depth + 1, lit, selected, rows)
       }
     }
     i = end
@@ -81,11 +102,12 @@ function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, rows: Tre
 /**
  * The tree as rows, depth first, in the order the API sent it. The selected process and its
  * ancestors are on the path. Three or more equal siblings that have ended and have no children
- * become one `runs` row, unless the selected process is among them.
+ * become one `runs` row, unless the selected process is among them. Linear in-place `execve`
+ * replacements fold into a single process row showing the final image.
  */
 export function flatten(tree: S['ProcessTree'], selected?: string): TreeRow[] {
   const rows: TreeRow[] = []
-  walk(tree.roots, 0, selected === undefined ? new Set() : pathTo(tree.roots, selected), rows)
+  walk(tree.roots, 0, selected === undefined ? new Set() : pathTo(tree.roots, selected), selected, rows)
   return rows
 }
 

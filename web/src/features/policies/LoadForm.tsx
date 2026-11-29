@@ -25,13 +25,14 @@ export interface GuidedDraft {
   error?: string
 }
 
-export function LoadForm({ keptText, copy, guided, onSettings }: {
+export function LoadForm({ keptText, copy, guided, initialText, onSettings }: {
   keptText?: string
   copy?: { name: string; text: string }
   guided?: GuidedDraft
+  initialText?: string
   onSettings?: () => void
 }) {
-  const [input, setInput] = useState(guided?.text ?? keptText ?? printableYaml(copy?.text ?? ''))
+  const [input, setInput] = useState(guided?.text ?? keptText ?? initialText ?? printableYaml(copy?.text ?? ''))
   const [reason, setReason] = useState('')
   const [validation, setValidation] = useState<PolicyValidation | undefined>(guided?.validation)
   const [error, setError] = useState(guided?.error ?? '')

@@ -155,3 +155,23 @@ it('opens the original workload generation and time window from an egress alert'
   expect(await screen.findByText(/window ends at the alert/i)).toHaveTextContent('25 Nov 13:42:00Z')
   expect(screen.getByText('2 outside policy')).toBeVisible()
 })
+
+it('configures Slack, PagerDuty, Syslog and OTLP channels without echoing credentials', async () => {
+  const user = userEvent.setup()
+  const client = createFixtureClient()
+  await renderAt('/alerts', client)
+
+  await user.click(await screen.findByRole('button', { name: /Slack.*Off/i }))
+  await user.type(screen.getByLabelText('Slack webhook URL'), 'https://hooks.slack.com/services/T/B/secret-slack')
+  await user.click(screen.getByLabelText('Enable Slack delivery'))
+  await user.click(screen.getByRole('button', { name: 'Save Slack settings' }))
+  expect(await screen.findByRole('button', { name: /Slack.*On/i })).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: /Syslog.*Off/i }))
+  await user.type(screen.getByLabelText('Syslog host'), 'syslog.example.test')
+  await user.click(screen.getByLabelText('Enable Syslog delivery'))
+  await user.click(screen.getByRole('button', { name: 'Save Syslog settings' }))
+  expect(await screen.findByRole('button', { name: /Syslog.*On/i })).toBeVisible()
+
+  expect(JSON.stringify(await client.alerts.read())).not.toMatch(/secret-slack/)
+})

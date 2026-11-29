@@ -1,12 +1,18 @@
 package bootstrap
 
 import (
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
 	"github.com/egeominotti/ometsuke/graphs"
 	"github.com/egeominotti/ometsuke/internal/adapter/cel"
 	"github.com/egeominotti/ometsuke/internal/adapter/graphfile"
 	"github.com/egeominotti/ometsuke/internal/adapter/judge/jev"
 	"github.com/egeominotti/ometsuke/internal/adapter/judge/liquid"
 	"github.com/egeominotti/ometsuke/internal/adapter/llm"
+	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	"github.com/egeominotti/ometsuke/internal/adapter/screen"
 	"github.com/egeominotti/ometsuke/internal/app/cases"
 	"github.com/egeominotti/ometsuke/internal/app/decide"
@@ -15,8 +21,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
-	"log/slog"
-	"time"
 )
 
 type decisionServices struct {
@@ -32,7 +36,15 @@ func wireDecide(cfg Config, store port.UnitOfWork, log *slog.Logger) (decisionSe
 	if err != nil {
 		return decisionServices{}, err
 	}
-	gs, err := graphfile.Load(graphs.FS, cfg.GraphsDir, engine)
+	loadDir := cfg.GraphsDir
+	writableDir := cfg.GraphsDir
+	if writableDir == "" && cfg.DataDir != "" {
+		writableDir = filepath.Join(cfg.DataDir, "graphs")
+		if st, statErr := os.Stat(writableDir); statErr == nil && st.IsDir() {
+			loadDir = writableDir
+		}
+	}
+	gs, err := graphfile.Load(graphs.FS, loadDir, engine)
 	if err != nil {
 		return decisionServices{}, err
 	}
@@ -43,9 +55,14 @@ func wireDecide(cfg Config, store port.UnitOfWork, log *slog.Logger) (decisionSe
 	meter := spend.NewMeter(store, budget.Micros(cfg.BudgetMicros), time.Now)
 	prices := spend.DefaultPrices()
 	sc := screen.New()
-	cs := cases.New(store, time.Now, cfg.Operator, log, cases.Options{Explainer: ex, Screener: sc, Meter: meter, Prices: prices})
+	cs := cases.New(store, time.Now, cfg.Operator, log, cases.Options{Explainer: ex, Screener: sc, Schema: policyschema.New(), Meter: meter, Prices: prices})
+	var writer port.GraphWriter
+	if writableDir != "" {
+		writer = graphfile.NewDirWriter(writableDir)
+	}
 	eval, err := decide.New(gs, engine, judges, sc, meter, prices, store, time.Now, decide.Options{
-		WhenBudgetOut: cfg.WhenBudgetOut, CaseOpened: cs.CaseOpened, PrepareCase: cs.PrepareCase,
+		WhenBudgetOut: cfg.WhenBudgetOut, Explainer: ex, Codec: graphfile.Codec{}, Writer: writer, Operator: cfg.Operator,
+		CaseOpened: cs.CaseOpened, PrepareCase: cs.PrepareCase,
 	}, log)
 	return decisionServices{evaluation: eval, cases: cs, graphs: gs, meter: meter, configured: len(judges) > 0 || ex != nil}, err
 }
@@ -112,6 +129,7 @@ func (d decisionServices) providerChange(desk *cases.Desk, log *slog.Logger) fun
 				d.evaluation.SetJudge(judges, cfg.WhenBudgetOut)
 			}
 			d.cases.SetExplainer(model)
+			d.evaluation.SetExplainer(model)
 			desk.SetConfigured(len(judges) > 0 || model != nil)
 		}, nil
 	}

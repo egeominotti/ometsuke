@@ -66,6 +66,27 @@ info:
     Docker, containerd and CRI-O IDs are hex; a stored ID with other
     characters is listed by `listContainers` but cannot be named here.
 paths:
+  /api/v1/actions/execute:
+    post:
+      operationId: executeAction
+      summary: Execute an explicitly sealed response action on a process or container.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionExecuteRequest'}
+      responses:
+        '200':
+          description: Executed action result recorded in the audit log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionExecuteOutcome'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/agent:
     get:
       operationId: getAgent
@@ -246,6 +267,17 @@ paths:
           content:
             application/x-ndjson:
               schema: {type: string, description: One `AuditRecord` as JSON per line.}
+  /api/v1/auth/me:
+    get:
+      operationId: getAuthIdentity
+      summary: Read the current caller identity, role and authentication source.
+      responses:
+        '200':
+          description: Caller identity and effective role.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthIdentity'}
+        '401': {$ref: '#/components/responses/Forbidden'}
   /api/v1/autonomy:
     get:
       operationId: getAutonomy
@@ -269,6 +301,28 @@ paths:
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/catalog/policies:
+    get:
+      operationId: listCatalogPolicies
+      summary: List curated monitor-first TracingPolicy templates shipped with Ometsuke.
+      responses:
+        '200':
+          description: Curated policy templates. Every template defaults to monitor mode and remains unproven until loaded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogPolicyList'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/catalog/graphs:
+    get:
+      operationId: listCatalogGraphs
+      summary: List curated decision graph templates shipped with Ometsuke.
+      responses:
+        '200':
+          description: Curated decision graph YAML templates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogGraphList'}
         '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/decisions:
     get:
@@ -433,6 +487,141 @@ paths:
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
         '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/nodes:
+    get:
+      operationId: listNodes
+      summary: List managed fleet nodes reporting to this hub.
+      responses:
+        '200':
+          description: Registered nodes with computed online, degraded or offline status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetNodeList'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/nodes/{id}:
+    get:
+      operationId: getNode
+      summary: Read one managed fleet node.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Node metadata and health.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetNode'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/nodes/{id}/policies:
+    get:
+      operationId: listNodePolicies
+      summary: List desired TracingPolicy assignments for one node or all nodes.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Desired policies reconciled by the target node.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetPolicyList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+    post:
+      operationId: assignNodePolicy
+      summary: Assign a sealed TracingPolicy to one node or all nodes ("all").
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FleetPolicyAssignRequest'}
+      responses:
+        '201':
+          description: Sealed policy assignment saved for reconciliation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FleetDesiredPolicy'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/graphs/compare:
+    post:
+      operationId: compareGraphs
+      summary: Compare two decision graphs, candidate YAML revisions, or threshold overrides on one ledger snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphCompareRequest'}
+      responses:
+        '200':
+          description: Side-by-side replay counts and diverging entries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphCompareResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/graphs/{name}/source:
+    get:
+      operationId: getGraphSource
+      summary: Read the editable YAML source and topology of a loaded decision graph.
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Graph YAML source and topology.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphSource'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/graphs/validate:
+    post:
+      operationId: validateGraph
+      summary: Validate decision graph YAML syntax, graph structure, and CEL expressions without saving.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphValidateRequest'}
+      responses:
+        '200':
+          description: Validation problems or compiled topology preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphValidation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+  /api/v1/graphs/{name}:
+    put:
+      operationId: saveGraph
+      summary: Seal and save a validated decision graph revision, hot-reloading active evaluators.
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphSaveRequest'}
+      responses:
+        '200':
+          description: The newly saved and loaded graph revision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphSaveResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
   /api/v1/status:
     get:
       operationId: getStatus
@@ -479,6 +668,7 @@ paths:
         - {name: min_severity, in: query, description: Keep only entries at or above this severity., schema: {$ref: '#/components/schemas/Severity'}}
         - {name: container, in: query, description: 'Keep only entries of processes in this container, named as described above; one that matches no stored container gives an empty page.', schema: {$ref: '#/components/schemas/ContainerRef'}}
         - {name: policy, in: query, description: Keep only entries recorded by this tracing policy., schema: {type: string}}
+        - {name: node, in: query, description: Keep only entries recorded by this host node., schema: {type: string}}
         - {name: before, in: query, description: 'Opaque cursor; the `next` of a previous page.', schema: {type: string}}
         - {name: limit, in: query, description: 'Page size; the server picks one when absent.', schema: {type: integer, minimum: 1, maximum: 500}}
       responses:
@@ -713,6 +903,44 @@ paths:
         '415': {$ref: '#/components/responses/NotJSON'}
         '502': {$ref: '#/components/responses/Unavailable'}
         '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/proposals/policies:
+    get:
+      operationId: listPolicyDrafts
+      summary: Unproven monitor-mode policy drafts submitted by MCP agents for human review.
+      responses:
+        '200':
+          description: Pending unproven agent policy drafts, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyDraftList'}
+  /api/v1/decisions/{id}/recommendations:
+    get:
+      operationId: listCaseRecommendations
+      summary: Non-binding recommendations submitted by MCP agents for one case.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Non-binding agent recommendations for the case, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CaseRecommendationList'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/v1/decisions/{id}/policy-draft:
+    get:
+      operationId: draftCasePolicy
+      summary: Build a monitor-first, unproven TracingPolicy draft from one case's evidence.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Locally constructed, schema-validated, unproven TracingPolicy draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CasePolicyDraft'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/protection:
     get:
       operationId: getProtection
@@ -806,6 +1034,41 @@ paths:
               schema: {$ref: '#/components/schemas/ThreatSignals'}
 components:
   schemas:
+    ActionKind:
+      type: string
+      enum: [kill-process, pause-container, isolate-container]
+    ActionExecuteRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, reason]
+      properties:
+        case_id:
+          type: string
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        kind:
+          $ref: '#/components/schemas/ActionKind'
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        pid:
+          type: integer
+          format: int64
+          minimum: 0
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        container_id:
+          type: string
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        reason:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    ActionExecuteOutcome:
+      type: object
+      required: [executed_at, kind, target, success, detail]
+      properties:
+        executed_at: {type: string, format: date-time}
+        kind: {$ref: '#/components/schemas/ActionKind'}
+        target: {type: string}
+        success: {type: boolean}
+        detail: {type: string}
     AgentState:
       type: string
       enum: [none, connecting, connected, reconnecting, replay]
@@ -824,56 +1087,9 @@ components:
       required: [socket]
       properties:
         socket: {type: string, description: '`unix://` followed by an absolute path, such as `unix:///var/run/tetragon/tetragon.sock`.'}
-    AlertOverview:
-      type: object
-      required: [settings, alerts]
-      properties:
-        channels: {type: array, items: {$ref: '#/components/schemas/AlertChannelSettings'}}
-        has_uncertain_email: {type: boolean, description: Set when an email in the full history needs relay verification.}
-        settings: {$ref: '#/components/schemas/AlertSettings'}
-        alerts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AlertRecord'}}
-    AlertSettings:
-      type: object
-      required: [enabled, destination_host, revision]
-      properties:
-        enabled: {type: boolean}
-        revision: {type: string, description: Opaque revision of the saved settings.}
-        destination_host: {type: string, description: Hostname of the saved endpoint. Empty until a destination is configured.}
-    AlertRecord:
-      type: object
-      required: [id, kind, title, severity, observed_at, evidence_ids, delivery_state, attempts]
-      properties:
-        id: {type: string}
-        kind: {type: string}
-        title: {type: string}
-        severity: {$ref: '#/components/schemas/Severity'}
-        observed_at: {type: string, format: date-time}
-        evidence_ids: {type: array, items: {type: string}}
-        deliveries: {type: array, items: {$ref: '#/components/schemas/AlertChannelReceipt'}}
-        egress: {$ref: '#/components/schemas/EgressAlert'}
-        delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
-        attempts: {type: integer, minimum: 0}
-    AlertSettingsUpdate:
-      type: object
-      additionalProperties: false
-      required: [enabled]
-      properties:
-        enabled:
-          type: boolean
-          x-oapi-codegen-extra-tags: {nonnull: 'true'}
-        expected_revision:
-          type: string
-          description: Save only if the settings still have this revision. A stale revision returns HTTP 409.
-          x-oapi-codegen-extra-tags: {nonnull: 'true'}
-        webhook_url:
-          type: string
-          description: >-
-            HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint.
-          writeOnly: true
-          x-oapi-codegen-extra-tags: {nonnull: 'true'}
     AlertChannel:
       type: string
-      enum: [webhook, email, telegram]
+      enum: [webhook, email, telegram, slack, pagerduty, syslog, otlp]
     AlertChannelSettings:
       type: object
       required: [channel, enabled, configured, destination_host, revision]
@@ -892,41 +1108,6 @@ components:
         attempts: {type: integer, minimum: 0}
         attempt_revision: {type: string, description: Email settings revision at the uncertain attempt.}
         message_id: {type: string, description: Exact SMTP Message-ID to look up in the relay log for an uncertain email.}
-    AlertEmailResolution:
-      type: object
-      additionalProperties: false
-      required: [expected_attempts, expected_revision, resolution]
-      properties:
-        expected_attempts:
-          type: integer
-          minimum: 1
-          x-oapi-codegen-extra-tags: {nonnull: 'true'}
-        expected_revision:
-          type: string
-          minLength: 1
-          description: Current email settings revision shown to the operator.
-          x-oapi-codegen-extra-tags: {nonnull: 'true'}
-        resolution:
-          type: string
-          enum: [delivered, failed, retry]
-          description: Record the original relay's verified acceptance or non-delivery. Retry queues a verified non-delivery for its original destination.
-          x-oapi-codegen-extra-tags: {nonnull: 'true'}
-    UncertainEmailPage:
-      type: object
-      required: [emails]
-      properties:
-        next: {type: string, description: Pass as after to read the next page.}
-        emails:
-          type: array
-          maxItems: 50
-          items: {$ref: '#/components/schemas/UncertainEmail'}
-    UncertainEmail:
-      type: object
-      required: [id, observed_at, receipt]
-      properties:
-        id: {type: string}
-        observed_at: {type: string, format: date-time}
-        receipt: {$ref: '#/components/schemas/AlertChannelReceipt'}
     AlertChannelUpdate:
       type: object
       additionalProperties: false
@@ -985,6 +1166,122 @@ components:
           type: string
           writeOnly: true
           x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        slack_webhook_url:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        pagerduty_routing_key:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        pagerduty_endpoint:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        syslog_host:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        syslog_port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        syslog_tls:
+          type: boolean
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        otlp_endpoint:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        otlp_bearer_token:
+          type: string
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    AlertOverview:
+      type: object
+      required: [settings, alerts]
+      properties:
+        channels: {type: array, items: {$ref: '#/components/schemas/AlertChannelSettings'}}
+        has_uncertain_email: {type: boolean, description: Set when an email in the full history needs relay verification.}
+        settings: {$ref: '#/components/schemas/AlertSettings'}
+        alerts: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AlertRecord'}}
+    AlertSettings:
+      type: object
+      required: [enabled, destination_host, revision]
+      properties:
+        enabled: {type: boolean}
+        revision: {type: string, description: Opaque revision of the saved settings.}
+        destination_host: {type: string, description: Hostname of the saved endpoint. Empty until a destination is configured.}
+    AlertRecord:
+      type: object
+      required: [id, kind, title, severity, observed_at, evidence_ids, delivery_state, attempts]
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        title: {type: string}
+        severity: {$ref: '#/components/schemas/Severity'}
+        observed_at: {type: string, format: date-time}
+        evidence_ids: {type: array, items: {type: string}}
+        deliveries: {type: array, items: {$ref: '#/components/schemas/AlertChannelReceipt'}}
+        egress: {$ref: '#/components/schemas/EgressAlert'}
+        delivery_state: {type: string, enum: [pending, delivered, failed, disabled]}
+        attempts: {type: integer, minimum: 0}
+    AlertSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        expected_revision:
+          type: string
+          description: Save only if the settings still have this revision. A stale revision returns HTTP 409.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        webhook_url:
+          type: string
+          description: >-
+            HTTPS destination or HTTP at a literal loopback address. Omit to retain the saved endpoint. Send an empty string with enabled set to false to remove the saved endpoint.
+          writeOnly: true
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    AlertEmailResolution:
+      type: object
+      additionalProperties: false
+      required: [expected_attempts, expected_revision, resolution]
+      properties:
+        expected_attempts:
+          type: integer
+          minimum: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        expected_revision:
+          type: string
+          minLength: 1
+          description: Current email settings revision shown to the operator.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        resolution:
+          type: string
+          enum: [delivered, failed, retry]
+          description: Record the original relay's verified acceptance or non-delivery. Retry queues a verified non-delivery for its original destination.
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    UncertainEmailPage:
+      type: object
+      required: [emails]
+      properties:
+        next: {type: string, description: Pass as after to read the next page.}
+        emails:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/UncertainEmail'}
+    UncertainEmail:
+      type: object
+      required: [id, observed_at, receipt]
+      properties:
+        id: {type: string}
+        observed_at: {type: string, format: date-time}
+        receipt: {$ref: '#/components/schemas/AlertChannelReceipt'}
     AssistRequest:
       type: object
       additionalProperties: false
@@ -1078,6 +1375,21 @@ components:
         detail: {type: string, description: 'What the words need besides: the act refused, a count, a graph and revision, a proposal.'}
         reason: {type: string}
         reason_source: {$ref: '#/components/schemas/ReasonSource'}
+    AuthRole:
+      type: string
+      enum: [viewer, operator, admin]
+    AuthSource:
+      type: string
+      enum: [loopback, oidc, token]
+    AuthIdentity:
+      type: object
+      required: [subject, name, email, role, source]
+      properties:
+        subject: {type: string}
+        name: {type: string}
+        email: {type: string}
+        role: {$ref: '#/components/schemas/AuthRole'}
+        source: {$ref: '#/components/schemas/AuthSource'}
     AutonomyChange:
       type: object
       additionalProperties: false
@@ -1124,6 +1436,40 @@ components:
         model: {type: string}
         withheld: {type: integer, format: uint64}
         blocked: {type: integer, format: uint64}
+    CatalogPolicy:
+      type: object
+      required: [id, name, title, summary, mode, yaml]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        mode: {type: string}
+        yaml: {type: string}
+    CatalogPolicyList:
+      type: object
+      required: [policies]
+      properties:
+        policies:
+          type: array
+          items: {$ref: '#/components/schemas/CatalogPolicy'}
+    CatalogGraph:
+      type: object
+      required: [id, name, title, summary, revision, yaml]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        revision: {type: integer, minimum: 1}
+        yaml: {type: string}
+    CatalogGraphList:
+      type: object
+      required: [graphs]
+      properties:
+        graphs:
+          type: array
+          items: {$ref: '#/components/schemas/CatalogGraph'}
     DeskHop:
       type: object
       required: [text]
@@ -1413,6 +1759,77 @@ components:
         revision: {type: string}
         count: {type: integer, x-go-type: uint64}
         last: {type: string, format: date-time}
+    FleetNodeStatus:
+      type: string
+      enum: [online, degraded, offline]
+    FleetNode:
+      type: object
+      required: [id, hostname, cluster, labels, tetragon_version, kernel_version, capabilities, loss_count, last_seen, status]
+      properties:
+        id: {type: string}
+        hostname: {type: string}
+        cluster: {type: string}
+        labels:
+          type: object
+          additionalProperties: {type: string}
+        tetragon_version: {type: string}
+        kernel_version: {type: string}
+        capabilities:
+          type: array
+          items: {type: string}
+        loss_count: {type: integer, format: int64, minimum: 0}
+        last_seen: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/FleetNodeStatus'}
+    FleetNodeList:
+      type: object
+      required: [nodes]
+      properties:
+        nodes:
+          type: array
+          items: {$ref: '#/components/schemas/FleetNode'}
+    FleetPolicyMode:
+      type: string
+      enum: [monitor, enforce]
+    FleetDesiredPolicy:
+      type: object
+      required: [name, node_id, yaml, mode, revision, sealed_by, reason, updated]
+      properties:
+        name: {type: string}
+        node_id: {type: string, description: Empty when assigned to every node in the fleet.}
+        yaml: {type: string}
+        mode: {$ref: '#/components/schemas/FleetPolicyMode'}
+        revision: {type: integer, format: int64, minimum: 0}
+        sealed_by: {type: string}
+        reason: {type: string}
+        updated: {type: string, format: date-time}
+    FleetPolicyList:
+      type: object
+      required: [policies]
+      properties:
+        policies:
+          type: array
+          items: {$ref: '#/components/schemas/FleetDesiredPolicy'}
+    FleetPolicyAssignRequest:
+      type: object
+      additionalProperties: false
+      required: [name, yaml, mode, reason]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        yaml:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        mode:
+          $ref: '#/components/schemas/FleetPolicyMode'
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        reason:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
     GraphTab:
       type: object
       required: [name, note, selected, to]
@@ -1513,7 +1930,7 @@ components:
       required: [id, kind, label, rule]
       properties:
         id: {type: string}
-        kind: {type: string, enum: [read, judged, check, action, close]}
+        kind: {type: string, enum: [read, judged, investigated, check, action, close]}
         label: {type: string}
         rule: {type: string}
     GraphBranch: {type: string, enum: [yes, no, uncertain]}
@@ -1540,6 +1957,80 @@ components:
         to: {type: string, description: Link to the case.}
         nodes: {type: array, items: {type: string}}
         edges: {type: array, items: {$ref: '#/components/schemas/GraphRecordedHop'}}
+    GraphCompareRequest:
+      type: object
+      properties:
+        left_graph: {type: string}
+        left_yaml: {type: string}
+        left_no_at: {type: number, format: double, minimum: 0, maximum: 1}
+        left_yes_at: {type: number, format: double, minimum: 0, maximum: 1}
+        right_graph: {type: string}
+        right_yaml: {type: string}
+        right_no_at: {type: number, format: double, minimum: 0, maximum: 1}
+        right_yes_at: {type: number, format: double, minimum: 0, maximum: 1}
+        limit: {type: integer, minimum: 1, maximum: 200}
+        live_judge: {type: boolean}
+    GraphCompareDiff:
+      type: object
+      required: [entry_id, at, binary, left_outcome, right_outcome]
+      properties:
+        entry_id: {type: string}
+        at: {type: string, format: date-time}
+        binary: {type: string}
+        left_outcome: {type: string}
+        right_outcome: {type: string}
+        left_probability: {type: number, format: double}
+        right_probability: {type: number, format: double}
+    GraphCompareResult:
+      type: object
+      required: [sampled, left, right, changed_count, diffs]
+      properties:
+        sampled: {type: integer, minimum: 0}
+        left: {$ref: '#/components/schemas/GraphReplay'}
+        right: {$ref: '#/components/schemas/GraphReplay'}
+        changed_count: {type: integer, minimum: 0}
+        diffs:
+          type: array
+          items: {$ref: '#/components/schemas/GraphCompareDiff'}
+    GraphSource:
+      type: object
+      required: [name, revision, about, yaml]
+      properties:
+        name: {type: string}
+        revision: {type: integer, minimum: 1}
+        about: {type: string}
+        yaml: {type: string}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
+    GraphValidateRequest:
+      type: object
+      required: [yaml]
+      properties:
+        yaml: {type: string}
+    GraphValidation:
+      type: object
+      required: [valid, name, revision, problems]
+      properties:
+        valid: {type: boolean}
+        name: {type: string}
+        revision: {type: integer}
+        problems:
+          type: array
+          items: {type: string}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
+    GraphSaveRequest:
+      type: object
+      required: [yaml, reason]
+      properties:
+        yaml: {type: string}
+        reason: {type: string}
+    GraphSaveResult:
+      type: object
+      required: [name, revision, yaml]
+      properties:
+        name: {type: string}
+        revision: {type: integer, minimum: 1}
+        yaml: {type: string}
+        topology: {$ref: '#/components/schemas/GraphTopology'}
     Status:
       type: object
       properties:
@@ -1968,6 +2459,60 @@ components:
         status: {type: integer}
         detail: {type: string, description: Absent when the server cannot say more.}
         code: {$ref: '#/components/schemas/ProblemCode'}
+    PolicyDraft:
+      type: object
+      required: [name, agent_name, yaml, reason, standing, mode, created_at]
+      properties:
+        name: {type: string}
+        agent_name: {type: string}
+        yaml: {type: string}
+        reason: {type: string}
+        standing: {type: string, enum: [unproven]}
+        mode: {type: string, enum: [monitor]}
+        created_at: {type: string, format: date-time}
+    PolicyDraftList:
+      type: object
+      required: [drafts]
+      properties:
+        drafts:
+          type: array
+          items: {$ref: '#/components/schemas/PolicyDraft'}
+    CaseRecommendationVerdict:
+      type: string
+      enum: [approved, rejected, review]
+    CaseRecommendation:
+      type: object
+      required: [id, case_id, agent_name, verdict, summary, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        case_id: {type: integer}
+        agent_name: {type: string}
+        verdict: {$ref: '#/components/schemas/CaseRecommendationVerdict'}
+        summary: {type: string}
+        created_at: {type: string, format: date-time}
+    CaseRecommendationList:
+      type: object
+      required: [recommendations]
+      properties:
+        recommendations:
+          type: array
+          items: {$ref: '#/components/schemas/CaseRecommendation'}
+    CasePolicyDraft:
+      type: object
+      required: [case_id, name, title, summary, mode, standing, activity, target, yaml, problems]
+      properties:
+        case_id: {type: integer}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        mode: {type: string, enum: [monitor]}
+        standing: {type: string, enum: [unproven]}
+        activity: {type: string, enum: [connections, files]}
+        target: {type: string}
+        yaml: {type: string}
+        problems:
+          type: array
+          items: {$ref: '#/components/schemas/PolicyProblem'}
     ProtectionView:
       type: object
       required: [revision, state, policy_name, operator, reason, detail, trigger, candidates]

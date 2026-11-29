@@ -31,6 +31,8 @@ func StepKind(k decision.Kind, judge string, graph bool) string {
 		return "Checked by code"
 	case decision.KindJudged:
 		return "Judged by " + judge
+	case decision.KindInvestigated:
+		return "Investigated by AI"
 	default:
 		if graph {
 			return "Action, needs a seal"

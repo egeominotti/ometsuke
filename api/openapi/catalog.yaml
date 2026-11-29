@@ -1,0 +1,59 @@
+paths:
+  /api/v1/catalog/policies:
+    get:
+      operationId: listCatalogPolicies
+      summary: List curated monitor-first TracingPolicy templates shipped with Ometsuke.
+      responses:
+        '200':
+          description: Curated policy templates. Every template defaults to monitor mode and remains unproven until loaded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogPolicyList'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/catalog/graphs:
+    get:
+      operationId: listCatalogGraphs
+      summary: List curated decision graph templates shipped with Ometsuke.
+      responses:
+        '200':
+          description: Curated decision graph YAML templates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogGraphList'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+components:
+  schemas:
+    CatalogPolicy:
+      type: object
+      required: [id, name, title, summary, mode, yaml]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        mode: {type: string}
+        yaml: {type: string}
+    CatalogPolicyList:
+      type: object
+      required: [policies]
+      properties:
+        policies:
+          type: array
+          items: {$ref: '#/components/schemas/CatalogPolicy'}
+    CatalogGraph:
+      type: object
+      required: [id, name, title, summary, revision, yaml]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        revision: {type: integer, minimum: 1}
+        yaml: {type: string}
+    CatalogGraphList:
+      type: object
+      required: [graphs]
+      properties:
+        graphs:
+          type: array
+          items: {$ref: '#/components/schemas/CatalogGraph'}
