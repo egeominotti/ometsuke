@@ -6,3 +6,10 @@ web/node_modules/
 web/dist-fixtures/
 web/test-results/
 web/playwright-report/
+
+# GitHub Pages documentation site
+site/node_modules/
+site/dist/
+site/dist-ssr/
+site/public/
+site/src/generated/

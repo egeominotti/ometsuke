@@ -1,0 +1,20 @@
+:root,
+:root[data-theme='dark'] {
+  --figure-routine: #3d3f47;
+  --figure-block-top: #8fdc9f;
+  --figure-block-side: #4f9e63;
+  --figure-seal-on-action: var(--ink);
+  --figure-dot-grid: var(--accent-soft);
+  --figure-selected: var(--surface-raised);
+  --figure-on-filled: var(--bg);
+}
+
+:root[data-theme='light'] {
+  --figure-routine: #c9c9c5;
+  --figure-block-top: #3fa35c;
+  --figure-block-side: #14532a;
+  --figure-seal-on-action: var(--surface);
+  --figure-dot-grid: #d9d9d5;
+  --figure-selected: #eeeeeb;
+  --figure-on-filled: #ffffff;
+}

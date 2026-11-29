@@ -1,0 +1,112 @@
+.om-prose {
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.72;
+  max-width: 76ch;
+}
+
+.om-prose > *:first-child {
+  margin-top: 0;
+}
+
+.om-prose p {
+  margin: 0 0 16px;
+}
+
+.om-prose strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.om-prose a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+.om-prose a:hover {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+}
+
+.om-prose .om-h2 {
+  position: relative;
+  margin: 36px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+.om-prose .om-h3 {
+  position: relative;
+  margin: 24px 0 10px;
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.om-prose .om-h4 {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.om-prose .om-anchor {
+  position: absolute;
+  left: -20px;
+  top: 0;
+  width: 18px;
+  color: var(--ink-muted);
+  text-decoration: none;
+  opacity: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.om-prose .om-h2:hover .om-anchor,
+.om-prose .om-h3:hover .om-anchor,
+.om-prose .om-anchor:focus-visible {
+  opacity: 1;
+  color: var(--live);
+}
+
+.om-prose ul,
+.om-prose ol {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+
+.om-prose li {
+  margin-bottom: 6px;
+}
+
+.om-prose li > p {
+  margin-bottom: 6px;
+}
+
+.om-prose hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 28px 0;
+}
+
+.om-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 1px 5px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  word-break: break-word;
+}

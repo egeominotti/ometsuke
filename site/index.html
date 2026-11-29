@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ometsuke — eBPF Runtime Security Documentation</title>
+    <meta
+      name="description"
+      content="Technical documentation, architecture, 108 TracingPolicies, 16 CEL decision graphs, OpenAPI HTTP reference and 19 MCP tools for Ometsuke, an open web console for Cilium Tetragon."
+    />
+    <meta property="og:title" content="Ometsuke — eBPF Runtime Security Documentation" />
+    <meta
+      property="og:description"
+      content="An open console for Tetragon. See what the kernel saw, what was decided about it, and why — with zero automatic enforcement."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('ometsuke.docs.theme')
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.dataset.theme = t
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            document.documentElement.dataset.theme = 'light'
+          }
+        } catch (e) {}
+      })()
+    </script>
+  </head>
+  <body class="bg-bg dot-grid text-ink font-sans antialiased">
+    <div id="root"><!--app-html--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

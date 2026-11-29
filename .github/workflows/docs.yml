@@ -1,0 +1,90 @@
+name: Docs (GitHub Pages)
+
+# Builds and deploys the static Ometsuke documentation site to GitHub Pages.
+# On private repositories with GitHub Free, pushes are skipped automatically so
+# CI stays quiet; the site deploys on push as soon as the repository is public
+# or when triggered manually via workflow_dispatch.
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "site/**"
+      - "docs/**"
+      - "api/openapi.yaml"
+      - "policies/**"
+      - "graphs/**"
+      - "brand/**"
+      - "internal/adapter/catalog/**"
+      - "internal/adapter/mcp/**"
+      - "SECURITY.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the event revision
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --quiet --detach "${GITHUB_SHA}^{commit}"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse 'FETCH_HEAD^{commit}')"
+
+      - uses: ./.github/actions/bun
+        with:
+          cache: "false"
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+
+      - name: Install site dependencies
+        working-directory: site
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck, test, audit and build static documentation
+        working-directory: site
+        env:
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
+        run: |
+          bun run --bun generate
+          bun run --bun test
+          bun run --bun typecheck
+          bun audit --prod --audit-level high
+          bun run --bun build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: site/dist
+
+  deploy:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

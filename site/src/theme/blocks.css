@@ -1,0 +1,202 @@
+.om-codewell {
+  margin: 18px 0 20px;
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.om-codewell-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.om-codewell-lang {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.om-copy-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--ink);
+}
+
+.om-copy-btn:hover {
+  background: var(--surface-raised);
+}
+
+.om-codewell-body {
+  overflow-x: auto;
+  padding: 14px 16px;
+}
+
+.om-codewell-body pre.shiki {
+  margin: 0;
+  background: transparent !important;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+:root[data-theme='dark'] .shiki,
+:root[data-theme='dark'] .shiki span {
+  color: var(--shiki-dark) !important;
+}
+
+:root[data-theme='light'] .shiki,
+:root[data-theme='light'] .shiki span {
+  color: var(--shiki-light) !important;
+}
+
+.om-table-wrap {
+  margin: 18px 0 22px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.om-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.om-table-wrap th {
+  text-align: left;
+  padding: 8px 12px;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.om-table-wrap td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.om-table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.om-notice {
+  margin: 18px 0 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+}
+
+.om-notice-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.om-notice-body p:last-child {
+  margin-bottom: 0;
+}
+
+.om-notice--info {
+  background: var(--info-soft);
+  border-left-color: var(--live);
+}
+.om-notice--info .om-notice-label {
+  color: var(--live);
+}
+.om-notice--success {
+  background: var(--success-soft);
+  border-left-color: var(--success);
+}
+.om-notice--success .om-notice-label {
+  color: var(--success);
+}
+.om-notice--warning {
+  background: var(--warning-soft);
+  border-left-color: var(--warning);
+}
+.om-notice--warning .om-notice-label {
+  color: var(--warning);
+}
+.om-notice--danger {
+  background: var(--danger-soft);
+  border-left-color: var(--danger);
+}
+.om-notice--danger .om-notice-label {
+  color: var(--danger);
+}
+
+.om-quote {
+  margin: 16px 0;
+  padding: 10px 16px;
+  border-left: 2px solid var(--border-strong);
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+
+.om-mermaid {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-sunken);
+  background-image: radial-gradient(circle, var(--figure-dot-grid) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  overflow-x: auto;
+}
+
+.om-mermaid svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.om-mermaid-fallback {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: pre;
+}
+
+.om-shot,
+.om-figure {
+  margin: 20px 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.om-shot img,
+.om-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.om-shot figcaption,
+.om-figure figcaption {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  background: var(--surface-sunken);
+}
