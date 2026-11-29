@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { InteractiveConsole } from '@/components/sandbox/InteractiveConsole'
+import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { ALL_ENDPOINTS, ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, assetUrl } from '@/data/content'
 import { HostIcon, PolicyIcon, RouteIcon, WatchIcon } from '@/generated/icons'
 import { CopyButton, cx, Panel, Tag, ThemeScreenshot } from '@/components/Primitives'
@@ -52,26 +53,17 @@ export function HomePage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-[10px]">
-              <a
-                href="#live-sandbox"
-                className="inline-flex h-[36px] items-center bg-accent px-[16px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
-              >
-                Use interactive console ↓
-              </a>
-              <Link
-                to="/docs/fleet-and-auth"
-                className="inline-flex h-[36px] items-center border border-border-strong bg-transparent px-[14px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
-              >
-                Post-Quantum fleet setup
-              </Link>
-              <Link
-                to="/reference/policies"
-                className="inline-flex h-[36px] items-center border border-border-strong bg-transparent px-[14px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
-              >
-                {ALL_POLICIES.length} eBPF policies
-              </Link>
-            </div>
+          <div className="flex flex-wrap items-center gap-[10px]">
+            <a href="#live-sandbox" className="inline-flex h-[36px] items-center bg-accent px-[16px] text-body-strong text-on-accent hover:opacity-90 rounded-sm">
+              Use interactive console ↓
+            </a>
+            <a href="#scenarios" className="inline-flex h-[36px] items-center border border-border-strong bg-transparent px-[14px] text-body-strong text-ink hover:bg-surface-raised rounded-sm">
+              Isometric simulators ↓
+            </a>
+            <Link to="/docs/fleet-and-auth" className="inline-flex h-[36px] items-center border border-border-strong bg-transparent px-[14px] text-body-strong text-ink hover:bg-surface-raised rounded-sm">
+              PQ fleet setup
+            </Link>
+          </div>
 
             <div className="grid grid-cols-2 gap-[8px] border-t border-border pt-[14px] sm:grid-cols-4">
               <MetricCell value={`${ALL_POLICIES.length}`} label="Monitor policies" tone="live" />
@@ -157,6 +149,14 @@ export function HomePage() {
       {/* FLAGSHIP MANIFESTO: WHY OMETSUKE IN THE AI ERA */}
       <HomeAiEraSection />
 
+      {/* INTERACTIVE ISOMETRIC ARCHITECTURE SCENARIO SIMULATORS */}
+      <section id="scenarios" aria-label="Interactive isometric scenario simulators">
+        <ScenarioSimulator
+          initialScenario="ai-prompt-injection"
+          heading="Step-by-step isometric simulators — understand every layer in 30 seconds"
+        />
+      </section>
+
       {/* HOW OMETSUKE USES AI SAFELY */}
       <HomeAiSection />
 
@@ -213,9 +213,7 @@ export function HomePage() {
         <div className="grid grid-cols-1 gap-[12px] md:grid-cols-4">
           {PIPELINE_STAGES.map((stage) => (
             <div key={stage.step} className="border border-border bg-surface-sunken p-[14px]">
-              <div className="mb-[6px]">
-                <Tag tone={stage.tone}>{stage.step}</Tag>
-              </div>
+              <div className="mb-[6px]"><Tag tone={stage.tone}>{stage.step}</Tag></div>
               <div className="mb-[4px] text-subtitle text-ink">{stage.title}</div>
               <p className="m-0 text-caption leading-[18px] text-ink-muted">{stage.body}</p>
             </div>
@@ -264,11 +262,10 @@ export function HomePage() {
 }
 
 function MetricCell({ value, label, tone }: { value: string; label: string; tone: 'live' | 'success' | 'warning' }) {
+  const toneCls = tone === 'live' ? 'text-live' : tone === 'success' ? 'text-success' : 'text-warning'
   return (
     <div className="border border-border bg-surface-sunken px-[10px] py-[8px]">
-      <div className={cx('font-mono text-[18px] font-semibold leading-[22px] tabular', tone === 'live' ? 'text-live' : tone === 'success' ? 'text-success' : 'text-warning')}>
-        {value}
-      </div>
+      <div className={cx('font-mono text-[18px] font-semibold leading-[22px] tabular', toneCls)}>{value}</div>
       <div className="mt-[2px] text-[11px] text-ink-muted">{label}</div>
     </div>
   )

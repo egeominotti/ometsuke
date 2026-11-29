@@ -56,6 +56,10 @@
   color: var(--shiki-dark) !important;
 }
 
+:root[data-theme='light'] .om-codewell-body {
+  background: var(--surface);
+}
+
 :root[data-theme='light'] .shiki,
 :root[data-theme='light'] .shiki span {
   color: var(--shiki-light) !important;
