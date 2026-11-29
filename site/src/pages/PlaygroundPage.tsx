@@ -1,10 +1,11 @@
 import { Link } from 'react-router'
 import { InteractiveConsole } from '@/components/sandbox/InteractiveConsole'
+import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { Panel, SectionSeal, Tag } from '@/components/Primitives'
 
 export function PlaygroundPage() {
   return (
-    <div className="mx-auto max-w-[1280px] space-y-[20px] px-[20px] py-[24px] lg:px-[32px]">
+    <div className="mx-auto max-w-[1280px] space-y-[24px] px-[20px] py-[24px] lg:px-[32px]">
       <Panel ticks className="p-[22px]">
         <div className="flex flex-wrap items-start justify-between gap-[14px]">
           <div className="flex items-start gap-[14px]">
@@ -13,15 +14,15 @@ export function PlaygroundPage() {
               <div className="flex flex-wrap items-center gap-[8px]">
                 <Tag tone="live">Interactive Console</Tag>
                 <Tag tone="success">Isometric 3D Fleet</Tag>
-                <Tag tone="warning">AI-Era Attack Simulation</Tag>
+                <Tag tone="warning">4 Visual Simulators</Tag>
               </div>
               <h1 className="m-0 font-display text-[28px] font-medium leading-[34px] text-ink">
-                Ometsuke Live Console Sandbox
+                Ometsuke Live Console &amp; Isometric Scenario Lab
               </h1>
               <p className="m-0 max-w-[78ch] text-body text-ink-muted">
-                Explore Ometsuke&apos;s Post-Quantum Isometric Fleet Map, filter Ring 0 Tetragon events, inspect live
-                Ring 3 → eBPF → Ring 0 bridges, and seal an AI-agent incident case into the SHA-256 audit chain —
-                directly in your browser with zero setup.
+                Walk through step-by-step 3D isometric architecture scenarios to understand how eBPF, Post-Quantum Reverse
+                RPC, Read-Only DFIR, and 23 MCP tools interact — then drive the full interactive console sandbox directly
+                in your browser.
               </p>
             </div>
           </div>
@@ -33,6 +34,11 @@ export function PlaygroundPage() {
           </Link>
         </div>
       </Panel>
+
+      <ScenarioSimulator
+        initialScenario="ai-prompt-injection"
+        heading="Interactive Isometric Architecture Simulators (4 End-to-End Scenarios)"
+      />
 
       <InteractiveConsole
         initialTab="isometric"

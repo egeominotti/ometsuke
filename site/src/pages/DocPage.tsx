@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { DocProse } from '@/components/DocProse'
 import { cx, Panel, SectionSeal, Tag, ThemeScreenshot } from '@/components/Primitives'
 import { InteractiveConsole, type SandboxTab } from '@/components/sandbox/InteractiveConsole'
+import { type ScenarioId, ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { ALL_DOCS, DOC_BY_SLUG, REPO_URL } from '@/data/content'
 import { OpenIcon } from '@/generated/icons'
 
@@ -11,11 +12,25 @@ const DOC_SANDBOX_TAB: Record<string, SandboxTab> = {
   'fleet-and-auth': 'isometric',
   operations: 'isometric',
   'architecture/overview': 'isometric',
+  'architecture/runtime': 'kernel',
   forensics: 'kernel',
   'workload-egress': 'kernel',
   'threat-investigation': 'events',
   'decision-graph': 'decision',
   'autonomous-protection': 'decision',
+}
+
+const DOC_SCENARIO_ID: Record<string, ScenarioId> = {
+  installation: 'pq-reverse-rpc',
+  'fleet-and-auth': 'pq-reverse-rpc',
+  operations: 'pq-reverse-rpc',
+  'architecture/overview': 'ai-prompt-injection',
+  'architecture/runtime': 'ai-prompt-injection',
+  forensics: 'fileless-dfir',
+  'workload-egress': 'ai-prompt-injection',
+  'threat-investigation': 'ai-prompt-injection',
+  'decision-graph': 'ai-prompt-injection',
+  'autonomous-protection': 'mcp-read-only',
 }
 
 export function DocPage() {
@@ -26,7 +41,10 @@ export function DocPage() {
   const [activeId, setActiveId] = useState<string>('')
   const [shotIdx, setShotIdx] = useState(0)
   const sandboxTab = DOC_SANDBOX_TAB[slug]
-  const [previewMode, setPreviewMode] = useState<'interactive' | 'captures'>(sandboxTab ? 'interactive' : 'captures')
+  const scenarioId = DOC_SCENARIO_ID[slug]
+  const [previewMode, setPreviewMode] = useState<'interactive' | 'simulator' | 'captures'>(
+    sandboxTab ? 'interactive' : 'captures',
+  )
 
   useEffect(() => {
     setShotIdx(0)
@@ -119,43 +137,64 @@ export function DocPage() {
           </div>
         </Panel>
 
-        {(sandboxTab || (doc.screenshots && doc.screenshots.length > 0)) && (
+        {(sandboxTab || scenarioId || (doc.screenshots && doc.screenshots.length > 0)) && (
           <div className="space-y-[10px]">
-            {sandboxTab && doc.screenshots && doc.screenshots.length > 0 && (
+            {(sandboxTab || scenarioId) && (
               <div className="flex flex-wrap items-center justify-between gap-[8px]">
-                <span className="text-label uppercase tracking-[0.06em] text-ink-muted">Live Console Example</span>
-                <div className="flex items-center gap-[6px]">
-                  <button
-                    type="button"
-                    aria-pressed={previewMode === 'interactive'}
-                    onClick={() => setPreviewMode('interactive')}
-                    className={cx(
-                      'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
-                      previewMode === 'interactive'
-                        ? 'border-live bg-surface-raised text-ink'
-                        : 'border-border bg-surface text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    Interactive Dashboard (Isometric)
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={previewMode === 'captures'}
-                    onClick={() => setPreviewMode('captures')}
-                    className={cx(
-                      'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
-                      previewMode === 'captures'
-                        ? 'border-live bg-surface-raised text-ink'
-                        : 'border-border bg-surface text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    Real Linux Captures
-                  </button>
+                <span className="text-label uppercase tracking-[0.06em] text-ink-muted">Interactive Guide Lab</span>
+                <div className="flex flex-wrap items-center gap-[6px]">
+                  {sandboxTab && (
+                    <button
+                      type="button"
+                      aria-pressed={previewMode === 'interactive'}
+                      onClick={() => setPreviewMode('interactive')}
+                      className={cx(
+                        'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
+                        previewMode === 'interactive'
+                          ? 'border-live bg-surface-raised text-ink'
+                          : 'border-border bg-surface text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      Interactive Dashboard
+                    </button>
+                  )}
+                  {scenarioId && (
+                    <button
+                      type="button"
+                      aria-pressed={previewMode === 'simulator'}
+                      onClick={() => setPreviewMode('simulator')}
+                      className={cx(
+                        'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
+                        previewMode === 'simulator'
+                          ? 'border-live bg-surface-raised text-ink'
+                          : 'border-border bg-surface text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      Isometric Scenario Simulator
+                    </button>
+                  )}
+                  {doc.screenshots && doc.screenshots.length > 0 && (
+                    <button
+                      type="button"
+                      aria-pressed={previewMode === 'captures'}
+                      onClick={() => setPreviewMode('captures')}
+                      className={cx(
+                        'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
+                        previewMode === 'captures'
+                          ? 'border-live bg-surface-raised text-ink'
+                          : 'border-border bg-surface text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      Real Linux Captures
+                    </button>
+                  )}
                 </div>
               </div>
             )}
 
-            {sandboxTab && previewMode === 'interactive' ? (
+            {scenarioId && previewMode === 'simulator' ? (
+              <ScenarioSimulator key={`sim-${slug}`} initialScenario={scenarioId} />
+            ) : sandboxTab && previewMode === 'interactive' ? (
               <InteractiveConsole key={slug} initialTab={sandboxTab} />
             ) : (
               doc.screenshots &&
