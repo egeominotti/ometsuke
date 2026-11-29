@@ -88,6 +88,11 @@ type Config struct {
 	// only recorded) once the day's budget is spent.
 	WhenBudgetOut string
 
+	// Auth holds optional OIDC/token authentication, RBAC and TLS settings.
+	Auth AuthConfig
+	// FleetNodeToken authenticates multi-host node agents connecting to the hub.
+	FleetNodeToken Secret
+
 	// A missing startup key can be overridden only by a committed dashboard
 	// configuration. The provider journal makes the final decision under lock.
 	missingProviderKey string
@@ -159,6 +164,7 @@ func newFlagSet(usage io.Writer) *flag.FlagSet {
 	fs.Var(&switchFlag{}, "mcp", "serve the read-only agent interface on /mcp (OMETSUKE_MCP)")
 	fs.String("config", "", "`file` of NAME=VALUE settings and credentials, mode 0600 (OMETSUKE_CONFIG)")
 	fs.Var(&switchFlag{}, "version", "print the version and exit")
+	registerAuthFlags(fs)
 	return fs
 }
 

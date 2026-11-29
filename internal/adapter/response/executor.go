@@ -1,0 +1,162 @@
+// Package response executes explicitly sealed operator actions (E-7)
+// against local processes or containers over the Docker Unix socket.
+package response
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/action"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+)
+
+// Executor carries out verified, human-sealed response actions.
+type Executor struct {
+	dockerClient *http.Client
+	killFn       func(pid int, sig syscall.Signal) error
+	selfPID      int
+	now          func() time.Time
+}
+
+// New creates an Executor talking to dockerSocket (unix:///path/to/docker.sock or empty to disable container actions).
+func New(dockerSocket string) *Executor {
+	var client *http.Client
+	if sock := strings.TrimPrefix(dockerSocket, "unix://"); dockerSocket != "" && dockerSocket != "off" && sock != "" {
+		client = &http.Client{
+			Timeout: 10 * time.Second,
+			Transport: &http.Transport{
+				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+					return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", sock)
+				},
+			},
+		}
+	}
+	return &Executor{
+		dockerClient: client,
+		killFn:       syscall.Kill,
+		selfPID:      os.Getpid(),
+		now:          time.Now,
+	}
+}
+
+// Execute validates req's human seal and performs the requested action.
+func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outcome, error) {
+	if err := req.Check(); err != nil {
+		return action.Outcome{}, err
+	}
+	now := e.now().UTC()
+	switch req.Kind {
+	case action.KindKillProcess:
+		if int(req.PID) == e.selfPID {
+			return action.Outcome{}, errs.Invalid("Invalid PID", "Ometsuke refuses to signal its own process.")
+		}
+		if err := e.killFn(int(req.PID), syscall.SIGKILL); err != nil {
+			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: fmt.Sprintf("pid:%d", req.PID), Detail: err.Error()}, err
+		}
+		return action.Outcome{
+			ExecutedAt: now,
+			Kind:       req.Kind,
+			Target:     fmt.Sprintf("pid:%d", req.PID),
+			Success:    true,
+			Detail:     fmt.Sprintf("sent SIGKILL to pid %d under seal by %s", req.PID, req.Seal.By.Name),
+		}, nil
+	case action.KindPauseContainer:
+		if err := e.pauseContainer(ctx, string(req.ContainerID)); err != nil {
+			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: string(req.ContainerID), Detail: err.Error()}, err
+		}
+		return action.Outcome{
+			ExecutedAt: now,
+			Kind:       req.Kind,
+			Target:     string(req.ContainerID),
+			Success:    true,
+			Detail:     fmt.Sprintf("paused container %s under seal by %s", req.ContainerID, req.Seal.By.Name),
+		}, nil
+	case action.KindIsolateContainer:
+		n, err := e.isolateContainer(ctx, string(req.ContainerID))
+		if err != nil {
+			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: string(req.ContainerID), Detail: err.Error()}, err
+		}
+		return action.Outcome{
+			ExecutedAt: now,
+			Kind:       req.Kind,
+			Target:     string(req.ContainerID),
+			Success:    true,
+			Detail:     fmt.Sprintf("disconnected container %s from %d network(s) under seal by %s", req.ContainerID, n, req.Seal.By.Name),
+		}, nil
+	default:
+		return action.Outcome{}, errs.Invalid("Unknown action", "Unsupported action kind.")
+	}
+}
+
+func (e *Executor) pauseContainer(ctx context.Context, id string) error {
+	if e.dockerClient == nil {
+		return errs.NotConfigured("Docker not configured", "Configure -docker to pause containers.")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/containers/"+id+"/pause", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := e.dockerClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("docker pause returned %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error) {
+	if e.dockerClient == nil {
+		return 0, errs.NotConfigured("Docker not configured", "Configure -docker to isolate containers.")
+	}
+	inspectReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker/containers/"+id+"/json", nil)
+	if err != nil {
+		return 0, err
+	}
+	inspectResp, err := e.dockerClient.Do(inspectReq)
+	if err != nil {
+		return 0, err
+	}
+	defer inspectResp.Body.Close()
+	if inspectResp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("docker inspect returned %d", inspectResp.StatusCode)
+	}
+	var info struct {
+		NetworkSettings struct {
+			Networks map[string]any `json:"Networks"`
+		} `json:"NetworkSettings"`
+	}
+	if err := json.NewDecoder(io.LimitReader(inspectResp.Body, 2<<20)).Decode(&info); err != nil {
+		return 0, err
+	}
+	disconnected := 0
+	for netName := range info.NetworkSettings.Networks {
+		payload, _ := json.Marshal(map[string]any{"Container": id, "Force": true})
+		discReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/networks/"+netName+"/disconnect", bytes.NewReader(payload))
+		if err != nil {
+			return disconnected, err
+		}
+		discReq.Header.Set("Content-Type", "application/json")
+		discResp, err := e.dockerClient.Do(discReq)
+		if err != nil {
+			return disconnected, err
+		}
+		_ = discResp.Body.Close()
+		if discResp.StatusCode < 200 || discResp.StatusCode >= 300 {
+			return disconnected, fmt.Errorf("docker disconnect %s returned %d", netName, discResp.StatusCode)
+		}
+		disconnected++
+	}
+	return disconnected, nil
+}

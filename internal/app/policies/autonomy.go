@@ -146,7 +146,7 @@ func (a *Autonomy) Change(ctx context.Context, q AutonomyChange) (AutonomyView, 
 	if !defense.ValidScope(q.Scope) || q.Scope != q.ConfirmScope {
 		return AutonomyView{}, errs.Invalid("The directory confirmation does not match", "Type the exact canonical temporary directory.")
 	}
-	seal, err := a.s.seal(q.Reason)
+	seal, err := a.s.seal(ctx, q.Reason)
 	if err != nil {
 		return AutonomyView{}, err
 	}

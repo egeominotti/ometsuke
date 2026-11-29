@@ -1,0 +1,28 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-reverse-shell
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /bin/sh
+                - /bin/bash
+                - /bin/dash
+                - /usr/bin/bash
+                - /usr/bin/nc
+                - /usr/bin/ncat
+                - /usr/bin/socat
+                - /usr/bin/python3
+          matchActions:
+            - action: Post

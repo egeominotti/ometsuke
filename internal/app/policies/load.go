@@ -25,7 +25,7 @@ func (s *Service) Load(ctx context.Context, text, reason string) (string, error)
 	if len(problems) != 0 {
 		return "", policyProblems(problems)
 	}
-	seal, err := s.seal(reason)
+	seal, err := s.seal(ctx, reason)
 	if err != nil {
 		return "", err
 	}

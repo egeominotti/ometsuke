@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 )
 
 func (s *Service) Seal(ctx context.Context, id int, v audit.Verdict, reason string) error {
@@ -12,7 +13,7 @@ func (s *Service) Seal(ctx context.Context, id int, v audit.Verdict, reason stri
 		if err != nil {
 			return err
 		}
-		seal, err := audit.NewSeal(audit.Operator(s.operator), s.clock(), v, reason, c.ReasonDraft)
+		seal, err := audit.NewSeal(audit.Operator(domainauth.OperatorName(ctx, s.operator)), s.clock(), v, reason, c.ReasonDraft)
 		if err != nil {
 			return err
 		}

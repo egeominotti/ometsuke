@@ -31,6 +31,7 @@ func (s sources) resolve(read FileReader, account func() string) (Config, error)
 		s.resolveSources,
 		func(cfg *Config) error { return s.resolveLocal(cfg, read, account) },
 		s.resolveServices,
+		s.resolveAuth,
 	} {
 		if err := step(&cfg); err != nil {
 			return Config{}, err
@@ -46,9 +47,6 @@ func (s sources) resolve(read FileReader, account func() string) (Config, error)
 // sources: a live socket or a recording, or neither for first run.
 func (s sources) resolveSources(cfg *Config) error {
 	cfg.Listen, _ = s.str("listen", "OMETSUKE_LISTEN", defaultListen)
-	if err := ValidateListen(cfg.Listen); err != nil {
-		return err
-	}
 	cfg.DataDir, _ = s.str("data", "OMETSUKE_DATA", defaultDataDir)
 	cfg.Replay, _ = s.str("replay", "OMETSUKE_REPLAY", "")
 	if v, name, ok := s.get("replay-speed", "OMETSUKE_REPLAY_SPEED"); ok {

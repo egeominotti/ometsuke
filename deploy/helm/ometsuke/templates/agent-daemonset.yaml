@@ -1,0 +1,49 @@
+{{- if .Values.agent.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ .Release.Name }}-agent
+  labels:
+    app.kubernetes.io/name: ometsuke-agent
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ometsuke-agent
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ometsuke-agent
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: agent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "agent"
+            - "-hub={{ if .Values.hub.tls.enabled }}https{{ else }}http{{ end }}://{{ .Release.Name }}-hub:{{ .Values.hub.service.port }}"
+            - "-cluster={{ .Values.clusterName }}"
+            - "-heartbeat={{ .Values.agent.heartbeatInterval }}"
+          env:
+            - name: OMETSUKE_NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OMETSUKE_FLEET_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.hub.auth.existingSecret | default (printf "%s-secrets" .Release.Name) }}
+                  key: OMETSUKE_FLEET_NODE_TOKEN
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+          volumeMounts:
+            - name: tetragon-sock
+              mountPath: /var/run/tetragon
+      volumes:
+        - name: tetragon-sock
+          hostPath:
+            path: /var/run/tetragon
+            type: DirectoryOrCreate
+{{- end }}

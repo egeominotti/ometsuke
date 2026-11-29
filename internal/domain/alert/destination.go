@@ -14,9 +14,13 @@ import (
 type Channel string
 
 const (
-	Webhook  Channel = "webhook"
-	Email    Channel = "email"
-	Telegram Channel = "telegram"
+	Webhook   Channel = "webhook"
+	Email     Channel = "email"
+	Telegram  Channel = "telegram"
+	Slack     Channel = "slack"
+	PagerDuty Channel = "pagerduty"
+	Syslog    Channel = "syslog"
+	OTLP      Channel = "otlp"
 )
 
 // Destination contains private routing information. DisplayHost is its public projection.
@@ -27,9 +31,20 @@ type Destination struct {
 	SMTPPort                                   int
 	From, To                                   string
 	BotToken, ChatID                           string
+	SlackWebhookURL                            string
+	PagerDutyRoutingKey                        string
+	PagerDutyEndpoint                          string
+	SyslogHost                                 string
+	SyslogPort                                 int
+	SyslogTLS                                  bool
+	OTLPEndpoint                               string
+	OTLPBearerToken                            string
 }
 
-const TelegramHost = "api.telegram.org"
+const (
+	TelegramHost  = "api.telegram.org"
+	PagerDutyHost = "events.pagerduty.com"
+)
 
 var (
 	dnsLabel    = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
@@ -53,8 +68,30 @@ func (d Destination) Validate() error {
 			return errs.Invalid("Invalid Telegram chat ID", "Enter a numeric chat ID or an @channel username.")
 		}
 		return nil
+	case Slack:
+		_, err := DestinationHost(d.SlackWebhookURL)
+		return err
+	case PagerDuty:
+		if len(strings.TrimSpace(d.PagerDutyRoutingKey)) < 16 || strings.ContainsFunc(d.PagerDutyRoutingKey, unicode.IsControl) {
+			return errs.Invalid("Invalid PagerDuty routing key", "Enter the Events API v2 integration key.")
+		}
+		if d.PagerDutyEndpoint != "" {
+			if _, err := DestinationHost(d.PagerDutyEndpoint); err != nil {
+				return err
+			}
+		}
+		return nil
+	case Syslog:
+		ip, err := netip.ParseAddr(d.SyslogHost)
+		if !(err == nil && ip.Zone() == "" || validDNSHost(d.SyslogHost)) || d.SyslogPort < 1 || d.SyslogPort > 65535 {
+			return errs.Invalid("Invalid Syslog destination", "Enter a hostname or IP and a TCP port from 1 to 65535.")
+		}
+		return nil
+	case OTLP:
+		_, err := DestinationHost(d.OTLPEndpoint)
+		return err
 	default:
-		return errs.Invalid("Unknown delivery channel", "Choose webhook, email or Telegram.")
+		return errs.Invalid("Unknown delivery channel", "Choose webhook, email, Telegram, Slack, PagerDuty, Syslog or OTLP.")
 	}
 }
 
@@ -114,6 +151,20 @@ func (d Destination) DisplayHost() string {
 		return d.SMTPHost
 	case Telegram:
 		return TelegramHost
+	case Slack:
+		host, _ := DestinationHost(d.SlackWebhookURL)
+		return host
+	case PagerDuty:
+		if d.PagerDutyEndpoint != "" {
+			host, _ := DestinationHost(d.PagerDutyEndpoint)
+			return host
+		}
+		return PagerDutyHost
+	case Syslog:
+		return d.SyslogHost
+	case OTLP:
+		host, _ := DestinationHost(d.OTLPEndpoint)
+		return host
 	}
 	return ""
 }

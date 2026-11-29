@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-hub-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.hub.storage.storageClassName }}
+  storageClassName: {{ .Values.hub.storage.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.hub.storage.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-hub
+  labels:
+    app.kubernetes.io/name: ometsuke-hub
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.hub.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ometsuke-hub
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ometsuke-hub
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: hub
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-listen={{ .Values.hub.listen }}"
+            - "-data=/var/lib/ometsuke"
+            - "-auth-mode={{ .Values.hub.auth.mode }}"
+            - "-allowed-hosts={{ .Values.hub.allowedHosts }}"
+            {{- if eq .Values.hub.auth.mode "oidc" }}
+            - "-oidc-issuer={{ .Values.hub.auth.oidcIssuer }}"
+            - "-oidc-client-id={{ .Values.hub.auth.oidcClientID }}"
+            - "-oidc-redirect-url={{ .Values.hub.auth.oidcRedirectURL }}"
+            - "-oidc-role-claim={{ .Values.hub.auth.oidcRoleClaim }}"
+            - "-oidc-admin-groups={{ .Values.hub.auth.oidcAdminGroups }}"
+            - "-oidc-operator-groups={{ .Values.hub.auth.oidcOperatorGroups }}"
+            - "-auth-default-role={{ .Values.hub.auth.defaultRole }}"
+            {{- end }}
+            {{- if .Values.hub.auth.allowInsecureHTTP }}
+            - "-allow-insecure-http=true"
+            {{- end }}
+            {{- if .Values.hub.tls.enabled }}
+            - "-tls-cert=/etc/ometsuke/tls/tls.crt"
+            - "-tls-priv=/etc/ometsuke/tls/tls.key"
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.hub.auth.existingSecret | default (printf "%s-secrets" .Release.Name) }}
+          ports:
+            - name: http
+              containerPort: 7070
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/ometsuke
+            {{- if .Values.hub.tls.enabled }}
+            - name: tls
+              mountPath: /etc/ometsuke/tls
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-hub-data
+        {{- if .Values.hub.tls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.hub.tls.secretName }}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-hub
+spec:
+  type: {{ .Values.hub.service.type }}
+  selector:
+    app.kubernetes.io/name: ometsuke-hub
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: {{ .Values.hub.service.port }}
+      targetPort: http

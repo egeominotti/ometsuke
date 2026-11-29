@@ -1,0 +1,29 @@
+graph: anomalous-egress
+revision: 1
+about: Detects temporary binaries or suspected crypto miners opening outbound TCP connections.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && event.hook == "tcp_connect"
+  settle: 3s
+start: suspect-egress
+steps:
+  suspect-egress:
+    kind: read
+    ask: Did the connection match the anomalous egress or crypto-miner policy?
+    expr: event.policy == "ometsuke-anomalous-egress" || event.policy == "ometsuke-crypto-miner"
+    yes: assess-egress
+    no: close
+    says: {yes: suspect egress detected, no: normal outbound traffic}
+  assess-egress:
+    kind: judged
+    ask: Is this outbound connection malicious command-and-control or mining traffic?
+    proposition: Within the entries shown, a temporary executable or workload connected to an external endpoint consistent with command-and-control or cryptocurrency mining.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: propose-isolate
+    no: close
+    uncertain: to-a-person
+    says: {yes: malicious egress, no: benign egress, uncertain: needs operator review}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

@@ -1,0 +1,11 @@
+apiVersion: v2
+name: ometsuke
+description: Open-source runtime security console and fleet hub for Cilium Tetragon
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+dependencies:
+  - name: tetragon
+    version: "1.8.0"
+    repository: "https://helm.cilium.io"
+    condition: tetragon.enabled

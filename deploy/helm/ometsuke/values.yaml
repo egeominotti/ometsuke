@@ -1,0 +1,55 @@
+image:
+  repository: ghcr.io/egeominotti/ometsuke
+  tag: "v0.2.0"
+  pullPolicy: IfNotPresent
+
+clusterName: "production"
+
+hub:
+  replicas: 1
+  listen: "0.0.0.0:7070"
+  allowedHosts: "ometsuke.example.com"
+  service:
+    type: ClusterIP
+    port: 7070
+  storage:
+    size: 10Gi
+    storageClassName: ""
+  tls:
+    enabled: false
+    secretName: ""
+  auth:
+    mode: "oidc" # oidc | token
+    oidcIssuer: ""
+    oidcClientID: ""
+    oidcRedirectURL: ""
+    oidcRoleClaim: "groups"
+    oidcAdminGroups: "ometsuke-admins"
+    oidcOperatorGroups: "ometsuke-operators"
+    defaultRole: "viewer"
+    allowInsecureHTTP: false
+    existingSecret: ""
+
+agent:
+  enabled: true
+  heartbeatInterval: "30s"
+  tetragonSocketPath: "/var/run/tetragon/tetragon.sock"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+secrets:
+  fleetNodeToken: ""
+  oidcClientSecret: ""
+  sessionSecret: ""
+  authTokens: ""
+
+tetragon:
+  enabled: true
+  tetragon:
+    grpc:
+      address: "unix:///var/run/tetragon/tetragon.sock"
