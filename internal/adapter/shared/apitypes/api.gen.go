@@ -301,16 +301,22 @@ func (e AssistRequestSection) Valid() bool {
 
 // Defines values for AssistRequestTopic.
 const (
-	AssistRequestTopicAutonomy      AssistRequestTopic = "autonomy"
-	AssistRequestTopicCaseDetail    AssistRequestTopic = "case-detail"
-	AssistRequestTopicInstall       AssistRequestTopic = "install"
-	AssistRequestTopicModelUsage    AssistRequestTopic = "model-usage"
-	AssistRequestTopicPolicyDetail  AssistRequestTopic = "policy-detail"
-	AssistRequestTopicPolicyEnforce AssistRequestTopic = "policy-enforce"
-	AssistRequestTopicPolicyLoad    AssistRequestTopic = "policy-load"
-	AssistRequestTopicPolicyWatch   AssistRequestTopic = "policy-watch"
-	AssistRequestTopicProtection    AssistRequestTopic = "protection"
-	AssistRequestTopicProviderSetup AssistRequestTopic = "provider-setup"
+	AssistRequestTopicAutonomy         AssistRequestTopic = "autonomy"
+	AssistRequestTopicCaseDetail       AssistRequestTopic = "case-detail"
+	AssistRequestTopicDfirSweep        AssistRequestTopic = "dfir-sweep"
+	AssistRequestTopicFirewallLive     AssistRequestTopic = "firewall-live"
+	AssistRequestTopicIncidentTimeline AssistRequestTopic = "incident-timeline"
+	AssistRequestTopicInstall          AssistRequestTopic = "install"
+	AssistRequestTopicKernelHardening  AssistRequestTopic = "kernel-hardening"
+	AssistRequestTopicKernelLive       AssistRequestTopic = "kernel-live"
+	AssistRequestTopicMemoryForensics  AssistRequestTopic = "memory-forensics"
+	AssistRequestTopicModelUsage       AssistRequestTopic = "model-usage"
+	AssistRequestTopicPolicyDetail     AssistRequestTopic = "policy-detail"
+	AssistRequestTopicPolicyEnforce    AssistRequestTopic = "policy-enforce"
+	AssistRequestTopicPolicyLoad       AssistRequestTopic = "policy-load"
+	AssistRequestTopicPolicyWatch      AssistRequestTopic = "policy-watch"
+	AssistRequestTopicProtection       AssistRequestTopic = "protection"
+	AssistRequestTopicProviderSetup    AssistRequestTopic = "provider-setup"
 )
 
 // Valid indicates whether the value is a known member of the AssistRequestTopic enum.
@@ -320,7 +326,19 @@ func (e AssistRequestTopic) Valid() bool {
 		return true
 	case AssistRequestTopicCaseDetail:
 		return true
+	case AssistRequestTopicDfirSweep:
+		return true
+	case AssistRequestTopicFirewallLive:
+		return true
+	case AssistRequestTopicIncidentTimeline:
+		return true
 	case AssistRequestTopicInstall:
+		return true
+	case AssistRequestTopicKernelHardening:
+		return true
+	case AssistRequestTopicKernelLive:
+		return true
+	case AssistRequestTopicMemoryForensics:
 		return true
 	case AssistRequestTopicModelUsage:
 		return true
@@ -2309,6 +2327,35 @@ type ForensicsHiddenPIDs struct {
 	Suspicious       bool    `json:"suspicious"`
 }
 
+// ForensicsIOCMatch defines model for ForensicsIOCMatch.
+type ForensicsIOCMatch struct {
+	Evidence   string    `json:"evidence"`
+	Indicator  string    `json:"indicator"`
+	Kind       string    `json:"kind"`
+	Mitre      string    `json:"mitre"`
+	ObservedAt time.Time `json:"observed_at"`
+	RuleID     string    `json:"rule_id"`
+	Severity   string    `json:"severity"`
+	Source     string    `json:"source"`
+	Subject    string    `json:"subject"`
+	Title      string    `json:"title"`
+}
+
+// ForensicsIOCScanResult defines model for ForensicsIOCScanResult.
+type ForensicsIOCScanResult struct {
+	CriticalMatches    int                 `json:"critical_matches"`
+	FlowsScanned       int                 `json:"flows_scanned"`
+	HighMatches        int                 `json:"high_matches"`
+	Hostname           string              `json:"hostname"`
+	LedgerScanned      int                 `json:"ledger_scanned"`
+	Matches            []ForensicsIOCMatch `json:"matches"`
+	PersistenceScanned int                 `json:"persistence_scanned"`
+	ProcessesScanned   int                 `json:"processes_scanned"`
+	RulesEvaluated     int                 `json:"rules_evaluated"`
+	ScannedAt          time.Time           `json:"scanned_at"`
+	TotalMatches       int                 `json:"total_matches"`
+}
+
 // ForensicsPersistenceItem defines model for ForensicsPersistenceItem.
 type ForensicsPersistenceItem struct {
 	Category   string `json:"category"`
@@ -3702,6 +3749,24 @@ type ListEntriesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ScanForensicsIOCsParams defines parameters for ScanForensicsIOCs.
+type ScanForensicsIOCsParams struct {
+	// Ips Comma-separated IP addresses to match.
+	Ips *string `form:"ips,omitempty" json:"ips,omitempty"`
+
+	// Ports Comma-separated TCP/UDP port numbers to match.
+	Ports *string `form:"ports,omitempty" json:"ports,omitempty"`
+
+	// Hashes Comma-separated SHA-256 prefixes (min 12 hex chars) to match against running executables.
+	Hashes *string `form:"hashes,omitempty" json:"hashes,omitempty"`
+
+	// Patterns Comma-separated path or command substrings to match.
+	Patterns *string `form:"patterns,omitempty" json:"patterns,omitempty"`
+
+	// Builtin Include curated threat-intel rules (defaults to true).
+	Builtin *bool `form:"builtin,omitempty" json:"builtin,omitempty"`
+}
+
 // GetGraphsParams defines parameters for GetGraphs.
 type GetGraphsParams struct {
 	Graph *string `form:"graph,omitempty" json:"graph,omitempty"`
@@ -3906,6 +3971,9 @@ type ServerInterface interface {
 	// GetFirewallLive Read a real-time split snapshot of workloads, eBPF cgroup firewall gates, outbound flows and listening sockets.
 	// (GET /api/v1/firewall/live)
 	GetFirewallLive(w http.ResponseWriter, r *http.Request)
+	// ScanForensicsIOCs Hunt built-in and custom IOCs (IPs, ports, SHA-256 hashes, patterns) across live ledger, memory, network flows and persistence artifacts.
+	// (GET /api/v1/forensics/ioc-scan)
+	ScanForensicsIOCs(w http.ResponseWriter, r *http.Request, params ScanForensicsIOCsParams)
 	// GetForensicsSweep Run a read-only Linux host DFIR sweep covering kernel taint, hidden PID cross-view, persistence vectors, SUID/SGID binaries and SHA-256 chain of custody.
 	// (GET /api/v1/forensics/sweep)
 	GetForensicsSweep(w http.ResponseWriter, r *http.Request)
@@ -4826,6 +4894,91 @@ func (siw *ServerInterfaceWrapper) GetFirewallLive(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFirewallLive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanForensicsIOCs operation middleware
+func (siw *ServerInterfaceWrapper) ScanForensicsIOCs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ScanForensicsIOCsParams
+
+	// ------------- Optional query parameter "ips" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ips", r.URL.Query(), &params.Ips, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ips"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ips", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ports" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ports", r.URL.Query(), &params.Ports, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ports"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ports", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hashes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hashes", r.URL.Query(), &params.Hashes, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hashes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hashes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "patterns" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "patterns", r.URL.Query(), &params.Patterns, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "patterns"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "patterns", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "builtin" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "builtin", r.URL.Query(), &params.Builtin, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "builtin"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "builtin", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanForensicsIOCs(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5803,6 +5956,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes/{id}/policies", wrapper.ListNodePolicies)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/nodes/{id}/policies", wrapper.AssignNodePolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/forensics/sweep", wrapper.GetForensicsSweep)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/forensics/ioc-scan", wrapper.ScanForensicsIOCs)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/graphs/compare", wrapper.CompareGraphs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/source", wrapper.GetGraphSource)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/graphs/validate", wrapper.ValidateGraph)
@@ -8071,6 +8225,28 @@ type GetFirewallLiveResponseObject interface {
 type GetFirewallLive200JSONResponse FirewallLiveSnapshot
 
 func (response GetFirewallLive200JSONResponse) VisitGetFirewallLiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanForensicsIOCsRequestObject struct {
+	Params ScanForensicsIOCsParams
+}
+
+type ScanForensicsIOCsResponseObject interface {
+	VisitScanForensicsIOCsResponse(w http.ResponseWriter) error
+}
+
+type ScanForensicsIOCs200JSONResponse ForensicsIOCScanResult
+
+func (response ScanForensicsIOCs200JSONResponse) VisitScanForensicsIOCsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -10593,6 +10769,9 @@ type StrictServerInterface interface {
 	// GetFirewallLive Read a real-time split snapshot of workloads, eBPF cgroup firewall gates, outbound flows and listening sockets.
 	// (GET /api/v1/firewall/live)
 	GetFirewallLive(ctx context.Context, request GetFirewallLiveRequestObject) (GetFirewallLiveResponseObject, error)
+	// ScanForensicsIOCs Hunt built-in and custom IOCs (IPs, ports, SHA-256 hashes, patterns) across live ledger, memory, network flows and persistence artifacts.
+	// (GET /api/v1/forensics/ioc-scan)
+	ScanForensicsIOCs(ctx context.Context, request ScanForensicsIOCsRequestObject) (ScanForensicsIOCsResponseObject, error)
 	// GetForensicsSweep Run a read-only Linux host DFIR sweep covering kernel taint, hidden PID cross-view, persistence vectors, SUID/SGID binaries and SHA-256 chain of custody.
 	// (GET /api/v1/forensics/sweep)
 	GetForensicsSweep(ctx context.Context, request GetForensicsSweepRequestObject) (GetForensicsSweepResponseObject, error)
@@ -11637,6 +11816,32 @@ func (sh *strictHandler) GetFirewallLive(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetFirewallLiveResponseObject); ok {
 		if err := validResponse.VisitGetFirewallLiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScanForensicsIOCs operation middleware
+func (sh *strictHandler) ScanForensicsIOCs(w http.ResponseWriter, r *http.Request, params ScanForensicsIOCsParams) {
+	var request ScanForensicsIOCsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ScanForensicsIOCs(ctx, request.(ScanForensicsIOCsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScanForensicsIOCs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScanForensicsIOCsResponseObject); ok {
+		if err := validResponse.VisitScanForensicsIOCsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

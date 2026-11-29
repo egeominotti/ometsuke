@@ -1,38 +1,35 @@
 # Architecture: application
 
-Use cases coordinate domain work through ports. Driving interfaces are in `internal/app/api.go` and the driven ports are in `internal/app/port`. [Architecture overview](README.md)
+Application use cases coordinate domain rules through interfaces declared in `internal/app/api.go` (driving) and `internal/app/port` (driven). No package under `internal/app` imports any adapter or bootstrap package. [Architecture overview](README.md)
 
-## Ports
+## Driven ports (`internal/app/port`)
 
-| Port | Methods and responsibility |
+| Port | Responsibility |
 |---|---|
-| `EventSource`, `AgentDialer`, `Agent` | `Events` yields domain entries. `Dial` opens a live agent, whose `Info`, `Stream` and `Close` describe or end the connection |
-| `PolicyGateway`, `PolicySchema` | `Policies`, `AddPolicy`, `DeletePolicy`, `SetPolicyMode` handle the live state. `Parse` validates policy text and `InWatch` prepares a monitor-mode load |
-| `ContainerDirectory`, `LossMeter`, `HostProbe` | `Lookup` enriches container data, `Loss` reads the counters and `Host` describes the local kernel |
-| `ExpressionEngine`, `Predicate`, `Screener` | `Compile`, `Eval` and `Screen` handle graph conditions and flag event text that addresses a model |
-| `Judge`, `Explainer` | `Judge` takes the exact model pin, proposition and screened document. `Explain` and `Answer` take a numbered `Brief`. Both return usage for the spending meter |
-| `Publisher` | `Publish` passes a stored entry to live subscribers and the evaluation queue |
-| `UnitOfWork`, `Repos` | `Do` commits related changes together. `Read` sees one committed snapshot. Repositories cover entries, processes, containers, settings, losses, policies, audit, evaluations, cases, explanations and budget |
+| `EventSource`, `AgentDialer`, `Agent` | Live gRPC or replay event streaming, connection metadata, and supervisor lifecycle |
+| `PolicyGateway`, `PolicySchema` | Live Tetragon policy reads/writes, pinned v1.8.0 JSON schema validation, and monitor-mode preparation |
+| `ContainerDirectory`, `LossMeter`, `HostProbe` | Read-only Docker container metadata + overlay diffs, Tetragon Prometheus loss metrics, host kernel/BTF probe |
+| `ExpressionEngine`, `Predicate`, `Screener` | Bounded CEL compilation/evaluation and event prompt-injection screening |
+| `Judge`, `Explainer` | Pinned probability judge (`noul`) and structured LLM explainer with token usage reporting |
+| `EgressTargets`, `EgressKernel` | Systemd/container cgroup v2 target discovery and local outbound TCP egress attachment |
+| `AlertDelivery` | Pluggable background notification dispatch across webhook, SMTP, Telegram, Slack, PagerDuty, Syslog, and OTLP |
+| `ResponseExecutor` | Operator-sealed host response execution (kill process, isolate container) |
+| `Publisher`, `UnitOfWork`, `Repos` | Post-commit event fan-out and transactional persistence (entries, processes, containers, policies, cases, audits, alerts, egress, fleet, proposals, budget) |
 
-The audit port offers `Append`, `Newest` and `All`. The same store contract runs against SQLite and the `porttest` fake. The unit-of-work contract includes cancellation, rollback and the read and write nesting rules. [SQLite and checkpointing](adapters.md#1-driven-adapters)
+Every storage and external port shares one canonical in-memory fake and contract test suite under `internal/app/port/porttest` so fakes and production adapters verify identical semantics (including rollback, cancellation, and nesting rules).
 
-## Use cases
+## Use cases (`internal/app/*`)
 
-| Package | Entry points and coordination |
+| Package | Coordination scope |
 |---|---|
-| `ingest`, `live`, `view` | `ingest.Run` reads, enriches, stores and publishes batches. `live.Hub` fans out new entries. `view.Entries`, `Entry`, `Tree`, `Containers` and `Density` serve ledger reads |
-| `agent` | `Supervisor.Run`, `State`, `Connect` and `Agent` own the connection, the saved socket and reconnects |
-| `healths` | `Run` samples counters. `Report`, `Status` and `Overview` combine the connection, loss stages, feature probes and the ledger or desk readings |
-| `policies` | `Import`, `Validate`, `List`, `Get`, `Load`, `Enforce`, `Watch` and `Reconcile` own kept copies, live status, seals, read-back and monitor-mode restore |
-| `decide` | `Publish` admits stored entries. `Run` settles and walks matching graphs, `Graphs` reads loaded revisions and `View` projects a graph with its measurements |
-| `cases` | `PrepareCase` persists pending explanation work. `CaseOpened` wakes workers. `Explanation`, `Ask`, `EntryInsight` and `ProcessInsight` read or produce explanations. `Seal` writes the case and its audit record together. `Desk` builds the console views |
-| `spend` | `Meter.Reserve` holds room before calling a provider. Its settlement records actual usage. `Today` reads the current UTC day's spending |
-| `audits`, `settings` | `Rows` and `Export` read the audit in its display and portable forms. `settings.View` combines startup facts, live connection state, graph pins and the shared meter |
+| `ingest`, `live`, `view` | Batched event persistence, container enrichment, live SSE fan-out, ledger queries, process trees, and density windows |
+| `agent`, `healths` | Supervised Tetragon reconnects, saved socket recovery, 15s loss sampling, and host capability reporting |
+| `decide`, `cases`, `assist` | Graph settlement and walks (`read`/`judged`/`investigated`/`check`/`action`), comparative replay, live graph edits, case explanations/Q&A/seals, and contextual AI help |
+| `policies`, `proposals` | Schema-validated watch loads, sealed mode switches, reconnect monitor-mode reconciliation, autonomous watch profiles, and non-enforcing agent drafts/recommendations |
+| `alerts`, `actions` | Ingestion-time anomaly detection, persistent alert outbox with per-channel receipts, and sealed response execution |
+| `egresscontrol`, `fleet` | Human-reviewed cgroup v2 workload allowlists/trials and multi-host fleet node registration + watch-policy sync |
+| `audits`, `spend`, `settings`, `bench` | Append-only audit queries/NDJSON export, UTC daily spend reservations, credential provenance, and Section 7 benchmarks |
 
-Only the evaluation oracle calls the judge. The case service calls the explainer after constructing its evidence and making a reservation. HTTP and MCP consume application interfaces and share wire mappers. MCP receives a read-only subset of those interfaces.
+## Composition root (`internal/bootstrap`)
 
-## Composition root
-
-`internal/bootstrap` resolves one `Config` from flags, the environment and an optional regular `0600` file. `Secret.Source` supplies Settings with credential provenance. Only a configured provider adapter reads its credential value.
-
-`Serve` wires the selected source, persistence, the loopback listener and the worker services. The agent supervisor, health sampler and evaluation and explanation workers respect the runtime context. Shutdown stops and joins the workers before closing SQLite. [Runtime](runtime.md)
+`internal/bootstrap` resolves configuration in strict precedence (**CLI flags > environment variables > `0600` config file**), verifies directory/file permissions (`0700` data dir, `0600` SQLite/secrets/operator link), acquires the exclusive data-directory lock, wires all adapters to ports, and orchestrates clean shutdown (draining ingest, evaluation, explanation, and alert workers before closing SQLite). [Runtime behaviour](runtime.md)

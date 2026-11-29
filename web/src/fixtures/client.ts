@@ -2,7 +2,7 @@ import { fixtureAlerts } from './alerts'
 import { fixtureAutonomy, fixtureReview } from './autonomy'
 import { fixtureCatalog, fixturePosture, fixtureTimeline } from './catalog'
 import { fixtureFirewallLive } from './firewallLive'
-import { fixtureForensicsSweep } from './forensics'
+import { fixtureForensicsSweep, fixtureIOCScan } from './forensics'
 import { fixtureKernelLive } from './kernelLive'
 import { fixtureMemoryOverview, fixtureProcessMemory } from './memory'
 import { fixtureFleet } from './fleet'
@@ -74,6 +74,7 @@ export function createFixtureClient(options: { reviewExecutable?: boolean } = {}
     },
     forensics: {
       sweep: () => Promise.resolve(fixtureForensicsSweep),
+      iocScan: () => Promise.resolve(fixtureIOCScan),
     },
     proposals: fixtureProposals(),
     ledger: { ...fixtureLedger },

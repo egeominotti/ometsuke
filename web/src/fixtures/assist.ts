@@ -4,7 +4,10 @@ import { SAMPLE_TOPOLOGY } from './graph-topology'
 import { fixtureThreats } from './threats'
 
 const topics: Record<NonNullable<AssistRequest['topic']>, GuideKey> = {
-  'case-detail': 'case', 'policy-detail': 'policy', 'policy-load': 'load', 'policy-enforce': 'enforce', 'policy-watch': 'watch', install: 'onboarding', 'provider-setup': 'providers', protection: 'protection', autonomy: 'autonomy', 'model-usage': 'usage',
+  'case-detail': 'case', 'policy-detail': 'policy', 'policy-load': 'load', 'policy-enforce': 'enforce', 'policy-watch': 'watch',
+  install: 'onboarding', 'provider-setup': 'providers', protection: 'protection', autonomy: 'autonomy', 'model-usage': 'usage',
+  'kernel-live': 'kernelLive', 'firewall-live': 'firewallLive', 'memory-forensics': 'memory',
+  'dfir-sweep': 'forensics', 'kernel-hardening': 'hardening', 'incident-timeline': 'timeline',
 }
 
 export function fixtureAssist(request: AssistRequest): Promise<AssistResponse> {

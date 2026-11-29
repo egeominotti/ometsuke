@@ -68,11 +68,16 @@ describe('Curated policy, hardening, graph and timeline workbenches', () => {
     expect(screen.getByText('/etc/shadow')).toBeInTheDocument()
   })
 
-  it('renders host-wide DFIR sweep radar, persistence and SUID hunters on /forensics', async () => {
+  it('renders host-wide DFIR sweep radar, persistence, SUID and IOC hunter on /forensics', async () => {
     await renderAt('/forensics', createFixtureClient())
     expect(await screen.findByRole('heading', { name: 'DFIR sweep' })).toBeInTheDocument()
     expect(await screen.findByRole('img', { name: /Host DFIR integrity radar/ })).toBeInTheDocument()
     expect(screen.getByText('/etc/ld.so.preload')).toBeInTheDocument()
     expect(screen.getByText('/tmp/rootme')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'STIX 2.1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'SARIF' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /IOC hunter \(3\)/ }))
+    expect(await screen.findByRole('table', { name: 'IOC hunt matches' })).toBeInTheDocument()
+    expect(screen.getByText(/TI-MEMFD-004/)).toBeInTheDocument()
   })
 })

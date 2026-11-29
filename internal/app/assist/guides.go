@@ -26,7 +26,7 @@ var sectionGuide = map[string]string{
 	"settings":   "Settings shows service connections, access, judgment and budget. Open Model providers to edit the language model, the judge and spending settings.",
 	"providers":  "Model providers configures the explanatory language model, judge credentials, active judge and daily budget. Saved changes apply to future calls. Graph revisions pin their judge and version.",
 	"onboarding": "First run connects Ometsuke to a running Tetragon agent by its local Unix socket. Replay reads a recording. Health shows the current connection state.",
-	"navigation": "Use Overview for trends, Events for individual records, Alert for anomaly notifications and delivery status, Process tree for ancestry, Decisions for cases, Decision graphs for routing, Policies for monitoring rules, Health for collection, Audit log for changes, and Settings for connections and models.",
+	"navigation": "Use Overview for trends, Events for individual records, Alert for anomaly notifications, Process tree for ancestry, Kernel live for Ring 0/Ring 3 topology, Memory forensics for per-process VMA/FD/namespace analysis, Incident timeline for MITRE kill chains, Decisions and Decision graphs for routing, Policies, Kernel hardening, Firewall and Firewall live for controls, Audit log and DFIR sweep for records and hunting, and Health/Settings for system state.",
 }
 
 var observedSections = map[string]bool{"overview": true, "events": true, "tree": true, "policies": true, "graphs": true, "health": true}
@@ -34,16 +34,22 @@ var observedSections = map[string]bool{"overview": true, "events": true, "tree":
 type topicGuide struct{ section, text string }
 
 var topicGuides = map[string]topicGuide{
-	"autonomy":       {"policies", "Autonomous investigation monitors the operator’s directory and checks evidence for each exact executable. A cited positive assessment opens a proposal. An operator must confirm the exact pathname and reason before the controller can enable socket blocking. An attached rule and an observed block are reported separately."},
-	"model-usage":    {"settings", "Model usage groups model and judge calls over a UTC date range. Reported token counts come from the provider. Keep estimated and unknown counts separate. The local price estimate may differ from the provider invoice."},
-	"protection":     {"policies", "Protection can monitor one approved policy load in watch mode. A new withheld intervention opens a review. Inspect its evidence in Policies before explicitly approving any change of mode."},
-	"case-detail":    {"decisions", "Review the case's evidence and the recorded graph route before approving or rejecting its proposal. The case-specific question panel uses that case's numbered evidence."},
-	"policy-detail":  {"policies", "The detail view separates the saved policy text from the status reported by the agent. Inspect the hooks, counters and current mode before considering a change."},
-	"policy-load":    {"policies", "Guided setup prepares a policy draft. Review its exact target and validated text, then give a reason and explicitly approve loading it in watch mode."},
-	"policy-enforce": {"policies", "The enforcement dialog shows the policy's evidence and eligibility. Changing to enforce mode requires a person's explicit approval and recorded reason."},
-	"policy-watch":   {"policies", "The watch-mode dialog describes the change. Review it, give a reason and confirm watch mode to record the change in the audit log."},
-	"install":        {"onboarding", "Use the installation help to check host prerequisites, install or start Tetragon, then return to the connection form and connect to the local socket."},
-	"provider-setup": {"providers", "Choose the provider protocol, model, endpoint and response format accepted by your service. Keep, replace or clear credentials in the local form, set the daily budget and save."},
+	"autonomy":          {"policies", "Autonomous investigation monitors the operator’s directory and checks evidence for each exact executable. A cited positive assessment opens a proposal. An operator must confirm the exact pathname and reason before the controller can enable socket blocking. An attached rule and an observed block are reported separately."},
+	"model-usage":       {"settings", "Model usage groups model and judge calls over a UTC date range. Reported token counts come from the provider. Keep estimated and unknown counts separate. The local price estimate may differ from the provider invoice."},
+	"protection":        {"policies", "Protection can monitor one approved policy load in watch mode. A new withheld intervention opens a review. Inspect its evidence in Policies before explicitly approving any change of mode."},
+	"case-detail":       {"decisions", "Review the case's evidence and the recorded graph route before approving or rejecting its proposal. The case-specific question panel uses that case's numbered evidence."},
+	"policy-detail":     {"policies", "The detail view separates the saved policy text from the status reported by the agent. Inspect the hooks, counters and current mode before considering a change."},
+	"policy-load":       {"policies", "Guided setup prepares a policy draft. Review its exact target and validated text, then give a reason and explicitly approve loading it in watch mode."},
+	"policy-enforce":    {"policies", "The enforcement dialog shows the policy's evidence and eligibility. Changing to enforce mode requires a person's explicit approval and recorded reason."},
+	"policy-watch":      {"policies", "The watch-mode dialog describes the change. Review it, give a reason and confirm watch mode to record the change in the audit log."},
+	"install":           {"onboarding", "Use the installation help to check host prerequisites, install or start Tetragon, then return to the connection form and connect to the local socket."},
+	"provider-setup":    {"providers", "Choose the provider protocol, model, endpoint and response format accepted by your service. Keep, replace or clear credentials in the local form, set the daily budget and save."},
+	"kernel-live":       {"tree", "Kernel live maps Ring 0 kernel threads, Ring 3 user processes, loaded kernel modules and live Tetragon eBPF bridges. Click any process or hook to inspect parent-child lineage or jump to Memory forensics."},
+	"firewall-live":     {"policies", "Firewall live visualizes workloads, eBPF cgroup firewall verdicts, outbound destinations by risk class (cloud IMDS, C2/Stratum, SSH lateral, external, loopback) and live host listening sockets. Configure workload allowlists in Firewall before enabling enforcement."},
+	"memory-forensics":  {"tree", "Memory forensics inspects read-only /proc/<pid>/{maps,smaps_rollup,status,fd,ns} metadata without reading process memory contents. Prioritize CRITICAL/HIGH findings such as RWX pages, fileless memfd mappings, deleted executables and host-shared container namespaces."},
+	"dfir-sweep":        {"audit", "DFIR sweep performs a read-only host threat hunt covering Linux kernel taint flags, hidden-PID cross-view checks, persistence vectors (ld.so.preload, cron, systemd, SSH metadata), SUID/GTFOBins binaries and custom IOC scans, sealing reports with SHA-256 chain-of-custody."},
+	"kernel-hardening":  {"policies", "Kernel hardening evaluates live CIS/KSPP sysctl and LSM posture alongside 24 monitor-first kernel hardening TracingPolicies. Load controls in watch mode first and verify them before any enforcement decision."},
+	"incident-timeline": {"threats", "Incident timeline correlates related container and host detections into MITRE ATT&CK kill-chain stories ordered chronologically. Export JSON or Markdown timelines for incident response handoff."},
 }
 
 func (q Request) checkContext() error {

@@ -12,10 +12,12 @@ import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
+import { ForensicsIOCHunter, type IOCQueryInput } from './ForensicsIOCHunter'
 import { ForensicsRadarSVG } from './ForensicsRadarSVG'
 import { downloadHostForensics, KernelTaintPanel, PersistenceTable, SUIDTable } from './ForensicsTables'
+import { downloadSarifReport, downloadStixBundle } from './forensicsExport'
 
-type ForensicsTab = 'overview' | 'persistence' | 'suid' | 'taint'
+type ForensicsTab = 'overview' | 'ioc' | 'persistence' | 'suid' | 'taint'
 
 /**
  * Host-wide Digital Forensics & Incident Response (DFIR) Threat Hunting Hub.
@@ -27,10 +29,23 @@ export function ForensicsPage() {
   const client = useClient()
   const [tab, setTab] = useState<ForensicsTab>('overview')
   const [query, setQuery] = useState('')
+  const [iocParams, setIocParams] = useState<IOCQueryInput>({ ips: '', ports: '', hashes: '', patterns: '', builtin: true })
 
   const sweepQuery = useQuery({
     queryKey: ['forensics', 'sweep'],
     queryFn: () => client.forensics.sweep(),
+  })
+
+  const iocQuery = useQuery({
+    queryKey: ['forensics', 'ioc', iocParams],
+    queryFn: () =>
+      client.forensics.iocScan({
+        ...(iocParams.ips.trim() !== '' && { ips: iocParams.ips.trim() }),
+        ...(iocParams.ports.trim() !== '' && { ports: iocParams.ports.trim() }),
+        ...(iocParams.hashes.trim() !== '' && { hashes: iocParams.hashes.trim() }),
+        ...(iocParams.patterns.trim() !== '' && { patterns: iocParams.patterns.trim() }),
+        builtin: iocParams.builtin,
+      }),
   })
 
   const sweep = sweepQuery.data
@@ -79,12 +94,18 @@ export function ForensicsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-[8px]">
               <Button variant="outline" size={28} onClick={() => downloadHostForensics(sweep, 'json')}>
-                Export JSON bundle
+                JSON
               </Button>
               <Button variant="outline" size={28} onClick={() => downloadHostForensics(sweep, 'md')}>
-                Export IR (.md)
+                IR (.md)
               </Button>
-              <Button variant="primary" size={28} onClick={() => void sweepQuery.refetch()}>
+              <Button variant="outline" size={28} onClick={() => downloadStixBundle(sweep, iocQuery.data)}>
+                STIX 2.1
+              </Button>
+              <Button variant="outline" size={28} onClick={() => downloadSarifReport(sweep, iocQuery.data)}>
+                SARIF
+              </Button>
+              <Button variant="primary" size={28} onClick={() => { void sweepQuery.refetch(); void iocQuery.refetch() }}>
                 Run sweep now
               </Button>
             </div>
@@ -97,6 +118,7 @@ export function ForensicsPage() {
               {(
                 [
                   ['overview', `Full sweep (${String(sweep.total_findings)} findings)`],
+                  ['ioc', `IOC hunter (${String(iocQuery.data?.total_matches ?? 0)})`],
                   ['persistence', `Persistence (${String(sweep.persistence.length)})`],
                   ['suid', `SUID / Priv-Esc (${String(sweep.suid_binaries.length)})`],
                   ['taint', `Kernel taint & rootkit`],
@@ -133,6 +155,16 @@ export function ForensicsPage() {
           </Panel>
 
           {tab === 'taint' && <KernelTaintPanel sweep={sweep} />}
+          {tab === 'ioc' && (
+            <ForensicsIOCHunter
+              result={iocQuery.data}
+              isFetching={iocQuery.isFetching}
+              onRunHunt={(next) => {
+                setIocParams(next)
+                void iocQuery.refetch()
+              }}
+            />
+          )}
           {tab === 'persistence' && <PersistenceTable items={sweep.persistence} needle={needle} />}
           {tab === 'suid' && <SUIDTable items={sweep.suid_binaries} needle={needle} />}
           {tab === 'overview' && (

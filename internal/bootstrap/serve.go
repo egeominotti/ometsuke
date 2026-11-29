@@ -185,7 +185,12 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	catalog := policies.Console{Service: policyService}
 	var agentTools http.Handler
 	if cfg.MCP {
-		agentTools = mcp.Handler(mcp.Uses{Viewer: viewer, Policies: catalog, Desk: desk, Health: health, Audit: audit, Proposals: proposalSvc}, cfg.BuildVersion, log)
+		agentTools = mcp.Handler(mcp.Uses{
+			Viewer: viewer, Policies: catalog, Desk: desk, Health: health, Audit: audit, Proposals: proposalSvc,
+			KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets,
+			MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory,
+			ForensicsSweep: hostinfo.RunForensicsSweep, Posture: hostinfo.ReadPosture,
+		}, cfg.BuildVersion, log)
 	}
 	authn, err := wireAuth(cfg.Auth)
 	if err != nil {

@@ -528,6 +528,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forensics/ioc-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hunt built-in and custom IOCs (IPs, ports, SHA-256 hashes, patterns) across live ledger, memory, network flows and persistence artifacts. */
+        get: operations["scanForensicsIOCs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/graphs/compare": {
         parameters: {
             query?: never;
@@ -1321,7 +1338,7 @@ export interface components {
              * @description The open screen or dialog within the selected section.
              * @enum {string}
              */
-            topic?: "case-detail" | "policy-detail" | "policy-load" | "policy-enforce" | "policy-watch" | "install" | "provider-setup" | "protection" | "model-usage" | "autonomy";
+            topic?: "case-detail" | "policy-detail" | "policy-load" | "policy-enforce" | "policy-watch" | "install" | "provider-setup" | "protection" | "model-usage" | "autonomy" | "kernel-live" | "firewall-live" | "memory-forensics" | "dfir-sweep" | "kernel-hardening" | "incident-timeline";
             /** @description First UTC date selected in Model usage. */
             usage_from?: string;
             /** @description Last UTC date selected in Model usage. */
@@ -1857,6 +1874,33 @@ export interface components {
             yaml: string;
             mode: components["schemas"]["FleetPolicyMode"];
             reason: string;
+        };
+        ForensicsIOCMatch: {
+            rule_id: string;
+            indicator: string;
+            kind: string;
+            source: string;
+            severity: string;
+            mitre: string;
+            title: string;
+            subject: string;
+            evidence: string;
+            /** Format: date-time */
+            observed_at: string;
+        };
+        ForensicsIOCScanResult: {
+            /** Format: date-time */
+            scanned_at: string;
+            hostname: string;
+            rules_evaluated: number;
+            ledger_scanned: number;
+            processes_scanned: number;
+            flows_scanned: number;
+            persistence_scanned: number;
+            total_matches: number;
+            critical_matches: number;
+            high_matches: number;
+            matches: components["schemas"]["ForensicsIOCMatch"][];
         };
         ForensicsTaintFlag: {
             bit: number;
@@ -3920,6 +3964,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HostForensicsSweep"];
+                };
+            };
+        };
+    };
+    scanForensicsIOCs: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated IP addresses to match. */
+                ips?: string;
+                /** @description Comma-separated TCP/UDP port numbers to match. */
+                ports?: string;
+                /** @description Comma-separated SHA-256 prefixes (min 12 hex chars) to match against running executables. */
+                hashes?: string;
+                /** @description Comma-separated path or command substrings to match. */
+                patterns?: string;
+                /** @description Include curated threat-intel rules (defaults to true). */
+                builtin?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Multi-pillar IOC hunt result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForensicsIOCScanResult"];
                 };
             };
         };

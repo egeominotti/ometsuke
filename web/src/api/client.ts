@@ -137,6 +137,7 @@ export interface ConsoleClient {
   }
   forensics: {
     sweep: () => Promise<S['HostForensicsSweep']>
+    iocScan: (query?: { ips?: string; ports?: string; hashes?: string; patterns?: string; builtin?: boolean }) => Promise<S['ForensicsIOCScanResult']>
   }
   proposals: {
     policyDrafts: () => Promise<S['PolicyDraft'][]>

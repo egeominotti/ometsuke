@@ -1,76 +1,45 @@
 # Architecture: runtime
 
-How the parts behave while running. Back to the [overview](README.md).
+How Ometsuke processes events, enforces human seals, isolates DFIR reads, and handles failures at runtime. [Architecture overview](README.md)
 
-## 1. One event
+## 1. Event ingestion and decision pipeline
 
-1. The live Tetragon client or replay source hands a response to `tetragonmap.Entry`, which translates it into a domain entry with its gaps. [Tetragon event formats](../research/tetragon-events.md)
-2. `ingest` adds container data, writes the entry and its process in the next batch, and publishes it.
-3. The evaluation publisher admits the stored entry ID to a bounded queue. The matcher checks each graph's entry predicate and schedules a matching entry after the graph's settle interval. Workers run `decision.Walk`. A route that needs evidence reads one snapshot of the container and its entries. A process-tree question also checks their ancestry.
-4. A judged step sends a screened `disclosure.Document` only when the configured provider matches the graph's exact pin and the daily meter grants the reservation. Identical questions about identical documents share their answer for ten minutes. An unreachable judge sends the route down its uncertain branch. Budget exhaustion follows the configured policy.
-5. A proposal opens a waiting case together with its audit record, evaluation and judgments in one transaction. Later proposals for the same graph, action and container join the waiting case. With a configured model, the same transaction marks the explanation `writing` and wakes the workers after commit.
-6. `cases.Explanation` waits up to eight seconds for a writing case. The route and entries stay available while the explanation is pending, failed or declined. Worker cancellation leaves a writing record for the next run to recover. `Ask` makes a separate bounded request over the case evidence and saves validated references.
+1. **Decode:** Live Tetragon gRPC or replay JSONL feeds `tetragonmap.Entry`, deriving domain entries, severity, and observation gaps.
+2. **Enrich & store:** `ingest` resolves Docker container metadata (and read-only overlay diffs when available), writes entries/processes in bounded SQLite WAL batches (by size or every 100 ms), triggers background alert rules, and fans out live entries over SSE.
+3. **Evaluate:** Matching entries enter a bounded evaluation queue (2 workers, 10,000 admission slots) and settle before `decision.Walk` evaluates `read`, `judged`, `investigated`, `check`, and `action` steps over a single bounded evidence snapshot.
+4. **Explain:** Terminal `action` steps open a waiting case and audit record in one transaction. When an LLM is configured, background workers generate evidence-cited explanations and validate every citation against the entries actually sent.
 
-## 2. A seal
+## 2. Human-sealed control plane
 
-1. `httpapi` receives the reason and confirmation. The use case checks them and builds an operator seal.
-2. The policy service serializes mutations. A load keeps the original text and records the seal before sending the schema-checked text with `policy-mode: monitor`. A successful load read-back binds the checked hash to the socket, supervisor session, namespace, domain and policy ID.
-3. A mode change requires that binding on the current connection. The service records the approval and proposed seal state together, checks the target again, calls Tetragon, and reads the policy back. After a refusal or a partially applied change, the recorded refusal accompanies seal state reconciled to the verified mode.
-4. Tetragon's mode RPC selects a policy by name, namespace and domain. It has no atomic policy-ID precondition. A separate caller with access to the socket can change the policy between the last identity check and the RPC. [Tetragon gRPC contract](../superpowers/plans/2026-11-26-every-section-works/external-apis.md)
-5. A case seal moves a waiting case to sealed and appends its audit record in one transaction. The record preserves whether the reason was written, accepted from a draft or edited. A case seal has no kernel side effect.
+- **No automatic enforcement.** Judges, LLMs, and MCP agents have no code path to kill processes, isolate containers, or switch a TracingPolicy to `enforce`.
+- **Policy lifecycle:** Loading a policy validates it against Tetragon's pinned v1.8.0 schema, rewrites it into `monitor` mode, seals the load, and binds the verified hash to the active socket/session/policy ID. Switching to `enforce` requires matching that verified binding, re-typing the policy name, and recording an operator seal and reason.
+- **Graph edits & host actions:** Saving a graph revision (`/graphs/editor`) writes `0600` YAML and hot-reloads active evaluators under an audit seal. Sealed response actions (`/actions/execute`) verify explicit target confirmation, refuse PID 1 and kernel threads, and record the outcome in the append-only audit log.
 
-The automatic monitoring profile binds its review to a verified monitor load and revision. A new withheld intervention opens a proposal. Replacing the load invalidates the proposal. In an autonomous investigation a cited positive assessment opens an exact proposal. The operator must approve its executable and revision before a kernel response can be applied. The controller verifies the exact single kprobe and mode before retaining its identity. It checks the name is free before adding an enforcement copy and verifies the result in a fresh agent read. Revocation checks ownership before removing rules, processes enforcement copies first and retains unresolved names for an operator. [Autonomous response](../autonomous-protection.md)
+## 3. Live observatories and DFIR read boundaries
 
-## 3. Concurrency and back-pressure
+- **Kernel & Firewall live (`/kernel-live`, `/protection/egress/live`):** Combine live Linux `/proc` process trees, `/proc/modules`, `/proc/net/{tcp,tcp6,udp}` listening/established sockets, egress workload status, and recent Tetragon eBPF hooks. Server-side accepted halves of local listening ports are deduplicated so outbound flow topologies stay clear.
+- **Memory forensics (`/memory`) & Host DFIR sweep (`/forensics`):** Inspect strictly read-only metadata (`/proc/<pid>/{maps,smaps_rollup,status,fd,ns,exe}`, `/proc/sys/kernel/tainted`, cron/systemd/`ld.so.preload`/SUID paths, and `/root/.ssh/authorized_keys` key counts/types). Raw `/proc/<pid>/mem` contents and SSH private keys are **never** read. Cross-UID `/proc/<pid>/maps` and `/proc/<pid>/fd` access can be enabled without root via the optional systemd drop-in (`CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`). [Forensics guide](../forensics.md)
 
-- **Ingest** is a pipeline of goroutines joined by bounded channels. Entries are written in batches, by size or every 100 ms, whichever comes first.
-- **Storage:** one SQLite file in WAL mode, one connection that writes and a pool of four `query_only` connections that read beside it, so the API does not wait for ingest (reads during a 300,000-event ingest stay near 1 ms at p95). The write-ahead log is bounded: once a commit leaves it at 16 MB or more, a checkpoint runs behind a short gate in front of reads ([adapters.md](adapters.md) section 1).
-- **Evaluation** uses two workers and 10,000 admission slots by default. A slot holds an entry from publication through its last graph walk, including time spent settling. When all slots are in use, ingest continues and a counter records how many entries were skipped. The service persists the count every second. A stored entry and graph have at most one recorded evaluation. Pending work lives in memory and ends with the process.
-- **Explanations** have two case workers, up to 128 resident jobs and a durable `writing` backlog. Entry insights have one worker. Both explanation and evaluation workers join before the SQLite store closes. Provider reservations use the shared daily meter.
-- **Model usage** records a logical call before dispatch and counts each transport attempt separately. After restart, an unfinished call is marked interrupted. Missing usage and latency stay unknown. The register stores operational metadata and token provenance. [Model accounting](../language-models.md)
-- **Health** samples every 15 seconds while connected and starts a new baseline on connection. It keeps recent raw loss samples for 30 days and carries their aggregate for the current connection. The top bar polls at the same interval. [Tetragon counter definitions](../research/tetragon-operations.md)
-- **Live viewers** each get a bounded buffer. A viewer that falls behind is disconnected and told to reload, so a slow browser cannot slow ingest. Ometsuke must keep up with Tetragon, which drops events for a listener that does not.
+## 4. Concurrency and storage bounds
 
-### Threat correlation and contextual help
-
-Threat signals read a bounded page from the ledger. The domain correlates host, execution ID, binary and event order. The response carries local links to the entries and a deterministic socket-policy template when both observations support it. The assistant resolves a selected signal again when asked, so an expired selection cannot silently draft for a different target. Graph help resolves the named step in the installed revision. Provider input uses screened facts and the interface retains source labels locally. [Operator workflow](../threat-investigation.md)
-
-### Automatic review profile
-
-The profile stores the operator's approval, load fingerprint, baseline intervention counters and revision. The worker reads the selected policy, opens a review once a withheld-intervention counter rises and records the transition in the same transaction as the audit record. A reset or changed load pauses the profile. An outdated operator form receives HTTP 409. The background worker reads kernel state. The policy-mode mutation remains in the operator's sealed policy workflow.
-
-The Tetragon v1.8.0 mode RPC addresses the name, namespace and domain. It offers no expected policy ID in that mutation. Ometsuke rechecks its binding around an operator mode change. Administrators sharing the socket should serialize external writes, because an external replacement can race the request. [Tetragon v1.8.0 protocol](https://github.com/cilium/tetragon/blob/v1.8.0/api/v1/tetragon/sensors.proto)
-
-## 4. Errors
-
-- The domain's errors (not found, invalid, conflict, seal required, budget exhausted) are wrapped with context by use cases, never replaced.
-- `httpapi` maps them to HTTP statuses in a single function, with problem details in the body.
-- Adapter errors that are not domain errors become "unavailable", and the screen says which dependency failed.
+- **SQLite WAL bounding:** One writer connection and four `query_only` readers keep API reads near ~1 ms p95 during heavy ingest. When `-wal` reaches 16 MB, a short read-gated `wal_checkpoint(TRUNCATE)` bounds WAL growth (~22 MB under 300,000-event ingest with 8 concurrent readers).
+- **SSE back-pressure:** Each live browser viewer receives a bounded buffer; slow consumers are cleanly reset and instructed to reload so they never stall Tetragon ingestion.
+- **Health & budget:** Health samples Tetragon loss counters every 15 seconds (30-day retention). Model and judge calls share one UTC daily spend meter with reservations and per-call usage tracking.
 
 ## 5. Security model
 
-- **Reach.** Without `-auth-mode`, the listener requires loopback, rejects a foreign `Host` with 403, and gates mutations on the run's mutation token. With OIDC or token authentication (`-auth-mode=oidc|token`, TLS and `-allowed-hosts`), requests authenticate via session cookie or bearer token and enforce RBAC (`viewer`, `operator`, `admin`). Tetragon's own socket still gives direct policy authority to an account that can open it. [Security policy](../../SECURITY.md) · [Fleet and Auth](../fleet-and-auth.md)
-- **The console** is embedded in the binary and served on the API's loopback listener, behind the same Host check. Every response, the API's included, carries a strict Content-Security-Policy (`'self'` only, no inline script or style, no `data:` images, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, same-origin opener and resource policies, and a Permissions-Policy that denies every device. The page loads nothing from another host. Because no inline style is allowed, a Radix overlay must be non-modal: a modal one injects a `<style>` element to lock scrolling. It is sent uncompressed on purpose: on loopback, compression costs CPU and saves nothing. Revisit this if Ometsuke is ever served beyond loopback, behind a proxy.
-- **Console request guard.** Before routing, `httpapi/guard.go` checks every method except GET, HEAD and OPTIONS. `Origin` must be present and equal to the request's own loopback origin, and `http.CrossOriginProtection` must accept it (403 `forbidden_origin`). `Ometsuke-Token` must hold the run's mutation token, compared in constant time (403 `forbidden_token`). The body must be one `application/json` (415 `not_json`) of at most 1 MiB, read in full by the guard (413 `too_large`). Refusals are logged at most once per code per second, with the count held back since, and never with a header. The server draws a new token with `crypto/rand` at each start. It delivers the operator URL once through standard error by default, or through a private `operator.url` file in the data directory with `-operator-link=file`. Structured logs report the delivery channel. No page or answer carries it, and `index.html` is `no-store`. The console reads `k` from the fragment, which a browser never sends, removes it from the address, asks `POST /api/v1/session` (a guarded no-op: 204 for this run's token) whether it is this run's, and only then keeps it in session and local storage for its origin, so a link with a made-up token, which any page may open, replaces nothing; it sends it back on every such request; without it, or when the server refuses it (a restart drew a new one), the console directs the reader to standard error or to the private operator link file. So: a browser on another origin cannot change anything (it has neither the `Origin` nor the token); an agent limited to MCP has no path (read-only tools, and the token is never given to them); any process that can read the operator link or the browser's profile can act as the operator, since there is no sign-in (Decision 9 of the plan), and `SECURITY.md` says so.
-- **Event text is hostile.** The console renders it as text only (`dangerouslySetInnerHTML` is banned by lint) through `printable()`, which makes invisible and control characters visible; it is screened before reaching any model, and fenced as data in every prompt.
-- **Models cannot act.** No port gives a judge or the model a path to Tetragon, Docker or the audit log.
-- **MCP.** Nine read-only tools plus two audited non-enforcing proposal tools (`policy_propose`, `case_recommend`) are served at `/mcp`, off by default. Proposal tools write only to `agent_policy_drafts`, `case_recommendations` and the append-only audit log (`agent-proposal`, attributed to `KindAgent`); they never seal cases or alter kernel policies. The `/mcp` endpoint stays behind the loopback Host check, refuses foreign origins and never receives the console token.
-- **Seals.** Domain types make an unsealed mode change or case decision impossible to construct.
-- **Secrets.** Provider credentials come from the environment or a regular `0600` configuration file. Event evidence is redacted, bounded and screened before any provider call. Settings reports credential sources.
-- **Data at rest.** A missing data directory is created `0700` (an existing one is left as it is), and the database and its write-ahead files `0600`, whatever the umask; files an earlier run left are reset to it. An exclusive lock on the data directory refuses a second instance.
-- **Limits.** With root on the host, an attacker can forge events and stop the agent. Ometsuke says so where it matters.
+- **Network & auth boundary:** Loopback-only by default (`Host` check rejects foreign hosts with 403). Mutations require same-origin checks (`Origin` + `Sec-Fetch-Site`), JSON body ≤ 1 MiB, and constant-time verification of the per-run `Ometsuke-Token` (printed once to stderr or `0600` `operator.url`). Multi-host deployments enable `-auth-mode=oidc|token` with TLS, `-allowed-hosts`, and `viewer`/`operator`/`admin` RBAC. [Fleet & Auth](../fleet-and-auth.md)
+- **Strict browser CSP:** Every HTTP response sets `Content-Security-Policy` (`'self'` only, zero inline scripts or styles, self-hosted fonts, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/api`. Radix overlays run non-modal (`modal={false}`) so no inline `<style>` is ever injected.
+- **Hostile event text:** All event-derived text renders via `printable()` (`dangerouslySetInnerHTML` is banned by ESLint) and is redacted, bounded, screened, and fenced as data before reaching any LLM, judge, or MCP client.
+- **MCP boundary:** Opt-in at `/mcp` (17 read-only tools + 2 non-enforcing proposal tools). Rejects foreign hosts and cross-site origins, never receives the console mutation token, and cannot alter kernel policies or seal cases.
+- **Data at rest:** Data directories default to `0700`; SQLite databases, WAL files, saved graphs, config files, and `operator.url` are `0600`, protected by an exclusive directory lock.
 
-## 6. When something fails
+## 6. Failure behaviour
 
-| Failure | Behaviour |
+| Failure | Runtime behaviour |
 |---|---|
-| Tetragon restarts, or its socket is missing | The supervisor reports `reconnecting` and retries with a backoff from 1 to 30 seconds. The ledger stays available. Before opening the next stream, `policies.Reconcile` restores absent, previously managed copies on the same socket in monitor mode and audits them. A live same-name policy is left alone unless the current session verifies its identity. [Lab observations](../research/tetragon-operations.md) |
-| Tetragon refuses the event filter | Ometsuke stops with the refusal and what to correct (`-tetragon-filter`): asking again would be refused again |
-| A first-run Connect while `-tetragon-filter` holds a filter Tetragon refuses | Connect answers 204 (the socket answered), then the stream is refused and Ometsuke exits 1 with the filter sentence |
-| Ingest cannot write the store | Ometsuke stops with the store error and exit 1. A failed final flush on shutdown also determines the exit error |
-| The account may not open the socket | Connect answers 502 with what to do: add the account to the socket's group, or run Ometsuke as root |
-| Ometsuke falls behind the stream | Tetragon can drop events for this listener. Measured losses appear in the top bar and Health. [Loss counters](../research/tetragon-operations.md) |
-| Judge unavailable or budget exhausted | An unavailable judge takes the uncertain exit. Budget exhaustion takes the uncertain exit with `person`, or records and closes with `record` |
-| Model unreachable | No explanation; the case shows its route and entries |
-| A policy fails to load or attaches only some hooks | Shown as not loaded or partly attached, with the reason per hook |
-| Tetragon refuses a sealed mode change | The audit log records the refusal. The verified mode read back from Tetragon determines the standing seal |
+| Tetragon restarts or socket disappears | Supervisor reports `reconnecting` (1–30s backoff); ledger remains queryable; on reconnect `policies.Reconcile` restores absent managed policies in `monitor` mode and audits them |
+| Invalid `-tetragon-filter` | Refused immediately at startup with exact correction details (exit 1) |
+| Judge unavailable or daily budget exhausted | Routes follow their declared `uncertain` branch (or close under `record` fallback); never auto-enforces |
+| Missing `/proc` maps/FD capabilities | Memory forensics degrades gracefully to accessible PIDs and `/proc/<pid>/status`, surfacing an operator notice |
+| Tetragon refuses a sealed mode switch | Refusal is recorded in the audit log; verified read-back mode remains authoritative |

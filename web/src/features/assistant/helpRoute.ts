@@ -14,12 +14,19 @@ const SECTIONS = ['events', 'alerts', 'threats', 'graphs', 'decisions', 'policie
 export function helpRoute(path: string, query: URLSearchParams, firstRun = false): HelpRoute {
   if (firstRun || matchPath('/first-run', path)) return { guide: query.get('guide') === 'replay' ? 'replay' : 'onboarding', request: { section: 'onboarding', topic: 'install' } }
   if (matchPath('/', path)) return { guide: 'overview', request: { section: 'overview' } }
+  if (matchPath('/kernel-live', path)) return { guide: 'kernelLive', request: { section: 'tree', topic: 'kernel-live' } }
+  if (matchPath('/memory/:pid?', path)) return { guide: 'memory', request: { section: 'tree', topic: 'memory-forensics' } }
+  if (matchPath('/forensics', path)) return { guide: 'forensics', request: { section: 'audit', topic: 'dfir-sweep' } }
+  if (matchPath('/threats/timeline', path)) return { guide: 'timeline', request: { section: 'threats', topic: 'incident-timeline' } }
+  if (matchPath('/graphs/catalog', path)) return { guide: 'graphCatalog', request: { section: 'graphs' } }
+  if (matchPath('/protection/egress/live', path)) return { guide: 'firewallLive', request: { section: 'policies', topic: 'firewall-live' } }
   if (matchPath('/protection/egress', path)) return { guide: 'egress', request: { section: 'policies' } }
   if (matchPath('/protection/autonomous', path)) return { guide: 'autonomy', request: { section: 'policies', topic: 'autonomy' } }
   if (matchPath('/protection', path)) return { guide: 'protection', request: { section: 'policies', topic: 'protection' } }
   if (matchPath('/model-usage', path)) return { guide: 'usage', request: { section: 'settings', topic: 'model-usage' } }
   if (matchPath('/assist', path)) return { guide: 'assistant', request: { section: 'navigation' } }
   if (matchPath('/settings/providers', path)) return { guide: 'providers', request: { section: 'providers', topic: 'provider-setup' } }
+  if (matchPath('/policies/hardening', path)) return { guide: 'hardening', request: { section: 'policies', topic: 'kernel-hardening' } }
   if (matchPath('/policies/load', path)) {
     const stored = policyName(query.get('copy') ?? query.get('name'))
     return { guide: query.get('guide') === '1' ? 'guided' : 'load', request: { section: 'policies', topic: 'policy-load', ...stored } }

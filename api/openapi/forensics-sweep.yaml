@@ -9,8 +9,70 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/HostForensicsSweep'}
+  /api/v1/forensics/ioc-scan:
+    get:
+      operationId: scanForensicsIOCs
+      summary: Hunt built-in and custom IOCs (IPs, ports, SHA-256 hashes, patterns) across live ledger, memory, network flows and persistence artifacts.
+      parameters:
+        - name: ips
+          in: query
+          schema: {type: string}
+          description: Comma-separated IP addresses to match.
+        - name: ports
+          in: query
+          schema: {type: string}
+          description: Comma-separated TCP/UDP port numbers to match.
+        - name: hashes
+          in: query
+          schema: {type: string}
+          description: Comma-separated SHA-256 prefixes (min 12 hex chars) to match against running executables.
+        - name: patterns
+          in: query
+          schema: {type: string}
+          description: Comma-separated path or command substrings to match.
+        - name: builtin
+          in: query
+          schema: {type: boolean}
+          description: Include curated threat-intel rules (defaults to true).
+      responses:
+        '200':
+          description: Multi-pillar IOC hunt result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ForensicsIOCScanResult'}
 components:
   schemas:
+    ForensicsIOCMatch:
+      type: object
+      required: [rule_id, indicator, kind, source, severity, mitre, title, subject, evidence, observed_at]
+      properties:
+        rule_id: {type: string}
+        indicator: {type: string}
+        kind: {type: string}
+        source: {type: string}
+        severity: {type: string}
+        mitre: {type: string}
+        title: {type: string}
+        subject: {type: string}
+        evidence: {type: string}
+        observed_at: {type: string, format: date-time}
+    ForensicsIOCScanResult:
+      type: object
+      required: [scanned_at, hostname, rules_evaluated, ledger_scanned, processes_scanned, flows_scanned, persistence_scanned, total_matches, critical_matches, high_matches, matches]
+      properties:
+        scanned_at: {type: string, format: date-time}
+        hostname: {type: string}
+        rules_evaluated: {type: integer, minimum: 0}
+        ledger_scanned: {type: integer, minimum: 0}
+        processes_scanned: {type: integer, minimum: 0}
+        flows_scanned: {type: integer, minimum: 0}
+        persistence_scanned: {type: integer, minimum: 0}
+        total_matches: {type: integer, minimum: 0}
+        critical_matches: {type: integer, minimum: 0}
+        high_matches: {type: integer, minimum: 0}
+        matches:
+          type: array
+          items: {$ref: '#/components/schemas/ForensicsIOCMatch'}
     ForensicsTaintFlag:
       type: object
       required: [bit, letter, name, description, severity]

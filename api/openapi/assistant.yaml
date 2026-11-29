@@ -32,7 +32,7 @@ components:
       properties:
         section: {type: string, enum: [policies, overview, events, tree, graphs, health, decisions, audit, settings, providers, onboarding, navigation, threats, alerts]}
         question: {type: string, minLength: 1, maxLength: 500}
-        topic: {type: string, enum: [case-detail, policy-detail, policy-load, policy-enforce, policy-watch, install, provider-setup, protection, model-usage, autonomy], description: The open screen or dialog within the selected section.}
+        topic: {type: string, enum: [case-detail, policy-detail, policy-load, policy-enforce, policy-watch, install, provider-setup, protection, model-usage, autonomy, kernel-live, firewall-live, memory-forensics, dfir-sweep, kernel-hardening, incident-timeline], description: The open screen or dialog within the selected section.}
         usage_from: {type: string, description: First UTC date selected in Model usage.}
         usage_to: {type: string, description: Last UTC date selected in Model usage.}
         alert_id: {type: string, minLength: 1, maxLength: 100, description: Local alert selected in Alerts.}

@@ -15,18 +15,29 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app"
 	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	"github.com/egeominotti/ometsuke/internal/domain/forensics"
+	"github.com/egeominotti/ometsuke/internal/domain/hardening"
+	"github.com/egeominotti/ometsuke/internal/domain/kernelmap"
+	"github.com/egeominotti/ometsuke/internal/domain/memmap"
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Uses includes only the application methods advertised by these tools.
 type Uses struct {
-	Viewer    app.LedgerReader
-	Policies  app.PolicyReader
-	Desk      app.CaseReader
-	Health    app.HealthReader
-	Audit     app.AuditReader
-	Proposals app.Proposals
+	Viewer         app.LedgerReader
+	Policies       app.PolicyReader
+	Desk           app.CaseReader
+	Health         app.HealthReader
+	Audit          app.AuditReader
+	Proposals      app.Proposals
+	KernelLive     func() kernelmap.Snapshot
+	LiveSockets    func() ([]firewallmap.SocketInfo, bool)
+	MemoryScan     func() ([]memmap.RawProcess, bool)
+	MemoryProc     func(uint32) (memmap.RawProcess, bool)
+	ForensicsSweep func([]uint32) forensics.RawHostSweep
+	Posture        func() hardening.Report
 }
 
 func Handler(u Uses, version string, log *slog.Logger) http.Handler {
@@ -53,6 +64,7 @@ func newServer(u Uses, version string, log *slog.Logger) *sdk.Server {
 	t.caseTools()
 	t.proposalTools()
 	t.systemTools()
+	t.forensicsTools()
 	return t.server
 }
 

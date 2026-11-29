@@ -109,6 +109,34 @@ export const HELP = {
     title: 'Using the assistant', guide: 'Use the question field on this page for the selected section. Follow the numbered sources to verify an answer. A suggested policy opens for review before it can be loaded.',
     prompts: ['How can I verify an answer against its sources?', 'What happens when I review a suggested policy?'],
   },
+  kernelLive: {
+    title: 'Kernel live', guide: 'Inspect live Ring 0 kernel threads, Ring 3 processes, loaded modules and active Tetragon eBPF bridges. Click any process node to inspect its lineage or jump straight into Memory forensics.',
+    prompts: ['Which user-space processes are firing eBPF hooks right now?', 'How do I inspect a container process across Ring 3 and Ring 0?'],
+  },
+  firewallLive: {
+    title: 'Firewall live', guide: 'Follow live connections from workloads through the eBPF firewall verdict gate to classified destinations (IMDS, C2/Stratum, SSH lateral, external, loopback). Inspect Listening ports to spot exposed bindings.',
+    prompts: ['Which outbound flows are flagged or blocked?', 'How do I turn an observed flow into an egress allowlist rule?'],
+  },
+  memory: {
+    title: 'Memory forensics', guide: 'Inspect live virtual memory areas (VMAs), RAM composition, executable SHA-256, open FDs and Linux namespaces per PID without reading raw process memory. Investigate RWX pages and fileless memfd mappings first.',
+    prompts: ['Why are RWX pages and fileless memfd regions high risk?', 'How do I check if a container shares host namespaces?'],
+  },
+  forensics: {
+    title: 'DFIR sweep', guide: 'Review host kernel taint flags, hidden-PID cross-view checks, persistence vectors, SUID/GTFOBins binaries and custom IOC hunts. Export sealed JSON, Markdown, STIX 2.1 or SARIF reports for incident response.',
+    prompts: ['What does a non-zero Linux kernel taint mask mean?', 'How do I hunt a custom IP, SHA-256 or path indicator across the host?'],
+  },
+  hardening: {
+    title: 'Kernel hardening', guide: 'Audit live CIS/KSPP sysctl and LSM posture on the host and review the 24 monitor-first kernel hardening TracingPolicies. Load controls in watch mode first and verify them before any enforcement.',
+    prompts: ['Which host sysctl controls are currently exposed?', 'Which kernel hardening policies should I load first in watch mode?'],
+  },
+  timeline: {
+    title: 'Incident timeline', guide: 'Follow chronologically correlated detections grouped into MITRE ATT&CK kill chains per workload. Export the timeline in Markdown or JSON for handoff.',
+    prompts: ['Which kill-chain stages were observed on this host?', 'How do I pivot from a timeline step to its raw ledger evidence?'],
+  },
+  graphCatalog: {
+    title: 'Graph catalog', guide: 'Browse the 16 curated CEL decision graphs, inspect their MITRE coverage and required TracingPolicies, and open any template in the Graph editor or Compare view.',
+    prompts: ['Which decision graph matches my loaded TracingPolicies?', 'How do I compare a new graph revision on recorded events?'],
+  },
 } satisfies Record<string, PageGuide>
 
 export type GuideKey = keyof typeof HELP

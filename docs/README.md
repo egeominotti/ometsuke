@@ -1,30 +1,42 @@
 # Ometsuke documentation
 
-The v0.1.0 prototype runs beside a live agent or on a recording and connects every console section to the runtime API. Start with the [project README](../README.md) and the [operations guide](operations.md). The requirements and lab report distinguish implemented features from deferred work and real-service verification. [Changelog](../CHANGELOG.md)
+Ometsuke is an open web console, decision engine, runtime DFIR workbench, and human-sealed control plane for [Cilium Tetragon](https://github.com/cilium/tetragon). Start with the [project README](../README.md) and the [operations guide](operations.md). [Changelog](../CHANGELOG.md)
 
-| Document | What it answers |
+## Start here
+
+| Document | Scope |
 |---|---|
-| [product-requirements.md](product-requirements.md) | What problem Ometsuke solves, for whom, what the first prototype must do, and how we will know it works |
-| [architecture/](architecture/README.md) | Clean architecture: layers, domain, ports, use cases, adapters, runtime, sources of truth, testing |
-| [decision-graph.md](decision-graph.md) | How an event becomes a proposed action: the kinds of step, the file format, the rules |
-| [installation.md](installation.md) | Install for one user and start the isolated demo |
-| [language-models.md](language-models.md) | Connect local or hosted language models and choose their output format |
-| [development-compose.md](development-compose.md) | Start the isolated development stack, emit synthetic observations and inspect the three local receivers |
-| [alerts.md](alerts.md) | Investigate a finding, configure webhook, email and Telegram, and verify per-channel receipts |
-| [workload-egress.md](workload-egress.md) | Observe outbound TCP, approve a workload allowlist and recover locally |
-| [autonomous-protection.md](autonomous-protection.md) | Run a directory investigation, review exact socket responses and revoke the delegation |
-| [threat-investigation.md](threat-investigation.md) | Follow a signal to its ledger evidence, review a policy for that executable and verify what the kernel observed |
-| [operations.md](operations.md) | Start beside Tetragon on Linux, configure local sockets, metrics, Docker and credentials |
-| [systemd.md](systemd.md) | Run the console as a supervised Linux service under a dedicated account |
-| [backup-recovery.md](backup-recovery.md) | Copy an active ledger, preserve a complete installation and rehearse recovery |
-| [design/](design/README.md) | The design language every screen follows, and the tokens it names |
-| [design/mockups/](design/mockups/README.md) | **The specification of every screen.** Read a screen's mockup (dark and light) before changing what it shows; the web interface must be identical to it |
-| [research/defensive-evaluation.md](research/defensive-evaluation.md) | Reproduce an incident-like sequence and a legitimate lookalike, compare operator evidence and review the real DeepSeek results |
-| [research/](research/README.md) | What Tetragon, eBPF and the two decision models actually do, with sources |
-| [research/lab-validation-v0.1.0.md](research/lab-validation-v0.1.0.md) | The tested kernel, commands, results and checks left pending |
-| [Console runtime review](research/console-runtime-review.md) | Section coverage, reproduced defects and SQLite benchmarks on a 300,000-entry ledger |
-| [superpowers/plans/](superpowers/plans/README.md) | The roadmap of seven plans, and the detailed plan of each one built so far |
-| [screenshots/](screenshots/) | The README's screenshots of the console, both themes |
-| [../SECURITY.md](../SECURITY.md), [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to report a vulnerability; how to contribute |
+| [installation.md](installation.md) | User-local installation and launching the isolated synthetic `ometsuke demo` |
+| [operations.md](operations.md) | Running beside Tetragon on Linux, socket groups, SSH jump-host access, policy packs, and MCP |
+| [systemd.md](systemd.md) | Supervised non-root systemd service and optional read-only forensics capability drop-in |
+| [development-compose.md](development-compose.md) | Isolated local development stack with synthetic events and alert receivers |
+| [backup-recovery.md](backup-recovery.md) | Hot `0600` SQLite ledger backups (`ometsuke backup-ledger`) and recovery rehearsal |
 
-Start with the product requirements. Read the research before stating anything about Tetragon or eBPF.
+## Runtime observability, forensics & threat hunting
+
+| Document | Scope |
+|---|---|
+| [forensics.md](forensics.md) | Kernel live, Firewall live, per-process Memory forensics (VMA/FD/NS/SHA-256), Host DFIR sweep, IOC hunter, STIX 2.1 / SARIF exports, and 19 MCP tools |
+| [threat-investigation.md](threat-investigation.md) | Correlating threat signals, reviewing evidence, and sealing targeted watch policies |
+| [workload-egress.md](workload-egress.md) | Observing outbound TCP per workload, approving cgroup v2 allowlists, and local recovery |
+| [autonomous-protection.md](autonomous-protection.md) | Delegated directory monitoring, positive-evidence proposals, and revocation |
+
+## Decision engine, AI models, alerting & fleet
+
+| Document | Scope |
+|---|---|
+| [decision-graph.md](decision-graph.md) | Versioned YAML decision graphs (`read`, `judged`, `investigated`, `check`, `action`), bounded CEL expressions, 16 curated graphs, comparative replay, and live Graph editor |
+| [language-models.md](language-models.md) | Configuring Anthropic, OpenAI, Gemini, and Ollama providers, output formats, and UTC daily spend accounting |
+| [alerts.md](alerts.md) | Background alert rules and delivery across Webhook, SMTP Email, Telegram, Slack, PagerDuty, Syslog (RFC 5424), and OTLP/HTTP |
+| [fleet-and-auth.md](fleet-and-auth.md) | Multi-host fleet hub/agent deployment, Helm chart, OIDC (PKCE + JWKS) & bearer token RBAC |
+
+## Architecture, design & validation
+
+| Document | Scope |
+|---|---|
+| [architecture/README.md](architecture/README.md) | Four-layer clean architecture, domain/app/adapter boundaries, runtime security model, and benchmarks |
+| [design/README.md](design/README.md) | Design system tokens, typography, signal palette, and visual identity checks |
+| [design/mockups/README.md](design/mockups/README.md) | Screen mockup specifications verified pixel-by-pixel across dark and light themes |
+| [product-requirements.md](product-requirements.md) | Product goals, requirements traceability, and non-goals |
+| [research/README.md](research/README.md) | Primary research on Tetragon v1.8.0, eBPF bounds, decision models, and [lab validation](research/lab-validation-v0.1.0.md) |
+| [../SECURITY.md](../SECURITY.md) · [../CONTRIBUTING.md](../CONTRIBUTING.md) | Security boundary, vulnerability reporting, and contribution workflow |

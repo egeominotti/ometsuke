@@ -11,6 +11,10 @@ it.each([
   ['/policies/load?guide=1', 'policies', 'policy-load'], ['/policies/load', 'policies', 'policy-load'],
   ['/unknown/private?key=synthetic', 'navigation', undefined], ['/assist?section=graphs', 'navigation', undefined],
   ['/threats', 'threats', undefined], ['/protection', 'policies', 'protection'],
+  ['/kernel-live', 'tree', 'kernel-live'], ['/memory', 'tree', 'memory-forensics'], ['/memory/4242', 'tree', 'memory-forensics'],
+  ['/forensics', 'audit', 'dfir-sweep'], ['/protection/egress/live', 'policies', 'firewall-live'],
+  ['/policies/hardening', 'policies', 'kernel-hardening'], ['/threats/timeline', 'threats', 'incident-timeline'],
+  ['/graphs/catalog', 'graphs', undefined],
 ])('maps %s to its own assistant context', (url, section, topic) => {
   const where = new URL(url, 'http://localhost')
   const { request } = helpRoute(where.pathname, where.searchParams)

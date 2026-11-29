@@ -1,36 +1,36 @@
-# Ometsuke: the decision graph
+# Ometsuke decision graphs
 
-**Status (v0.1.0).** The evaluator walks matching live and replayed entries. The binary embeds revision 1 of `exec-in-container`. An optional judge supplies probabilities and an optional language model explains opened cases and answers questions about their evidence. The investigated step, graph editor and replay comparison remain deferred. [Shipped graph](../graphs/exec-in-container.yaml)
+**Status (v0.1.0+).** The decision engine evaluates matching live and replayed entries across all five step kinds (`read`, `judged`, `investigated`, `check`, and `action`). The binary embeds `exec-in-container` plus **16 curated decision graph templates** (`/graphs/catalog`), supports comparative replay across revisions and thresholds (`/graphs/compare`), and provides a sealed live visual/YAML **Graph editor** (`/graphs/editor`) with `0600` persistence and hot-reload. [Embedded graph](../graphs/exec-in-container.yaml)
 
-A decision graph records a closed evaluation or opens a case with a proposed action. The graph declares its branches and the judge supplies a probability to a judged step. The case service calls the language model after a case opens or when the operator asks a question.
+## 1. Why a decision graph instead of an unconstrained agent
 
-## 1. Why a graph and not an agent
+- **Inspectable routes:** Every opened case preserves the exact path traversed, each step's answer, and its cited ledger entries.
+- **Low-cost filtering:** Fast bounded CEL `read` steps filter benign events before invoking a probability judge or language model.
+- **Deterministic boundaries:** Event text is hostile data; graph structure, available exits, and terminal proposals come strictly from operator-owned YAML files.
+- **Testable before rollout:** Comparative replay (`/graphs/compare`) evaluates candidate revisions or threshold adjustments against stored events before saving.
 
-- **It can be read.** Every case shows the route it took and the answer at each step.
-- **It is cheap.** Most events leave at a step that only reads the event. A judgment is asked for only when the cheap steps cannot decide.
-- **It is constrained.** Process text can influence observations and judgments. Graph definitions and the available branches come from the operator's versioned files.
-- **It can be tested.** Recorded events are replayed through a revision to check that a change does not break cases already understood.
+## 2. Step kinds
 
-## 2. Kinds of step
-
-| Kind | What answers | Exits |
+| Kind | Evaluates | Exits |
 |---|---|---|
-| `read` | A CEL expression over the event and its process | yes, no |
-| `judged` | The judge: a probability compared with two thresholds | yes, no, uncertain |
-| `investigated` (deferred) | Proposed language-model investigation of a bounded evidence set | A finding for a following step |
-| `check` | A CEL expression that also reads the confidence of the route so far | yes, no |
-| `action` | Opens a case for a proposed action | Ends the graph route. Approval or rejection is recorded on the case |
+| `read` | Bounded CEL predicate over the event, process, container, overlay diff, and related entries | `yes`, `no` |
+| `judged` | Pinned probability judge (`jev`, `Liquid AI`) compared against ordered `no_at` / `yes_at` thresholds | `yes`, `no`, `uncertain` |
+| `investigated` | Bounded LLM investigation over numbered, redacted evidence (requires configured LLM) | `yes`, `no`, `uncertain` |
+| `check` | Bounded CEL predicate that can inspect `route_confidence` accumulated so far | `yes`, `no` |
+| `action` | Terminal proposal (`isolate-container`, `kill-process`, `review`) opening a waiting case for a human seal | Ends evaluation |
 
-## 3. The file
+## 3. Graph file format and curated catalog
 
-A graph is one YAML file. Ometsuke reads the graphs built into the binary (`graphs/*.yaml`) and then the directory the operator names; a file there replaces the built-in graph of the same name, and two files of one place that declare the same graph are refused. An unknown key is an error, and so is an expression that does not compile: the graph is refused, naming the file and the step.
+Graphs are single YAML files loaded from embedded `graphs/*.yaml` and overridden or extended by `-graphs <dir>` (and sealed edits saved under `<data>/graphs/`). Duplicate graph names in the same directory, unknown keys, unreachable steps, cycles, or invalid CEL expressions are rejected on load.
 
-The first graph, as shipped:
+The console ships **16 curated templates** in `graphs/catalog/` covering container escape, credential theft, fileless `memfd` chains, cloud IMDS SSRF, crypto-miner egress, SSH lateral movement, `LD_PRELOAD` hijacks, BPF rootkit watch, `io_uring` evasion, kernel module tampering, sysctl tampering, log evasion, overlay-dropper egress, and runtime package drift — each linked to its MITRE ATT&CK techniques and required monitor-first TracingPolicies.
+
+### Shipped `exec-in-container` example
 
 ```yaml
 graph: exec-in-container
 revision: 1
-about: This graph checks programs started inside containers. For executables under /tmp, /var/tmp or /dev/shm, it asks whether the same session placed the program there and ran it.
+about: Checks executables started inside containers under /tmp, /var/tmp, or /dev/shm.
 judge: {name: jev, version: jev-1.14.0}
 enter:
   when: event.kind == "exec" && process.container_id != ""
@@ -74,78 +74,40 @@ steps:
   to-a-person: {kind: action, ask: Bring it to a person, propose: review}
 ```
 
-The keys:
+### Top-level and step keys
 
-| Key | Meaning |
-|---|---|
-| `graph`, `revision`, `about` | The name (lower case, digits and `-`), the revision from 1, and a sentence on what the graph is for |
-| `judge {name, version}` | The judge the thresholds were tuned on. Required when a step is `judged`; the version must be exact (`-latest` and `-preview` are refused) |
-| `enter {when, settle}` | The expression an entry must satisfy to enter, and how long it waits (at most a minute) so that the entries after it exist before it is walked |
-| `start`, `steps` | The first step, and the steps by name in the file's order (at most 32). `close` is the exit that records the entry and ends the route |
-
-A step's keys:
-
-| Key | Steps | Meaning |
+| Key | Scope | Meaning |
 |---|---|---|
-| `kind` | all | `read`, `judged`, `check` or `action` |
-| `ask` | all | The question, as a person reads it |
-| `expr` | read, check | The CEL expression that answers yes or no (section 5) |
-| `proposition`, `evidence {scope, window, max_entries}`, `no_at`, `yes_at` | judged | What the judge puts a probability on; the entries sent with it (`process-tree` or `container`, from 1 s to 1 h before the entry, at most 40); at or under `no_at` is no, at or over `yes_at` yes, between them uncertain |
-| `yes`, `no`, `uncertain` | all but action | The step, or `close`, each answer leads to; `uncertain` on judged steps only |
-| `propose` | action | `isolate-container`, `kill-process` or `review`. Every action waits for a person's seal; there is no key to say otherwise |
-| `says {yes, no, uncertain}` | optional | A few words per answer for the overview, at most 40 characters each |
+| `graph`, `revision`, `about` | Top-level | Kebab-case identifier, integer revision ≥ 1, operator summary |
+| `judge {name, version}` | Top-level | Exact pinned judge and model version required for `judged` steps (`-latest`/`-preview` refused) |
+| `enter {when, settle}` | Top-level | CEL entry predicate and settle window (up to `60s`) before walking |
+| `start`, `steps` | Top-level | Entry step ID and ordered step map (max 32 steps, acyclic, all reachable) |
+| `kind`, `ask` | All steps | Step kind (`read`, `judged`, `investigated`, `check`, `action`) and operator-readable question |
+| `expr` | `read`, `check` | Bounded CEL boolean predicate |
+| `proposition`, `evidence {scope, window, max_entries}` | `judged`, `investigated` | Claim to score or investigate over `process-tree` or `container` evidence (1s–1h, max 40 entries) |
+| `no_at`, `yes_at` | `judged` | Ordered thresholds (`0 <= no_at < yes_at <= 1`) |
+| `yes`, `no`, `uncertain` | Non-terminal | Next step ID or `close` (`uncertain` applies to `judged` and `investigated`) |
+| `propose` | `action` | `isolate-container`, `kill-process`, or `review` — opens a waiting case; never auto-executes |
+| `says {yes, no, uncertain}` | Optional | Short overview labels (≤ 40 chars each) |
 
-The graph must have no cycle, every step must be reachable from `start`, and an action must be reachable.
+## 4. Bounded CEL expression environment
 
-## 4. Rules
+Expressions compile with `cel.dev/cel-go` against read-only event maps:
 
-- **A graph revision pins its judge and version.** Thresholds mean nothing for another judge or another version. Changing either makes a new revision.
-- **Route confidence** multiplies the judged probabilities of the exits taken. A `no` exit contributes `1 - p`. A `yes` or `uncertain` exit contributes `p`. A missing judgment contributes zero. Five `yes` exits at 0.9 leave about 0.59.
-- **Uncertain is a real exit.** Between `no_at` and `yes_at`, or when the selected provider cannot answer, the graph takes its declared uncertain exit. When the budget is spent, `record` can close the evaluation instead.
-- **Every graph has a way out for the unfamiliar.** An event that fits no branch is recorded, or brought to a person, never dropped.
-- **An `action` step never runs by itself.** It opens a case.
-- **One bounded evidence snapshot per walk.** The first judged step in file order supplies the scope, time window and entry limit for every question on that walk. Later judged steps reuse that snapshot, including when they declare a different limit. The judge's context window also bounds the document. [Implementation decision](superpowers/plans/2026-11-26-every-section-works/tasks-6.md)
-- **One small graph per kind of event,** not one graph for everything.
-
-## 5. What an expression can see
-
-An expression is CEL (`cel.dev/cel-go`). Everything it reads is read-only data taken from events, bound as values and never parsed as an expression. Each record is a map of string to dyn, so a key a record lacks fails at evaluation, not at compile.
-
-| Name | What it is |
+| Variable | Fields exposed |
 |---|---|
-| `event` | The entry that entered the graph: `kind`, `hook` (the function or tracepoint), `args` (a list of text), `policy`, `tags` (a list of text), `action`, `severity` |
-| `process` | Its process: `binary`, `args`, `cwd`, `pid`, `uid`, `in_init_tree` (whether it descends from the container's first process), `container_id` |
+| `event` | `kind`, `hook`, `args`, `policy`, `tags`, `action`, `severity` |
+| `process` | `binary`, `args`, `cwd`, `pid`, `uid`, `in_init_tree`, `container_id` |
 | `container` | `id`, `name`, `image` |
-| `entries` | The related entries, each `kind`, `hook`, `args`, `policy`, `action`, `binary`, `process_args`, `pid` |
-| `route_confidence` | The confidence of the route so far, a double |
+| `image` | `added_files` (read-only Docker overlay diff `GET /containers/{id}/changes` when Docker is enabled) |
+| `entries` | Related ledger entries (`kind`, `hook`, `args`, `policy`, `action`, `binary`, `process_args`, `pid`) |
+| `route_confidence` | Cumulative confidence across judged hops (`double`) |
 
-The bounds, because the facts are attacker-controlled:
+**Hard bounds:** ≤ 1,024 chars at compile; only `has`, `all`, `exists`, `exists_one` macros (no `map`/`filter`); 100,000 evaluation cost cap; 100 ms soft deadline; ≤ 64 KiB per string, ≤ 256 list items, ≤ 128 related entries, ≤ 1 MiB total text. Any bound violation aborts evaluation rather than silently returning `false`.
 
-- **At compile:** at most 1,024 characters; it must parse and type-check, and its result must be a bool (or dyn, checked when it runs). Of CEL's macros only `has`, `all`, `exists` and `exists_one` are available: none that builds a new list (`map`, `filter`). No extension library is loaded.
-- **At evaluation:** a cost limit of 100,000 and the caller's context, cut at 100 ms. A result that is not a bool, a missing key and a cost overrun are errors, never "no": the walk stops and the entry is not decided.
-- **The facts:** each text at most 64 KiB, each list of text at most 256 items, at most 128 related entries and 1 MiB of text in all. A fact over a bound is an error, not cut short, so that a cut text never answers differently from the whole one.
-- **The 100 ms limit is soft.** The context is checked between iterations of a comprehension, so on a saturated CPU an evaluation was seen to end after about 430 ms; the cost limit is the hard bound. Expressions are written by the operator, never taken from events.
+## 5. Rules, replay comparison and live editing
 
-Tetragon compiles the same expression language for its own event filters ([research/tetragon-api.md](research/tetragon-api.md)), which is why CEL was chosen.
-
-## 6. Replay and disclosure
-
-Replaying a recording uses the same evaluator as a live source. The case desk shows the route, answers and evidence for opened cases. Replaying a file with provider keys set can make external calls. Leave the keys unset for a local run.
-
-Provider requests receive bounded, redacted, numbered evidence with event text fenced as data. The model's citations are checked against the entries it received, then mapped back to the case's stable evidence numbers. The judge and model share the same daily spending meter.
-
-Comparing judges or graph revisions over a recording and tuning thresholds from the comparison remain future work.
-
-## 7. From graph to kernel
-
-The operator may delegate a directory investigation and review each exact socket response. The graph's terminal proposals and case seals keep their own semantics. The independent controller uses the operator's stated directory rule and verifies the actual kernel evidence and model assessment before presenting a target for the operator’s seal.
-
-Threat signals provide a second entry point to investigation. Their local correlation rules link the original ledger entries directly. Selecting a step in Decision graphs explains the rule from the installed revision. Selecting a threat explains the observed sequence. Each view identifies its own evidence. [Threat investigation](threat-investigation.md)
-
-A branch made only of `read` steps over fields Tetragon can filter (binary, arguments, namespace, capabilities) can be written as a TracingPolicy, so the kernel does the work. This is a later step, and it is limited by Tetragon's own bounds: five selectors per hook, five arguments, three actions per selector, one kind of hook per policy.
-
-## 8. Open questions
-
-- How an `investigated` step hands its finding to the step after it.
-- Whether thresholds are tuned per step by hand, or proposed from replay. The shipped graph's 0.15 and 0.85 are untuned.
-- How "is the binary part of the container image" is answered: no source gives it yet, so the shipped graph asks where the program ran from instead.
+- **Route confidence:** Multiplies judged exit probabilities (`p` on `yes`/`uncertain`, `1 - p` on `no`, `0` if unjudged).
+- **Fail-safe uncertainty:** Unreachable judges/LLMs or exhausted UTC daily budgets (under `person` fallback) route down `uncertain` so unfamiliar activity is surfaced for human review rather than dropped or auto-blocked.
+- **Comparative replay (`/graphs/compare`):** Evaluates two graph revisions, candidate YAML, or threshold overrides against stored ledger entries without creating cases or mutating state.
+- **Sealed Graph editor (`/graphs/editor`):** Validates syntax, DAG topology, and CEL rules via `POST /api/v1/graphs/validate`, then writes an owner-only (`0600`) YAML revision under an operator seal via `PUT /api/v1/graphs/{name}` and hot-reloads active evaluators.

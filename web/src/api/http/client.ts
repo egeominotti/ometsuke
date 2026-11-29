@@ -112,6 +112,7 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     },
     forensics: {
       async sweep() { return unwrap(undefined, await http.GET('/api/v1/forensics/sweep')) },
+      async iocScan(query) { return unwrap(undefined, await http.GET('/api/v1/forensics/ioc-scan', { params: { query } })) },
     },
     proposals: {
       async policyDrafts() { return unwrap(undefined, await http.GET('/api/v1/proposals/policies')).drafts },

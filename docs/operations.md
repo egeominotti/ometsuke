@@ -1,12 +1,12 @@
-# Running Ometsuke beside Tetragon
+# Operating Ometsuke beside Tetragon
 
-The Tetragon Unix socket grants access to kernel policy operations. Membership in the group that can open the socket grants that authority to every member. Use a dedicated account and keep Ometsuke's HTTP listener on loopback. The [lab report](research/lab-validation-v0.1.0.md) records the root and group configurations verified on Debian 13.
+Tetragon's Unix gRPC socket grants kernel policy authority to any account that can open it. Run Ometsuke under a dedicated system account, keep its HTTP listener on loopback (unless OIDC/token RBAC + TLS + `-allowed-hosts` are configured), and require explicit human seals for every policy, graph, firewall, and response change. [Lab validation report](research/lab-validation-v0.1.0.md) · [Security policy](../SECURITY.md)
 
-## Start the console
+## 1. Starting the console
 
-The [installation guide](installation.md) covers user-local installation. To explore a synthetic ledger first, run `ometsuke demo` and open its printed URL. Stop the temporary process with Ctrl-C.
+To try Ometsuke locally without Tetragon, run `ometsuke demo` or `ometsuke -replay testdata/recordings/lab-docker-exec.jsonl`. [Installation guide](installation.md)
 
-With Tetragon already running, a local console can be started with:
+Beside a live Cilium Tetragon agent on Linux:
 
 ```sh
 ometsuke -listen 127.0.0.1:7070 -data /var/lib/ometsuke \
@@ -14,57 +14,69 @@ ometsuke -listen 127.0.0.1:7070 -data /var/lib/ometsuke \
   -tetragon-metrics http://127.0.0.1:2112/metrics
 ```
 
-Create the data directory for the account that runs the service, with mode 0700. SQLite keeps entries, cases, seals and audit records there. A second process needs its own data directory. By default, Ometsuke prints the operator link once to standard error. With `-operator-link=file` it writes the URL to `<data>/operator.url` (0600). The directory must be private (0700). Each start rotates the token and orderly shutdown removes the file. An ordinary loopback URL opens a reader. The [systemd service guide](systemd.md) describes unattended startup. The [backup and recovery guide](backup-recovery.md) covers the ledger and a full installation.
-
-For a remote Linux guest, forward the same port over SSH. The application still binds only to the guest's loopback address. A Proxmox host can serve as an SSH jump host:
+- **State & credentials:** Create `-data` with mode `0700`. SQLite files, WAL files, saved graphs, and `operator.url` are created `0600`. An exclusive directory lock prevents concurrent instances from sharing one data directory.
+- **Operator link:** Printed once to `stderr` by default, or written to `<data>/operator.url` (`0600`) with `-operator-link=file`. The `#k=<token>` fragment rotates on every restart and is stripped by the browser after session verification.
+- **Remote access over SSH:** Keep Ometsuke bound to `127.0.0.1` on the Linux host and forward locally (including via a Proxmox/Tailscale jump host):
 
 ```sh
-ssh -N -J jump-user@proxmox-host \
-  -L 127.0.0.1:7070:127.0.0.1:7070 guest-user@guest-address
+ssh -N -J root@jump-host -L 127.0.0.1:7071:127.0.0.1:7070 root@ometsuke-host
 ```
 
-With neither source flag, the First run screen accepts the local Unix socket and keeps the connection for the next start. To inspect a recording, pass `-replay` and its JSONL file. Replay reads container names from the adjacent `.containers.json` file. Kernel health and policy loading require a live socket.
+For unattended service supervision, hot backups, and multi-host fleet mode, see [systemd.md](systemd.md), [backup-recovery.md](backup-recovery.md), and [fleet-and-auth.md](fleet-and-auth.md).
 
-## Run with a dedicated group
+## 2. Dedicated socket group and read-only forensics capabilities
 
-On the lab guest the default socket was `root:root`, mode 0660. The dedicated `ometsuke` account belonged to its own `ometsuke` group. On a host with that group, the following `tetragon.service` drop-in assigns the group each time the agent creates the socket:
+Grant the dedicated `ometsuke` user access to Tetragon's socket via a `tetragon.service` drop-in that waits for socket creation before running `chgrp`:
 
 ```ini
 [Service]
 ExecStartPost=/usr/bin/timeout 20 /bin/sh -ec 'until test -S /var/run/tetragon/tetragon.sock; do sleep 0.1; done; exec /usr/bin/chgrp ometsuke /var/run/tetragon/tetragon.sock'
 ```
 
-Apply a service change during a maintenance window. Reload systemd, restart Tetragon and check the resulting socket owner, group and mode. The lab agent published the socket after systemd started its post-start command. A bare `chgrp` raced with socket creation. The bounded wait above succeeded. Ometsuke also connected as root using a root-owned 0600 file, at the cost of broader host privileges.
+To enable full cross-UID read-only **Memory forensics** (`/proc/<pid>/{maps,smaps_rollup,fd,ns}`) and **DFIR sweep** without running Ometsuke as `root`, install the optional drop-in [`deploy/systemd/ometsuke-forensics.conf`](../deploy/systemd/ometsuke-forensics.conf) (`CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`). [Forensics guide](forensics.md)
 
-## Configuration and credentials
+## 3. Configuration precedence
 
-Flags override the environment, which overrides the `NAME=VALUE` file selected by `-config` or `OMETSUKE_CONFIG`. Restrict that file to its owner with mode 0600. A minimal live configuration is:
+Precedence is strictly **CLI flags > environment variables > `0600` config file (`-config` / `OMETSUKE_CONFIG`)**:
 
 ```dotenv
 OMETSUKE_LISTEN=127.0.0.1:7070
 OMETSUKE_TETRAGON=unix:///var/run/tetragon/tetragon.sock
 OMETSUKE_TETRAGON_METRICS=http://127.0.0.1:2112/metrics
-OMETSUKE_DOCKER=off
+OMETSUKE_DOCKER=unix:///var/run/docker.sock
+OMETSUKE_MCP=true
 ```
 
-Use `-docker unix:///var/run/docker.sock` for Docker name resolution when the service account already has access. Access to the Docker socket is privileged. Without it, the ledger retains container IDs. The metrics URL is optional. Ometsuke can count local stream and ledger losses while the agent's own counters require its loopback metrics endpoint.
+Enabling Docker (`-docker unix:///var/run/docker.sock`) resolves container names/images and read-only overlay diffs (`image.added_files`); set `-docker off` to avoid granting Docker socket access. See [language-models.md](language-models.md) for LLM/judge protocols and UTC daily spend limits, and [alerts.md](alerts.md) for Webhook, Email, Telegram, Slack, PagerDuty, Syslog, and OTLP delivery.
 
-The [language model guide](language-models.md) lists local and hosted protocols, output formats and credentials.
+## 4. Day-2 security workflows
 
-The Settings screen shows the active source, model choices, credential provenance and budget. A graph pins its judge and version. Configure service credentials only where external processing is intended. The [security model](../SECURITY.md) describes the outbound data boundary.
+### Curated TracingPolicies, Starter Packs & Kernel Hardening
 
-## Investigate an observation
+- Open **Policies → Policy catalog** (`/policies/load?catalog=1`) to browse **108 curated monitor-first TracingPolicies** across 7 categories (`Kernel hardening`, `Network`, `Credentials`, `Escape`, `Execution`, `Persistence`, `Integrity`), all validated on Linux 6.12 + Tetragon v1.8.0.
+- Use **Starter policy packs** to seal and load a curated baseline bundle in watch mode with one operator seal, and use the **Allowlist binary** tuner to prepend fail-closed `matchBinaries` (`In` + `NoPost`) selectors for noisy legitimate binaries without touching YAML by hand.
+- Open **Kernel hardening** (`/policies/hardening`) to inspect live host **CIS/KSPP sysctl & LSM posture** alongside the 24 kernel hardening controls.
+- Switching any eligible policy to `enforce` always requires verifying its live watch load, typing the exact policy name, and recording an operator seal and reason. After a Tetragon reconnect, Ometsuke restores managed policies in `monitor` mode and audits the reconciliation.
 
-Open **Threat signals**, select an observation and follow its evidence links. Compare its host, executable and process ancestry with the activity you expected. **AI help** explains the selected evidence. For a temporary executable with a correlated TCP connect observation, review the prepared response and its executable selector before sealing a load in watch mode. The procedure includes a positive control, a negative control and the policy status to inspect. [Threat investigation](threat-investigation.md)
+### Live Observatories, Memory Forensics & DFIR Hunting
 
-In **Protection**, arm automatic monitoring for one eligible policy after reviewing its selectors. The baseline begins at arming time. A later increase in its withheld intervention counters opens a review, which can be inspected in **Audit log**. If the profile pauses after reconnection or a changed load, verify the live policy before arming again. Disarming the profile leaves the policy in its current kernel mode. [Operating the protection profile](threat-investigation.md#operating-the-protection-profile)
+- **Kernel live (`/kernel-live`):** Monitor Ring 0 kernel threads, Ring 3 processes, loaded kernel modules, and active Tetragon eBPF bridges in real time. Click any user-space process to jump straight to **Memory forensics**.
+- **Firewall live (`/protection/egress/live`):** Track live workload-to-destination flows through the eBPF firewall verdict gate (`BLOCKED`, `FLAGGED`, `OBSERVED`, `ALLOWED`), inspect exposed vs. loopback listening sockets, and pivot to **Firewall** (`/protection/egress`) to configure workload allowlists. [Workload egress](workload-egress.md)
+- **Memory forensics (`/memory`):** Scan every Ring 3 process for W^X (`RWX`) pages, fileless `memfd` mappings, anonymous/deleted executables, executable SHA-256 digests, open FDs, and container host-namespace sharing; export JSON or Markdown IR dossiers.
+- **DFIR sweep (`/forensics`):** Audit kernel taint bits, hidden-PID rootkit cross-view, persistence vectors, SUID/GTFOBins binaries, and run multi-pillar **IOC hunts** (built-in + custom IPs, ports, SHA-256 prefixes, patterns); export sealed **JSON**, **Markdown IR**, **STIX 2.1**, or **SARIF 2.1.0** bundles.
+- **Incident timeline (`/threats/timeline`) & Threat signals (`/threats`):** Follow correlated MITRE ATT&CK kill chains per workload and draft monitor-first policies directly from observed evidence. [Threat investigation](threat-investigation.md)
 
-For unattended investigation, open **Autonomous investigation** and specify the directory whose executables must not initiate socket connections. Once a proposal is ready, review its exact pathname and effect, then enter the path and your reason to authorize connection blocking. Inspect its scope, target state and kernel counters as separate facts. A model refusal, an outage or missing evidence can leave a target in monitor mode. [Autonomous protection](autonomous-protection.md)
+### Decision Graphs, Cases & Sealed Actions
 
-Open **Model usage** to inspect language-model and judge consumption for a UTC interval. Separate provider-reported counts from estimates and look for calls with missing usage before comparing the local estimate with a provider invoice. [Model accounting](language-models.md)
+- Browse **16 curated decision graphs** (`/graphs/catalog`), compare candidate revisions on recorded events (`/graphs/compare`), or edit and hot-reload YAML revisions under a seal (`/graphs/editor`). [Decision graphs](decision-graph.md)
+- Review waiting cases in **Decisions** (`/decisions`), ask evidence-cited questions with **AI help**, and execute explicitly confirmed host actions (`kill-process`, `isolate-container`) via `/actions/execute` (PID 1 and kernel threads are refused).
 
-## Policies, cases and MCP
+## 5. MCP server for AI agents
 
-In **Policies → Guided setup**, choose file opens or TCP connections. For file opens, enter a file or directory. For connections, enter the path to an executable or a directory of executables. Directory matching includes descendants. Give the policy a name and select **Review policy**. The console shows the generated YAML and its schema validation. Use **Change settings** to revise it. Enter a reason and choose **Seal and load** to start collecting matches. The detail page reports whether the hook loaded. These presets only record events. For other hooks, use **Load a policy** to enter YAML. Switching an eligible policy to enforcement requires its exact name and a new human seal. After reconnection Ometsuke reconciles its kept copies in monitor mode. Review the audit history before resealing. A case seal records the operator's decision. It does not itself change a kernel policy.
+MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **19 tools** (**17 strictly read-only inspection & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
 
-MCP is off by default. Start the binary with `-mcp` to expose the read-only interface on the same loopback listener. Local clients that speak stdio can use `ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp`. MCP tools cannot seal a case, load a policy or change its mode.
+```sh
+ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp
+```
+
+MCP clients never receive the console mutation token, cannot seal cases, and cannot load or enforce kernel policies.
