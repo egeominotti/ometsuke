@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { CopyButton, cx, Panel, PolicyBlock, SectionSeal, Tag } from '@/components/Primitives'
+import { IsometricPolicyLab } from '@/components/reference/IsometricPolicyLab'
+import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { ALL_POLICIES, REPO_URL, STARTER_PACKS } from '@/data/content'
 import { OpenIcon } from '@/generated/icons'
 
@@ -10,6 +12,7 @@ export function PoliciesPage() {
   const [category, setCategory] = useState('all')
   const [packId, setPackId] = useState('all')
   const [hookKind, setHookKind] = useState('all')
+  const [showWalkthrough, setShowWalkthrough] = useState(false)
 
   const categories = useMemo(
     () => ['all', ...Array.from(new Set(ALL_POLICIES.map((p) => p.category))).sort()],
@@ -59,8 +62,18 @@ export function PoliciesPage() {
               Switching any policy to enforce requires an explicit human seal and proof of current kernel attachment.
             </p>
           </div>
+          <button
+            type="button"
+            aria-expanded={showWalkthrough}
+            onClick={() => setShowWalkthrough((v) => !v)}
+            className="h-[32px] shrink-0 border border-live bg-surface-raised px-[12px] text-label uppercase tracking-[0.06em] text-ink hover:opacity-90 rounded-sm"
+          >
+            {showWalkthrough ? 'Hide 3D Walkthrough' : '3D Lifecycle Simulator'}
+          </button>
         </div>
       </Panel>
+
+      {showWalkthrough && <ScenarioSimulator initialScenario="workload-egress-seal" />}
 
       {/* Starter packs */}
       <div className="grid grid-cols-1 gap-[10px] md:grid-cols-2 xl:grid-cols-3">
@@ -203,6 +216,8 @@ export function PoliciesPage() {
               </div>
 
               <p className="m-0 text-body text-ink">{selected.description}</p>
+
+              <IsometricPolicyLab policy={selected} />
 
               <div className="border border-border bg-surface-sunken p-[12px]">
                 <div className="mb-[6px] text-label uppercase tracking-[0.06em] text-ink-muted">Attached kernel hooks</div>

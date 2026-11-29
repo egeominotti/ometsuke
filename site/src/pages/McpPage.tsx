@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { CopyButton, cx, Panel, SectionSeal, Tag } from '@/components/Primitives'
+import { McpToolRunner, McpTrustBanner } from '@/components/reference/McpToolSandbox'
+import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { ALL_MCP_TOOLS, MCP_PREFACE } from '@/data/content'
 
 const STDIO_SNIPPET = `{
@@ -15,6 +17,7 @@ const STDIO_SNIPPET = `{
 export function McpPage() {
   const [searchParams] = useSearchParams()
   const [filterMode, setFilterMode] = useState<'all' | 'read-only' | 'proposal'>('all')
+  const [showWalkthrough, setShowWalkthrough] = useState(false)
   const highlight = searchParams.get('tool')
 
   const readOnlyCount = ALL_MCP_TOOLS.filter((t) => t.mode === 'read-only').length
@@ -47,8 +50,20 @@ export function McpPage() {
               a process, seal a case, or load a kernel policy.
             </p>
           </div>
+          <button
+            type="button"
+            aria-expanded={showWalkthrough}
+            onClick={() => setShowWalkthrough((v) => !v)}
+            className="h-[32px] shrink-0 border border-live bg-surface-raised px-[12px] text-label uppercase tracking-[0.06em] text-ink hover:opacity-90 rounded-sm"
+          >
+            {showWalkthrough ? 'Hide 3D Walkthrough' : '3D MCP Walkthrough'}
+          </button>
         </div>
       </Panel>
+
+      {showWalkthrough && <ScenarioSimulator initialScenario="mcp-read-only" />}
+
+      <McpTrustBanner activeMode={filterMode} />
 
       {/* Untrusted boundary notice + stdio setup */}
       <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-12">
@@ -135,6 +150,7 @@ export function McpPage() {
                     ))}
                   </div>
                 )}
+                <McpToolRunner tool={tool} />
               </div>
             </Panel>
           )

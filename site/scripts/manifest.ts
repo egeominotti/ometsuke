@@ -172,7 +172,7 @@ const CORE_DOCS: DocEntry[] = [
   {
     slug: 'architecture/adapters',
     title: 'Adapters Layer',
-    summary: 'Tetragon gRPC, replay, SQLite WAL storage, Linux procfs/hostinfo, HTTP API, 19-tool MCP server, and web embed.',
+    summary: 'Tetragon gRPC, replay, SQLite WAL storage, Linux procfs/hostinfo, HTTP API, 23-tool MCP server, and web embed.',
     source: 'docs/architecture/adapters.md',
     section: 'Architecture & Security',
     icon: 'settings',

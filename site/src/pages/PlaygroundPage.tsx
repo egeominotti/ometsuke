@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { InteractiveConsole } from '@/components/sandbox/InteractiveConsole'
-import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
+import { ALL_SCENARIOS, ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { Panel, SectionSeal, Tag } from '@/components/Primitives'
 
 export function PlaygroundPage() {
@@ -14,15 +14,16 @@ export function PlaygroundPage() {
               <div className="flex flex-wrap items-center gap-[8px]">
                 <Tag tone="live">Interactive Console</Tag>
                 <Tag tone="success">Isometric 3D Fleet</Tag>
-                <Tag tone="warning">4 Visual Simulators</Tag>
+                <Tag tone="warning">{ALL_SCENARIOS.length} Visual Simulators</Tag>
+                <Tag tone="info">All 34 Guides &amp; 4 Reference Sandboxes</Tag>
               </div>
               <h1 className="m-0 font-display text-[28px] font-medium leading-[34px] text-ink">
                 Ometsuke Live Console &amp; Isometric Scenario Lab
               </h1>
               <p className="m-0 max-w-[78ch] text-body text-ink-muted">
-                Walk through step-by-step 3D isometric architecture scenarios to understand how eBPF, Post-Quantum Reverse
-                RPC, Read-Only DFIR, and 23 MCP tools interact — then drive the full interactive console sandbox directly
-                in your browser.
+                Walk through {ALL_SCENARIOS.length} step-by-step 3D isometric architecture scenarios covering AI prompt
+                injection, Post-Quantum Reverse RPC, Fileless DFIR, 23 MCP tools, cgroup v2 Egress Firewall, and CEL
+                Alert pipelines — then drive the full interactive console sandbox directly in your browser.
               </p>
             </div>
           </div>
@@ -37,7 +38,7 @@ export function PlaygroundPage() {
 
       <ScenarioSimulator
         initialScenario="ai-prompt-injection"
-        heading="Interactive Isometric Architecture Simulators (4 End-to-End Scenarios)"
+        heading={`Interactive Isometric Architecture Simulators (${ALL_SCENARIOS.length} End-to-End Scenarios)`}
       />
 
       <InteractiveConsole

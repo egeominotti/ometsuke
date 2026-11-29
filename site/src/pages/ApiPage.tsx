@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { CopyButton, cx, Panel, SectionSeal, Tag, type TagTone } from '@/components/Primitives'
+import { cx, Panel, SectionSeal, Tag, type TagTone } from '@/components/Primitives'
+import { ApiTrustBanner, EndpointTryPanel } from '@/components/reference/ApiRequestSandbox'
+import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { ALL_ENDPOINTS, API_VERSION, REPO_URL } from '@/data/content'
 import { OpenIcon } from '@/generated/icons'
 
@@ -17,6 +19,9 @@ export function ApiPage() {
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [group, setGroup] = useState('all')
   const [method, setMethod] = useState('all')
+  const [withToken, setWithToken] = useState(true)
+  const [remoteNode, setRemoteNode] = useState(false)
+  const [showWalkthrough, setShowWalkthrough] = useState(false)
 
   const groups = useMemo(() => ['all', ...Array.from(new Set(ALL_ENDPOINTS.map((e) => e.group))).sort()], [])
 
@@ -67,17 +72,36 @@ export function ApiPage() {
               </p>
             </div>
           </div>
-          <a
-            href={`${REPO_URL}/blob/main/api/openapi.yaml`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-[32px] items-center gap-[6px] border border-border-strong px-[12px] text-label uppercase text-ink hover:bg-surface-raised rounded-sm"
-          >
-            <span>api/openapi.yaml</span>
-            <OpenIcon size={12} />
-          </a>
+          <div className="flex flex-wrap items-center gap-[8px]">
+            <button
+              type="button"
+              aria-expanded={showWalkthrough}
+              onClick={() => setShowWalkthrough((v) => !v)}
+              className="h-[32px] border border-live bg-surface-raised px-[12px] text-label uppercase tracking-[0.06em] text-ink hover:opacity-90 rounded-sm"
+            >
+              {showWalkthrough ? 'Hide 3D Walkthrough' : '3D PQ RPC Simulator'}
+            </button>
+            <a
+              href={`${REPO_URL}/blob/main/api/openapi.yaml`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[32px] items-center gap-[6px] border border-border-strong px-[12px] text-label uppercase text-ink hover:bg-surface-raised rounded-sm"
+            >
+              <span>api/openapi.yaml</span>
+              <OpenIcon size={12} />
+            </a>
+          </div>
         </div>
       </Panel>
+
+      {showWalkthrough && <ScenarioSimulator initialScenario="pq-reverse-rpc" />}
+
+      <ApiTrustBanner
+        withToken={withToken}
+        onToggleToken={() => setWithToken((v) => !v)}
+        remoteNode={remoteNode}
+        onToggleRemote={() => setRemoteNode((v) => !v)}
+      />
 
       <Panel className="flex flex-wrap items-center gap-[10px] p-[12px]">
         <input
@@ -126,11 +150,7 @@ export function ApiPage() {
               <span className="font-mono text-code-sm tabular text-ink-muted">{eps.length} routes</span>
             </div>
             <div className="divide-y divide-border">
-              {eps.map((ep) => {
-                const curl = ep.mutating
-                  ? `curl -X ${ep.method} -H "Ometsuke-Token: $TOKEN" -H "Content-Type: application/json" http://127.0.0.1:7070${ep.path}`
-                  : `curl -sS http://127.0.0.1:7070${ep.path}`
-                return (
+              {eps.map((ep) => (
                   <details key={`${ep.method}:${ep.path}`} className="group">
                     <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-[10px] px-[16px] py-[11px] hover:bg-accent-soft">
                       <div className="flex min-w-0 flex-wrap items-center gap-[10px]">
@@ -148,10 +168,7 @@ export function ApiPage() {
                     </summary>
                     <div className="space-y-[12px] border-t border-border bg-surface-sunken px-[16px] py-[14px]">
                       {ep.description && <p className="m-0 text-body text-ink-muted">{ep.description}</p>}
-                      <div className="flex flex-wrap items-center justify-between gap-[8px] border border-border bg-surface px-[10px] py-[8px]">
-                        <code className="overflow-x-auto font-mono text-code-sm text-ink">{curl}</code>
-                        <CopyButton text={curl} label="Copy curl" />
-                      </div>
+                      <EndpointTryPanel ep={ep} withToken={withToken} remoteNode={remoteNode} />
                       {ep.params.length > 0 && (
                         <div className="overflow-x-auto border border-border bg-surface">
                           <table className="w-full border-collapse text-caption">
@@ -190,8 +207,7 @@ export function ApiPage() {
                       )}
                     </div>
                   </details>
-                )
-              })}
+              ))}
             </div>
           </Panel>
         ))}

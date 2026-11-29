@@ -20,7 +20,13 @@ export interface ScenarioStep {
 }
 
 export interface ScenarioDef {
-  id: 'ai-prompt-injection' | 'pq-reverse-rpc' | 'fileless-dfir' | 'mcp-read-only'
+  id:
+    | 'ai-prompt-injection'
+    | 'pq-reverse-rpc'
+    | 'fileless-dfir'
+    | 'mcp-read-only'
+    | 'workload-egress-seal'
+    | 'cel-alert-pipeline'
   shortTitle: string
   title: string
   tagline: string

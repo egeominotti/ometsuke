@@ -4,9 +4,10 @@ import { CopyButton, cx, Panel, Tag } from '@/components/Primitives'
 import { IsometricScenarioStage } from './IsometricScenarioStage'
 import { SCENARIOS_PART_1 } from './scenariosPart1'
 import { SCENARIOS_PART_2 } from './scenariosPart2'
+import { SCENARIOS_PART_3 } from './scenariosPart3'
 import type { ScenarioDef } from './scenarioTypes'
 
-export const ALL_SCENARIOS: ScenarioDef[] = [...SCENARIOS_PART_1, ...SCENARIOS_PART_2]
+export const ALL_SCENARIOS: ScenarioDef[] = [...SCENARIOS_PART_1, ...SCENARIOS_PART_2, ...SCENARIOS_PART_3]
 
 export type ScenarioId = ScenarioDef['id']
 
