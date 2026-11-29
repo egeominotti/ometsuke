@@ -22,7 +22,7 @@ if [[ "${got_sha}" != "${TLA_SHA256}" ]]; then
   exit 1
 fi
 
-SPECS=(FourEyesSeal ZeroAutoEnforce PQFleetEnrollment AuditHashChain)
+SPECS=(FourEyesSeal ZeroAutoEnforce PQFleetEnrollment AuditHashChain ReverseRPCBroker PQKeyRotation)
 
 run_tlc() {
   local spec="$1"

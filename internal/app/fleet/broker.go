@@ -20,7 +20,12 @@ type Broker struct {
 
 	mu      sync.RWMutex
 	nodes   map[domainfleet.NodeID]*nodeChannel
-	pending map[string]chan domainfleet.RPCReply
+	pending map[string]pendingCall
+}
+
+type pendingCall struct {
+	nodeID domainfleet.NodeID
+	ch     chan domainfleet.RPCReply
 }
 
 const reconnectGrace = 5 * time.Second
@@ -45,7 +50,7 @@ func NewBroker(callTimeout time.Duration) *Broker {
 	return &Broker{
 		callTimeout: callTimeout,
 		nodes:       make(map[domainfleet.NodeID]*nodeChannel, 64),
-		pending:     make(map[string]chan domainfleet.RPCReply, 64),
+		pending:     make(map[string]pendingCall, 64),
 	}
 }
 
@@ -118,7 +123,7 @@ func (b *Broker) CallRequest(ctx context.Context, req domainfleet.RPCRequest) (d
 
 	replyCh := make(chan domainfleet.RPCReply, 1)
 	b.mu.Lock()
-	b.pending[req.ID] = replyCh
+	b.pending[req.ID] = pendingCall{nodeID: req.NodeID, ch: replyCh}
 	b.mu.Unlock()
 	defer func() {
 		b.mu.Lock()
@@ -147,16 +152,18 @@ func (b *Broker) CallRequest(ctx context.Context, req domainfleet.RPCRequest) (d
 	}
 }
 
-// DeliverReply routes a reply from a remote node agent back to the waiting Call caller.
+// DeliverReply routes a reply from a remote node agent back to the waiting Call caller,
+// enforcing NoCrossNodeDelivery (verified by specs/tla/ReverseRPCBroker.tla): a reply
+// authenticated as node B is strictly rejected if the pending call targeted node A.
 func (b *Broker) DeliverReply(reply domainfleet.RPCReply) bool {
 	b.mu.RLock()
-	ch, ok := b.pending[reply.RequestID]
+	p, ok := b.pending[reply.RequestID]
 	b.mu.RUnlock()
-	if !ok {
+	if !ok || p.nodeID != reply.NodeID {
 		return false
 	}
 	select {
-	case ch <- reply:
+	case p.ch <- reply:
 		return true
 	default:
 		return false

@@ -17,7 +17,7 @@ describe('docs site single-source-of-truth generation', () => {
     const catalog = JSON.parse(readFileSync(join(genDir, 'catalog.json'), 'utf8'))
     const ref = JSON.parse(readFileSync(join(genDir, 'reference.json'), 'utf8'))
 
-    expect(docs.docs.length).toBe(36)
+    expect(docs.docs.length).toBe(37)
     expect(catalog.policies.length).toBe(116)
     expect(catalog.packs.length).toBe(7)
     expect(catalog.graphs.length).toBe(18)

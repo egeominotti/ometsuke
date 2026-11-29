@@ -72,8 +72,8 @@ func (h *Handler) serveRPCReply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "failed to open hpke rpc reply")
 		return
 	}
-	h.broker.DeliverReply(opened)
-	writeJSON(w, http.StatusAccepted, map[string]bool{"delivered": true})
+	delivered := h.broker.DeliverReply(opened)
+	writeJSON(w, http.StatusAccepted, map[string]bool{"delivered": delivered})
 }
 
 func (h *Handler) servePoliciesSync(w http.ResponseWriter, r *http.Request) {

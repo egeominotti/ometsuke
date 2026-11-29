@@ -235,6 +235,15 @@ const CORE_DOCS: DocEntry[] = [
     section: 'Architecture & Security',
     icon: 'enforce',
   },
+  {
+    slug: 'formal-verification',
+    title: 'Formal Verification (TLA+ / TLC)',
+    summary: '6 exhaustive TLA+ formal specifications verified with TLC 2.19 across 1.93M states (Four-Eyes, Zero Auto-Enforce, PQ Fleet, Reverse RPC, Audit Chain).',
+    source: 'docs/formal-verification.md',
+    section: 'Architecture & Security',
+    icon: 'enforce',
+    badge: 'TLA+',
+  },
 ]
 
 export const DOCS_MANIFEST: DocEntry[] = [...CORE_DOCS, ...RESEARCH_DOCS]
