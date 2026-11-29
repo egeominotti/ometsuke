@@ -138,6 +138,7 @@ function renderDocMarkdown(
   const bodyMd = rawMd.replace(/^\s*#\s+[^\n]+\n+/, '')
   const headings: TocHeading[] = []
   const usedIds = new Map<string, number>()
+  let codeBlockIdx = 0
 
   const marked = new Marked({ gfm: true, breaks: false })
   marked.use({
@@ -168,11 +169,12 @@ function renderDocMarkdown(
           defaultColor: false,
         })
         const encodedCopy = Buffer.from(text, 'utf8').toString('base64')
+        codeBlockIdx += 1
         return [
           `<div class="om-codewell">`,
           `<div class="om-codewell-bar"><span class="om-codewell-lang">${escapeAttr(label)}</span>`,
           `<button type="button" class="om-copy-btn" data-copy-b64="${encodedCopy}">Copy</button></div>`,
-          `<div class="om-codewell-body" tabindex="0" role="region" aria-label="${escapeAttr(label)} code block">${highlighted}</div>`,
+          `<div class="om-codewell-body" tabindex="0" role="region" aria-label="${escapeAttr(label)} code block ${codeBlockIdx}">${highlighted}</div>`,
           `</div>\n`,
         ].join('')
       },

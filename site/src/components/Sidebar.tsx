@@ -8,6 +8,7 @@ interface SidebarProps {
 }
 
 const EXPLORERS = [
+  { to: '/playground', label: 'Interactive Console (3D)', count: 'Live' },
   { to: '/reference/policies', label: 'TracingPolicy Catalog', count: `${ALL_POLICIES.length}` },
   { to: '/reference/graphs', label: 'CEL Decision Graphs', count: `${ALL_GRAPHS.length}` },
   { to: '/reference/api', label: 'OpenAPI HTTP Reference', count: `${ALL_ENDPOINTS.length}` },

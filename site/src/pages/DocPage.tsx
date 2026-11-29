@@ -2,8 +2,21 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { DocProse } from '@/components/DocProse'
 import { cx, Panel, SectionSeal, Tag, ThemeScreenshot } from '@/components/Primitives'
+import { InteractiveConsole, type SandboxTab } from '@/components/sandbox/InteractiveConsole'
 import { ALL_DOCS, DOC_BY_SLUG, REPO_URL } from '@/data/content'
 import { OpenIcon } from '@/generated/icons'
+
+const DOC_SANDBOX_TAB: Record<string, SandboxTab> = {
+  installation: 'isometric',
+  'fleet-and-auth': 'isometric',
+  operations: 'isometric',
+  'architecture/overview': 'isometric',
+  forensics: 'kernel',
+  'workload-egress': 'kernel',
+  'threat-investigation': 'events',
+  'decision-graph': 'decision',
+  'autonomous-protection': 'decision',
+}
 
 export function DocPage() {
   const params = useParams()
@@ -12,9 +25,12 @@ export function DocPage() {
   const { hash } = useLocation()
   const [activeId, setActiveId] = useState<string>('')
   const [shotIdx, setShotIdx] = useState(0)
+  const sandboxTab = DOC_SANDBOX_TAB[slug]
+  const [previewMode, setPreviewMode] = useState<'interactive' | 'captures'>(sandboxTab ? 'interactive' : 'captures')
 
   useEffect(() => {
     setShotIdx(0)
+    setPreviewMode(DOC_SANDBOX_TAB[slug] ? 'interactive' : 'captures')
   }, [slug])
 
   useEffect(() => {
@@ -103,32 +119,75 @@ export function DocPage() {
           </div>
         </Panel>
 
-        {doc.screenshots && doc.screenshots.length > 0 && (
-          <div className="space-y-[8px]">
-            {doc.screenshots.length > 1 && (
-              <div className="flex flex-wrap items-center gap-[6px]">
-                <span className="mr-[4px] text-label uppercase tracking-[0.06em] text-ink-muted">Console views</span>
-                {doc.screenshots.map((s, idx) => (
+        {(sandboxTab || (doc.screenshots && doc.screenshots.length > 0)) && (
+          <div className="space-y-[10px]">
+            {sandboxTab && doc.screenshots && doc.screenshots.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                <span className="text-label uppercase tracking-[0.06em] text-ink-muted">Live Console Example</span>
+                <div className="flex items-center gap-[6px]">
                   <button
-                    key={s.base}
                     type="button"
-                    onClick={() => setShotIdx(idx)}
+                    aria-pressed={previewMode === 'interactive'}
+                    onClick={() => setPreviewMode('interactive')}
                     className={cx(
                       'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
-                      idx === shotIdx
+                      previewMode === 'interactive'
                         ? 'border-live bg-surface-raised text-ink'
-                        : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink',
+                        : 'border-border bg-surface text-ink-muted hover:text-ink',
                     )}
                   >
-                    {s.base.replace(/-/g, ' ')}
+                    Interactive Dashboard (Isometric)
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    aria-pressed={previewMode === 'captures'}
+                    onClick={() => setPreviewMode('captures')}
+                    className={cx(
+                      'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
+                      previewMode === 'captures'
+                        ? 'border-live bg-surface-raised text-ink'
+                        : 'border-border bg-surface text-ink-muted hover:text-ink',
+                    )}
+                  >
+                    Real Linux Captures
+                  </button>
+                </div>
               </div>
             )}
-            <ThemeScreenshot
-              base={(doc.screenshots[shotIdx] ?? doc.screenshots[0]).base}
-              caption={(doc.screenshots[shotIdx] ?? doc.screenshots[0]).caption}
-            />
+
+            {sandboxTab && previewMode === 'interactive' ? (
+              <InteractiveConsole key={slug} initialTab={sandboxTab} />
+            ) : (
+              doc.screenshots &&
+              doc.screenshots.length > 0 && (
+                <div className="space-y-[8px]">
+                  {doc.screenshots.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-[6px]">
+                      <span className="mr-[4px] text-label uppercase tracking-[0.06em] text-ink-muted">Console views</span>
+                      {doc.screenshots.map((s, idx) => (
+                        <button
+                          key={s.base}
+                          type="button"
+                          onClick={() => setShotIdx(idx)}
+                          className={cx(
+                            'border px-[10px] py-[4px] text-label uppercase tracking-[0.06em] rounded-sm',
+                            idx === shotIdx
+                              ? 'border-live bg-surface-raised text-ink'
+                              : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink',
+                          )}
+                        >
+                          {s.base.replace(/-/g, ' ')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <ThemeScreenshot
+                    base={(doc.screenshots[shotIdx] ?? doc.screenshots[0]).base}
+                    caption={(doc.screenshots[shotIdx] ?? doc.screenshots[0]).caption}
+                  />
+                </div>
+              )
+            )}
           </div>
         )}
 
