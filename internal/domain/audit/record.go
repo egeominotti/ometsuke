@@ -67,6 +67,8 @@ const (
 	// on, as the case names it; Detail: the proposal's words, such as
 	// "Isolate payments-db".
 	ActCaseSeal Action = "case-seal"
+	// ActCaseAction: a person executed a sealed response action (E-7).
+	ActCaseAction Action = "case-action"
 )
 
 // The acts a policy-refused record names in its Detail.
@@ -143,7 +145,7 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected

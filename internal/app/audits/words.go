@@ -92,6 +92,8 @@ func rowOf(r audit.Record) Row {
 		} else {
 			row.Target = r.Detail
 		}
+	case audit.ActCaseAction:
+		row.What = "Executed sealed response action: " + r.Detail
 	case audit.ActAlertSettings:
 		row.What = "Updated alert delivery settings"
 	case audit.ActAlertEmailResolve:

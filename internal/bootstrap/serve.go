@@ -48,12 +48,17 @@ const (
 // Run listens on cfg.Listen and serves until ctx ends or a component fails.
 // The console's one-time link goes to the configured private file or to link.
 func Run(ctx context.Context, cfg Config, log *slog.Logger, link io.Writer) error {
-	if err := ValidateListen(cfg.Listen); err != nil {
+	if err := validateListenWithAuth(cfg.Listen, cfg.Auth); err != nil {
 		return err
 	}
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
+	}
+	ln, err = wrapTLS(ln, cfg.Auth)
+	if err != nil {
+		_ = ln.Close()
+		return err
 	}
 	return Serve(ctx, cfg, ln, log, link)
 }
@@ -73,8 +78,10 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger, link io.Writer) erro
 // standard-error mode a nil link suppresses delivery.
 func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, link io.Writer) (err error) {
 	defer ln.Close()
-	if err := boundToLoopback(ln.Addr()); err != nil {
-		return err
+	if !cfg.Auth.Enabled() {
+		if err := boundToLoopback(ln.Addr()); err != nil {
+			return err
+		}
 	}
 	src, err := openSource(cfg, log)
 	if err != nil {
@@ -174,12 +181,18 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if cfg.MCP {
 		agentTools = mcp.Handler(mcp.Uses{Viewer: viewer, Policies: catalog, Desk: desk, Health: health, Audit: audit}, cfg.BuildVersion, log)
 	}
+	authn, err := wireAuth(cfg.Auth)
+	if err != nil {
+		return fmt.Errorf("configure auth: %w", err)
+	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
 			Egress: egressService, EgressSource: egressSource(cfg), Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
 			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, MCP: agentTools,
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
+			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
+			Fleet: wireFleet(cfg, store, publisher), Actions: wireActions(cfg, store),
 		})
 	})
 	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)

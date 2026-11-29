@@ -59,6 +59,12 @@ func run(args []string, getenv func(string) string, read bootstrap.FileReader, a
 	if len(args) > 0 && args[0] == "mcp-stdio" {
 		return runMCP(args[1:], os.Stdin, stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "agent" {
+		return runAgent(args[1:], getenv, stderr)
+	}
+	if len(args) > 0 && args[0] == "benchmark" {
+		return runBenchmark(args[1:], stdout, stderr)
+	}
 	cfg, err := bootstrap.ParseConfig(args, getenv, read, account)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stderr, err) // the usage

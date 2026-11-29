@@ -1,0 +1,29 @@
+graph: reverse-shell
+revision: 1
+about: Detects interactive shells or network relays opening outbound TCP connections from a workload.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && event.hook == "tcp_connect"
+  settle: 3s
+start: shell-binary
+steps:
+  shell-binary:
+    kind: read
+    ask: Was the outbound connection opened by a shell or network relay binary?
+    expr: process.binary == "/bin/sh" || process.binary == "/bin/bash" || process.binary == "/usr/bin/bash" || process.binary == "/usr/bin/nc" || process.binary == "/usr/bin/socat" || process.binary == "/usr/bin/python3"
+    yes: interactive-intent
+    no: close
+    says: {yes: shell or relay connected out, no: standard workload binary}
+  interactive-intent:
+    kind: judged
+    ask: Does the surrounding process lineage indicate an interactive reverse shell?
+    proposition: Within the entries shown, a shell or interpreter opened an outbound network connection consistent with a reverse shell rather than a planned health check or deployment script.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: propose-kill
+    no: close
+    uncertain: to-a-person
+    says: {yes: likely reverse shell, no: benign maintenance activity, uncertain: unclear intent}
+  propose-kill: {kind: action, ask: Propose to terminate the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

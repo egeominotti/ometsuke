@@ -45,7 +45,7 @@ func (s *Service) switchMode(ctx context.Context, name, reason, confirm string, 
 	if err != nil {
 		return err
 	}
-	seal, err := s.seal(reason)
+	seal, err := s.seal(ctx, reason)
 	if err != nil {
 		return err
 	}

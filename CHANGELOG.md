@@ -4,6 +4,14 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- OpenID Connect (PKCE + JWKS RS256/ES256/EdDSA), static bearer token auth, RBAC roles (`viewer`, `operator`, `admin`), TLS (`-tls-cert`/`-tls-priv`), and non-loopback listener gating (`S-7`). Authenticated operator identities are stamped directly on audit seals.
+- Multi-host hub endpoints (`/api/v1/fleet/*`, `/api/v1/nodes*`), SQLite fleet node/policy storage (`0021_fleet_nodes.sql`), and the `ometsuke agent` node agent for streaming Tetragon events, heartbeats and monitor-first policy sync (`S-8`).
+- Curated monitor-first TracingPolicy catalog (`policies/`: reverse-shell, credential-theft, crypto-miner, container-escape, anomalous-egress), curated decision graphs (`graphs/catalog/`), and the `ometsuke benchmark` Section 7 evaluation harness.
+- Enterprise alert & SIEM delivery channels (Slack Block Kit, PagerDuty Events API v2, Syslog RFC 5424 over TCP/TLS, OTLP/HTTP `/v1/logs`) and explicitly sealed response actions (`E-7`: `POST /api/v1/actions/execute` for `kill-process`, `pause-container`, `isolate-container`).
+- Turnkey Kubernetes Helm chart (`deploy/helm/ometsuke/`) and single-command Linux stack installer (`scripts/install-stack.sh`). [Fleet and Auth guide](docs/fleet-and-auth.md)
+
 ## [0.1.0] - 2026-11-27
 
 The seven prototype plans are complete, following the version convention for 0.1.0. [Roadmap](docs/superpowers/plans/README.md) · [Lab evidence and remaining checks](docs/research/lab-validation-v0.1.0.md)

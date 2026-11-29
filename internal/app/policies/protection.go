@@ -125,7 +125,7 @@ func (s *Service) ChangeProtection(ctx context.Context, q ProtectionChange) (Pro
 	if !policy.ValidName(q.PolicyName) || q.PolicyName != q.ConfirmName {
 		return ProtectionView{}, errs.Invalid("The policy name does not match", "Type the exact name of the selected policy.")
 	}
-	seal, err := s.seal(q.Reason)
+	seal, err := s.seal(ctx, q.Reason)
 	if err != nil {
 		return ProtectionView{}, err
 	}

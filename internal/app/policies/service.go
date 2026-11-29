@@ -14,6 +14,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/health"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
@@ -229,6 +230,6 @@ func (s *Service) keep(ctx context.Context, c policy.Copy, records ...audit.Reco
 	})
 }
 
-func (s *Service) seal(reason string) (audit.Seal, error) {
-	return audit.NewSeal(audit.Operator(s.o.Operator), s.clock(), audit.Approved, reason, "")
+func (s *Service) seal(ctx context.Context, reason string) (audit.Seal, error) {
+	return audit.NewSeal(audit.Operator(domainauth.OperatorName(ctx, s.o.Operator)), s.clock(), audit.Approved, reason, "")
 }

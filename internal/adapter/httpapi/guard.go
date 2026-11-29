@@ -43,15 +43,27 @@ func (s *server) guarded(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if crossOrigin.Check(r) != nil || !ownOrigin(r) {
-			s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenOrigin, "Cross-origin request refused",
-				"A request that changes something must come from the console's own page.")
+		if strings.HasPrefix(r.URL.Path, "/api/v1/fleet/") {
+			next.ServeHTTP(w, r)
 			return
 		}
-		if !s.tokenMatches(r.Header.Values(TokenHeader)) {
-			s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenToken, "Console token refused",
-				"Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.")
-			return
+		if s.auth != nil {
+			if crossOrigin.Check(r) != nil {
+				s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenOrigin, "Cross-origin request refused",
+					"A request that changes something must come from the console's own origin.")
+				return
+			}
+		} else {
+			if crossOrigin.Check(r) != nil || !ownOrigin(r) {
+				s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenOrigin, "Cross-origin request refused",
+					"A request that changes something must come from the console's own page.")
+				return
+			}
+			if !s.tokenMatches(r.Header.Values(TokenHeader)) {
+				s.refuse(w, r, http.StatusForbidden, apitypes.ProblemCodeForbiddenToken, "Console token refused",
+					"Open the operator link for this run. Ometsuke prints it to standard error by default. In file mode, read operator.url in the data directory.")
+				return
+			}
 		}
 		if !isJSON(r.Header.Values("Content-Type")) {
 			s.refuse(w, r, http.StatusUnsupportedMediaType, apitypes.ProblemCodeNotJSON, "JSON only",

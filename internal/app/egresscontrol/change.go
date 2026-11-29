@@ -9,6 +9,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/egress"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -31,7 +32,7 @@ func (s *Service) Change(ctx context.Context, c Change) (View, error) {
 	if target.Key != c.Key || target.Generation != c.Generation {
 		return View{}, stale()
 	}
-	seal, err := audit.NewSeal(audit.Operator(s.operator), s.now().UTC(), audit.Approved, c.Reason, "")
+	seal, err := audit.NewSeal(audit.Operator(domainauth.OperatorName(ctx, s.operator)), s.now().UTC(), audit.Approved, c.Reason, "")
 	if err != nil {
 		return View{}, err
 	}

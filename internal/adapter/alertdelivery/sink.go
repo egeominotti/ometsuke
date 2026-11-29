@@ -66,6 +66,14 @@ func (s *Sink) Send(ctx context.Context, d alert.Destination, n alert.Notificati
 		return sendSMTP(ctx, d, n, nil, beforeEmailHandoff)
 	case alert.Telegram:
 		return s.sendTelegram(ctx, d, n)
+	case alert.Slack:
+		return s.sendSlack(ctx, d, n)
+	case alert.PagerDuty:
+		return s.sendPagerDuty(ctx, d, n)
+	case alert.Syslog:
+		return s.sendSyslog(ctx, d, n)
+	case alert.OTLP:
+		return s.sendOTLP(ctx, d, n)
 	default:
 		return errors.New("unsupported notification channel")
 	}
