@@ -19,9 +19,19 @@ type Store interface {
 	ListDesiredPolicies(ctx context.Context, nodeID domainfleet.NodeID) ([]domainfleet.DesiredPolicy, error)
 }
 
-// EntrySink accepts batched entries forwarded by remote node agents.
+// EntrySink accepts batched entries and optional container metadata forwarded by remote node agents.
 type EntrySink interface {
 	RecordBatch(ctx context.Context, entries []ledger.Entry) error
+}
+
+// ContainerSink optionally persists remote container metadata alongside ingested entries.
+type ContainerSink interface {
+	RecordContainers(ctx context.Context, nodeID string, containers []domainfleet.ContainerMeta) error
+}
+
+// PageStore optionally supports server-side paginated/filtered fleet node queries.
+type PageStore interface {
+	QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now time.Time) (domainfleet.NodePage, error)
 }
 
 // Service manages the multi-host hub state.
@@ -110,7 +120,37 @@ func (s *Service) Ingest(ctx context.Context, batch domainfleet.IngestBatch) (in
 	if err := s.sink.RecordBatch(ctx, tagged); err != nil {
 		return 0, err
 	}
+	if cs, ok := s.sink.(ContainerSink); ok && len(batch.Containers) > 0 {
+		_ = cs.RecordContainers(ctx, string(batch.NodeID), batch.Containers)
+	}
 	return len(tagged), nil
+}
+
+// QueryNodesPage returns a keyset-paginated slice of nodes plus global aggregate summary.
+func (s *Service) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, tunnels map[domainfleet.NodeID]bool) (domainfleet.NodePage, error) {
+	now := s.now().UTC()
+	var page domainfleet.NodePage
+	if ps, ok := s.store.(PageStore); ok {
+		var err error
+		page, err = ps.QueryNodesPage(ctx, q, now)
+		if err != nil {
+			return domainfleet.NodePage{}, err
+		}
+	} else {
+		list, err := s.ListNodes(ctx)
+		if err != nil {
+			return domainfleet.NodePage{}, err
+		}
+		page.Nodes = list
+		page.Summary.Total = len(list)
+	}
+	for i := range page.Nodes {
+		if tunnels[page.Nodes[i].ID] {
+			page.Nodes[i].TunnelLive = true
+		}
+	}
+	page.Summary.TunnelLive = len(tunnels)
+	return page, nil
 }
 
 // AssignPolicy saves a sealed policy assignment for one node or the whole fleet.
