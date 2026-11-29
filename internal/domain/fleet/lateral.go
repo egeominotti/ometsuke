@@ -42,6 +42,13 @@ func CorrelateLateralMovement(now time.Time, nodes []Node, entries []ledger.Entr
 		window = 15 * time.Minute
 	}
 	targetTokens := buildNodeTokens(nodes)
+	if len(targetTokens) < 2 || len(entries) == 0 {
+		return LateralReport{
+			GeneratedAt: now.UTC(),
+			WindowSec:   int(window.Seconds()),
+			Edges:       []LateralEdge{},
+		}
+	}
 	suspiciousOnNode := indexTargetSignals(entries)
 
 	edgeMap := make(map[string]*LateralEdge)
@@ -53,7 +60,7 @@ func CorrelateLateralMovement(now time.Time, nodes []Node, entries []ledger.Entr
 		if !isLateralCandidate(e) {
 			continue
 		}
-		haystack := strings.ToLower(strings.Join(e.Args, " ") + " " + e.Process.Args)
+		haystack := buildLowerHaystack(e.Args, e.Process.Args)
 		for target, tokens := range targetTokens {
 			if target == src {
 				continue
@@ -117,6 +124,29 @@ func CorrelateLateralMovement(now time.Time, nodes []Node, entries []ledger.Entr
 		EdgeCount:   len(edges),
 		Edges:       edges,
 	}
+}
+
+func buildLowerHaystack(extra []string, procArgs string) string {
+	if len(extra) == 0 {
+		return strings.ToLower(procArgs)
+	}
+	var b strings.Builder
+	total := len(procArgs) + len(extra)
+	for _, a := range extra {
+		total += len(a)
+	}
+	b.Grow(total)
+	for i, a := range extra {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(a)
+	}
+	if procArgs != "" {
+		b.WriteByte(' ')
+		b.WriteString(procArgs)
+	}
+	return strings.ToLower(b.String())
 }
 
 func buildNodeTokens(nodes []Node) map[NodeID][]string {

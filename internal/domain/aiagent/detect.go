@@ -156,12 +156,26 @@ func Detect(now time.Time, entries []ledger.Entry) Report {
 	}
 }
 
+var signalWeights = map[string]int{
+	"host-credential-access":    40,
+	"cloud-imds-ssrf":           45,
+	"container-socket-access":   45,
+	"mcp-config-write":          35,
+	"child-shell-or-net-tool":   20,
+	"outbound-tcp-egress":       15,
+	"gpu-or-model-weight-touch": 20,
+}
+
 func matchSignature(bin, args string) (signature, bool) {
 	base := strings.ToLower(path.Base(bin))
-	combined := strings.ToLower(bin + " " + args)
+	lowBin := strings.ToLower(bin)
+	lowArgs := ""
+	if args != "" {
+		lowArgs = strings.ToLower(args)
+	}
 	for _, sig := range signatures {
 		for _, tok := range sig.tokens {
-			if base == tok || strings.Contains(combined, tok) {
+			if base == tok || strings.Contains(lowBin, tok) || (lowArgs != "" && strings.Contains(lowArgs, tok)) {
 				return sig, true
 			}
 		}
@@ -169,8 +183,31 @@ func matchSignature(bin, args string) (signature, bool) {
 	return signature{}, false
 }
 
+func lowerArgs(extra []string, procArgs string) string {
+	if len(extra) == 0 {
+		return strings.ToLower(procArgs)
+	}
+	var b strings.Builder
+	total := len(procArgs) + len(extra)
+	for _, a := range extra {
+		total += len(a)
+	}
+	b.Grow(total)
+	for i, a := range extra {
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(a)
+	}
+	if procArgs != "" {
+		b.WriteByte(' ')
+		b.WriteString(procArgs)
+	}
+	return strings.ToLower(b.String())
+}
+
 func scoreEntry(signals, recs map[string]struct{}, e ledger.Entry, bin string) {
-	joinedArgs := strings.ToLower(strings.Join(e.Args, " ") + " " + e.Process.Args)
+	joinedArgs := lowerArgs(e.Args, e.Process.Args)
 	base := strings.ToLower(path.Base(bin))
 	pol := strings.ToLower(e.Policy)
 
@@ -210,22 +247,10 @@ func computeRisk(kind Kind, signals []string) int {
 	if kind == KindCodingAgent || kind == KindOrchestrator {
 		score = 25
 	}
-	weights := map[string]int{
-		"host-credential-access":    40,
-		"cloud-imds-ssrf":           45,
-		"container-socket-access":   45,
-		"mcp-config-write":          35,
-		"child-shell-or-net-tool":   20,
-		"outbound-tcp-egress":       15,
-		"gpu-or-model-weight-touch": 20,
-	}
 	for _, s := range signals {
-		score += weights[s]
+		score += signalWeights[s]
 	}
-	if score > 100 {
-		return 100
-	}
-	return score
+	return min(score, 100)
 }
 
 func riskLevel(score int) string {

@@ -51,18 +51,7 @@ func (s *server) ListCatalogPacks(_ context.Context, _ apitypes.ListCatalogPacks
 	if s.catalog == nil {
 		return nil, notBuilt()
 	}
-	packs := s.catalog.Packs()
-	out := make([]apitypes.CatalogPack, 0, len(packs))
-	for _, p := range packs {
-		out = append(out, apitypes.CatalogPack{
-			ID:        p.ID,
-			Title:     p.Title,
-			Category:  apitypes.CatalogPolicyCategory(p.Category),
-			Summary:   p.Summary,
-			PolicyIds: p.PolicyIDs,
-		})
-	}
-	return apitypes.ListCatalogPacks200JSONResponse{Packs: out}, nil
+	return s.listCatalogPacksCached(), nil
 }
 
 func (s *server) LoadPolicyPack(ctx context.Context, r apitypes.LoadPolicyPackRequestObject) (apitypes.LoadPolicyPackResponseObject, error) {

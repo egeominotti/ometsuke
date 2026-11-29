@@ -45,4 +45,40 @@ func TestVerifyChainValidAndTamperDetection(t *testing.T) {
 	if !repLeg.Valid || repLeg.LegacyRows != 1 || repLeg.ChainedRows != 2 {
 		t.Fatalf("expected valid legacy+chained report, got %+v", repLeg)
 	}
+
+	// Streaming verifier produces identical results with O(1) memory.
+	v := audit.NewChainVerifier()
+	for _, r := range []audit.Record{legacy, r1, r2} {
+		if !v.Feed(r) {
+			t.Fatalf("streaming verifier unexpectedly rejected row %d", r.ID)
+		}
+	}
+	if got := v.Report(); got != repLeg {
+		t.Fatalf("streaming report %+v != batch report %+v", got, repLeg)
+	}
+}
+
+func BenchmarkChainVerifierStreaming1000(b *testing.B) {
+	t0 := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	rows := make([]audit.Record, 1000)
+	prev := audit.GenesisHash
+	for i := range rows {
+		r := audit.ByOmetsuke(t0.Add(time.Duration(i)*time.Second), audit.ActPolicyLoad, "ometsuke-ai-agent-credential-read", "monitor", "bench")
+		r.ID = int64(i + 1)
+		r.PrevHash = prev
+		r.RowHash = audit.ComputeHash(prev, r)
+		prev = r.RowHash
+		rows[i] = r
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		v := audit.NewChainVerifier()
+		for _, r := range rows {
+			if !v.Feed(r) {
+				b.Fatal("unexpected invalid chain")
+			}
+		}
+		_ = v.Report()
+	}
 }

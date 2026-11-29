@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/aiagent"
@@ -34,50 +35,85 @@ func (s *server) buildComplianceReport(ctx context.Context) compliance.PostureRe
 		ZeroAutoEnforce: true,
 		HardeningScore:  75,
 	}
+	var (
+		auditValid     = true
+		auditRows      int
+		dfirClean      = true
+		fourEyesSealed int
+		activePolicies int
+		hardeningScore = 75
+		fleetTotal     int
+		fleetPQ        int
+		aiAgents       int
+		wg             sync.WaitGroup
+	)
 	if s.enterprise != nil {
-		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
-			in.AuditChainValid = c.Valid
-			in.AuditRows = c.TotalRows
-		}
-		if latest, err := s.enterprise.LatestDFIRSnapshot(ctx); err == nil && latest != nil {
-			in.DFIRClean = latest.RiskScore < 50
-		}
-		if st, ok := s.fourEyesStore(); ok {
-			if sealed, err := st.ListFourEyesApprovals(ctx, string(seal.StatusSealed), 200); err == nil {
-				in.FourEyesSealed = len(sealed)
+		wg.Go(func() {
+			if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
+				auditValid = c.Valid
+				auditRows = c.TotalRows
 			}
+		})
+		wg.Go(func() {
+			if latest, err := s.enterprise.LatestDFIRSnapshot(ctx); err == nil && latest != nil {
+				dfirClean = latest.RiskScore < 50
+			}
+		})
+		if st, ok := s.fourEyesStore(); ok {
+			wg.Go(func() {
+				if sealed, err := st.ListFourEyesApprovals(ctx, string(seal.StatusSealed), 200); err == nil {
+					fourEyesSealed = len(sealed)
+				}
+			})
 		}
 	}
 	if s.policies != nil {
-		if view, err := s.policies.View(ctx); err == nil {
-			in.ActivePolicies = len(view.Rows)
-		}
+		wg.Go(func() {
+			if view, err := s.policies.View(ctx); err == nil {
+				activePolicies = len(view.Rows)
+			}
+		})
 	}
 	if s.posture != nil {
-		post := s.posture()
-		if post.Score > 0 {
-			in.HardeningScore = post.Score
-		}
+		wg.Go(func() {
+			if post := s.posture(); post.Score > 0 {
+				hardeningScore = post.Score
+			}
+		})
 	}
 	if s.fleetSvc != nil {
-		var tunnels map[domainfleet.NodeID]bool
-		if s.fleetBroker != nil {
-			tunnels = s.fleetBroker.OnlineTunnels()
-		}
-		if page, err := s.fleetSvc.QueryNodesPage(ctx, domainfleet.NodeQuery{Limit: 200}, tunnels); err == nil {
-			in.FleetNodesTotal = max(len(page.Nodes), page.Summary.Total)
-			for _, n := range page.Nodes {
-				if strings.Contains(n.CryptoSuite, "mldsa65") || n.TunnelLive {
-					in.FleetNodesPQ++
+		wg.Go(func() {
+			var tunnels map[domainfleet.NodeID]bool
+			if s.fleetBroker != nil {
+				tunnels = s.fleetBroker.OnlineTunnels()
+			}
+			if page, err := s.fleetSvc.QueryNodesPage(ctx, domainfleet.NodeQuery{Limit: 200}, tunnels); err == nil {
+				fleetTotal = max(len(page.Nodes), page.Summary.Total)
+				for _, n := range page.Nodes {
+					if strings.Contains(n.CryptoSuite, "mldsa65") || n.TunnelLive {
+						fleetPQ++
+					}
 				}
 			}
-		}
+		})
 	}
 	if s.viewer != nil {
-		if page, err := s.viewer.Entries(ctx, ledger.Query{Limit: 200}); err == nil {
-			in.AIAgentsObserved = aiagent.Detect(now, page.Entries).TotalAgents
-		}
+		wg.Go(func() {
+			if page, err := s.viewer.Entries(ctx, ledger.Query{Limit: 200}); err == nil {
+				aiAgents = aiagent.Detect(now, page.Entries).TotalAgents
+			}
+		})
 	}
+	wg.Wait()
+	in.AuditChainValid = auditValid
+	in.AuditRows = auditRows
+	in.DFIRClean = dfirClean
+	in.FourEyesSealed = fourEyesSealed
+	in.ActivePolicies = activePolicies
+	in.HardeningScore = hardeningScore
+	in.FleetNodesTotal = fleetTotal
+	in.FleetNodesPQ = fleetPQ
+	in.AIAgentsObserved = aiAgents
 	return compliance.Evaluate(now, in)
 }
 

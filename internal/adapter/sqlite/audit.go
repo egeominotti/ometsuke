@@ -68,25 +68,27 @@ func (l auditLog) ExportPage(ctx context.Context, through int64, after *audit.Re
 	return l.records(ctx, exportAfter, through, after.At.UnixNano(), after.ID, limit)
 }
 
-// VerifyAuditChain scans the entire audit log in ascending ID order and verifies its SHA-256 hash chain.
+// VerifyAuditChain streams the audit log in ascending ID order and verifies its SHA-256 hash chain in O(1) memory.
 func (s *Store) VerifyAuditChain(ctx context.Context) (audit.ChainReport, error) {
 	rows, err := s.reads.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
 	if err != nil {
 		return audit.ChainReport{}, fmt.Errorf("verify audit chain: %w", err)
 	}
 	defer rows.Close()
-	var list []audit.Record
+	v := audit.NewChainVerifier()
 	for rows.Next() {
 		r, err := scanRecord(rows)
 		if err != nil {
 			return audit.ChainReport{}, err
 		}
-		list = append(list, r)
+		if !v.Feed(r) {
+			return v.Report(), nil
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return audit.ChainReport{}, fmt.Errorf("verify audit chain: %w", err)
 	}
-	return audit.VerifyChain(list), nil
+	return v.Report(), nil
 }
 
 func (l auditLog) records(ctx context.Context, query string, args ...any) ([]audit.Record, error) {

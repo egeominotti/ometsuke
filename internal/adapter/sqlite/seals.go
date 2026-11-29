@@ -27,9 +27,9 @@ func (s *Store) CreateFourEyesApproval(ctx context.Context, a seal.Approval) err
 	return err
 }
 
-// GetFourEyesApproval loads one Four-Eyes approval by ID.
+// GetFourEyesApproval loads one Four-Eyes approval by ID from the concurrent WAL read pool.
 func (s *Store) GetFourEyesApproval(ctx context.Context, id string) (seal.Approval, error) {
-	row := s.db.QueryRowContext(ctx, `
+	row := s.reads.QueryRowContext(ctx, `
 		SELECT id, kind, subject, node_id, payload_sha256, reason, status,
 		       requested_by, requested_at, expires_at, challenge_hex,
 		       cosigned_by, cosigned_at, cosign_reason,
@@ -42,7 +42,7 @@ func (s *Store) GetFourEyesApproval(ctx context.Context, id string) (seal.Approv
 	return a, err
 }
 
-// ListFourEyesApprovals returns recent Four-Eyes approvals, optionally filtered by status.
+// ListFourEyesApprovals returns recent Four-Eyes approvals from the concurrent WAL read pool.
 func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit int) ([]seal.Approval, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -50,14 +50,14 @@ func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit 
 	var rows *sql.Rows
 	var err error
 	if status != "" {
-		rows, err = s.db.QueryContext(ctx, `
+		rows, err = s.reads.QueryContext(ctx, `
 			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
 			       requested_by, requested_at, expires_at, challenge_hex,
 			       cosigned_by, cosigned_at, cosign_reason,
 			       signature_alg, public_key_hex, signature_hex, verified_crypto
 			FROM four_eyes_seals WHERE status = ? ORDER BY requested_at DESC LIMIT ?`, status, limit)
 	} else {
-		rows, err = s.db.QueryContext(ctx, `
+		rows, err = s.reads.QueryContext(ctx, `
 			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
 			       requested_by, requested_at, expires_at, challenge_hex,
 			       cosigned_by, cosigned_at, cosign_reason,

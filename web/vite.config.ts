@@ -52,6 +52,19 @@ export default defineConfig({
     outDir: '../internal/adapter/web/dist',
     emptyOutDir: true,
     assetsInlineLimit: 0,
+    modulePreload: false,
+    cssCodeSplit: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          minSize: 10240,
+          groups: [
+            { name: 'vendor-react', test: /node_modules\/(react|react-dom|react-router|scheduler)\//, priority: 20 },
+            { name: 'vendor-data', test: /node_modules\/(@tanstack|radix-ui|openapi-fetch)\//, priority: 15 },
+          ],
+        },
+      },
+    },
   },
   server: {
     host: '127.0.0.1',

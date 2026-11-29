@@ -140,6 +140,7 @@ type server struct {
 	fleetSvc       *appfleet.Service
 	actions        *actions.Service
 	catalog        Catalog
+	catCache       catalogCache
 	posture        PostureReader
 	allowlist      AllowlistBuilder
 	kernelLive     KernelLiveReader

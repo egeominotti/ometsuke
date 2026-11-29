@@ -6,6 +6,7 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -53,13 +54,36 @@ var contentTypes = map[string]string{
 	".map":   "application/json",
 }
 
-// file is one file of the build, read once.
+// file is one file of the build, read once (and pre-compressed once at startup when compressible).
 type file struct {
-	name  string
-	data  []byte
-	etag  string
-	ctype string
-	cache string
+	name     string
+	data     []byte
+	etag     string
+	gzipData []byte
+	gzipETag string
+	ctype    string
+	cache    string
+}
+
+const minGzipBytes = 1024
+
+func compressibleExt(ext string) bool {
+	switch ext {
+	case ".js", ".css", ".svg", ".html", ".json", ".txt":
+		return true
+	default:
+		return false
+	}
+}
+
+func acceptsGzip(header string) bool {
+	for part := range strings.SplitSeq(header, ",") {
+		enc, params, _ := strings.Cut(part, ";")
+		if strings.EqualFold(strings.TrimSpace(enc), "gzip") {
+			return !strings.Contains(strings.ReplaceAll(params, " ", ""), "q=0")
+		}
+	}
+	return false
 }
 
 // Handler serves the embedded build of the console.
@@ -160,11 +184,21 @@ func cleanPath(p string) string {
 }
 
 // send writes f, or 304 when the request already holds its ETag.
+// Pre-compressed gzip bytes are served with zero per-request CPU when the client accepts gzip.
 // http.ServeContent also answers HEAD and ranges.
 func send(w http.ResponseWriter, r *http.Request, f *file) {
 	h := w.Header()
 	h.Set("Content-Type", f.ctype)
 	h.Set("Cache-Control", f.cache)
+	if len(f.gzipData) > 0 {
+		h.Add("Vary", "Accept-Encoding")
+		if r.Header.Get("Range") == "" && acceptsGzip(r.Header.Get("Accept-Encoding")) {
+			h.Set("Content-Encoding", "gzip")
+			h.Set("ETag", f.gzipETag)
+			http.ServeContent(w, r, f.name, time.Time{}, bytes.NewReader(f.gzipData))
+			return
+		}
+	}
 	h.Set("ETag", f.etag)
 	http.ServeContent(w, r, f.name, time.Time{}, bytes.NewReader(f.data))
 }
@@ -181,7 +215,8 @@ func load(fsys fs.FS) (map[string]*file, error) {
 			return err
 		}
 		sum := sha256.Sum256(data)
-		ctype, ok := contentTypes[path.Ext(name)]
+		ext := path.Ext(name)
+		ctype, ok := contentTypes[ext]
 		if !ok {
 			ctype = "application/octet-stream"
 		}
@@ -192,13 +227,26 @@ func load(fsys fs.FS) (map[string]*file, error) {
 		case strings.HasPrefix(name, assetsDir):
 			cache = immutable
 		}
-		files[name] = &file{
+		tagHex := hex.EncodeToString(sum[:16])
+		entry := &file{
 			name:  name,
 			data:  data,
-			etag:  `"` + hex.EncodeToString(sum[:16]) + `"`,
+			etag:  `"` + tagHex + `"`,
 			ctype: ctype,
 			cache: cache,
 		}
+		if len(data) >= minGzipBytes && compressibleExt(ext) {
+			var gzBuf bytes.Buffer
+			if zw, zerr := gzip.NewWriterLevel(&gzBuf, gzip.BestCompression); zerr == nil {
+				_, werr := zw.Write(data)
+				cerr := zw.Close()
+				if werr == nil && cerr == nil && gzBuf.Len() < len(data) {
+					entry.gzipData = gzBuf.Bytes()
+					entry.gzipETag = `"` + tagHex + `-gz"`
+				}
+			}
+		}
+		files[name] = entry
 		return nil
 	})
 	return files, err

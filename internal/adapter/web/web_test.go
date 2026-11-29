@@ -1,6 +1,7 @@
 package web
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -250,4 +251,34 @@ func TestBuildWithoutIndexPanics(t *testing.T) {
 		}
 	}()
 	handler(fstest.MapFS{"assets/a.js": {Data: []byte("x")}})
+}
+
+func TestServesPrecompressedGzipWhenAccepted(t *testing.T) {
+	bigJS := strings.Repeat("export const ometsuke = 'ring0-console';\n", 100)
+	fsys := fstest.MapFS{
+		"index.html":          {Data: []byte(index)},
+		"assets/app-12345.js": {Data: []byte(bigJS)},
+	}
+	h := handler(fsys)
+
+	res := serve(t, h, http.MethodGet, "/assets/app-12345.js", "Accept-Encoding", "gzip, br")
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("status=%d encoding=%q, want 200 gzip", res.StatusCode, res.Header.Get("Content-Encoding"))
+	}
+	if !strings.Contains(res.Header.Get("Vary"), "Accept-Encoding") {
+		t.Errorf("Vary=%q, want Accept-Encoding", res.Header.Get("Vary"))
+	}
+	gz, err := gzip.NewReader(res.Body)
+	if err != nil {
+		t.Fatalf("gzip.NewReader: %v", err)
+	}
+	plain, err := io.ReadAll(gz)
+	_ = gz.Close()
+	if err != nil || string(plain) != bigJS {
+		t.Fatalf("gunzipped mismatch: err=%v len=%d", err, len(plain))
+	}
+	notMod := serve(t, h, http.MethodGet, "/assets/app-12345.js", "Accept-Encoding", "gzip", "If-None-Match", res.Header.Get("ETag"))
+	if notMod.StatusCode != http.StatusNotModified {
+		t.Fatalf("gzip 304 check got %d, want 304", notMod.StatusCode)
+	}
 }
