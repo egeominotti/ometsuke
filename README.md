@@ -59,8 +59,8 @@ Deploy Ometsuke in hub mode with OIDC or static token RBAC (`-auth-mode=oidc|tok
 | **Threat signals & Alert** | Local correlation of temporary-directory executions, TCP connects, and credential file opens, plus background delivery over **Webhook, SMTP Email, Telegram, Slack, PagerDuty, Syslog (RFC 5424), and OTLP/HTTP** with per-channel receipts and retry handoff. [Alert guide](docs/alerts.md) |
 | **Decision graphs & Cases** | Interactive DAG maps, bounded CEL rules, pinned probability judges (`jev`, `Liquid AI`), AI `investigated` graph steps (`J-7`), comparative replay across revisions/thresholds (`J-8`: `/graphs/compare`), visual/YAML live Graph Editor with sealed `0600` saves & hot-reload (`J-9`: `/graphs/editor`), **16 curated decision graphs** (`/graphs/catalog`), evidence-cited explanations, Q&A, case policy drafts (`E-8`), and sealed response execution (`E-7`: `/actions/execute`). |
 | **Policies, Hardening & Firewall** | Tetragon JSON schema validation, monitor-first loading, **108 curated monitor-first TracingPolicies** (`policies/*.yaml`) with **6 starter packs**, fail-closed binary allowlist synthesis, live CIS/KSPP **Kernel hardening** audit (`/policies/hardening`), sealed mode switches, reconnect restore, autonomous watch profiles, cgroup outbound TCP workload firewall (`/protection/egress`), and real-time **Firewall live** SVG topology (`/protection/egress/live`). [Workload firewall](docs/workload-egress.md) |
-| **DFIR, Audit, Multi-host & Auth** | Host-wide **DFIR sweep** (`/forensics`: kernel taint decoder, hidden-PID cross-view, persistence & SUID/GTFOBins hunters, multi-pillar IOC threat hunter, SHA-256 chain of custody, JSON/Markdown/STIX 2.1/SARIF 2.1.0 exports), OIDC/token RBAC (`S-7`), multi-node fleet hub (`/nodes`, `S-8`), append-only SQLite audit log, and `Model usage` accounting. [Forensics guide](docs/forensics.md) |
-| **MCP for AI agents** | Opt-in loopback `/mcp` Streamable HTTP server + `ometsuke mcp-stdio` bridge exposing **17 read-only inspection & DFIR tools** (ledger, policies, cases, health, audit, `kernel_live`, `firewall_live`, `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `hardening_posture`, `incident_timeline`) and **2 audited non-enforcing proposal tools** (`policy_propose`, `case_recommend`). Agent drafts stay `Unproven` outside `kept_policies`. |
+| **DFIR, Audit, Multi-host & Auth** | Host-wide **DFIR sweep** (`/forensics`: kernel taint, hidden-PID cross-view, persistence & SUID/GTFOBins, persistent baseline **Drift Diff**, **Binary FIM & OverlayFS**, **DNS tunneling**, persistent **IOC watchlist** with STIX 2.1/CSV/JSON import & live matching, SHA-256 **audit hash-chain**, JSON/Markdown/STIX 2.1/SARIF/Ed25519-signed `.tar.gz` bundles), OIDC/token RBAC (`S-7`), multi-node fleet hub & cross-node IOC hunting (`/nodes`, `S-8`), Prometheus `/metrics`, ledger archiving, and `Model usage` accounting. [Forensics guide](docs/forensics.md) |
+| **MCP for AI agents** | Opt-in loopback `/mcp` Streamable HTTP server + `ometsuke mcp-stdio` bridge exposing **20 read-only inspection & DFIR tools** (ledger, policies, cases, health, audit, `audit_verify`, `kernel_live`, `firewall_live`, `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim`, `hardening_posture`, `incident_timeline`) and **2 audited non-enforcing proposal tools** (`policy_propose`, `case_recommend`). Agent drafts stay `Unproven` outside `kept_policies`. |
 
 ## Screenshots
 
@@ -87,6 +87,8 @@ Additional captures (`alert`, `threats`, `health`, `model-usage`) live in [docs/
 | `ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp` | Bridge a local stdio MCP client to a running `-mcp` instance |
 | `ometsuke benchmark [-format json\|markdown]` | Run the Section 7 precision/recall and noise-reduction benchmark harness |
 | `ometsuke backup-ledger` | Write an owner-only (`0600`), integrity-checked SQLite snapshot while running ([Backup guide](docs/backup-recovery.md)) |
+| `ometsuke verify-audit` | Verify the cryptographic SHA-256 hash chain across every row of the append-only audit log |
+| `ometsuke prune-ledger -days N` | Archive expired ledger rows into `0600` gzipped NDJSON under `<data>/archives/` and prune SQLite |
 | `ometsuke egress-prepare` / `egress-restore` | Prepare or restore local cgroup workload firewall state ([Firewall guide](docs/workload-egress.md)) |
 
 ## Configuration
@@ -108,7 +110,12 @@ Flags override environment variables, which override the optional `0600` `KEY=VA
 | `-operator` | `OMETSUKE_OPERATOR` | OS user | Operator name stamped on seals in loopback mode |
 | `-operator-link` | `OMETSUKE_OPERATOR_LINK` | `stderr` | `file` writes the one-time link to `<data>/operator.url` (`0600`) |
 | `-config` | `OMETSUKE_CONFIG` | unset | Path to an owner-only (`0600`) `KEY=VALUE` configuration file |
-| `-mcp` | `OMETSUKE_MCP` | `false` | Enable loopback `/mcp` endpoint (17 read-only inspection & DFIR tools + 2 audited proposal tools) |
+| `-mcp` | `OMETSUKE_MCP` | `false` | Enable loopback `/mcp` endpoint (20 read-only inspection & DFIR tools + 2 audited proposal tools) |
+| `-cri` | `OMETSUKE_CRI` | unset | Optional CRI (`containerd`/`CRI-O`) Unix socket fallback for sealed container pause |
+| `-dfir-interval` | `OMETSUKE_DFIR_INTERVAL` | `0` (off) | Periodic host DFIR & hardening baseline snapshot interval (e.g. `15m`) |
+| `-retention-days` | `OMETSUKE_RETENTION_DAYS` | `0` (keep) | Automatic ledger archiving (`0600` `.jsonl.gz`) & pruning threshold in days |
+| `-metrics-expose` | `OMETSUKE_METRICS_EXPOSE` | `false` | Expose loopback-only Prometheus `/metrics` endpoint |
+| | `OMETSUKE_SIGNING_KEY` | unset | Optional `0600` Ed25519 PEM key to sign `.tar.gz` forensic evidence bundles |
 | `-auth-mode` | `OMETSUKE_AUTH_MODE` | `loopback` | `loopback`, `oidc`, or `token` ([Fleet & Auth reference](docs/fleet-and-auth.md)) |
 | | `OMETSUKE_JUDGE`, `TYPESAFE_API_KEY`, `LIQUID_API_KEY` | unset | Calibrated probability judge selection and credentials |
 | | `OMETSUKE_LLM_PROVIDER`, `OMETSUKE_LLM_MODEL`, `OMETSUKE_LLM_BASE_URL`, `OMETSUKE_LLM_API_KEY`, `OMETSUKE_LLM_FORMAT` | `anthropic` / `schema` | LLM protocol (`anthropic`, `openai-chat`, `openai-responses`, `gemini`, `ollama`) and credentials ([Model guide](docs/language-models.md)) |

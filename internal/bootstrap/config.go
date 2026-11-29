@@ -92,6 +92,8 @@ type Config struct {
 	Auth AuthConfig
 	// FleetNodeToken authenticates multi-host node agents connecting to the hub.
 	FleetNodeToken Secret
+	// Enterprise holds optional DFIR scheduling, CRI, retention, Prometheus metrics and signing settings.
+	Enterprise EnterpriseConfig
 
 	// A missing startup key can be overridden only by a committed dashboard
 	// configuration. The provider journal makes the final decision under lock.
@@ -165,6 +167,7 @@ func newFlagSet(usage io.Writer) *flag.FlagSet {
 	fs.String("config", "", "`file` of NAME=VALUE settings and credentials, mode 0600 (OMETSUKE_CONFIG)")
 	fs.Var(&switchFlag{}, "version", "print the version and exit")
 	registerAuthFlags(fs)
+	registerEnterpriseFlags(fs)
 	return fs
 }
 

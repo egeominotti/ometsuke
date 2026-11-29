@@ -56,13 +56,14 @@ ometsuke agent -hub https://console.example.com -node-id worker-01 -cluster prod
 ```
 
 Hub endpoints:
-- Node agents (Bearer node token): `POST /api/v1/fleet/heartbeat`, `POST /api/v1/fleet/ingest`, `GET /api/v1/fleet/policies?node_id=...`
-- Operators/Admins: `GET /api/v1/nodes`, `GET /api/v1/nodes/{id}`, `GET/POST /api/v1/nodes/{id}/policies` (`all` targets the whole fleet; every policy assignment requires an operator seal and reason).
+- Node agents (Bearer node token): `POST /api/v1/fleet/heartbeat`, `POST /api/v1/fleet/ingest`, `POST /api/v1/fleet/forensics` (periodic node DFIR & hardening posture reports), `GET /api/v1/fleet/policies?node_id=...`
+- Operators/Admins: `GET /api/v1/nodes`, `GET /api/v1/nodes/{id}`, `GET/POST /api/v1/nodes/{id}/policies` (`all` targets the whole fleet; every policy assignment requires an operator seal and reason), `GET /api/v1/nodes/forensics` (fleet-wide DFIR posture), and `GET /api/v1/nodes/ioc-hunt?q=...` (cross-node IOC hunt across persisted fleet reports and ledger entries).
 
-### Turnkey Installers
+### Turnkey Installers & Packaging
 
-- **Kubernetes (Tetragon + Hub + Agent DaemonSet):** `deploy/helm/ometsuke/`
+- **Kubernetes (Tetragon + Hub + Agent DaemonSet):** `deploy/helm/ometsuke/` and distroless container `deploy/docker/Dockerfile`
 - **Linux hosts (Tetragon + Ometsuke systemd):** `sudo ./scripts/install-stack.sh --standalone` (or `--hub` / `--agent --hub-url https://...`)
+- **Native `.deb` / `.rpm` packages:** `deploy/packaging/build-deb.sh` and `deploy/packaging/nfpm.yaml`
 
 ## 3. Curated Detection Catalog & Section 7 Benchmarks
 
@@ -79,4 +80,4 @@ ometsuke benchmark -corpus my.json   # Evaluate a custom labeled scenario corpus
 ## 4. Enterprise Alert Channels, SIEM Export & Sealed Actions (E-7)
 
 - **Delivery channels (`internal/adapter/alertdelivery`):** Webhook, SMTP email, Telegram, **Slack** (Block Kit webhook), **PagerDuty** (Events API v2), **Syslog RFC 5424** (TCP/TLS), and **OTLP/HTTP** (`/v1/logs`).
-- **Sealed response actions (`internal/domain/action`, `internal/adapter/response`):** `kill-process`, `pause-container`, and `isolate-container` (disconnects container networks via Docker Unix socket). Every execution strictly requires an approved human `audit.Seal` and refuses PID 0, PID 1, or Ometsuke's own PID.
+- **Sealed response actions (`internal/domain/action`, `internal/adapter/response`, `internal/adapter/cri`):** `kill-process`, `pause-container` (via Docker or CRI `containerd`/`CRI-O` socket configured by `-cri`), and `isolate-container` (disconnects container networks via Docker Unix socket). Every execution strictly requires an approved human `audit.Seal` and refuses PID 0, PID 1, or Ometsuke's own PID.

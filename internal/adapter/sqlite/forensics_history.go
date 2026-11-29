@@ -1,0 +1,155 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/forensics"
+	"github.com/egeominotti/ometsuke/internal/domain/hardening"
+)
+
+// SaveDFIRSnapshot persists one HostSweepReport for historical drift diffing.
+func (s *Store) SaveDFIRSnapshot(ctx context.Context, rep forensics.HostSweepReport) (forensics.SnapshotMeta, error) {
+	raw, err := json.Marshal(rep)
+	if err != nil {
+		return forensics.SnapshotMeta{}, fmt.Errorf("marshal dfir snapshot: %w", err)
+	}
+	at := rep.CapturedAt.UTC()
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
+	var id int64
+	err = s.db.QueryRowContext(ctx,
+		`INSERT INTO dfir_snapshots (captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256, payload_json)
+		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		at.UnixNano(), rep.Hostname, rep.RiskScore, int64(rep.Taint.RawMask), rep.TotalFindings, rep.ChainHashSHA256, string(raw),
+	).Scan(&id)
+	if err != nil {
+		return forensics.SnapshotMeta{}, fmt.Errorf("save dfir snapshot: %w", err)
+	}
+	s.wal.committed()
+	return forensics.SnapshotMeta{
+		ID:            id,
+		CapturedAt:    at,
+		Hostname:      rep.Hostname,
+		RiskScore:     rep.RiskScore,
+		KernelTaint:   rep.Taint.RawMask,
+		FindingsCount: rep.TotalFindings,
+		ChainSHA256:   rep.ChainHashSHA256,
+	}, nil
+}
+
+// ListDFIRSnapshots returns newest stored DFIR snapshot metadata.
+func (s *Store) ListDFIRSnapshots(ctx context.Context, limit int) ([]forensics.SnapshotMeta, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.reads.QueryContext(ctx,
+		`SELECT id, captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256
+		 FROM dfir_snapshots ORDER BY captured_at DESC, id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list dfir snapshots: %w", err)
+	}
+	defer rows.Close()
+	out := []forensics.SnapshotMeta{}
+	for rows.Next() {
+		var m forensics.SnapshotMeta
+		var at, taint int64
+		if err := rows.Scan(&m.ID, &at, &m.Hostname, &m.RiskScore, &taint, &m.FindingsCount, &m.ChainSHA256); err != nil {
+			return nil, err
+		}
+		m.CapturedAt = time.Unix(0, at).UTC()
+		m.KernelTaint = uint64(taint)
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// LoadDFIRSnapshot returns one full HostSweepReport by snapshot ID.
+func (s *Store) LoadDFIRSnapshot(ctx context.Context, id int64) (forensics.HostSweepReport, bool, error) {
+	var payload string
+	err := s.reads.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots WHERE id = ?`, id).Scan(&payload)
+	if err == sql.ErrNoRows {
+		return forensics.HostSweepReport{}, false, nil
+	}
+	if err != nil {
+		return forensics.HostSweepReport{}, false, err
+	}
+	var rep forensics.HostSweepReport
+	if err := json.Unmarshal([]byte(payload), &rep); err != nil {
+		return forensics.HostSweepReport{}, false, err
+	}
+	return rep, true, nil
+}
+
+// LatestDFIRSnapshot returns the most recently stored DFIR HostSweepReport, if any.
+func (s *Store) LatestDFIRSnapshot(ctx context.Context) (*forensics.HostSweepReport, error) {
+	var payload string
+	err := s.reads.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots ORDER BY captured_at DESC, id DESC LIMIT 1`).Scan(&payload)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var rep forensics.HostSweepReport
+	if err := json.Unmarshal([]byte(payload), &rep); err != nil {
+		return nil, err
+	}
+	return &rep, nil
+}
+
+// SaveHardeningSnapshot persists one CIS/KSPP hardening posture evaluation.
+func (s *Store) SaveHardeningSnapshot(ctx context.Context, now time.Time, hostname string, rep hardening.Report) (forensics.HardeningSnapshotMeta, error) {
+	raw, err := json.Marshal(rep)
+	if err != nil {
+		return forensics.HardeningSnapshotMeta{}, err
+	}
+	at := now.UTC()
+	var id int64
+	err = s.db.QueryRowContext(ctx,
+		`INSERT INTO hardening_snapshots (captured_at, hostname, score_percent, hardened, exposed, payload_json)
+		 VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+		at.UnixNano(), hostname, rep.Score, rep.Hardened, rep.Exposed, string(raw),
+	).Scan(&id)
+	if err != nil {
+		return forensics.HardeningSnapshotMeta{}, err
+	}
+	s.wal.committed()
+	return forensics.HardeningSnapshotMeta{
+		ID:           id,
+		CapturedAt:   at,
+		Hostname:     hostname,
+		ScorePercent: rep.Score,
+		Hardened:     rep.Hardened,
+		Exposed:      rep.Exposed,
+	}, nil
+}
+
+// ListHardeningSnapshots returns newest stored hardening posture summaries.
+func (s *Store) ListHardeningSnapshots(ctx context.Context, limit int) ([]forensics.HardeningSnapshotMeta, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.reads.QueryContext(ctx,
+		`SELECT id, captured_at, hostname, score_percent, hardened, exposed
+		 FROM hardening_snapshots ORDER BY captured_at DESC, id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []forensics.HardeningSnapshotMeta{}
+	for rows.Next() {
+		var m forensics.HardeningSnapshotMeta
+		var at int64
+		if err := rows.Scan(&m.ID, &at, &m.Hostname, &m.ScorePercent, &m.Hardened, &m.Exposed); err != nil {
+			return nil, err
+		}
+		m.CapturedAt = time.Unix(0, at).UTC()
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}

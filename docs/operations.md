@@ -63,17 +63,24 @@ Enabling Docker (`-docker unix:///var/run/docker.sock`) resolves container names
 - **Kernel live (`/kernel-live`):** Monitor Ring 0 kernel threads, Ring 3 processes, loaded kernel modules, and active Tetragon eBPF bridges in real time. Click any user-space process to jump straight to **Memory forensics**.
 - **Firewall live (`/protection/egress/live`):** Track live workload-to-destination flows through the eBPF firewall verdict gate (`BLOCKED`, `FLAGGED`, `OBSERVED`, `ALLOWED`), inspect exposed vs. loopback listening sockets, and pivot to **Firewall** (`/protection/egress`) to configure workload allowlists. [Workload egress](workload-egress.md)
 - **Memory forensics (`/memory`):** Scan every Ring 3 process for W^X (`RWX`) pages, fileless `memfd` mappings, anonymous/deleted executables, executable SHA-256 digests, open FDs, and container host-namespace sharing; export JSON or Markdown IR dossiers.
-- **DFIR sweep (`/forensics`):** Audit kernel taint bits, hidden-PID rootkit cross-view, persistence vectors, SUID/GTFOBins binaries, and run multi-pillar **IOC hunts** (built-in + custom IPs, ports, SHA-256 prefixes, patterns); export sealed **JSON**, **Markdown IR**, **STIX 2.1**, or **SARIF 2.1.0** bundles.
+- **DFIR sweep (`/forensics`):** Audit kernel taint bits, hidden-PID rootkit cross-view, persistence vectors, SUID/GTFOBins binaries, persistent baseline **Drift Diff**, **Binary FIM & OverlayFS**, **DNS tunneling correlation**, persistent **IOC watchlists** (STIX 2.1 / CSV / JSON bulk import + live ingestion matching), and **SHA-256 audit hash-chain verification**; export **JSON**, **Markdown IR**, **STIX 2.1**, **SARIF 2.1.0**, or a deterministic **`.tar.gz` evidence bundle** (optionally Ed25519-signed via `OMETSUKE_SIGNING_KEY`).
 - **Incident timeline (`/threats/timeline`) & Threat signals (`/threats`):** Follow correlated MITRE ATT&CK kill chains per workload and draft monitor-first policies directly from observed evidence. [Threat investigation](threat-investigation.md)
 
 ### Decision Graphs, Cases & Sealed Actions
 
 - Browse **16 curated decision graphs** (`/graphs/catalog`), compare candidate revisions on recorded events (`/graphs/compare`), or edit and hot-reload YAML revisions under a seal (`/graphs/editor`). [Decision graphs](decision-graph.md)
-- Review waiting cases in **Decisions** (`/decisions`), ask evidence-cited questions with **AI help**, and execute explicitly confirmed host actions (`kill-process`, `isolate-container`) via `/actions/execute` (PID 1 and kernel threads are refused).
+- Review waiting cases in **Decisions** (`/decisions`), ask evidence-cited questions with **AI help**, and execute explicitly confirmed host actions (`kill-process`, `pause-container`, `isolate-container`) via `/actions/execute` (PID 1 and kernel threads are refused; `pause-container` falls back to CRI `containerd`/`CRI-O` via `-cri` when Docker is absent).
+
+### Telemetry, Retention & Audit Integrity
+
+- **Prometheus `/metrics`:** Opt-in loopback exposition via `-metrics-expose` (`OMETSUKE_METRICS_EXPOSE=true`) reporting ledger volume, open cases, alert counts, Tetragon loss counters, daily UTC AI spend, and audit-chain status.
+- **Ledger retention & cold archiving:** Set `-retention-days 30` (`OMETSUKE_RETENTION_DAYS`) to prune expired entries automatically into `0600` gzipped NDJSON archives under `<data>/archives/`, or run `ometsuke prune-ledger -data /var/lib/ometsuke -days 30` on demand.
+- **Scheduled DFIR drift monitor:** Enable `-dfir-interval 15m` (`OMETSUKE_DFIR_INTERVAL`) to store periodic DFIR & hardening baselines in SQLite and audit any persistence, SUID, kernel-module, or taint drift.
+- **Offline audit verification:** Run `ometsuke verify-audit -data /var/lib/ometsuke` (or call `GET /api/v1/audit/verify`) to validate the full SHA-256 audit log hash chain.
 
 ## 5. MCP server for AI agents
 
-MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **19 tools** (**17 strictly read-only inspection & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
+MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **22 tools** (**20 strictly read-only inspection & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
 
 ```sh
 ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp

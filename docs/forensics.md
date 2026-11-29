@@ -17,10 +17,10 @@ flowchart LR
     df["forensics\nTaint, Hidden PIDs, Persistence,\nSUID, Multi-Pillar IOC Hunter"]
     hd["hardening\nCIS/KSPP posture"]
   end
-  subgraph views["Console Views, Exports & 19 MCP Tools"]
+  subgraph views["Console Views, Exports & 22 MCP Tools"]
     ui["/kernel-live · /protection/egress/live\n/memory · /forensics · /policies/hardening"]
-    ex["JSON · Markdown IR\nSTIX 2.1 · SARIF 2.1.0"]
-    mcp["/mcp (17 read-only + 2 proposal)"]
+    ex["JSON · Markdown IR · STIX 2.1\nSARIF 2.1.0 · Signed .tar.gz Bundle"]
+    mcp["/mcp (20 read-only + 2 proposal)"]
   end
   t --> km & fw & mm & df
   p --> km & mm & df
@@ -71,9 +71,16 @@ flowchart LR
 4. **SUID / SGID scanner:** Scans `/usr/bin`, `/usr/sbin`, `/bin`, `/sbin`, `/tmp`, `/var/tmp`, and `/dev/shm` for setuid/setgid executables, flagging GTFOBins abuse binaries and any SUID binary in temp directories (`T1548.001`).
 5. **Chain of custody:** Stamps every host sweep with a deterministic SHA-256 digest (`chain_hash_sha256`).
 
-### Multi-pillar IOC hunter (`GET /api/v1/forensics/ioc-scan`, `forensics_ioc_scan`)
+### Multi-pillar IOC hunter & persistent watchlist (`GET /api/v1/forensics/ioc-scan`, `forensics_ioc_scan`)
 
-Hunts **8 built-in threat-intel rules** (Cloud IMDS `169.254.169.254`, Stratum/C2 ports `3333/4444/5555/14444/45700`, Tor SOCKS `9050/9150`, fileless `memfd:`, `/etc/ld.so.preload`, `/etc/shadow`, `docker.sock`, volatile temp paths) plus **custom operator-supplied indicators** (`ips`, `ports`, `hashes` ≥ 12-char SHA-256 prefixes, `patterns`) simultaneously across live ledger, running process memory/hashes, network flows/listeners, persistence, and SUID artifacts.
+Hunts **8 built-in threat-intel rules** (Cloud IMDS `169.254.169.254`, Stratum/C2 ports `3333/4444/5555/14444/45700`, Tor SOCKS `9050/9150`, fileless `memfd:`, `/etc/ld.so.preload`, `/etc/shadow`, `docker.sock`, volatile temp paths), **persistent SQLite IOC watchlist entries** (`/api/v1/forensics/watchlist` with JSON, CSV, and STIX 2.1 bulk import), and **ad-hoc operator indicators** (`ips`, `ports`, `hashes` ≥ 12-char SHA-256 prefixes, `patterns`) simultaneously across live ledger, running process memory/hashes, network flows/listeners, persistence, and SUID artifacts. Active watchlist indicators are also matched in real time during live Tetragon ingestion, recording `watchlist_hit` audit entries.
+
+### Baseline drift, Binary FIM, DNS tunneling & cryptographic chain
+
+- **Persistent DFIR history & drift diff (`GET /api/v1/forensics/history`, `GET /api/v1/forensics/diff`, `POST /api/v1/forensics/snapshot`, `forensics_diff`):** Stores scheduled (`-dfir-interval`) and on-demand host sweep and hardening posture snapshots in SQLite. Diffs newly added/removed kernel modules, persistence entries, SUID binaries, hidden PIDs, and kernel taint transitions, writing a `dfir_drift` audit entry on change.
+- **Binary FIM & OverlayFS drift (`GET /api/v1/forensics/fim`, `forensics_fim`):** Computes read-only SHA-256 digests of critical host binaries (`/usr/bin/sudo`, `/usr/sbin/sshd`, `/usr/local/bin/tetragon`, `/usr/local/bin/ometsuke`, etc.), compares them against prior snapshots, and inspects container OverlayFS upperdirs for unexpected executable modifications.
+- **DNS / high-entropy tunneling (`GET /api/v1/forensics/dns`):** Correlates port-53 network traffic and CLI resolvers (`dig`, `nslookup`, `curl`, `wget`) in the ledger, scoring Shannon entropy, deep label counts, and long subdomains for exfiltration / DNS tunneling (`T1071.004`).
+- **Tamper-evident audit hash-chain (`GET /api/v1/audit/verify`, `ometsuke verify-audit`, `audit_verify`):** Every row in the append-only SQLite audit log chains `SHA-256(prev_hash || canonical_fields)`. Offline or API verification detects any deletion, truncation, or out-of-band modification.
 
 ### Standard incident-response exports
 
@@ -83,6 +90,7 @@ Hunts **8 built-in threat-intel rules** (Cloud IMDS `169.254.169.254`, Stratum/C
 | **Markdown IR (`.md`)** | `IR (.md)` button on `/memory` or `/forensics` | Human-readable incident ticket / SOC handoff report |
 | **STIX 2.1** | `STIX 2.1` button on `/forensics` | `application/stix+json` bundle (`identity`, `note`, `indicator` with MITRE ATT&CK references) for SIEM/SOAR/MISP |
 | **SARIF 2.1.0** | `SARIF` button on `/forensics` | `application/sarif+json` security log for GitHub Advanced Security & automated triage |
+| **Signed Evidence Bundle (`.tar.gz`)** | `Bundle (.tar.gz)` button or `GET /api/v1/forensics/bundle` | Deterministic forensic archive bundling `REPORT.md`, sweep/IOC/hardening/audit-chain JSONs, STIX 2.1, SARIF 2.1.0, `MANIFEST.sha256`, and optional Ed25519 signature (`MANIFEST.sig` + `SIGNING_KEY.pub` when `OMETSUKE_SIGNING_KEY` is configured) |
 
 ## 4. Non-root Linux capability model
 

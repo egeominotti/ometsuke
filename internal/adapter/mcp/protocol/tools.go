@@ -23,6 +23,9 @@ const (
 	ForensicsIOCScan = "forensics_ioc_scan"
 	HardeningPosture = "hardening_posture"
 	IncidentTimeline = "incident_timeline"
+	AuditVerify      = "audit_verify"
+	ForensicsDiff    = "forensics_diff"
+	ForensicsFIM     = "forensics_fim"
 )
 
 // IsReadOnly reports whether name is one of the read-only MCP inspection tools.
@@ -30,7 +33,8 @@ func IsReadOnly(name string) bool {
 	switch name {
 	case Query, Entry, Tree, Policies, Validate, Cases, Case, Health, Audit,
 		KernelLive, FirewallLive, MemoryProcesses, MemoryProcess,
-		ForensicsSweep, ForensicsIOCScan, HardeningPosture, IncidentTimeline:
+		ForensicsSweep, ForensicsIOCScan, HardeningPosture, IncidentTimeline,
+		AuditVerify, ForensicsDiff, ForensicsFIM:
 		return true
 	}
 	return false

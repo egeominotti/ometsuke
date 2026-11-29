@@ -28,6 +28,11 @@ func (s *server) ScanForensicsIOCs(ctx context.Context, req apitypes.ScanForensi
 		Ports:          splitCSVInts(req.Params.Ports),
 		IncludeBuiltin: includeBuiltin,
 	}
+	if s.enterprise != nil {
+		if wl, werr := s.enterprise.ListWatchlist(ctx); werr == nil {
+			q = forensics.MergeWatchlistIntoQuery(q, wl)
+		}
+	}
 
 	entries, names, err := s.memoryLedgerContext(ctx)
 	if err != nil {

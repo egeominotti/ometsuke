@@ -153,7 +153,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if src.rec == nil {
 		publisher.scoped = observations
 	}
-	events := src.wire(store, publisher, log, func(ctx context.Context, a port.Agent) {
+	watchedPub := &watchlistPublisher{next: publisher, store: store, log: log}
+	events := src.wire(store, watchedPub, log, func(ctx context.Context, a port.Agent) {
 		health.Wake()
 		policyService.Reconcile(ctx, a)
 	})
@@ -190,6 +191,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets,
 			MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory,
 			ForensicsSweep: hostinfo.RunForensicsSweep, Posture: hostinfo.ReadPosture,
+			AuditVerify: store.VerifyAuditChain, LatestSweep: store.LatestDFIRSnapshot, FIM: hostinfo.ReadBinaryFIM,
 		}, cfg.BuildVersion, log)
 	}
 	authn, err := wireAuth(cfg.Auth)
@@ -209,7 +211,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
 			Fleet: fleetHandler, FleetService: fleetSvc, Actions: wireActions(cfg, store),
-			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Operator: cfg.Operator,
+			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: decodeSigningSeed(cfg.Enterprise.SigningKey), ExposeMetrics: cfg.Enterprise.ExposeMetrics, Operator: cfg.Operator,
 		})
 	})
 	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)
@@ -237,6 +239,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	workers.Go(func() { decisions.meter.RunRetention(workerCtx) })
 	workers.Go(func() { policyService.RunProtection(workerCtx) })
 	workers.Go(func() { delegated.Run(workerCtx) })
+	workers.Go(func() { runDFIRScheduler(workerCtx, cfg.Enterprise.DFIRInterval, store, log) })
+	workers.Go(func() { runRetentionLoop(workerCtx, cfg.Enterprise.RetentionDays, store, log) })
 	workers.Go(func() {
 		if err := decisions.evaluation.Run(workerCtx); err != nil && workerCtx.Err() == nil {
 			log.Error("graph evaluations stopped", "err", err)

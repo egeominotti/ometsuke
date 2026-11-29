@@ -208,6 +208,9 @@ func (s *server) GetProcessMemory(ctx context.Context, req apitypes.GetProcessMe
 }
 
 func (s *server) memoryLedgerContext(ctx context.Context) ([]ledger.Entry, map[ledger.ContainerID]string, error) {
+	if s.viewer == nil {
+		return nil, map[ledger.ContainerID]string{}, nil
+	}
 	page, err := s.viewer.Entries(ctx, ledger.Query{Limit: ledger.MaxLimit})
 	if err != nil {
 		return nil, nil, err

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { ALL_ENDPOINTS, ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, assetUrl } from '@/data/content'
 import { HostIcon, PolicyIcon, RouteIcon, WatchIcon } from '@/generated/icons'
 import { CopyButton, cx, Panel, Tag, ThemeScreenshot } from '@/components/Primitives'
+import { HomeAiSection } from './HomeAiSection'
 import { GALLERY, PILLARS, PIPELINE_STAGES, QUICKSTART_TABS } from './homeData'
 
 export function HomePage() {
@@ -27,8 +28,9 @@ export function HomePage() {
                 />
                 <div className="flex flex-wrap items-center gap-[6px]">
                   <Tag tone="live">Tetragon v1.8.0</Tag>
+                  <Tag tone="info">Bounded AI &amp; {ALL_MCP_TOOLS.length} MCP Tools</Tag>
                   <Tag tone="success">Monitor-first</Tag>
-                  <Tag tone="info">Zero auto-enforce</Tag>
+                  <Tag tone="warning">Zero auto-enforce</Tag>
                 </div>
               </div>
 
@@ -37,9 +39,10 @@ export function HomePage() {
               </h1>
 
               <p className="m-0 max-w-[58ch] text-subtitle font-normal text-ink-muted">
-                Ometsuke is an open web console, CEL decision engine, and read-only DFIR workbench for Cilium Tetragon.
-                It pairs kernel eBPF telemetry with human-sealed enforcement so nothing kills a process or blocks a socket
-                without an operator&rsquo;s explicit approval.
+                Ometsuke is an open web console, CEL + AI decision engine, and read-only DFIR workbench for Cilium
+                Tetragon. It combines kernel eBPF telemetry, calibrated probability judges, evidence-cited LLM
+                investigation, and a {ALL_MCP_TOOLS.length}-tool MCP agent interface &mdash; while keeping every kill or
+                enforcement action behind an explicit human seal.
               </p>
             </div>
 
@@ -129,6 +132,8 @@ export function HomePage() {
         </div>
       </Panel>
 
+      <HomeAiSection />
+
       <Panel className="p-[20px]">
         <div className="mb-[14px] flex flex-wrap items-baseline justify-between gap-[8px]">
           <h2 className="m-0 font-display text-heading font-medium text-ink">How a kernel event reaches the desk</h2>
@@ -205,7 +210,7 @@ export function HomePage() {
             to="/reference/mcp"
             icon={WatchIcon}
             count={`${ALL_MCP_TOOLS.length}`}
-            unit="17 read · 2 proposal"
+            unit={`${ALL_MCP_TOOLS.filter((t) => t.mode === 'read-only').length} read · ${ALL_MCP_TOOLS.filter((t) => t.mode === 'proposal').length} proposal`}
             title="MCP Agent Tools"
             desc="Schemas, untrusted-data framing, and stdio bridge configuration for AI agents."
           />

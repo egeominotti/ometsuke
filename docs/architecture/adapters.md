@@ -1,6 +1,6 @@
 # Architecture: adapters
 
-Driven adapters implement ports from [application.md](application.md); driving adapters expose the HTTP/SSE API, the 19-tool MCP server, and the embedded React console. Adapters never import each other; shared wire/mapping code lives under `internal/adapter/shared/`. [Architecture overview](README.md)
+Driven adapters implement ports from [application.md](application.md); driving adapters expose the HTTP/SSE API, the 22-tool MCP server, and the embedded React console. Adapters never import each other; shared wire/mapping code lives under `internal/adapter/shared/`. [Architecture overview](README.md)
 
 ## 1. Driven adapters
 
@@ -8,8 +8,8 @@ Driven adapters implement ports from [application.md](application.md); driving a
 |---|---|---|
 | `tetragon` | `AgentDialer`, `Agent`, `PolicyGateway` | Unix gRPC client for Cilium Tetragon v1.8.0 events, CEL startup filters, and policy status/mode RPCs |
 | `replay` | `EventSource` | Replays `tetra getevents -o json` JSONL files through the shared `tetragonmap` mapper |
-| `docker`, `workload` | `ContainerDirectory`, `EgressTargets` | Read-only Docker socket (`GET /containers/{id}/json` + `/changes` overlay diffs, 2s timeout, bounded cache) and systemd/container cgroup discovery |
-| `hostinfo` | `HostProbe` + live host readers | Read-only Linux `/proc` & host probes: kernel/BTF info, CIS/KSPP sysctl/LSM posture, Ring 0/Ring 3 process tree + `/proc/modules`, `/proc/net/{tcp,tcp6,udp}` sockets, per-PID `/proc/<pid>/{maps,smaps_rollup,status,fd,ns,exe}` memory forensics (never `/proc/<pid>/mem`), and host DFIR sweep |
+| `docker`, `cri`, `workload` | `ContainerDirectory`, `CRIPauser`, `EgressTargets` | Read-only Docker socket (`GET /containers/{id}/json` + `/changes` overlay diffs, 2s timeout, bounded cache), CRI (`containerd`/`CRI-O`) pause fallback, and systemd/container cgroup discovery |
+| `hostinfo` | `HostProbe` + live host readers | Read-only Linux `/proc` & host probes: kernel/BTF info, CIS/KSPP sysctl/LSM posture, Ring 0/Ring 3 process tree + `/proc/modules`, `/proc/net/{tcp,tcp6,udp}` sockets, per-PID `/proc/<pid>/{maps,smaps_rollup,status,fd,ns,exe}` memory forensics (never `/proc/<pid>/mem`), binary SHA-256 FIM & OverlayFS upperdir checks, and host DFIR sweep |
 | `metrics` | `LossMeter` | Bounded loopback reader for Tetragon's Prometheus event-loss counters |
 | `sqlite` | `UnitOfWork`, repositories | Single SQLite file in WAL mode: 1 writer + 4 `query_only` readers, embedded migrations, append-only audit triggers, and a 16 MB read-gated `wal_checkpoint(TRUNCATE)` bound |
 | `cel`, `graphfile` | `ExpressionEngine`, graph loader | Bounded CEL compiler/evaluator (1,024 chars, 100k cost limit, 100ms soft cap) and strict YAML graph loader/saver (`0600`) |
@@ -28,14 +28,14 @@ Driven adapters implement ports from [application.md](application.md); driving a
 | `mcp` | Opt-in loopback Streamable HTTP server at `/mcp` (`github.com/modelcontextprotocol/go-sdk`) + `ometsuke mcp-stdio` bridge. Wraps all tool results with the untrusted-data preface, redacts credentials, and logs tool/client/duration without arguments |
 | `web` | Serves `internal/adapter/web/dist` embedded via `go:embed` behind the same Host check and strict CSP headers (GET/HEAD only, immutable hashed assets, `no-store` SPA fallback) |
 
-### MCP tool roster (19 tools)
+### MCP tool roster (22 tools)
 
 | Category | Tools | Annotation |
 |---|---|---|
 | **Ledger & cases** | `ledger_query`, `ledger_entry`, `process_tree`, `cases_list`, `case_read` | Read-only (`ReadOnlyHint: true`) |
-| **Policies & system** | `policies_list`, `policy_validate`, `health_read`, `audit_read` | Read-only (`ReadOnlyHint: true`) |
+| **Policies & system** | `policies_list`, `policy_validate`, `health_read`, `audit_read`, `audit_verify` | Read-only (`ReadOnlyHint: true`) |
 | **Live observatories** | `kernel_live`, `firewall_live`, `hardening_posture`, `incident_timeline` | Read-only (`ReadOnlyHint: true`) |
-| **Memory & DFIR** | `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan` | Read-only (`ReadOnlyHint: true`) |
+| **Memory & DFIR** | `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim` | Read-only (`ReadOnlyHint: true`) |
 | **Audited proposals** | `policy_propose`, `case_recommend` | Non-enforcing (`DestructiveHint: false`), never alters kernel state or seals cases |
 
 ## 3. Web console (`web/`)

@@ -25,7 +25,7 @@ const routes: RouteMeta[] = [
     route: '/',
     title: 'Ometsuke — eBPF Runtime Security Documentation',
     description:
-      'Open web console, CEL decision engine, and read-only DFIR workbench for Cilium Tetragon with 108 policies, 17 decision graphs, OpenAPI HTTP reference, and 19 MCP tools.',
+      'Open web console, CEL decision engine, and read-only DFIR workbench for Cilium Tetragon with 108 policies, 17 decision graphs, OpenAPI HTTP reference, and 22 MCP tools.',
   },
   {
     route: '/reference/policies',
@@ -44,8 +44,8 @@ const routes: RouteMeta[] = [
   },
   {
     route: '/reference/mcp',
-    title: 'MCP Agent Tools (19) — Ometsuke Docs',
-    description: '17 strictly read-only MCP inspection tools plus 2 audited non-enforcing proposal tools.',
+    title: 'MCP Agent Tools (22) — Ometsuke Docs',
+    description: '20 strictly read-only MCP inspection tools plus 2 audited non-enforcing proposal tools.',
   },
   ...DOCS_MANIFEST.map((d) => ({
     route: `/docs/${d.slug}`,

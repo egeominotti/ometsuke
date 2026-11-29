@@ -11,6 +11,7 @@ import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { count, printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
+import { FleetForensicsPanel } from './FleetForensicsPanel'
 import { NodePolicyForm } from './NodePolicyForm'
 
 type S = components['schemas']
@@ -173,6 +174,7 @@ export function NodesPage() {
             </div>
           )}
           <NodePolicyForm key={selected?.id ?? 'all'} selectedNodeId={selected?.id} />
+          <FleetForensicsPanel />
         </>
       )}
     </>

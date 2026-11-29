@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/cri"
 	"github.com/egeominotti/ometsuke/internal/adapter/fleethttp"
 	"github.com/egeominotti/ometsuke/internal/adapter/response"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
@@ -44,9 +45,15 @@ func (s fleetEntrySink) RecordBatch(ctx context.Context, entries []ledger.Entry)
 
 func wireFleet(cfg Config, store *sqlite.Store, pub port.Publisher) (*appfleet.Service, http.Handler) {
 	svc := appfleet.New(store, fleetEntrySink{uow: store, pub: pub}, time.Now)
-	return svc, fleethttp.New(svc, cfg.FleetNodeToken.Reveal(), cfg.Operator)
+	h := fleethttp.New(svc, cfg.FleetNodeToken.Reveal(), cfg.Operator)
+	h.SetForensicsStore(store)
+	return svc, h
 }
 
 func wireActions(cfg Config, store *sqlite.Store) *actions.Service {
-	return actions.New(response.New(cfg.Docker), store, cfg.Operator, time.Now)
+	exec := response.New(cfg.Docker)
+	if rt := cri.Detect(cfg.Enterprise.CRI); rt != nil {
+		exec.SetCRIRuntime(rt)
+	}
+	return actions.New(exec, store, cfg.Operator, time.Now)
 }

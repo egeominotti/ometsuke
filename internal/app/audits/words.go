@@ -110,6 +110,16 @@ func rowOf(r audit.Record) Row {
 		if r.Detail != "" {
 			row.Target = r.Subject + " (revision " + r.Detail + ")"
 		}
+	case audit.ActDFIRDrift:
+		row.What = "Detected host DFIR baseline drift"
+		if r.Detail != "" {
+			row.Target = r.Subject + " (" + r.Detail + ")"
+		}
+	case audit.ActWatchlistHit:
+		row.What = "Matched live IOC watchlist indicator"
+		if r.Detail != "" {
+			row.Target = r.Subject + " · " + r.Detail
+		}
 	case audit.ActAlertSettings:
 		row.What = "Updated alert delivery settings"
 	case audit.ActAlertEmailResolve:

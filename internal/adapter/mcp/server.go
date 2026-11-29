@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/egeominotti/ometsuke/internal/app"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
@@ -38,6 +39,9 @@ type Uses struct {
 	MemoryProc     func(uint32) (memmap.RawProcess, bool)
 	ForensicsSweep func([]uint32) forensics.RawHostSweep
 	Posture        func() hardening.Report
+	AuditVerify    func(context.Context) (audit.ChainReport, error)
+	LatestSweep    func(context.Context) (*forensics.HostSweepReport, error)
+	FIM            func(map[string]string) forensics.FIMReport
 }
 
 func Handler(u Uses, version string, log *slog.Logger) http.Handler {
@@ -65,6 +69,7 @@ func newServer(u Uses, version string, log *slog.Logger) *sdk.Server {
 	t.proposalTools()
 	t.systemTools()
 	t.forensicsTools()
+	t.enterpriseTools()
 	return t.server
 }
 

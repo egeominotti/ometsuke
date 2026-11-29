@@ -19,12 +19,23 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
+// CRIPauser is an optional containerd/CRI-O container freeze fallback used when Docker is absent.
+type CRIPauser interface {
+	PauseContainer(ctx context.Context, containerID string) error
+}
+
 // Executor carries out verified, human-sealed response actions.
 type Executor struct {
 	dockerClient *http.Client
+	criRuntime   CRIPauser
 	killFn       func(pid int, sig syscall.Signal) error
 	selfPID      int
 	now          func() time.Time
+}
+
+// SetCRIRuntime configures an optional containerd/CRI-O fallback for container actions when Docker is absent.
+func (e *Executor) SetCRIRuntime(rt CRIPauser) {
+	e.criRuntime = rt
 }
 
 // New creates an Executor talking to dockerSocket (unix:///path/to/docker.sock or empty to disable container actions).
@@ -99,7 +110,10 @@ func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outc
 
 func (e *Executor) pauseContainer(ctx context.Context, id string) error {
 	if e.dockerClient == nil {
-		return errs.NotConfigured("Docker not configured", "Configure -docker to pause containers.")
+		if e.criRuntime != nil {
+			return e.criRuntime.PauseContainer(ctx, id)
+		}
+		return errs.NotConfigured("Container runtime not configured", "Configure -docker or -cri to pause containers.")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/containers/"+id+"/pause", nil)
 	if err != nil {

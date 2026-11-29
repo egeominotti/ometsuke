@@ -32,6 +32,7 @@ func (s sources) resolve(read FileReader, account func() string) (Config, error)
 		func(cfg *Config) error { return s.resolveLocal(cfg, read, account) },
 		s.resolveServices,
 		s.resolveAuth,
+		s.resolveEnterprise,
 	} {
 		if err := step(&cfg); err != nil {
 			return Config{}, err

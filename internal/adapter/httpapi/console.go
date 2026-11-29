@@ -45,12 +45,12 @@ func secured(next http.Handler) http.Handler {
 // other path to console. A nil console answers 404. A path that only becomes
 // an API path once cleaned, such as /x/../api/v1, goes to console, which
 // redirects it to the clean path.
-func routed(api, console http.Handler) http.Handler {
+func routed(api, console http.Handler, exposeMetrics bool) http.Handler {
 	if console == nil {
 		console = http.NotFoundHandler()
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if apiPath(r.URL.Path) {
+		if apiPath(r.URL.Path) || (exposeMetrics && r.URL.Path == "/metrics") {
 			api.ServeHTTP(w, r)
 			return
 		}

@@ -75,6 +75,10 @@ const (
 	ActAgentProposal Action = "agent-proposal"
 	// ActGraphEdit: an operator sealed and saved a decision graph revision (J-9).
 	ActGraphEdit Action = "graph-edit"
+	// ActDFIRDrift: scheduled host DFIR baseline sweep detected forensic drift.
+	ActDFIRDrift Action = "dfir-drift"
+	// ActWatchlistHit: a live ledger entry matched an operator IOC watchlist indicator.
+	ActWatchlistHit Action = "watchlist-hit"
 )
 
 // The acts a policy-refused record names in its Detail.
@@ -94,15 +98,17 @@ const (
 // Record is one entry of the audit log. A use case never builds one field
 // by field: it calls Sealed or ByOmetsuke.
 type Record struct {
-	ID      int64 // set by the log
-	At      time.Time
-	Actor   Actor
-	Verdict Verdict
-	Action  Action
-	Subject string // a policy's name, a case's ID, a socket
-	Detail  string // what the words need besides: a count, a graph and revision, a proposal
-	Reason  string
-	Source  ReasonSource
+	ID       int64 // set by the log
+	At       time.Time
+	Actor    Actor
+	Verdict  Verdict
+	Action   Action
+	Subject  string // a policy's name, a case's ID, a socket
+	Detail   string // what the words need besides: a count, a graph and revision, a proposal
+	Reason   string
+	Source   ReasonSource
+	PrevHash string // cryptographic link to previous audit row (migration 0025+)
+	RowHash  string // SHA-256 digest over prev_hash and record fields
 }
 
 // Sealed is the record of an act a person sealed: the seal's actor, time,
@@ -174,7 +180,7 @@ func (a Action) accepts(v Verdict) bool {
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
 	case ActEgressResult, ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
-		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal:
+		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal, ActDFIRDrift, ActWatchlistHit:
 		return v == Machine
 	}
 	return false

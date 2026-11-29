@@ -1,0 +1,101 @@
+package httpapi
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/forensics"
+	"github.com/egeominotti/ometsuke/internal/domain/hardening"
+	"github.com/egeominotti/ometsuke/internal/domain/memmap"
+)
+
+func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "GET required")
+		return
+	}
+	ctx := r.Context()
+	now := time.Now().UTC()
+	host, _ := os.Hostname()
+	entries, names, err := s.memoryLedgerContext(ctx)
+	if err != nil {
+		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	sweep := s.captureSweepReport(ctx, now, entries)
+	memOv := s.captureMemOverview(now, host, entries, names)
+	fwSnap := s.captureFirewallSnap(now, host, entries, names)
+	q := forensics.IOCQuery{IncludeBuiltin: true}
+	if s.enterprise != nil {
+		if wl, err := s.enterprise.ListWatchlist(ctx); err == nil {
+			q = forensics.MergeWatchlistIntoQuery(q, wl)
+		}
+	}
+	ioc := forensics.RunIOCScan(now, host, q, entries, memOv, fwSnap, sweep, nil)
+	var post hardening.Report
+	if s.posture != nil {
+		post = s.posture()
+	}
+	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
+	if s.enterprise != nil {
+		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
+			chain = c
+		}
+	}
+	var caseData any
+	if rawCID := r.URL.Query().Get("case_id"); rawCID != "" && s.desk != nil {
+		if cid, err := strconv.Atoi(rawCID); err == nil && cid > 0 {
+			if c, cerr := s.desk.Case(ctx, cid); cerr == nil {
+				caseData = c
+			}
+		}
+	}
+	var procRep *memmap.ProcessReport
+	if rawPID := r.URL.Query().Get("pid"); rawPID != "" {
+		if pid64, err := strconv.ParseUint(rawPID, 10, 32); err == nil && pid64 > 0 {
+			pid := uint32(pid64)
+			if s.memoryProc != nil {
+				if raw, ok := s.memoryProc(pid); ok {
+					rep := memmap.AnalyzeProcess(now, host, true, raw, "", entries)
+					procRep = &rep
+				}
+			}
+			if procRep == nil {
+				if synth, ok := memmap.SynthesizeProcessReport(now, host, pid, entries, names); ok {
+					procRep = &synth
+				}
+			}
+		}
+	}
+
+	out, err := forensics.BuildEvidenceBundle(forensics.BundleInput{
+		GeneratedAt:   now,
+		Hostname:      host,
+		CaseData:      caseData,
+		Entries:       entries,
+		MemoryProcess: procRep,
+		Sweep:         sweep,
+		IOC:           ioc,
+		Hardening:     post,
+		AuditChain:    chain,
+		SigningSeed:   s.signingSeed,
+	})
+	if err != nil {
+		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	filename := fmt.Sprintf("ometsuke-evidence-%s-%s.tar.gz", host, now.Format("20060102T150405Z"))
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	w.Header().Set("X-Ometsuke-Bundle-SHA256", out.BundleSHA256)
+	w.Header().Set("X-Ometsuke-Bundle-Signed", strconv.FormatBool(out.Signed))
+	if out.PublicKeyHex != "" {
+		w.Header().Set("X-Ometsuke-Signing-PubKey", out.PublicKeyHex)
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(out.Archive)
+}

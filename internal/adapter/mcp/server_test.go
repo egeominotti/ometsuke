@@ -53,10 +53,10 @@ func TestElevenReadAndProposalTools(t *testing.T) {
 	}
 	slices.Sort(names)
 	want := []string{
-		"audit_read", "case_read", "case_recommend", "cases_list",
-		"firewall_live", "forensics_ioc_scan", "forensics_sweep", "hardening_posture",
-		"health_read", "incident_timeline", "kernel_live", "ledger_entry", "ledger_query",
-		"memory_process", "memory_processes", "policies_list", "policy_propose",
+		"audit_read", "audit_verify", "case_read", "case_recommend", "cases_list",
+		"firewall_live", "forensics_diff", "forensics_fim", "forensics_ioc_scan", "forensics_sweep",
+		"hardening_posture", "health_read", "incident_timeline", "kernel_live", "ledger_entry",
+		"ledger_query", "memory_process", "memory_processes", "policies_list", "policy_propose",
 		"policy_validate", "process_tree",
 	}
 	if !slices.Equal(names, want) {

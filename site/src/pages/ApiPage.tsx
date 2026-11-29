@@ -63,7 +63,7 @@ export function ApiPage() {
               <p className="m-0 max-w-[74ch] text-body text-ink-muted">
                 Generated directly from <code className="font-mono text-code-sm">api/openapi.yaml</code>. Read requests
                 bind to loopback only; mutating routes require the run&rsquo;s{' '}
-                <code className="font-mono text-code-sm">X-Ometsuke-Token</code> header (or authenticated operator role).
+                <code className="font-mono text-code-sm">Ometsuke-Token</code> header (or authenticated operator role).
               </p>
             </div>
           </div>
@@ -128,7 +128,7 @@ export function ApiPage() {
             <div className="divide-y divide-border">
               {eps.map((ep) => {
                 const curl = ep.mutating
-                  ? `curl -X ${ep.method} -H "X-Ometsuke-Token: $TOKEN" -H "Content-Type: application/json" http://127.0.0.1:7070${ep.path}`
+                  ? `curl -X ${ep.method} -H "Ometsuke-Token: $TOKEN" -H "Content-Type: application/json" http://127.0.0.1:7070${ep.path}`
                   : `curl -sS http://127.0.0.1:7070${ep.path}`
                 return (
                   <details key={`${ep.method}:${ep.path}`} className="group">

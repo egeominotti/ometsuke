@@ -99,7 +99,7 @@ func Open(path string, log *slog.Logger) (*Store, error) {
 // NORMAL nor a 256 MiB map was faster in the benchmarks, so neither the
 // durability of a commit nor the handling of I/O errors is traded away.
 const (
-	writerPragmas = "_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)" +
+	writerPragmas = "_txlock=immediate&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)" +
 		"&_pragma=journal_size_limit(8388608)" // walSizeLimit
 	readerPragmas = "mode=ro&_pragma=query_only(1)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=cache_size(-16384)"
 )

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
+	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -86,6 +87,21 @@ func (c *Client) ForwardEntries(ctx context.Context, entries []ledger.Entry) err
 	return c.postJSON(ctx, "/api/v1/fleet/ingest", domainfleet.IngestBatch{
 		NodeID:  c.cfg.NodeID,
 		Entries: entries,
+	})
+}
+
+// SendForensics pushes this node's latest read-only DFIR & hardening posture summary to the hub.
+func (c *Client) SendForensics(ctx context.Context, sweep forensics.HostSweepReport, hardeningScore int) error {
+	return c.postJSON(ctx, "/api/v1/fleet/forensics", map[string]any{
+		"node_id":         string(c.cfg.NodeID),
+		"hostname":        c.cfg.Hostname,
+		"updated_at":      time.Now().UTC(),
+		"dfir_risk_score": sweep.RiskScore,
+		"kernel_taint":    sweep.Taint.RawMask,
+		"dfir_findings":   sweep.TotalFindings,
+		"hardening_score": hardeningScore,
+		"chain_sha256":    sweep.ChainHashSHA256,
+		"sweep":           sweep,
 	})
 }
 

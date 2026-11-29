@@ -15,7 +15,7 @@ import (
 // that writes, an INSERT; the table's triggers refuse any other change.
 type auditLog struct{ tx querier }
 
-const auditColumns = `id, at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source`
+const auditColumns = `id, at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source, prev_hash, row_hash`
 
 // A tuple comparison seeks only by timestamp here because id aliases rowid.
 // The two disjoint ranges also seek by ID within a group of equal timestamps.
@@ -27,10 +27,18 @@ func (l auditLog) Append(ctx context.Context, r audit.Record) (audit.Record, err
 	if err := r.Check(); err != nil {
 		return audit.Record{}, err
 	}
-	err := l.tx.QueryRowContext(ctx, `INSERT INTO audit (at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+	prev := audit.GenesisHash
+	var lastHash string
+	err := l.tx.QueryRowContext(ctx, `SELECT row_hash FROM audit ORDER BY id DESC LIMIT 1`).Scan(&lastHash)
+	if err == nil && lastHash != "" {
+		prev = lastHash
+	}
+	r.PrevHash = prev
+	r.RowHash = audit.ComputeHash(prev, r)
+	err = l.tx.QueryRowContext(ctx, `INSERT INTO audit (at, actor_kind, actor_name, verdict, action, subject, detail, reason, reason_source, prev_hash, row_hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		r.At.UnixNano(), string(r.Actor.Kind), r.Actor.Name, string(r.Verdict), string(r.Action),
-		r.Subject, r.Detail, r.Reason, string(r.Source)).Scan(&r.ID)
+		r.Subject, r.Detail, r.Reason, string(r.Source), r.PrevHash, r.RowHash).Scan(&r.ID)
 	if err != nil {
 		return audit.Record{}, fmt.Errorf("append to the audit log: %w", err)
 	}
@@ -58,6 +66,27 @@ func (l auditLog) ExportPage(ctx context.Context, through int64, after *audit.Re
 		return l.records(ctx, `SELECT `+auditColumns+` FROM audit WHERE id <= ? ORDER BY at, id LIMIT ?`, through, limit)
 	}
 	return l.records(ctx, exportAfter, through, after.At.UnixNano(), after.ID, limit)
+}
+
+// VerifyAuditChain scans the entire audit log in ascending ID order and verifies its SHA-256 hash chain.
+func (s *Store) VerifyAuditChain(ctx context.Context) (audit.ChainReport, error) {
+	rows, err := s.reads.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
+	if err != nil {
+		return audit.ChainReport{}, fmt.Errorf("verify audit chain: %w", err)
+	}
+	defer rows.Close()
+	var list []audit.Record
+	for rows.Next() {
+		r, err := scanRecord(rows)
+		if err != nil {
+			return audit.ChainReport{}, err
+		}
+		list = append(list, r)
+	}
+	if err := rows.Err(); err != nil {
+		return audit.ChainReport{}, fmt.Errorf("verify audit chain: %w", err)
+	}
+	return audit.VerifyChain(list), nil
 }
 
 func (l auditLog) records(ctx context.Context, query string, args ...any) ([]audit.Record, error) {
@@ -108,7 +137,7 @@ func scanRecord(rows *sql.Rows) (audit.Record, error) {
 		at                            int64
 		kind, verdict, action, source string
 	)
-	if err := rows.Scan(&r.ID, &at, &kind, &r.Actor.Name, &verdict, &action, &r.Subject, &r.Detail, &r.Reason, &source); err != nil {
+	if err := rows.Scan(&r.ID, &at, &kind, &r.Actor.Name, &verdict, &action, &r.Subject, &r.Detail, &r.Reason, &source, &r.PrevHash, &r.RowHash); err != nil {
 		return audit.Record{}, fmt.Errorf("read an audit record: %w", err)
 	}
 	r.At = time.Unix(0, at).UTC()

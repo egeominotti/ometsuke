@@ -1,0 +1,39 @@
+# nFPM package descriptor for building Linux .deb and .rpm packages.
+name: ometsuke
+arch: ${ARCH:-amd64}
+platform: linux
+version: ${VERSION:-0.1.0}
+section: admin
+priority: optional
+maintainer: Ometsuke Maintainers <security@ometsuke.invalid>
+description: Open web console, CEL decision engine and DFIR workbench for Cilium Tetragon.
+homepage: https://github.com/egeominotti/ometsuke
+license: Apache-2.0
+
+contents:
+  - src: ${BIN_PATH:-dist/ometsuke}
+    dst: /usr/local/bin/ometsuke
+    file_info:
+      mode: 0755
+  - src: deploy/systemd/ometsuke.service
+    dst: /etc/systemd/system/ometsuke.service
+    file_info:
+      mode: 0644
+  - src: deploy/systemd/ometsuke-forensics.conf
+    dst: /etc/systemd/system/ometsuke.service.d/forensics.conf
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/doc/ometsuke/LICENSE
+    file_info:
+      mode: 0644
+  - src: README.md
+    dst: /usr/share/doc/ometsuke/README.md
+    file_info:
+      mode: 0644
+  - dst: /var/lib/ometsuke
+    type: dir
+    file_info:
+      mode: 0700
+      owner: ometsuke
+      group: ometsuke

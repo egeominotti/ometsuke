@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { enterpriseApi } from '@/api/enterprise'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
@@ -12,12 +13,14 @@ import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
+import { ForensicsBaselinePanel } from './ForensicsBaselinePanel'
 import { ForensicsIOCHunter, type IOCQueryInput } from './ForensicsIOCHunter'
 import { ForensicsRadarSVG } from './ForensicsRadarSVG'
 import { downloadHostForensics, KernelTaintPanel, PersistenceTable, SUIDTable } from './ForensicsTables'
+import { ForensicsWatchlistPanel } from './ForensicsWatchlistPanel'
 import { downloadSarifReport, downloadStixBundle } from './forensicsExport'
 
-type ForensicsTab = 'overview' | 'ioc' | 'persistence' | 'suid' | 'taint'
+type ForensicsTab = 'overview' | 'ioc' | 'baseline' | 'watchlist' | 'persistence' | 'suid' | 'taint'
 
 /**
  * Host-wide Digital Forensics & Incident Response (DFIR) Threat Hunting Hub.
@@ -105,6 +108,13 @@ export function ForensicsPage() {
               <Button variant="outline" size={28} onClick={() => downloadSarifReport(sweep, iocQuery.data)}>
                 SARIF
               </Button>
+              <a
+                href={enterpriseApi.bundleUrl()}
+                download
+                className="inline-flex h-[28px] items-center rounded-[2px] border border-border-strong bg-transparent px-[10px] text-body-strong text-ink no-underline hover:bg-surface-raised"
+              >
+                Bundle (.tar.gz)
+              </a>
               <Button variant="primary" size={28} onClick={() => { void sweepQuery.refetch(); void iocQuery.refetch() }}>
                 Run sweep now
               </Button>
@@ -119,6 +129,8 @@ export function ForensicsPage() {
                 [
                   ['overview', `Full sweep (${String(sweep.total_findings)} findings)`],
                   ['ioc', `IOC hunter (${String(iocQuery.data?.total_matches ?? 0)})`],
+                  ['baseline', 'Baseline diff & chain'],
+                  ['watchlist', 'Watchlist, FIM & DNS'],
                   ['persistence', `Persistence (${String(sweep.persistence.length)})`],
                   ['suid', `SUID / Priv-Esc (${String(sweep.suid_binaries.length)})`],
                   ['taint', `Kernel taint & rootkit`],
@@ -165,6 +177,8 @@ export function ForensicsPage() {
               }}
             />
           )}
+          {tab === 'baseline' && <ForensicsBaselinePanel />}
+          {tab === 'watchlist' && <ForensicsWatchlistPanel />}
           {tab === 'persistence' && <PersistenceTable items={sweep.persistence} needle={needle} />}
           {tab === 'suid' && <SUIDTable items={sweep.suid_binaries} needle={needle} />}
           {tab === 'overview' && (

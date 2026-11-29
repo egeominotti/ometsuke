@@ -161,6 +161,7 @@ function parseMcpTools(): { preface: string; tools: McpToolItem[] } {
     'tools_proposals.go': 'Audited Proposals',
     'tools_system.go': 'Health & Audit',
     'tools_forensics.go': 'Live Topologies, Memory & DFIR',
+    'tools_enterprise.go': 'Audit Chain, Baseline Diff & FIM',
   }
 
   const tools: McpToolItem[] = []

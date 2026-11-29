@@ -89,6 +89,14 @@ type Deps struct {
 	MemoryProc ProcessMemoryReader
 	// ForensicsSweep performs read-only host-wide DFIR sweeps when non-nil.
 	ForensicsSweep ForensicsSweeper
+	// Enterprise provides SQLite storage for audit hash verification, DFIR history, IOC watchlist, and fleet forensics.
+	Enterprise EnterpriseStore
+	// FIM reads critical binary SHA-256 digests and overlayfs upperdir drift when non-nil.
+	FIM FIMReader
+	// SigningSeed is an optional 32-byte Ed25519 seed used to sign forensic evidence bundles.
+	SigningSeed []byte
+	// ExposeMetrics enables GET /metrics in Prometheus exposition format on the loopback listener.
+	ExposeMetrics bool
 	// Operator is the default operator name when Auth is disabled.
 	Operator string
 }
@@ -131,6 +139,9 @@ type server struct {
 	memoryScan     MemoryScanner
 	memoryProc     ProcessMemoryReader
 	forensicsSweep ForensicsSweeper
+	enterprise     EnterpriseStore
+	fimReader      FIMReader
+	signingSeed    []byte
 	operator       string
 }
 
@@ -148,7 +159,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, operator: d.Operator}
+	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, enterprise: d.Enterprise, fimReader: d.FIM, signingSeed: d.SigningSeed, operator: d.Operator}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{
@@ -163,10 +174,11 @@ func New(d Deps) http.Handler {
 	// Without a method in the pattern, so that the handler, not the mux's
 	// GET-also-matches-HEAD rule, decides: only GET subscribes.
 	mux.HandleFunc("/api/v1/stream", s.stream)
+	s.registerEnterpriseRoutes(mux, d.ExposeMetrics)
 	if d.Fleet != nil {
 		mux.Handle("/api/v1/fleet/", d.Fleet)
 	}
-	return secured(s.loopbackOnly(s.authMiddleware(s.mcpRoute(d.MCP, s.guarded(routed(mux, console))))))
+	return secured(s.loopbackOnly(s.authMiddleware(s.mcpRoute(d.MCP, s.guarded(routed(mux, console, d.ExposeMetrics))))))
 }
 
 // ListEntries answers listEntries. Errors go to the strict server's error

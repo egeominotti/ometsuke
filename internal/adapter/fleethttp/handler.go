@@ -22,6 +22,7 @@ type Handler struct {
 	svc       *appfleet.Service
 	nodeToken string
 	operator  string
+	forensics ForensicsStore
 }
 
 // New creates a fleet hub HTTP handler.
@@ -93,6 +94,8 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"policies": policies})
+	case "/api/v1/fleet/forensics":
+		h.serveAgentForensics(w, r)
 	default:
 		http.NotFound(w, r)
 	}
