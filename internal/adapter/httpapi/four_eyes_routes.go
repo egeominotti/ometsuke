@@ -127,7 +127,11 @@ func (s *server) handleCosignFourEyes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := st.UpdateFourEyesApproval(r.Context(), updated); err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		code := http.StatusInternalServerError
+		if errors.Is(err, errs.ErrConflict) {
+			code = http.StatusConflict
+		}
+		writeEnterpriseErr(w, code, err.Error())
 		return
 	}
 	s.recordGovernanceAudit(r.Context(), actor, audit.Approved, audit.ActFourEyesCosign, updated.Subject,
@@ -161,7 +165,11 @@ func (s *server) handleRejectFourEyes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := st.UpdateFourEyesApproval(r.Context(), updated); err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		code := http.StatusInternalServerError
+		if errors.Is(err, errs.ErrConflict) {
+			code = http.StatusConflict
+		}
+		writeEnterpriseErr(w, code, err.Error())
 		return
 	}
 	s.recordGovernanceAudit(r.Context(), actor, audit.Rejected, audit.ActFourEyesReject, updated.Subject, updated.ID, updated.CosignReason)

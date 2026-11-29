@@ -4,14 +4,14 @@ import { open } from './screens.ts'
 test('browses curated policy and graph catalogs on the real binary', async ({ page, console }) => {
   await open(page, console.link())
   await open(page, console.base + '/policies/load?catalog=1')
-  await expect(page.getByText('Showing 108 of 108 curated monitor-first templates.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Anomalous egress' })).toBeVisible()
+  await expect(page.getByText('Showing 116 of 116 curated monitor-first templates.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AI Agent Credential & API Key Read' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Reverse shell connections/ })).toBeVisible()
   await page.getByRole('button', { name: /^Kernel hardening \(24\)$/ }).click()
   await expect(page.getByRole('heading', { name: 'eBPF program loading' })).toBeVisible()
-  await page.getByRole('button', { name: /^All \(108\)$/ }).click()
+  await page.getByRole('button', { name: /^All \(116\)$/ }).click()
   await page.getByRole('link', { name: 'Review and load in watch mode' }).first().click()
-  await expect(page.getByLabel('TracingPolicy, as YAML')).toContainText('ometsuke-anomalous-egress')
+  await expect(page.getByLabel('TracingPolicy, as YAML')).toContainText('ometsuke-ai-agent-credential-read')
 
   await open(page, console.base + '/policies/hardening')
   await expect(page.getByRole('heading', { name: 'Kernel hardening' })).toBeVisible()
@@ -20,7 +20,7 @@ test('browses curated policy and graph catalogs on the real binary', async ({ pa
   await expect(page.getByRole('button', { name: /Runtime \/proc\/sys\/kernel writes/ })).toBeVisible()
 
   await open(page, console.base + '/graphs/catalog')
-  await expect(page.getByText('Showing 16 of 16 curated CEL decision graphs.')).toBeVisible()
+  await expect(page.getByText('Showing 17 of 17 curated CEL decision graphs.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Container escape' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Credential theft' })).toBeVisible()
 

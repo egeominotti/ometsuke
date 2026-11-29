@@ -13,7 +13,7 @@ type Signal = components['schemas']['ThreatSignal']
 
 function Finding({ signal }: { signal: Signal }) {
   const id = encodeURIComponent(signal.id)
-  return <Panel as="section" aria-label={printable(signal.title)} className="flex flex-col gap-[12px] p-[20px]">
+  return <Panel as="section" aria-label={printable(signal.title) + ' — ' + printable(signal.id)} className="flex flex-col gap-[12px] p-[20px]">
     <div className="flex flex-wrap items-baseline justify-between gap-[12px]">
       <h2 className="m-0 text-subtitle">{printable(signal.title)}</h2>
       <time dateTime={signal.observed_at} className="font-mono text-code-sm text-ink-muted">{daySecond(signal.observed_at)}</time>

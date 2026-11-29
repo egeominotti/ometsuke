@@ -64,7 +64,10 @@ function Question({ section, entry, suggest, anchors }: { section: Section; entr
 export function AssistantPage() {
   const [query] = useSearchParams()
   const section = sectionFrom(query.get('section'))
-  if (!section) return <StatePanel state="empty">Open the assistant from a console section to choose its evidence.</StatePanel>
+  if (!section) return <>
+    <PageHeader seal={<SectionSeal icon="watch" size={32} />} title="Section assistant" />
+    <StatePanel state="empty">Open the assistant from a console section to choose its evidence.</StatePanel>
+  </>
   const entry = section === 'events' || section === 'tree' ? query.get('entry_id') ?? undefined : undefined
   const suggest = section === 'policies' && query.get('draft') === '1'
   const anchors = selectedAnchors(section, query, suggest)

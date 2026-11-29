@@ -80,21 +80,28 @@ func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit 
 	return out, rows.Err()
 }
 
-// UpdateFourEyesApproval persists a cosigned or rejected Four-Eyes transition.
+// UpdateFourEyesApproval atomically persists a cosigned or rejected Four-Eyes transition
+// only while the stored row is still pending_second_seal (preventing TOCTOU overwrites
+// proven by specs/tla/FourEyesSeal.tla).
 func (s *Store) UpdateFourEyesApproval(ctx context.Context, a seal.Approval) error {
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE four_eyes_seals
 		SET status = ?, cosigned_by = ?, cosigned_at = ?, cosign_reason = ?,
 		    signature_alg = ?, public_key_hex = ?, signature_hex = ?, verified_crypto = ?
-		WHERE id = ?`,
+		WHERE id = ? AND status = ?`,
 		string(a.Status), a.CosignedBy, timeToUnixNano(a.CosignedAt), a.CosignReason,
-		a.SignatureAlg, a.PublicKeyHex, a.SignatureHex, boolInt(a.VerifiedCrypto), a.ID,
+		a.SignatureAlg, a.PublicKeyHex, a.SignatureHex, boolInt(a.VerifiedCrypto),
+		a.ID, string(seal.StatusPending),
 	)
 	if err != nil {
 		return err
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
+		var exists int
+		if err := s.db.QueryRowContext(ctx, `SELECT 1 FROM four_eyes_seals WHERE id = ?`, a.ID).Scan(&exists); err == nil {
+			return errs.ErrConflict
+		}
 		return errs.ErrNotFound
 	}
 	return nil

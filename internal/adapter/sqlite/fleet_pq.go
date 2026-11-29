@@ -119,8 +119,17 @@ func (s *Store) ConsumeEnrollmentAndStoreCred(ctx context.Context, enrollTokenHa
 		return err
 	}
 
-	if _, err := tx.ExecContext(ctx, `UPDATE fleet_enrollment_tokens SET uses_count = uses_count + 1 WHERE id = ?`, tok.ID); err != nil {
+	updRes, err := tx.ExecContext(ctx, `
+		UPDATE fleet_enrollment_tokens
+		SET uses_count = uses_count + 1
+		WHERE id = ? AND (max_uses = 0 OR uses_count < max_uses) AND revoked_at IS NULL AND expires_at > ?`,
+		tok.ID, now.UTC().UnixNano(),
+	)
+	if err != nil {
 		return err
+	}
+	if n, _ := updRes.RowsAffected(); n != 1 {
+		return errs.Invalid("Invalid enrollment token", "The enrollment token is unknown, expired, exhausted, or revoked.")
 	}
 	allowInt := 0
 	if cred.AllowRemoteActions {
