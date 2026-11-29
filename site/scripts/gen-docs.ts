@@ -139,6 +139,7 @@ function renderDocMarkdown(
   const headings: TocHeading[] = []
   const usedIds = new Map<string, number>()
   let codeBlockIdx = 0
+  let tableIdx = 0
 
   const marked = new Marked({ gfm: true, breaks: false })
   marked.use({
@@ -215,7 +216,7 @@ function renderDocMarkdown(
         const rows = token.rows
           .map((row) => `<tr>${row.map((c) => `<td>${this.parser.parseInline(c.tokens)}</td>`).join('')}</tr>`)
           .join('')
-        return `<div class="om-table-wrap" tabindex="0" role="region" aria-label="Reference table"><table>${head}<tbody>${rows}</tbody></table></div>\n`
+        return `<div class="om-table-wrap" tabindex="0" role="region" aria-label="Reference table ${++tableIdx}"><table>${head}<tbody>${rows}</tbody></table></div>\n`
       },
     },
   })

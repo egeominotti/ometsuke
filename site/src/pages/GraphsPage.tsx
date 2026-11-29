@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CopyButton, cx, Panel, SectionSeal, Tag } from '@/components/Primitives'
+import { InteractiveGraphLab } from '@/components/reference/InteractiveGraphLab'
+import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
 import { ALL_GRAPHS, REPO_URL } from '@/data/content'
 import { OpenIcon } from '@/generated/icons'
 
 export function GraphsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
+  const [showWalkthrough, setShowWalkthrough] = useState(false)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -45,8 +48,18 @@ export function GraphsPage() {
               evaluations before proposing an operator-sealed action.
             </p>
           </div>
+          <button
+            type="button"
+            aria-expanded={showWalkthrough}
+            onClick={() => setShowWalkthrough((v) => !v)}
+            className="h-[32px] shrink-0 border border-live bg-surface-raised px-[12px] text-label uppercase tracking-[0.06em] text-ink hover:opacity-90 rounded-sm"
+          >
+            {showWalkthrough ? 'Hide 3D Walkthrough' : '3D CEL & Alert Simulator'}
+          </button>
         </div>
       </Panel>
+
+      {showWalkthrough && <ScenarioSimulator initialScenario="cel-alert-pipeline" />}
 
       <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-12">
         <Panel className="flex max-h-[760px] flex-col lg:col-span-4">
@@ -127,6 +140,8 @@ export function GraphsPage() {
                   </a>
                 </div>
               </div>
+
+              <InteractiveGraphLab graph={selected} />
 
               <div className="grid grid-cols-1 gap-[10px] border border-border bg-surface-sunken p-[12px] sm:grid-cols-2">
                 <div>
