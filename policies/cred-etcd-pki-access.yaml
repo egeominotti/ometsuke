@@ -1,0 +1,26 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-cred-etcd-pki-access
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /etc/kubernetes/pki/
+                - /var/lib/etcd/
+                - /etc/etcd/
+          matchActions:
+            - action: Post

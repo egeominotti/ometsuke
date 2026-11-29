@@ -89,7 +89,29 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     },
     catalog: {
       async policies() { return unwrap(undefined, await http.GET('/api/v1/catalog/policies')).policies },
+      async packs() { return unwrap(undefined, await http.GET('/api/v1/catalog/packs')).packs },
+      async loadPack(id, body) { return unwrap(undefined, await http.POST('/api/v1/policies/packs/{id}/load', { params: { path: { id } }, body })) },
+      async allowlistDraft(body) { return unwrap(undefined, await http.POST('/api/v1/policies/allowlist-draft', { body })) },
       async graphs() { return unwrap(undefined, await http.GET('/api/v1/catalog/graphs')).graphs },
+    },
+    hardening: {
+      async posture() { return unwrap(undefined, await http.GET('/api/v1/hardening/posture')) },
+    },
+    incidents: {
+      async timeline() { return unwrap(undefined, await http.GET('/api/v1/incidents/timeline')) },
+    },
+    kernelLive: {
+      async snapshot() { return unwrap(undefined, await http.GET('/api/v1/kernel/live')) },
+    },
+    firewallLive: {
+      async snapshot() { return unwrap(undefined, await http.GET('/api/v1/firewall/live')) },
+    },
+    memory: {
+      async overview() { return unwrap(undefined, await http.GET('/api/v1/memory/processes')) },
+      async process(pid) { return unwrap(undefined, await http.GET('/api/v1/memory/processes/{pid}', { params: { path: { pid } } })) },
+    },
+    forensics: {
+      async sweep() { return unwrap(undefined, await http.GET('/api/v1/forensics/sweep')) },
     },
     proposals: {
       async policyDrafts() { return unwrap(undefined, await http.GET('/api/v1/proposals/policies')).drafts },

@@ -23,13 +23,17 @@ paths:
         '503': {$ref: '#/components/responses/NotConfigured'}
 components:
   schemas:
+    CatalogPolicyCategory:
+      type: string
+      enum: [kernel-hardening, network, credentials, escape, execution, persistence, integrity]
     CatalogPolicy:
       type: object
-      required: [id, name, title, summary, mode, yaml]
+      required: [id, name, title, category, summary, mode, yaml]
       properties:
         id: {type: string}
         name: {type: string}
         title: {type: string}
+        category: {$ref: '#/components/schemas/CatalogPolicyCategory'}
         summary: {type: string}
         mode: {type: string}
         yaml: {type: string}
@@ -42,13 +46,19 @@ components:
           items: {$ref: '#/components/schemas/CatalogPolicy'}
     CatalogGraph:
       type: object
-      required: [id, name, title, summary, revision, yaml]
+      required: [id, name, title, summary, revision, required_policies, mitre_techniques, yaml]
       properties:
         id: {type: string}
         name: {type: string}
         title: {type: string}
         summary: {type: string}
         revision: {type: integer, minimum: 1}
+        required_policies:
+          type: array
+          items: {type: string}
+        mitre_techniques:
+          type: array
+          items: {type: string}
         yaml: {type: string}
     CatalogGraphList:
       type: object

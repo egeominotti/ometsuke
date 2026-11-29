@@ -1,0 +1,25 @@
+graph: ssh-lateral-movement
+revision: 1
+about: Correlates outbound SSH connections with SSH private key reads inside workloads.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && event.hook == "tcp_connect"
+  settle: 3s
+start: ssh-egress
+steps:
+  ssh-egress:
+    kind: read
+    ask: Did the workload open an outbound SSH connection?
+    expr: event.policy == "ometsuke-lateral-ssh-egress"
+    yes: key-read
+    no: close
+    says: {yes: outbound SSH connection, no: not SSH egress}
+  key-read:
+    kind: read
+    ask: Were SSH private keys read in the same process tree?
+    expr: entries.exists(e, e.kind == "kprobe" && e.policy == "ometsuke-cred-ssh-private-keys")
+    yes: propose-isolate
+    no: to-a-person
+    says: {yes: private key read plus SSH, no: SSH without key read}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  to-a-person: {kind: action, ask: Review outbound SSH activity, propose: review}

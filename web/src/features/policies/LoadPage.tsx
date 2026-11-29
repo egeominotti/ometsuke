@@ -70,5 +70,10 @@ export function LoadPage() {
     if (kept.status === 'loading') return <StatePanel state="loading">Reading the kept policy</StatePanel>
     return <StatePanel state="error">{kept.status === 'unavailable' ? kept.why.text : kept.message}</StatePanel>
   }
+  const tunedYaml =
+    state !== null && typeof state === 'object' && 'tunedYaml' in state && typeof state.tunedYaml === 'string'
+      ? state.tunedYaml
+      : undefined
+  if (tunedYaml !== undefined) return <LoadForm key="tuned" initialText={tunedYaml} />
   return search.get('guide') === '1' ? <GuidedSetup initial={suggestedSettings(state)} /> : <LoadForm key="new" />
 }

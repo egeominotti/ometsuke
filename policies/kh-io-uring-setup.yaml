@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kh-io-uring-setup
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_io_uring_setup
+      syscall: true
+      args:
+        - index: 0
+          type: uint32
+      selectors:
+        - matchActions:
+            - action: Post

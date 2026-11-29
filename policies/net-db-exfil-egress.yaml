@@ -1,0 +1,32 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-net-db-exfil-egress
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /bin/sh
+                - /bin/bash
+                - /usr/bin/bash
+                - /usr/bin/python3
+          matchArgs:
+            - index: 0
+              operator: DPort
+              values:
+                - "3306"
+                - "5432"
+                - "6379"
+                - "27017"
+          matchActions:
+            - action: Post

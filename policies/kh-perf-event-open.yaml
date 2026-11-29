@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kh-perf-event-open
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_perf_event_open
+      syscall: true
+      args:
+        - index: 1
+          type: int
+      selectors:
+        - matchActions:
+            - action: Post

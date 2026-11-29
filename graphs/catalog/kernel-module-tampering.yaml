@@ -1,0 +1,17 @@
+graph: kernel-module-tampering
+revision: 1
+about: Escalates runtime kernel module load or unload syscalls for immediate human review.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe"
+  settle: 3s
+start: lkm-hit
+steps:
+  lkm-hit:
+    kind: read
+    ask: Did the event match kernel module loading or unloading?
+    expr: event.policy == "ometsuke-kernel-module-load" || event.policy == "ometsuke-kh-kernel-module-unload"
+    yes: to-a-person
+    no: close
+    says: {yes: kernel module syscall observed, no: not a module syscall}
+  to-a-person: {kind: action, ask: Bring kernel module change to a person, propose: review}

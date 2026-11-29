@@ -1,0 +1,25 @@
+graph: ld-preload-hijack
+revision: 1
+about: Detects writes to /etc/ld.so.preload or /etc/ld.so.conf* used for userland rootkits and library injection.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe"
+  settle: 3s
+start: preload-hit
+steps:
+  preload-hit:
+    kind: read
+    ask: Did the process write to dynamic linker configuration?
+    expr: event.policy == "ometsuke-ld-preload-tampering"
+    yes: in-container
+    no: close
+    says: {yes: ld.so config modified, no: unrelated write}
+  in-container:
+    kind: read
+    ask: Did this write occur inside a running container?
+    expr: process.container_id != ""
+    yes: propose-isolate
+    no: to-a-person
+    says: {yes: modified inside container, no: host linker write needs review}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

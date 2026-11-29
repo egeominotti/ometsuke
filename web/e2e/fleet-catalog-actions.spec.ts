@@ -4,14 +4,44 @@ import { open } from './screens.ts'
 test('browses curated policy and graph catalogs on the real binary', async ({ page, console }) => {
   await open(page, console.link())
   await open(page, console.base + '/policies/load?catalog=1')
-  await expect(page.getByText('Anomalous egress')).toBeVisible()
-  await expect(page.getByText('Reverse shell connections')).toBeVisible()
+  await expect(page.getByText('Showing 108 of 108 curated monitor-first templates.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Anomalous egress' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Reverse shell connections/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Kernel hardening \(24\)$/ }).click()
+  await expect(page.getByRole('heading', { name: 'eBPF program loading' })).toBeVisible()
+  await page.getByRole('button', { name: /^All \(108\)$/ }).click()
   await page.getByRole('link', { name: 'Review and load in watch mode' }).first().click()
   await expect(page.getByLabel('TracingPolicy, as YAML')).toContainText('ometsuke-anomalous-egress')
 
+  await open(page, console.base + '/policies/hardening')
+  await expect(page.getByRole('heading', { name: 'Kernel hardening' })).toBeVisible()
+  await expect(page.getByText('Host sysctl & LSM posture audit')).toBeVisible()
+  await expect(page.getByText('Showing 24 kernel hardening controls across 4 defense layers.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Runtime \/proc\/sys\/kernel writes/ })).toBeVisible()
+
   await open(page, console.base + '/graphs/catalog')
+  await expect(page.getByText('Showing 16 of 16 curated CEL decision graphs.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Container escape' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Credential theft' })).toBeVisible()
+
+  await open(page, console.base + '/threats/timeline')
+  await expect(page.getByRole('heading', { name: 'Incident timeline' })).toBeVisible()
+
+  await open(page, console.base + '/kernel-live')
+  await expect(page.getByRole('heading', { name: 'Kernel live' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Real-time relationship diagram/ })).toBeVisible()
+
+  await open(page, console.base + '/protection/egress/live')
+  await expect(page.getByRole('heading', { name: 'Firewall live' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Real-time firewall flow diagram/ })).toBeVisible()
+
+  await open(page, console.base + '/memory')
+  await expect(page.getByRole('heading', { name: 'Memory forensics' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Virtual memory layout and RAM composition/ })).toBeVisible()
+
+  await open(page, console.base + '/forensics')
+  await expect(page.getByRole('heading', { name: 'DFIR sweep' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Host DFIR integrity radar/ })).toBeVisible()
 })
 
 test('opens Nodes and saves a sealed cluster-wide watch policy on the real binary', async ({ page, console }) => {

@@ -557,6 +557,39 @@ func (e CaseRecommendationVerdict) Valid() bool {
 	}
 }
 
+// Defines values for CatalogPolicyCategory.
+const (
+	CatalogPolicyCategoryCredentials     CatalogPolicyCategory = "credentials"
+	CatalogPolicyCategoryEscape          CatalogPolicyCategory = "escape"
+	CatalogPolicyCategoryExecution       CatalogPolicyCategory = "execution"
+	CatalogPolicyCategoryIntegrity       CatalogPolicyCategory = "integrity"
+	CatalogPolicyCategoryKernelHardening CatalogPolicyCategory = "kernel-hardening"
+	CatalogPolicyCategoryNetwork         CatalogPolicyCategory = "network"
+	CatalogPolicyCategoryPersistence     CatalogPolicyCategory = "persistence"
+)
+
+// Valid indicates whether the value is a known member of the CatalogPolicyCategory enum.
+func (e CatalogPolicyCategory) Valid() bool {
+	switch e {
+	case CatalogPolicyCategoryCredentials:
+		return true
+	case CatalogPolicyCategoryEscape:
+		return true
+	case CatalogPolicyCategoryExecution:
+		return true
+	case CatalogPolicyCategoryIntegrity:
+		return true
+	case CatalogPolicyCategoryKernelHardening:
+		return true
+	case CatalogPolicyCategoryNetwork:
+		return true
+	case CatalogPolicyCategoryPersistence:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EgressChangeAction.
 const (
 	EgressChangeActionConfirm EgressChangeAction = "confirm"
@@ -632,6 +665,48 @@ func (e EgressViewActions) Valid() bool {
 	case EgressViewActionsSave:
 		return true
 	case EgressViewActionsTrial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallSocketInfoScope.
+const (
+	FirewallSocketInfoScopeExposed  FirewallSocketInfoScope = "exposed"
+	FirewallSocketInfoScopeLoopback FirewallSocketInfoScope = "loopback"
+)
+
+// Valid indicates whether the value is a known member of the FirewallSocketInfoScope enum.
+func (e FirewallSocketInfoScope) Valid() bool {
+	switch e {
+	case FirewallSocketInfoScopeExposed:
+		return true
+	case FirewallSocketInfoScopeLoopback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FirewallVerdict.
+const (
+	FirewallVerdictAllowed  FirewallVerdict = "allowed"
+	FirewallVerdictBlocked  FirewallVerdict = "blocked"
+	FirewallVerdictFlagged  FirewallVerdict = "flagged"
+	FirewallVerdictObserved FirewallVerdict = "observed"
+)
+
+// Valid indicates whether the value is a known member of the FirewallVerdict enum.
+func (e FirewallVerdict) Valid() bool {
+	switch e {
+	case FirewallVerdictAllowed:
+		return true
+	case FirewallVerdictBlocked:
+		return true
+	case FirewallVerdictFlagged:
+		return true
+	case FirewallVerdictObserved:
 		return true
 	default:
 		return false
@@ -773,6 +848,63 @@ func (e HumanVerdict) Valid() bool {
 	}
 }
 
+// Defines values for IncidentStoryScopeKind.
+const (
+	IncidentStoryScopeKindContainer IncidentStoryScopeKind = "container"
+	IncidentStoryScopeKindHost      IncidentStoryScopeKind = "host"
+)
+
+// Valid indicates whether the value is a known member of the IncidentStoryScopeKind enum.
+func (e IncidentStoryScopeKind) Valid() bool {
+	switch e {
+	case IncidentStoryScopeKindContainer:
+		return true
+	case IncidentStoryScopeKindHost:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncidentStorySeverity.
+const (
+	IncidentStorySeverityCritical IncidentStorySeverity = "critical"
+	IncidentStorySeverityHigh     IncidentStorySeverity = "high"
+	IncidentStorySeverityMedium   IncidentStorySeverity = "medium"
+)
+
+// Valid indicates whether the value is a known member of the IncidentStorySeverity enum.
+func (e IncidentStorySeverity) Valid() bool {
+	switch e {
+	case IncidentStorySeverityCritical:
+		return true
+	case IncidentStorySeverityHigh:
+		return true
+	case IncidentStorySeverityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KernelProcessSpace.
+const (
+	KernelProcessSpaceKernel KernelProcessSpace = "kernel"
+	KernelProcessSpaceUser   KernelProcessSpace = "user"
+)
+
+// Valid indicates whether the value is a known member of the KernelProcessSpace enum.
+func (e KernelProcessSpace) Valid() bool {
+	switch e {
+	case KernelProcessSpaceKernel:
+		return true
+	case KernelProcessSpaceUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Kind.
 const (
 	KindExec       Kind = "exec"
@@ -809,6 +941,42 @@ func (e Kind) Valid() bool {
 	}
 }
 
+// Defines values for MemoryRegionKind.
+const (
+	MemoryRegionKindAnon    MemoryRegionKind = "anon"
+	MemoryRegionKindBinary  MemoryRegionKind = "binary"
+	MemoryRegionKindFile    MemoryRegionKind = "file"
+	MemoryRegionKindHeap    MemoryRegionKind = "heap"
+	MemoryRegionKindLibrary MemoryRegionKind = "library"
+	MemoryRegionKindMemfd   MemoryRegionKind = "memfd"
+	MemoryRegionKindStack   MemoryRegionKind = "stack"
+	MemoryRegionKindVdso    MemoryRegionKind = "vdso"
+)
+
+// Valid indicates whether the value is a known member of the MemoryRegionKind enum.
+func (e MemoryRegionKind) Valid() bool {
+	switch e {
+	case MemoryRegionKindAnon:
+		return true
+	case MemoryRegionKindBinary:
+		return true
+	case MemoryRegionKindFile:
+		return true
+	case MemoryRegionKindHeap:
+		return true
+	case MemoryRegionKindLibrary:
+		return true
+	case MemoryRegionKindMemfd:
+		return true
+	case MemoryRegionKindStack:
+		return true
+	case MemoryRegionKindVdso:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyDraftMode.
 const (
 	PolicyDraftModeMonitor PolicyDraftMode = "monitor"
@@ -833,6 +1001,27 @@ const (
 func (e PolicyDraftStanding) Valid() bool {
 	switch e {
 	case PolicyDraftStandingUnproven:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostureStatus.
+const (
+	PostureStatusExposed     PostureStatus = "exposed"
+	PostureStatusHardened    PostureStatus = "hardened"
+	PostureStatusUnavailable PostureStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the PostureStatus enum.
+func (e PostureStatus) Valid() bool {
+	switch e {
+	case PostureStatusExposed:
+		return true
+	case PostureStatusHardened:
+		return true
+	case PostureStatusUnavailable:
 		return true
 	default:
 		return false
@@ -1683,12 +1872,14 @@ type CaseStep struct {
 
 // CatalogGraph defines model for CatalogGraph.
 type CatalogGraph struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Revision int    `json:"revision"`
-	Summary  string `json:"summary"`
-	Title    string `json:"title"`
-	Yaml     string `json:"yaml"`
+	ID               string   `json:"id"`
+	MitreTechniques  []string `json:"mitre_techniques"`
+	Name             string   `json:"name"`
+	RequiredPolicies []string `json:"required_policies"`
+	Revision         int      `json:"revision"`
+	Summary          string   `json:"summary"`
+	Title            string   `json:"title"`
+	Yaml             string   `json:"yaml"`
 }
 
 // CatalogGraphList defines model for CatalogGraphList.
@@ -1696,15 +1887,33 @@ type CatalogGraphList struct {
 	Graphs []CatalogGraph `json:"graphs"`
 }
 
+// CatalogPack defines model for CatalogPack.
+type CatalogPack struct {
+	Category  CatalogPolicyCategory `json:"category"`
+	ID        string                `json:"id"`
+	PolicyIds []string              `json:"policy_ids"`
+	Summary   string                `json:"summary"`
+	Title     string                `json:"title"`
+}
+
+// CatalogPackList defines model for CatalogPackList.
+type CatalogPackList struct {
+	Packs []CatalogPack `json:"packs"`
+}
+
 // CatalogPolicy defines model for CatalogPolicy.
 type CatalogPolicy struct {
-	ID      string `json:"id"`
-	Mode    string `json:"mode"`
-	Name    string `json:"name"`
-	Summary string `json:"summary"`
-	Title   string `json:"title"`
-	Yaml    string `json:"yaml"`
+	Category CatalogPolicyCategory `json:"category"`
+	ID       string                `json:"id"`
+	Mode     string                `json:"mode"`
+	Name     string                `json:"name"`
+	Summary  string                `json:"summary"`
+	Title    string                `json:"title"`
+	Yaml     string                `json:"yaml"`
 }
+
+// CatalogPolicyCategory defines model for CatalogPolicyCategory.
+type CatalogPolicyCategory string
 
 // CatalogPolicyList defines model for CatalogPolicyList.
 type CatalogPolicyList struct {
@@ -1974,6 +2183,71 @@ type EvidenceRow struct {
 	Text     string     `json:"text"`
 }
 
+// FirewallFlowEdge defines model for FirewallFlowEdge.
+type FirewallFlowEdge struct {
+	Binary       string          `json:"binary"`
+	ContainerID  string          `json:"container_id"`
+	DestAddr     string          `json:"dest_addr"`
+	DestClass    string          `json:"dest_class"`
+	DestPort     int             `json:"dest_port"`
+	Hits         int             `json:"hits"`
+	Hook         string          `json:"hook"`
+	ID           string          `json:"id"`
+	LastAt       time.Time       `json:"last_at"`
+	PID          int64           `json:"pid"`
+	Policy       string          `json:"policy"`
+	Protocol     string          `json:"protocol"`
+	Verdict      FirewallVerdict `json:"verdict"`
+	Workload     string          `json:"workload"`
+	WorkloadKind string          `json:"workload_kind"`
+}
+
+// FirewallLiveSnapshot defines model for FirewallLiveSnapshot.
+type FirewallLiveSnapshot struct {
+	AllowedFlows     int                    `json:"allowed_flows"`
+	BlockedFlows     int                    `json:"blocked_flows"`
+	CapturedAt       time.Time              `json:"captured_at"`
+	ExposedListeners int                    `json:"exposed_listeners"`
+	FlaggedFlows     int                    `json:"flagged_flows"`
+	Flows            []FirewallFlowEdge     `json:"flows"`
+	Hostname         string                 `json:"hostname"`
+	Listeners        []FirewallSocketInfo   `json:"listeners"`
+	Live             bool                   `json:"live"`
+	ObservedFlows    int                    `json:"observed_flows"`
+	TotalFlows       int                    `json:"total_flows"`
+	TotalListeners   int                    `json:"total_listeners"`
+	Workloads        []FirewallWorkloadGate `json:"workloads"`
+}
+
+// FirewallSocketInfo defines model for FirewallSocketInfo.
+type FirewallSocketInfo struct {
+	LocalAddr  string                  `json:"local_addr"`
+	LocalPort  int                     `json:"local_port"`
+	Protocol   string                  `json:"protocol"`
+	RemoteAddr string                  `json:"remote_addr"`
+	RemotePort int                     `json:"remote_port"`
+	Scope      FirewallSocketInfoScope `json:"scope"`
+	State      string                  `json:"state"`
+}
+
+// FirewallSocketInfoScope defines model for FirewallSocketInfo.Scope.
+type FirewallSocketInfoScope string
+
+// FirewallVerdict defines model for FirewallVerdict.
+type FirewallVerdict string
+
+// FirewallWorkloadGate defines model for FirewallWorkloadGate.
+type FirewallWorkloadGate struct {
+	Blocked   int    `json:"blocked"`
+	Flagged   int    `json:"flagged"`
+	Flows     int    `json:"flows"`
+	Key       string `json:"key"`
+	Kind      string `json:"kind"`
+	Mode      string `json:"mode"`
+	Name      string `json:"name"`
+	RuleCount int    `json:"rule_count"`
+}
+
 // FleetDesiredPolicy defines model for FleetDesiredPolicy.
 type FleetDesiredPolicy struct {
 	Mode FleetPolicyMode `json:"mode"`
@@ -2025,6 +2299,53 @@ type FleetPolicyList struct {
 
 // FleetPolicyMode defines model for FleetPolicyMode.
 type FleetPolicyMode string
+
+// ForensicsHiddenPIDs defines model for ForensicsHiddenPIDs.
+type ForensicsHiddenPIDs struct {
+	CrossViewChecked int     `json:"cross_view_checked"`
+	Detail           string  `json:"detail"`
+	HiddenPids       []int64 `json:"hidden_pids"`
+	ProcDirCount     int     `json:"proc_dir_count"`
+	Suspicious       bool    `json:"suspicious"`
+}
+
+// ForensicsPersistenceItem defines model for ForensicsPersistenceItem.
+type ForensicsPersistenceItem struct {
+	Category   string `json:"category"`
+	Detail     string `json:"detail"`
+	Mitre      string `json:"mitre"`
+	Path       string `json:"path"`
+	Reason     string `json:"reason"`
+	Severity   string `json:"severity"`
+	Suspicious bool   `json:"suspicious"`
+}
+
+// ForensicsSUIDItem defines model for ForensicsSUIDItem.
+type ForensicsSUIDItem struct {
+	Mitre      string `json:"mitre"`
+	Mode       string `json:"mode"`
+	Path       string `json:"path"`
+	Reason     string `json:"reason"`
+	Severity   string `json:"severity"`
+	SizeBytes  int64  `json:"size_bytes"`
+	Suspicious bool   `json:"suspicious"`
+}
+
+// ForensicsTaintFlag defines model for ForensicsTaintFlag.
+type ForensicsTaintFlag struct {
+	Bit         int    `json:"bit"`
+	Description string `json:"description"`
+	Letter      string `json:"letter"`
+	Name        string `json:"name"`
+	Severity    string `json:"severity"`
+}
+
+// ForensicsTaintReport defines model for ForensicsTaintReport.
+type ForensicsTaintReport struct {
+	Flags   []ForensicsTaintFlag `json:"flags"`
+	RawMask int64                `json:"raw_mask"`
+	Tainted bool                 `json:"tainted"`
+}
 
 // Gap Information that was missing when an entry was recorded.
 type Gap string
@@ -2303,8 +2624,73 @@ type HealthStage struct {
 	What string `json:"what"`
 }
 
+// HostForensicsSweep defines model for HostForensicsSweep.
+type HostForensicsSweep struct {
+	ActivePoliciesCount int                        `json:"active_policies_count"`
+	CapturedAt          time.Time                  `json:"captured_at"`
+	ChainHashSha256     string                     `json:"chain_hash_sha256"`
+	CriticalFindings    int                        `json:"critical_findings"`
+	HiddenPids          ForensicsHiddenPIDs        `json:"hidden_pids"`
+	HighFindings        int                        `json:"high_findings"`
+	Hostname            string                     `json:"hostname"`
+	KernelRelease       string                     `json:"kernel_release"`
+	Live                bool                       `json:"live"`
+	LoadedModulesCount  int                        `json:"loaded_modules_count"`
+	OverallSeverity     string                     `json:"overall_severity"`
+	Persistence         []ForensicsPersistenceItem `json:"persistence"`
+	RiskScore           int                        `json:"risk_score"`
+	SuidBinaries        []ForensicsSUIDItem        `json:"suid_binaries"`
+	SuspiciousModules   []string                   `json:"suspicious_modules"`
+	Taint               ForensicsTaintReport       `json:"taint"`
+	TotalFindings       int                        `json:"total_findings"`
+}
+
+// HostMemoryOverview defines model for HostMemoryOverview.
+type HostMemoryOverview struct {
+	CapturedAt       time.Time              `json:"captured_at"`
+	FlaggedProcesses int                    `json:"flagged_processes"`
+	Hostname         string                 `json:"hostname"`
+	Live             bool                   `json:"live"`
+	MapsAccessCount  int                    `json:"maps_access_count"`
+	Processes        []ProcessMemorySummary `json:"processes"`
+	ScannedProcesses int                    `json:"scanned_processes"`
+	TotalAnonExec    int                    `json:"total_anon_exec"`
+	TotalDeletedExec int                    `json:"total_deleted_exec"`
+	TotalMemfdExec   int                    `json:"total_memfd_exec"`
+	TotalRssKb       int64                  `json:"total_rss_kb"`
+	TotalRwxRegions  int                    `json:"total_rwx_regions"`
+}
+
 // HumanVerdict defines model for HumanVerdict.
 type HumanVerdict string
+
+// IncidentStory defines model for IncidentStory.
+type IncidentStory struct {
+	ContainerID    string                 `json:"container_id"`
+	Events         []TimelineEvent        `json:"events"`
+	FirstAt        time.Time              `json:"first_at"`
+	ID             string                 `json:"id"`
+	LastAt         time.Time              `json:"last_at"`
+	MarkdownReport string                 `json:"markdown_report"`
+	Node           string                 `json:"node"`
+	Scope          string                 `json:"scope"`
+	ScopeKind      IncidentStoryScopeKind `json:"scope_kind"`
+	Severity       IncidentStorySeverity  `json:"severity"`
+	Tactics        []string               `json:"tactics"`
+	Techniques     []string               `json:"techniques"`
+}
+
+// IncidentStoryScopeKind defines model for IncidentStory.ScopeKind.
+type IncidentStoryScopeKind string
+
+// IncidentStorySeverity defines model for IncidentStory.Severity.
+type IncidentStorySeverity string
+
+// IncidentTimelineList defines model for IncidentTimelineList.
+type IncidentTimelineList struct {
+	Scanned int             `json:"scanned"`
+	Stories []IncidentStory `json:"stories"`
+}
 
 // InsightFact defines model for InsightFact.
 type InsightFact struct {
@@ -2340,6 +2726,66 @@ type JudgmentSettings struct {
 	WhenOutNote   string         `json:"when_out_note"`
 }
 
+// KernelHookBridge defines model for KernelHookBridge.
+type KernelHookBridge struct {
+	Binary          string    `json:"binary"`
+	Container       string    `json:"container"`
+	Hits            int       `json:"hits"`
+	Hook            string    `json:"hook"`
+	KernelSubsystem string    `json:"kernel_subsystem"`
+	LastAt          time.Time `json:"last_at"`
+	PID             int64     `json:"pid"`
+	Policy          string    `json:"policy"`
+	ProcessName     string    `json:"process_name"`
+}
+
+// KernelLiveSnapshot defines model for KernelLiveSnapshot.
+type KernelLiveSnapshot struct {
+	Bridges            []KernelHookBridge  `json:"bridges"`
+	CapturedAt         time.Time           `json:"captured_at"`
+	ContainerProcesses int                 `json:"container_processes"`
+	Hostname           string              `json:"hostname"`
+	KernelNodes        []KernelProcessNode `json:"kernel_nodes"`
+	KernelRelease      string              `json:"kernel_release"`
+	KernelThreads      int                 `json:"kernel_threads"`
+	Live               bool                `json:"live"`
+	LoadedModules      int                 `json:"loaded_modules"`
+	Modules            []KernelModuleInfo  `json:"modules"`
+	RunningNow         int                 `json:"running_now"`
+	TotalProcesses     int                 `json:"total_processes"`
+	UserNodes          []KernelProcessNode `json:"user_nodes"`
+	UserProcesses      int                 `json:"user_processes"`
+}
+
+// KernelModuleInfo defines model for KernelModuleInfo.
+type KernelModuleInfo struct {
+	Instances int    `json:"instances"`
+	Name      string `json:"name"`
+	SizeBytes int64  `json:"size_bytes"`
+	State     string `json:"state"`
+}
+
+// KernelPostureCheck defines model for KernelPostureCheck.
+type KernelPostureCheck struct {
+	Category      string        `json:"category"`
+	Current       string        `json:"current"`
+	Key           string        `json:"key"`
+	Recommended   string        `json:"recommended"`
+	RelatedPolicy string        `json:"related_policy"`
+	Remediation   string        `json:"remediation"`
+	Status        PostureStatus `json:"status"`
+	Title         string        `json:"title"`
+}
+
+// KernelPostureReport defines model for KernelPostureReport.
+type KernelPostureReport struct {
+	Checks      []KernelPostureCheck `json:"checks"`
+	Exposed     int                  `json:"exposed"`
+	Hardened    int                  `json:"hardened"`
+	Score       int                  `json:"score"`
+	Unavailable int                  `json:"unavailable"`
+}
+
 // KernelProbe defines model for KernelProbe.
 type KernelProbe struct {
 	Name string `json:"name"`
@@ -2354,8 +2800,108 @@ type KernelProbe struct {
 	Tone Tone `json:"tone"`
 }
 
+// KernelProcessNode defines model for KernelProcessNode.
+type KernelProcessNode struct {
+	ActiveHooks  []string           `json:"active_hooks"`
+	Binary       string             `json:"binary"`
+	Cmdline      string             `json:"cmdline"`
+	Container    string             `json:"container"`
+	ContainerID  string             `json:"container_id"`
+	Name         string             `json:"name"`
+	PID          int64              `json:"pid"`
+	Ppid         int64              `json:"ppid"`
+	RecentEvents int                `json:"recent_events"`
+	RssKb        int64              `json:"rss_kb"`
+	Space        KernelProcessSpace `json:"space"`
+	State        string             `json:"state"`
+	Subsystem    string             `json:"subsystem"`
+	Threads      int                `json:"threads"`
+	UID          int64              `json:"uid"`
+}
+
+// KernelProcessSpace defines model for KernelProcessSpace.
+type KernelProcessSpace string
+
 // Kind The type of event an entry records.
 type Kind string
+
+// MemoryEventRef defines model for MemoryEventRef.
+type MemoryEventRef struct {
+	At       time.Time `json:"at"`
+	Detail   string    `json:"detail"`
+	Hook     string    `json:"hook"`
+	ID       string    `json:"id"`
+	Policy   string    `json:"policy"`
+	Severity string    `json:"severity"`
+}
+
+// MemoryFinding defines model for MemoryFinding.
+type MemoryFinding struct {
+	Code        string `json:"code"`
+	Detail      string `json:"detail"`
+	Mitre       string `json:"mitre"`
+	Pathname    string `json:"pathname"`
+	RegionStart string `json:"region_start"`
+	Severity    string `json:"severity"`
+	Title       string `json:"title"`
+}
+
+// MemoryNamespace defines model for MemoryNamespace.
+type MemoryNamespace struct {
+	HostShared bool   `json:"host_shared"`
+	Inode      string `json:"inode"`
+	Name       string `json:"name"`
+}
+
+// MemoryOpenFD defines model for MemoryOpenFD.
+type MemoryOpenFD struct {
+	Fd         int    `json:"fd"`
+	Kind       string `json:"kind"`
+	Reason     string `json:"reason"`
+	Suspicious bool   `json:"suspicious"`
+	Target     string `json:"target"`
+}
+
+// MemoryRegion defines model for MemoryRegion.
+type MemoryRegion struct {
+	End        string           `json:"end"`
+	Executable bool             `json:"executable"`
+	Flags      []string         `json:"flags"`
+	Inode      int64            `json:"inode"`
+	Kind       MemoryRegionKind `json:"kind"`
+	Offset     string           `json:"offset"`
+	Pathname   string           `json:"pathname"`
+	Perms      string           `json:"perms"`
+	Private    bool             `json:"private"`
+	Readable   bool             `json:"readable"`
+	Severity   string           `json:"severity"`
+	SizeKb     int64            `json:"size_kb"`
+	Start      string           `json:"start"`
+	Writable   bool             `json:"writable"`
+}
+
+// MemoryRegionKind defines model for MemoryRegionKind.
+type MemoryRegionKind string
+
+// MemoryTotals defines model for MemoryTotals.
+type MemoryTotals struct {
+	AnonKb         int64  `json:"anon_kb"`
+	CapEff         string `json:"cap_eff"`
+	CapPrm         string `json:"cap_prm"`
+	FileBackedKb   int64  `json:"file_backed_kb"`
+	LockedKb       int64  `json:"locked_kb"`
+	NoNewPrivs     bool   `json:"no_new_privs"`
+	PrivateCleanKb int64  `json:"private_clean_kb"`
+	PrivateDirtyKb int64  `json:"private_dirty_kb"`
+	PssKb          int64  `json:"pss_kb"`
+	RssKb          int64  `json:"rss_kb"`
+	SeccompMode    int    `json:"seccomp_mode"`
+	SharedCleanKb  int64  `json:"shared_clean_kb"`
+	SharedDirtyKb  int64  `json:"shared_dirty_kb"`
+	SwapKb         int64  `json:"swap_kb"`
+	Threads        int    `json:"threads"`
+	VMSizeKb       int64  `json:"vm_size_kb"`
+}
 
 // ModelProviderUpdate defines model for ModelProviderUpdate.
 type ModelProviderUpdate struct {
@@ -2444,6 +2990,19 @@ type PoliciesOverview struct {
 	Rows   []PolicySummaryRow `json:"rows"`
 }
 
+// PolicyAllowlistDraft defines model for PolicyAllowlistDraft.
+type PolicyAllowlistDraft struct {
+	AddedBinary string `json:"added_binary"`
+	Note        string `json:"note"`
+	Yaml        string `json:"yaml"`
+}
+
+// PolicyAllowlistRequest defines model for PolicyAllowlistRequest.
+type PolicyAllowlistRequest struct {
+	Binary string `json:"binary" nonnull:"true"`
+	Yaml   string `json:"yaml" nonnull:"true"`
+}
+
 // PolicyConfirm defines model for PolicyConfirm.
 type PolicyConfirm struct {
 	Confirm string `json:"confirm"`
@@ -2521,6 +3080,25 @@ type PolicyMatch struct {
 // PolicyName defines model for PolicyName.
 type PolicyName struct {
 	Name string `json:"name"`
+}
+
+// PolicyPackLoadError defines model for PolicyPackLoadError.
+type PolicyPackLoadError struct {
+	Error  string `json:"error"`
+	Policy string `json:"policy"`
+}
+
+// PolicyPackLoadRequest defines model for PolicyPackLoadRequest.
+type PolicyPackLoadRequest struct {
+	Reason string `json:"reason" nonnull:"true"`
+}
+
+// PolicyPackLoadResult defines model for PolicyPackLoadResult.
+type PolicyPackLoadResult struct {
+	Failed  []PolicyPackLoadError `json:"failed"`
+	Loaded  []string              `json:"loaded"`
+	PackID  string                `json:"pack_id"`
+	Skipped []string              `json:"skipped"`
 }
 
 // PolicyProblem defines model for PolicyProblem.
@@ -2620,6 +3198,9 @@ type PolicyWarning struct {
 	Title  string          `json:"title"`
 }
 
+// PostureStatus defines model for PostureStatus.
+type PostureStatus string
+
 // Problem defines model for Problem.
 type Problem struct {
 	// Code What kind of problem it is, for a client to act on; the title and the detail are the words a person reads.
@@ -2675,6 +3256,54 @@ type ProcessInsight struct {
 	CaseLabel *string        `json:"case_label,omitempty"`
 	CaseTo    *string        `json:"case_to,omitempty"`
 	Facts     *[]InsightFact `json:"facts,omitempty"`
+}
+
+// ProcessMemoryReport defines model for ProcessMemoryReport.
+type ProcessMemoryReport struct {
+	AnomalyScore int               `json:"anomaly_score"`
+	Binary       string            `json:"binary"`
+	CapturedAt   time.Time         `json:"captured_at"`
+	Container    string            `json:"container"`
+	ContainerID  string            `json:"container_id"`
+	ExeDeleted   bool              `json:"exe_deleted"`
+	ExeSha256    string            `json:"exe_sha256"`
+	Findings     []MemoryFinding   `json:"findings"`
+	Hostname     string            `json:"hostname"`
+	Live         bool              `json:"live"`
+	MapsReadable bool              `json:"maps_readable"`
+	MemoryEvents []MemoryEventRef  `json:"memory_events"`
+	Name         string            `json:"name"`
+	Namespaces   []MemoryNamespace `json:"namespaces"`
+	OpenFds      []MemoryOpenFD    `json:"open_fds"`
+	PID          int64             `json:"pid"`
+	Ppid         int64             `json:"ppid"`
+	Regions      []MemoryRegion    `json:"regions"`
+	TopSeverity  string            `json:"top_severity"`
+	Totals       MemoryTotals      `json:"totals"`
+}
+
+// ProcessMemorySummary defines model for ProcessMemorySummary.
+type ProcessMemorySummary struct {
+	AnomalyScore     int      `json:"anomaly_score"`
+	AnonExecCount    int      `json:"anon_exec_count"`
+	Binary           string   `json:"binary"`
+	Container        string   `json:"container"`
+	ContainerID      string   `json:"container_id"`
+	DeletedExecCount int      `json:"deleted_exec_count"`
+	MapsReadable     bool     `json:"maps_readable"`
+	MemfdExecCount   int      `json:"memfd_exec_count"`
+	MemoryHooks      []string `json:"memory_hooks"`
+	Name             string   `json:"name"`
+	NoNewPrivs       bool     `json:"no_new_privs"`
+	PID              int64    `json:"pid"`
+	Ppid             int64    `json:"ppid"`
+	PssKb            int64    `json:"pss_kb"`
+	RegionCount      int      `json:"region_count"`
+	RssKb            int64    `json:"rss_kb"`
+	RwxCount         int      `json:"rwx_count"`
+	SeccompMode      int      `json:"seccomp_mode"`
+	TopSeverity      string   `json:"top_severity"`
+	VMSizeKb         int64    `json:"vm_size_kb"`
 }
 
 // ProcessTree defines model for ProcessTree.
@@ -2939,6 +3568,20 @@ type ThreatSignals struct {
 	Window int `json:"window"`
 }
 
+// TimelineEvent defines model for TimelineEvent.
+type TimelineEvent struct {
+	At          time.Time `json:"at"`
+	Binary      string    `json:"binary"`
+	EntryID     string    `json:"entry_id"`
+	Hook        string    `json:"hook"`
+	Policy      string    `json:"policy"`
+	Summary     string    `json:"summary"`
+	Tactic      string    `json:"tactic"`
+	Target      string    `json:"target"`
+	Technique   string    `json:"technique"`
+	TechniqueID string    `json:"technique_id"`
+}
+
 // TokenSource defines model for TokenSource.
 type TokenSource string
 
@@ -3135,8 +3778,14 @@ type SaveGraphJSONRequestBody = GraphSaveRequest
 // AssignNodePolicyJSONRequestBody defines body for AssignNodePolicy for application/json ContentType.
 type AssignNodePolicyJSONRequestBody = FleetPolicyAssignRequest
 
+// DraftPolicyAllowlistJSONRequestBody defines body for DraftPolicyAllowlist for application/json ContentType.
+type DraftPolicyAllowlistJSONRequestBody = PolicyAllowlistRequest
+
 // LoadPolicyJSONRequestBody defines body for LoadPolicy for application/json ContentType.
 type LoadPolicyJSONRequestBody = PolicyLoad
+
+// LoadPolicyPackJSONRequestBody defines body for LoadPolicyPack for application/json ContentType.
+type LoadPolicyPackJSONRequestBody = PolicyPackLoadRequest
 
 // ValidatePolicyJSONRequestBody defines body for ValidatePolicy for application/json ContentType.
 type ValidatePolicyJSONRequestBody = PolicyText
@@ -3203,6 +3852,9 @@ type ServerInterface interface {
 	// ListCatalogGraphs List curated decision graph templates shipped with Ometsuke.
 	// (GET /api/v1/catalog/graphs)
 	ListCatalogGraphs(w http.ResponseWriter, r *http.Request)
+	// ListCatalogPacks List curated monitor-first TracingPolicy starter packs.
+	// (GET /api/v1/catalog/packs)
+	ListCatalogPacks(w http.ResponseWriter, r *http.Request)
 	// ListCatalogPolicies List curated monitor-first TracingPolicy templates shipped with Ometsuke.
 	// (GET /api/v1/catalog/policies)
 	ListCatalogPolicies(w http.ResponseWriter, r *http.Request)
@@ -3251,6 +3903,12 @@ type ServerInterface interface {
 	// GetEntryInsight The reading attached to one entry.
 	// (GET /api/v1/entries/{id}/insight)
 	GetEntryInsight(w http.ResponseWriter, r *http.Request, id string)
+	// GetFirewallLive Read a real-time split snapshot of workloads, eBPF cgroup firewall gates, outbound flows and listening sockets.
+	// (GET /api/v1/firewall/live)
+	GetFirewallLive(w http.ResponseWriter, r *http.Request)
+	// GetForensicsSweep Run a read-only Linux host DFIR sweep covering kernel taint, hidden PID cross-view, persistence vectors, SUID/SGID binaries and SHA-256 chain of custody.
+	// (GET /api/v1/forensics/sweep)
+	GetForensicsSweep(w http.ResponseWriter, r *http.Request)
 	// GetGraphs The selected decision graph and recent answers.
 	// (GET /api/v1/graphs)
 	GetGraphs(w http.ResponseWriter, r *http.Request, params GetGraphsParams)
@@ -3269,15 +3927,30 @@ type ServerInterface interface {
 	// GetGraphSource Read the editable YAML source and topology of a loaded decision graph.
 	// (GET /api/v1/graphs/{name}/source)
 	GetGraphSource(w http.ResponseWriter, r *http.Request, name string)
+	// GetKernelPosture Read live CIS/KSPP Linux kernel sysctl and LSM lockdown posture checks (read-only).
+	// (GET /api/v1/hardening/posture)
+	GetKernelPosture(w http.ResponseWriter, r *http.Request)
 	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// GetHealthOverview Health's clause of the overview's sentence.
 	// (GET /api/v1/health/overview)
 	GetHealthOverview(w http.ResponseWriter, r *http.Request)
+	// ListIncidentTimelines Correlate recent ledger observations into MITRE ATT&CK incident kill-chain timelines.
+	// (GET /api/v1/incidents/timeline)
+	ListIncidentTimelines(w http.ResponseWriter, r *http.Request)
 	// GetProcessInsight Cases related to one process.
 	// (GET /api/v1/insights/process)
 	GetProcessInsight(w http.ResponseWriter, r *http.Request, params GetProcessInsightParams)
+	// GetKernelLive Read a real-time split snapshot of Linux kernel-space threads, user-space processes, parent-child relationships, loaded modules and eBPF hook bridges.
+	// (GET /api/v1/kernel/live)
+	GetKernelLive(w http.ResponseWriter, r *http.Request)
+	// GetMemoryProcesses Scan live Ring 3 processes for memory composition and virtual memory anomalies (RWX, memfd, anon-exec, deleted-exec).
+	// (GET /api/v1/memory/processes)
+	GetMemoryProcesses(w http.ResponseWriter, r *http.Request)
+	// GetProcessMemory Read detailed VMA regions, RSS/PSS/Dirty/Anon/Swap breakdown, security posture and MITRE findings for one PID.
+	// (GET /api/v1/memory/processes/{pid})
+	GetProcessMemory(w http.ResponseWriter, r *http.Request, pid int64)
 	// GetModelUsage Read observed provider calls and local cost estimates for an inclusive UTC date range.
 	// (GET /api/v1/model-usage)
 	GetModelUsage(w http.ResponseWriter, r *http.Request, params GetModelUsageParams)
@@ -3296,12 +3969,18 @@ type ServerInterface interface {
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(w http.ResponseWriter, r *http.Request)
+	// DraftPolicyAllowlist Synthesize a fail-closed matchBinaries In + NoPost selector to suppress a benign binary false positive.
+	// (POST /api/v1/policies/allowlist-draft)
+	DraftPolicyAllowlist(w http.ResponseWriter, r *http.Request)
 	// LoadPolicy Seal a load in watch mode.
 	// (POST /api/v1/policies/load)
 	LoadPolicy(w http.ResponseWriter, r *http.Request)
 	// GetPoliciesOverview Read the policy rows on Overview.
 	// (GET /api/v1/policies/overview)
 	GetPoliciesOverview(w http.ResponseWriter, r *http.Request)
+	// LoadPolicyPack Validate and seal-load all policies in a curated starter pack in monitor mode.
+	// (POST /api/v1/policies/packs/{id}/load)
+	LoadPolicyPack(w http.ResponseWriter, r *http.Request, id string)
 	// ValidatePolicy Check the policy text against the pinned schema.
 	// (POST /api/v1/policies/validate)
 	ValidatePolicy(w http.ResponseWriter, r *http.Request)
@@ -3599,6 +4278,20 @@ func (siw *ServerInterfaceWrapper) ListCatalogGraphs(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCatalogGraphs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCatalogPacks operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogPacks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogPacks(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4128,6 +4821,34 @@ func (siw *ServerInterfaceWrapper) GetEntryInsight(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetFirewallLive operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallLive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallLive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetForensicsSweep operation middleware
+func (siw *ServerInterfaceWrapper) GetForensicsSweep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetForensicsSweep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGraphs operation middleware
 func (siw *ServerInterfaceWrapper) GetGraphs(w http.ResponseWriter, r *http.Request) {
 
@@ -4267,6 +4988,20 @@ func (siw *ServerInterfaceWrapper) GetGraphSource(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetKernelPosture operation middleware
+func (siw *ServerInterfaceWrapper) GetKernelPosture(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKernelPosture(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
@@ -4286,6 +5021,20 @@ func (siw *ServerInterfaceWrapper) GetHealthOverview(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealthOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIncidentTimelines operation middleware
+func (siw *ServerInterfaceWrapper) ListIncidentTimelines(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIncidentTimelines(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4319,6 +5068,60 @@ func (siw *ServerInterfaceWrapper) GetProcessInsight(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProcessInsight(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKernelLive operation middleware
+func (siw *ServerInterfaceWrapper) GetKernelLive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKernelLive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMemoryProcesses operation middleware
+func (siw *ServerInterfaceWrapper) GetMemoryProcesses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMemoryProcesses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProcessMemory operation middleware
+func (siw *ServerInterfaceWrapper) GetProcessMemory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "pid" -------------
+	var pid int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pid", r.PathValue("pid"), &pid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProcessMemory(w, r, pid)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4519,6 +5322,20 @@ func (siw *ServerInterfaceWrapper) ListPolicies(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DraftPolicyAllowlist operation middleware
+func (siw *ServerInterfaceWrapper) DraftPolicyAllowlist(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DraftPolicyAllowlist(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LoadPolicy operation middleware
 func (siw *ServerInterfaceWrapper) LoadPolicy(w http.ResponseWriter, r *http.Request) {
 
@@ -4538,6 +5355,32 @@ func (siw *ServerInterfaceWrapper) GetPoliciesOverview(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPoliciesOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadPolicyPack operation middleware
+func (siw *ServerInterfaceWrapper) LoadPolicyPack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadPolicyPack(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4954,22 +5797,31 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/replay", wrapper.ReplayGraph)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/egress", wrapper.GetEgress)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/egress", wrapper.ChangeEgress)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/firewall/live", wrapper.GetFirewallLive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes", wrapper.ListNodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes/{id}", wrapper.GetNode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/nodes/{id}/policies", wrapper.ListNodePolicies)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/nodes/{id}/policies", wrapper.AssignNodePolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/forensics/sweep", wrapper.GetForensicsSweep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/graphs/compare", wrapper.CompareGraphs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/graphs/{name}/source", wrapper.GetGraphSource)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/graphs/validate", wrapper.ValidateGraph)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/graphs/{name}", wrapper.SaveGraph)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/hardening/posture", wrapper.GetKernelPosture)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/catalog/packs", wrapper.ListCatalogPacks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/packs/{id}/load", wrapper.LoadPolicyPack)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/policies/allowlist-draft", wrapper.DraftPolicyAllowlist)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/status", wrapper.GetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health/overview", wrapper.GetHealthOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/kernel/live", wrapper.GetKernelLive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries", wrapper.ListEntries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/entries/{id}", wrapper.GetEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers", wrapper.ListContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/containers/{id}/tree", wrapper.GetContainerTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/density", wrapper.GetDensity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/memory/processes", wrapper.GetMemoryProcesses)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/memory/processes/{pid}", wrapper.GetProcessMemory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/model-usage", wrapper.GetModelUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies", wrapper.ListPolicies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/policies/overview", wrapper.GetPoliciesOverview)
@@ -4988,6 +5840,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/providers", wrapper.GetProviderConfiguration)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/providers", wrapper.UpdateProviderConfiguration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/incidents/timeline", wrapper.ListIncidentTimelines)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/threat-signals", wrapper.ListThreatSignals)
 
 	return m
@@ -6203,6 +7056,43 @@ func (response ListCatalogGraphs503ApplicationProblemPlusJSONResponse) VisitList
 	return err
 }
 
+type ListCatalogPacksRequestObject struct {
+}
+
+type ListCatalogPacksResponseObject interface {
+	VisitListCatalogPacksResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogPacks200JSONResponse CatalogPackList
+
+func (response ListCatalogPacks200JSONResponse) VisitListCatalogPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogPacks503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response ListCatalogPacks503ApplicationProblemPlusJSONResponse) VisitListCatalogPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCatalogPoliciesRequestObject struct {
 }
 
@@ -7171,6 +8061,48 @@ func (response GetEntryInsight404ApplicationProblemPlusJSONResponse) VisitGetEnt
 	return err
 }
 
+type GetFirewallLiveRequestObject struct {
+}
+
+type GetFirewallLiveResponseObject interface {
+	VisitGetFirewallLiveResponse(w http.ResponseWriter) error
+}
+
+type GetFirewallLive200JSONResponse FirewallLiveSnapshot
+
+func (response GetFirewallLive200JSONResponse) VisitGetFirewallLiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForensicsSweepRequestObject struct {
+}
+
+type GetForensicsSweepResponseObject interface {
+	VisitGetForensicsSweepResponse(w http.ResponseWriter) error
+}
+
+type GetForensicsSweep200JSONResponse HostForensicsSweep
+
+func (response GetForensicsSweep200JSONResponse) VisitGetForensicsSweepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGraphsRequestObject struct {
 	Params GetGraphsParams
 }
@@ -7576,6 +8508,43 @@ func (response GetGraphSource404ApplicationProblemPlusJSONResponse) VisitGetGrap
 	return err
 }
 
+type GetKernelPostureRequestObject struct {
+}
+
+type GetKernelPostureResponseObject interface {
+	VisitGetKernelPostureResponse(w http.ResponseWriter) error
+}
+
+type GetKernelPosture200JSONResponse KernelPostureReport
+
+func (response GetKernelPosture200JSONResponse) VisitGetKernelPostureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKernelPosture503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response GetKernelPosture503ApplicationProblemPlusJSONResponse) VisitGetKernelPostureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthRequestObject struct {
 }
 
@@ -7650,6 +8619,27 @@ func (response GetHealthOverview200JSONResponse) VisitGetHealthOverviewResponse(
 	return err
 }
 
+type ListIncidentTimelinesRequestObject struct {
+}
+
+type ListIncidentTimelinesResponseObject interface {
+	VisitListIncidentTimelinesResponse(w http.ResponseWriter) error
+}
+
+type ListIncidentTimelines200JSONResponse IncidentTimelineList
+
+func (response ListIncidentTimelines200JSONResponse) VisitListIncidentTimelinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProcessInsightRequestObject struct {
 	Params GetProcessInsightParams
 }
@@ -7684,6 +8674,84 @@ func (response GetProcessInsight400ApplicationProblemPlusJSONResponse) VisitGetP
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKernelLiveRequestObject struct {
+}
+
+type GetKernelLiveResponseObject interface {
+	VisitGetKernelLiveResponse(w http.ResponseWriter) error
+}
+
+type GetKernelLive200JSONResponse KernelLiveSnapshot
+
+func (response GetKernelLive200JSONResponse) VisitGetKernelLiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMemoryProcessesRequestObject struct {
+}
+
+type GetMemoryProcessesResponseObject interface {
+	VisitGetMemoryProcessesResponse(w http.ResponseWriter) error
+}
+
+type GetMemoryProcesses200JSONResponse HostMemoryOverview
+
+func (response GetMemoryProcesses200JSONResponse) VisitGetMemoryProcessesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProcessMemoryRequestObject struct {
+	PID int64 `json:"pid"`
+}
+
+type GetProcessMemoryResponseObject interface {
+	VisitGetProcessMemoryResponse(w http.ResponseWriter) error
+}
+
+type GetProcessMemory200JSONResponse ProcessMemoryReport
+
+func (response GetProcessMemory200JSONResponse) VisitGetProcessMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProcessMemory404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetProcessMemory404ApplicationProblemPlusJSONResponse) VisitGetProcessMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8043,6 +9111,92 @@ func (response ListPolicies503ApplicationProblemPlusJSONResponse) VisitListPolic
 	return err
 }
 
+type DraftPolicyAllowlistRequestObject struct {
+	Body *DraftPolicyAllowlistJSONRequestBody
+}
+
+type DraftPolicyAllowlistResponseObject interface {
+	VisitDraftPolicyAllowlistResponse(w http.ResponseWriter) error
+}
+
+type DraftPolicyAllowlist200JSONResponse PolicyAllowlistDraft
+
+func (response DraftPolicyAllowlist200JSONResponse) VisitDraftPolicyAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftPolicyAllowlist400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DraftPolicyAllowlist400ApplicationProblemPlusJSONResponse) VisitDraftPolicyAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftPolicyAllowlist403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DraftPolicyAllowlist403ApplicationProblemPlusJSONResponse) VisitDraftPolicyAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftPolicyAllowlist413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response DraftPolicyAllowlist413ApplicationProblemPlusJSONResponse) VisitDraftPolicyAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftPolicyAllowlist415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response DraftPolicyAllowlist415ApplicationProblemPlusJSONResponse) VisitDraftPolicyAllowlistResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoadPolicyRequestObject struct {
 	Body *LoadPolicyJSONRequestBody
 }
@@ -8219,6 +9373,141 @@ type GetPoliciesOverview503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetPoliciesOverview503ApplicationProblemPlusJSONResponse) VisitGetPoliciesOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPackRequestObject struct {
+	ID   string `json:"id"`
+	Body *LoadPolicyPackJSONRequestBody
+}
+
+type LoadPolicyPackResponseObject interface {
+	VisitLoadPolicyPackResponse(w http.ResponseWriter) error
+}
+
+type LoadPolicyPack200JSONResponse PolicyPackLoadResult
+
+func (response LoadPolicyPack200JSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack400ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack403ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack404ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack413ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack415ApplicationProblemPlusJSONResponse struct {
+	NotJSONApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack415ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotJSONApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack502ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack502ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadPolicyPack503ApplicationProblemPlusJSONResponse struct {
+	NotConfiguredApplicationProblemPlusJSONResponse
+}
+
+func (response LoadPolicyPack503ApplicationProblemPlusJSONResponse) VisitLoadPolicyPackResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotConfiguredApplicationProblemPlusJSONResponse); err != nil {
@@ -9250,6 +10539,9 @@ type StrictServerInterface interface {
 	// ListCatalogGraphs List curated decision graph templates shipped with Ometsuke.
 	// (GET /api/v1/catalog/graphs)
 	ListCatalogGraphs(ctx context.Context, request ListCatalogGraphsRequestObject) (ListCatalogGraphsResponseObject, error)
+	// ListCatalogPacks List curated monitor-first TracingPolicy starter packs.
+	// (GET /api/v1/catalog/packs)
+	ListCatalogPacks(ctx context.Context, request ListCatalogPacksRequestObject) (ListCatalogPacksResponseObject, error)
 	// ListCatalogPolicies List curated monitor-first TracingPolicy templates shipped with Ometsuke.
 	// (GET /api/v1/catalog/policies)
 	ListCatalogPolicies(ctx context.Context, request ListCatalogPoliciesRequestObject) (ListCatalogPoliciesResponseObject, error)
@@ -9298,6 +10590,12 @@ type StrictServerInterface interface {
 	// GetEntryInsight The reading attached to one entry.
 	// (GET /api/v1/entries/{id}/insight)
 	GetEntryInsight(ctx context.Context, request GetEntryInsightRequestObject) (GetEntryInsightResponseObject, error)
+	// GetFirewallLive Read a real-time split snapshot of workloads, eBPF cgroup firewall gates, outbound flows and listening sockets.
+	// (GET /api/v1/firewall/live)
+	GetFirewallLive(ctx context.Context, request GetFirewallLiveRequestObject) (GetFirewallLiveResponseObject, error)
+	// GetForensicsSweep Run a read-only Linux host DFIR sweep covering kernel taint, hidden PID cross-view, persistence vectors, SUID/SGID binaries and SHA-256 chain of custody.
+	// (GET /api/v1/forensics/sweep)
+	GetForensicsSweep(ctx context.Context, request GetForensicsSweepRequestObject) (GetForensicsSweepResponseObject, error)
 	// GetGraphs The selected decision graph and recent answers.
 	// (GET /api/v1/graphs)
 	GetGraphs(ctx context.Context, request GetGraphsRequestObject) (GetGraphsResponseObject, error)
@@ -9316,15 +10614,30 @@ type StrictServerInterface interface {
 	// GetGraphSource Read the editable YAML source and topology of a loaded decision graph.
 	// (GET /api/v1/graphs/{name}/source)
 	GetGraphSource(ctx context.Context, request GetGraphSourceRequestObject) (GetGraphSourceResponseObject, error)
+	// GetKernelPosture Read live CIS/KSPP Linux kernel sysctl and LSM lockdown posture checks (read-only).
+	// (GET /api/v1/hardening/posture)
+	GetKernelPosture(ctx context.Context, request GetKernelPostureRequestObject) (GetKernelPostureResponseObject, error)
 	// GetHealth Where events are lost on their way here, what the kernel can do, and the agent.
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	// GetHealthOverview Health's clause of the overview's sentence.
 	// (GET /api/v1/health/overview)
 	GetHealthOverview(ctx context.Context, request GetHealthOverviewRequestObject) (GetHealthOverviewResponseObject, error)
+	// ListIncidentTimelines Correlate recent ledger observations into MITRE ATT&CK incident kill-chain timelines.
+	// (GET /api/v1/incidents/timeline)
+	ListIncidentTimelines(ctx context.Context, request ListIncidentTimelinesRequestObject) (ListIncidentTimelinesResponseObject, error)
 	// GetProcessInsight Cases related to one process.
 	// (GET /api/v1/insights/process)
 	GetProcessInsight(ctx context.Context, request GetProcessInsightRequestObject) (GetProcessInsightResponseObject, error)
+	// GetKernelLive Read a real-time split snapshot of Linux kernel-space threads, user-space processes, parent-child relationships, loaded modules and eBPF hook bridges.
+	// (GET /api/v1/kernel/live)
+	GetKernelLive(ctx context.Context, request GetKernelLiveRequestObject) (GetKernelLiveResponseObject, error)
+	// GetMemoryProcesses Scan live Ring 3 processes for memory composition and virtual memory anomalies (RWX, memfd, anon-exec, deleted-exec).
+	// (GET /api/v1/memory/processes)
+	GetMemoryProcesses(ctx context.Context, request GetMemoryProcessesRequestObject) (GetMemoryProcessesResponseObject, error)
+	// GetProcessMemory Read detailed VMA regions, RSS/PSS/Dirty/Anon/Swap breakdown, security posture and MITRE findings for one PID.
+	// (GET /api/v1/memory/processes/{pid})
+	GetProcessMemory(ctx context.Context, request GetProcessMemoryRequestObject) (GetProcessMemoryResponseObject, error)
 	// GetModelUsage Read observed provider calls and local cost estimates for an inclusive UTC date range.
 	// (GET /api/v1/model-usage)
 	GetModelUsage(ctx context.Context, request GetModelUsageRequestObject) (GetModelUsageResponseObject, error)
@@ -9343,12 +10656,18 @@ type StrictServerInterface interface {
 	// ListPolicies List policies on the connected host.
 	// (GET /api/v1/policies)
 	ListPolicies(ctx context.Context, request ListPoliciesRequestObject) (ListPoliciesResponseObject, error)
+	// DraftPolicyAllowlist Synthesize a fail-closed matchBinaries In + NoPost selector to suppress a benign binary false positive.
+	// (POST /api/v1/policies/allowlist-draft)
+	DraftPolicyAllowlist(ctx context.Context, request DraftPolicyAllowlistRequestObject) (DraftPolicyAllowlistResponseObject, error)
 	// LoadPolicy Seal a load in watch mode.
 	// (POST /api/v1/policies/load)
 	LoadPolicy(ctx context.Context, request LoadPolicyRequestObject) (LoadPolicyResponseObject, error)
 	// GetPoliciesOverview Read the policy rows on Overview.
 	// (GET /api/v1/policies/overview)
 	GetPoliciesOverview(ctx context.Context, request GetPoliciesOverviewRequestObject) (GetPoliciesOverviewResponseObject, error)
+	// LoadPolicyPack Validate and seal-load all policies in a curated starter pack in monitor mode.
+	// (POST /api/v1/policies/packs/{id}/load)
+	LoadPolicyPack(ctx context.Context, request LoadPolicyPackRequestObject) (LoadPolicyPackResponseObject, error)
 	// ValidatePolicy Check the policy text against the pinned schema.
 	// (POST /api/v1/policies/validate)
 	ValidatePolicy(ctx context.Context, request ValidatePolicyRequestObject) (ValidatePolicyResponseObject, error)
@@ -9850,6 +11169,30 @@ func (sh *strictHandler) ListCatalogGraphs(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListCatalogPacks operation middleware
+func (sh *strictHandler) ListCatalogPacks(w http.ResponseWriter, r *http.Request) {
+	var request ListCatalogPacksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCatalogPacks(ctx, request.(ListCatalogPacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogPacks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogPacksResponseObject); ok {
+		if err := validResponse.VisitListCatalogPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCatalogPolicies operation middleware
 func (sh *strictHandler) ListCatalogPolicies(w http.ResponseWriter, r *http.Request) {
 	var request ListCatalogPoliciesRequestObject
@@ -10277,6 +11620,54 @@ func (sh *strictHandler) GetEntryInsight(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// GetFirewallLive operation middleware
+func (sh *strictHandler) GetFirewallLive(w http.ResponseWriter, r *http.Request) {
+	var request GetFirewallLiveRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFirewallLive(ctx, request.(GetFirewallLiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFirewallLive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFirewallLiveResponseObject); ok {
+		if err := validResponse.VisitGetFirewallLiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetForensicsSweep operation middleware
+func (sh *strictHandler) GetForensicsSweep(w http.ResponseWriter, r *http.Request) {
+	var request GetForensicsSweepRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetForensicsSweep(ctx, request.(GetForensicsSweepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetForensicsSweep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetForensicsSweepResponseObject); ok {
+		if err := validResponse.VisitGetForensicsSweepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetGraphs operation middleware
 func (sh *strictHandler) GetGraphs(w http.ResponseWriter, r *http.Request, params GetGraphsParams) {
 	var request GetGraphsRequestObject
@@ -10450,6 +11841,30 @@ func (sh *strictHandler) GetGraphSource(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetKernelPosture operation middleware
+func (sh *strictHandler) GetKernelPosture(w http.ResponseWriter, r *http.Request) {
+	var request GetKernelPostureRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKernelPosture(ctx, request.(GetKernelPostureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKernelPosture")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKernelPostureResponseObject); ok {
+		if err := validResponse.VisitGetKernelPostureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealth operation middleware
 func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthRequestObject
@@ -10498,6 +11913,30 @@ func (sh *strictHandler) GetHealthOverview(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListIncidentTimelines operation middleware
+func (sh *strictHandler) ListIncidentTimelines(w http.ResponseWriter, r *http.Request) {
+	var request ListIncidentTimelinesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIncidentTimelines(ctx, request.(ListIncidentTimelinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIncidentTimelines")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIncidentTimelinesResponseObject); ok {
+		if err := validResponse.VisitListIncidentTimelinesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetProcessInsight operation middleware
 func (sh *strictHandler) GetProcessInsight(w http.ResponseWriter, r *http.Request, params GetProcessInsightParams) {
 	var request GetProcessInsightRequestObject
@@ -10517,6 +11956,80 @@ func (sh *strictHandler) GetProcessInsight(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProcessInsightResponseObject); ok {
 		if err := validResponse.VisitGetProcessInsightResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKernelLive operation middleware
+func (sh *strictHandler) GetKernelLive(w http.ResponseWriter, r *http.Request) {
+	var request GetKernelLiveRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKernelLive(ctx, request.(GetKernelLiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKernelLive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKernelLiveResponseObject); ok {
+		if err := validResponse.VisitGetKernelLiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMemoryProcesses operation middleware
+func (sh *strictHandler) GetMemoryProcesses(w http.ResponseWriter, r *http.Request) {
+	var request GetMemoryProcessesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMemoryProcesses(ctx, request.(GetMemoryProcessesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMemoryProcesses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMemoryProcessesResponseObject); ok {
+		if err := validResponse.VisitGetMemoryProcessesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProcessMemory operation middleware
+func (sh *strictHandler) GetProcessMemory(w http.ResponseWriter, r *http.Request, pid int64) {
+	var request GetProcessMemoryRequestObject
+
+	request.PID = pid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProcessMemory(ctx, request.(GetProcessMemoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProcessMemory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProcessMemoryResponseObject); ok {
+		if err := validResponse.VisitGetProcessMemoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10683,6 +12196,37 @@ func (sh *strictHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// DraftPolicyAllowlist operation middleware
+func (sh *strictHandler) DraftPolicyAllowlist(w http.ResponseWriter, r *http.Request) {
+	var request DraftPolicyAllowlistRequestObject
+
+	var body DraftPolicyAllowlistJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DraftPolicyAllowlist(ctx, request.(DraftPolicyAllowlistRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DraftPolicyAllowlist")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DraftPolicyAllowlistResponseObject); ok {
+		if err := validResponse.VisitDraftPolicyAllowlistResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // LoadPolicy operation middleware
 func (sh *strictHandler) LoadPolicy(w http.ResponseWriter, r *http.Request) {
 	var request LoadPolicyRequestObject
@@ -10731,6 +12275,39 @@ func (sh *strictHandler) GetPoliciesOverview(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPoliciesOverviewResponseObject); ok {
 		if err := validResponse.VisitGetPoliciesOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadPolicyPack operation middleware
+func (sh *strictHandler) LoadPolicyPack(w http.ResponseWriter, r *http.Request, id string) {
+	var request LoadPolicyPackRequestObject
+
+	request.ID = id
+
+	var body LoadPolicyPackJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadPolicyPack(ctx, request.(LoadPolicyPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadPolicyPack")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadPolicyPackResponseObject); ok {
+		if err := validResponse.VisitLoadPolicyPackResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

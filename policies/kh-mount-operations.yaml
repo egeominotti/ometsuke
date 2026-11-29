@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kh-mount-operations
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_mount
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_umount
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_pivot_root
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post

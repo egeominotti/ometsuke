@@ -75,6 +75,20 @@ type Deps struct {
 	Actions *actions.Service
 	// Catalog serves built-in policy and decision graph templates when non-nil.
 	Catalog Catalog
+	// Posture reads CIS/KSPP host kernel posture checks when non-nil.
+	Posture PostureReader
+	// Allowlist synthesizes fail-closed matchBinaries NoPost selectors when non-nil.
+	Allowlist AllowlistBuilder
+	// KernelLive captures real-time kernel-space and user-space process snapshots when non-nil.
+	KernelLive KernelLiveReader
+	// LiveSockets reads live host sockets from /proc/net when non-nil.
+	LiveSockets LiveSocketReader
+	// MemoryScan scans Ring 3 processes for VMA forensics when non-nil.
+	MemoryScan MemoryScanner
+	// MemoryProc reads detailed VMA maps for one PID when non-nil.
+	MemoryProc ProcessMemoryReader
+	// ForensicsSweep performs read-only host-wide DFIR sweeps when non-nil.
+	ForensicsSweep ForensicsSweeper
 	// Operator is the default operator name when Auth is disabled.
 	Operator string
 }
@@ -104,13 +118,20 @@ type server struct {
 	// token is this run's mutation token, which guarded requires.
 	token string
 	// refusals limits the guard's log lines.
-	refusals     *refusals
-	auth         AuthHandler
-	allowedHosts []string
-	fleetSvc     *appfleet.Service
-	actions      *actions.Service
-	catalog      Catalog
-	operator     string
+	refusals       *refusals
+	auth           AuthHandler
+	allowedHosts   []string
+	fleetSvc       *appfleet.Service
+	actions        *actions.Service
+	catalog        Catalog
+	posture        PostureReader
+	allowlist      AllowlistBuilder
+	kernelLive     KernelLiveReader
+	liveSockets    LiveSocketReader
+	memoryScan     MemoryScanner
+	memoryProc     ProcessMemoryReader
+	forensicsSweep ForensicsSweeper
+	operator       string
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)
@@ -127,7 +148,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, operator: d.Operator}
+	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, operator: d.Operator}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{

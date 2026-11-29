@@ -114,7 +114,29 @@ export interface ConsoleClient {
   }
   catalog: {
     policies: () => Promise<S['CatalogPolicy'][]>
+    packs: () => Promise<S['CatalogPack'][]>
+    loadPack: (id: string, request: S['PolicyPackLoadRequest']) => Promise<S['PolicyPackLoadResult']>
+    allowlistDraft: (request: S['PolicyAllowlistRequest']) => Promise<S['PolicyAllowlistDraft']>
     graphs: () => Promise<S['CatalogGraph'][]>
+  }
+  hardening: {
+    posture: () => Promise<S['KernelPostureReport']>
+  }
+  incidents: {
+    timeline: () => Promise<S['IncidentTimelineList']>
+  }
+  kernelLive: {
+    snapshot: () => Promise<S['KernelLiveSnapshot']>
+  }
+  firewallLive: {
+    snapshot: () => Promise<S['FirewallLiveSnapshot']>
+  }
+  memory: {
+    overview: () => Promise<S['HostMemoryOverview']>
+    process: (pid: number) => Promise<S['ProcessMemoryReport']>
+  }
+  forensics: {
+    sweep: () => Promise<S['HostForensicsSweep']>
   }
   proposals: {
     policyDrafts: () => Promise<S['PolicyDraft'][]>

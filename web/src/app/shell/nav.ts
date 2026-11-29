@@ -1,6 +1,25 @@
 import type { SectionIcon } from '@/components/SectionSeal'
 
-export type NavId = 'overview' | 'alerts' | 'events' | 'tree' | 'decisions' | 'graphs' | 'policies' | 'firewall' | 'health' | 'nodes' | 'audit' | 'settings' | 'model-usage'
+export type NavId =
+  | 'overview'
+  | 'alerts'
+  | 'events'
+  | 'tree'
+  | 'kernel-live'
+  | 'memory'
+  | 'timeline'
+  | 'decisions'
+  | 'graphs'
+  | 'policies'
+  | 'hardening'
+  | 'firewall'
+  | 'firewall-live'
+  | 'health'
+  | 'nodes'
+  | 'audit'
+  | 'forensics'
+  | 'settings'
+  | 'model-usage'
 
 export interface NavItem {
   id: NavId
@@ -24,6 +43,9 @@ export const NAV: NavGroup[] = [
       { id: 'events', label: 'Events', to: '/events' },
       { id: 'alerts', label: 'Alert', to: '/alerts' },
       { id: 'tree', label: 'Process tree', to: '/tree' },
+      { id: 'kernel-live', label: 'Kernel live', to: '/kernel-live' },
+      { id: 'memory', label: 'Memory forensics', to: '/memory' },
+      { id: 'timeline', label: 'Incident timeline', to: '/threats/timeline' },
     ],
   },
   {
@@ -39,10 +61,19 @@ export const NAV: NavGroup[] = [
     label: 'Enforce',
     items: [
       { id: 'policies', label: 'Policies', to: '/policies' },
+      { id: 'hardening', label: 'Kernel hardening', to: '/policies/hardening' },
       { id: 'firewall', label: 'Firewall', to: '/protection/egress' },
+      { id: 'firewall-live', label: 'Firewall live', to: '/protection/egress/live' },
     ],
   },
-  { seal: 'record', label: 'Record', items: [{ id: 'audit', label: 'Audit log', to: '/audit' }] },
+  {
+    seal: 'record',
+    label: 'Record',
+    items: [
+      { id: 'audit', label: 'Audit log', to: '/audit' },
+      { id: 'forensics', label: 'DFIR sweep', to: '/forensics' },
+    ],
+  },
   {
     seal: 'settings',
     label: 'System',
@@ -59,5 +90,7 @@ export const NAV: NavGroup[] = [
 export function activeItem(pathname: string): NavId | undefined {
   const items = NAV.flatMap((group) => group.items)
   if (pathname === '/') return 'overview'
-  return items.find((item) => item.to !== '/' && (pathname === item.to || pathname.startsWith(`${item.to}/`)))?.id
+  const matches = items.filter((item) => item.to !== '/' && (pathname === item.to || pathname.startsWith(`${item.to}/`)))
+  matches.sort((a, b) => b.to.length - a.to.length)
+  return matches[0]?.id
 }

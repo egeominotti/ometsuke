@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kernel-module-load
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_init_module
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_finit_module
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post

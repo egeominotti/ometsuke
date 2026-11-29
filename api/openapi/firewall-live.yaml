@@ -1,0 +1,81 @@
+paths:
+  /api/v1/firewall/live:
+    get:
+      operationId: getFirewallLive
+      summary: Read a real-time split snapshot of workloads, eBPF cgroup firewall gates, outbound flows and listening sockets.
+      responses:
+        '200':
+          description: Live firewall topology enriched with host sockets, egress workload status and Tetragon network events.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FirewallLiveSnapshot'}
+components:
+  schemas:
+    FirewallVerdict:
+      type: string
+      enum: [allowed, observed, flagged, blocked]
+    FirewallSocketInfo:
+      type: object
+      required: [protocol, local_addr, local_port, remote_addr, remote_port, state, scope]
+      properties:
+        protocol: {type: string}
+        local_addr: {type: string}
+        local_port: {type: integer, minimum: 0}
+        remote_addr: {type: string}
+        remote_port: {type: integer, minimum: 0}
+        state: {type: string}
+        scope: {type: string, enum: [loopback, exposed]}
+    FirewallWorkloadGate:
+      type: object
+      required: [key, name, kind, mode, rule_count, flows, flagged, blocked]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        mode: {type: string}
+        rule_count: {type: integer, minimum: 0}
+        flows: {type: integer, minimum: 0}
+        flagged: {type: integer, minimum: 0}
+        blocked: {type: integer, minimum: 0}
+    FirewallFlowEdge:
+      type: object
+      required: [id, workload, workload_kind, container_id, pid, binary, protocol, dest_addr, dest_port, dest_class, verdict, policy, hook, hits, last_at]
+      properties:
+        id: {type: string}
+        workload: {type: string}
+        workload_kind: {type: string}
+        container_id: {type: string}
+        pid: {type: integer, format: int64, minimum: 0}
+        binary: {type: string}
+        protocol: {type: string}
+        dest_addr: {type: string}
+        dest_port: {type: integer, minimum: 0}
+        dest_class: {type: string}
+        verdict: {$ref: '#/components/schemas/FirewallVerdict'}
+        policy: {type: string}
+        hook: {type: string}
+        hits: {type: integer, minimum: 1}
+        last_at: {type: string, format: date-time}
+    FirewallLiveSnapshot:
+      type: object
+      required: [captured_at, hostname, live, total_flows, allowed_flows, observed_flows, flagged_flows, blocked_flows, total_listeners, exposed_listeners, workloads, flows, listeners]
+      properties:
+        captured_at: {type: string, format: date-time}
+        hostname: {type: string}
+        live: {type: boolean}
+        total_flows: {type: integer, minimum: 0}
+        allowed_flows: {type: integer, minimum: 0}
+        observed_flows: {type: integer, minimum: 0}
+        flagged_flows: {type: integer, minimum: 0}
+        blocked_flows: {type: integer, minimum: 0}
+        total_listeners: {type: integer, minimum: 0}
+        exposed_listeners: {type: integer, minimum: 0}
+        workloads:
+          type: array
+          items: {$ref: '#/components/schemas/FirewallWorkloadGate'}
+        flows:
+          type: array
+          items: {$ref: '#/components/schemas/FirewallFlowEdge'}
+        listeners:
+          type: array
+          items: {$ref: '#/components/schemas/FirewallSocketInfo'}

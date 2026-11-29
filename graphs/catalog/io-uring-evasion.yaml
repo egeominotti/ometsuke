@@ -1,0 +1,29 @@
+graph: io-uring-evasion
+revision: 1
+about: Detects unexpected io_uring_setup calls inside containers that can bypass syscall-level security hooks.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && process.container_id != ""
+  settle: 3s
+start: uring-hit
+steps:
+  uring-hit:
+    kind: read
+    ask: Did the container invoke sys_io_uring_setup?
+    expr: event.policy == "ometsuke-kh-io-uring-setup"
+    yes: assess-uring
+    no: close
+    says: {yes: io_uring queue created, no: not io_uring}
+  assess-uring:
+    kind: judged
+    ask: Is io_uring expected for this containerized workload?
+    proposition: Within the entries shown, a containerized process initialized an io_uring submission queue without appearing to be a high-throughput database or storage engine.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: propose-kill
+    no: close
+    uncertain: to-a-person
+    says: {yes: suspicious io_uring setup, no: expected storage engine, uncertain: needs operator review}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

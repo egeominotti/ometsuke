@@ -1,0 +1,91 @@
+paths:
+  /api/v1/forensics/sweep:
+    get:
+      operationId: getForensicsSweep
+      summary: Run a read-only Linux host DFIR sweep covering kernel taint, hidden PID cross-view, persistence vectors, SUID/SGID binaries and SHA-256 chain of custody.
+      responses:
+        '200':
+          description: Complete host DFIR sweep dossier with chain-of-custody digest.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HostForensicsSweep'}
+components:
+  schemas:
+    ForensicsTaintFlag:
+      type: object
+      required: [bit, letter, name, description, severity]
+      properties:
+        bit: {type: integer}
+        letter: {type: string}
+        name: {type: string}
+        description: {type: string}
+        severity: {type: string}
+    ForensicsTaintReport:
+      type: object
+      required: [raw_mask, tainted, flags]
+      properties:
+        raw_mask: {type: integer, format: int64, minimum: 0}
+        tainted: {type: boolean}
+        flags:
+          type: array
+          items: {$ref: '#/components/schemas/ForensicsTaintFlag'}
+    ForensicsHiddenPIDs:
+      type: object
+      required: [proc_dir_count, cross_view_checked, hidden_pids, suspicious, detail]
+      properties:
+        proc_dir_count: {type: integer, minimum: 0}
+        cross_view_checked: {type: integer, minimum: 0}
+        hidden_pids:
+          type: array
+          items: {type: integer, format: int64}
+        suspicious: {type: boolean}
+        detail: {type: string}
+    ForensicsPersistenceItem:
+      type: object
+      required: [category, path, detail, suspicious, reason, mitre, severity]
+      properties:
+        category: {type: string}
+        path: {type: string}
+        detail: {type: string}
+        suspicious: {type: boolean}
+        reason: {type: string}
+        mitre: {type: string}
+        severity: {type: string}
+    ForensicsSUIDItem:
+      type: object
+      required: [path, mode, size_bytes, suspicious, reason, mitre, severity]
+      properties:
+        path: {type: string}
+        mode: {type: string}
+        size_bytes: {type: integer, format: int64, minimum: 0}
+        suspicious: {type: boolean}
+        reason: {type: string}
+        mitre: {type: string}
+        severity: {type: string}
+    HostForensicsSweep:
+      type: object
+      required: [captured_at, hostname, kernel_release, live, risk_score, overall_severity, chain_hash_sha256, active_policies_count, loaded_modules_count, suspicious_modules, total_findings, critical_findings, high_findings, taint, hidden_pids, persistence, suid_binaries]
+      properties:
+        captured_at: {type: string, format: date-time}
+        hostname: {type: string}
+        kernel_release: {type: string}
+        live: {type: boolean}
+        risk_score: {type: integer, minimum: 0}
+        overall_severity: {type: string}
+        chain_hash_sha256: {type: string}
+        active_policies_count: {type: integer, minimum: 0}
+        loaded_modules_count: {type: integer, minimum: 0}
+        suspicious_modules:
+          type: array
+          items: {type: string}
+        total_findings: {type: integer, minimum: 0}
+        critical_findings: {type: integer, minimum: 0}
+        high_findings: {type: integer, minimum: 0}
+        taint: {$ref: '#/components/schemas/ForensicsTaintReport'}
+        hidden_pids: {$ref: '#/components/schemas/ForensicsHiddenPIDs'}
+        persistence:
+          type: array
+          items: {$ref: '#/components/schemas/ForensicsPersistenceItem'}
+        suid_binaries:
+          type: array
+          items: {$ref: '#/components/schemas/ForensicsSUIDItem'}

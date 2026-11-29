@@ -442,6 +442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/firewall/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a real-time split snapshot of workloads, eBPF cgroup firewall gates, outbound flows and listening sockets. */
+        get: operations["getFirewallLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nodes": {
         parameters: {
             query?: never;
@@ -488,6 +505,23 @@ export interface paths {
         put?: never;
         /** Assign a sealed TracingPolicy to one node or all nodes ("all"). */
         post: operations["assignNodePolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forensics/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run a read-only Linux host DFIR sweep covering kernel taint, hidden PID cross-view, persistence vectors, SUID/SGID binaries and SHA-256 chain of custody. */
+        get: operations["getForensicsSweep"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -562,6 +596,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hardening/posture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read live CIS/KSPP Linux kernel sysctl and LSM lockdown posture checks (read-only). */
+        get: operations["getKernelPosture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List curated monitor-first TracingPolicy starter packs. */
+        get: operations["listCatalogPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/packs/{id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate and seal-load all policies in a curated starter pack in monitor mode. */
+        post: operations["loadPolicyPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/policies/allowlist-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Synthesize a fail-closed matchBinaries In + NoPost selector to suppress a benign binary false positive. */
+        post: operations["draftPolicyAllowlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/status": {
         parameters: {
             query?: never;
@@ -614,6 +716,23 @@ export interface paths {
          * @description Empty without an agent, while replaying, and before the first connection.
          */
         get: operations["getHealthOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kernel/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a real-time split snapshot of Linux kernel-space threads, user-space processes, parent-child relationships, loaded modules and eBPF hook bridges. */
+        get: operations["getKernelLive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -708,6 +827,40 @@ export interface paths {
          * @description The window ends at the end of the bucket that holds the newest entry, so a replayed recording shows its own last minutes; with an empty ledger it ends now. `window_seconds` must be a whole multiple of `buckets`. With `realtime=true` the current server time anchors the window, including idle periods.
          */
         get: operations["getDensity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scan live Ring 3 processes for memory composition and virtual memory anomalies (RWX, memfd, anon-exec, deleted-exec). */
+        get: operations["getMemoryProcesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/processes/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read detailed VMA regions, RSS/PSS/Dirty/Anon/Swap breakdown, security posture and MITRE findings for one PID. */
+        get: operations["getProcessMemory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -976,6 +1129,23 @@ export interface paths {
         get: operations["getProviderConfiguration"];
         /** Save and apply provider changes for future requests. */
         put: operations["updateProviderConfiguration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Correlate recent ledger observations into MITRE ATT&CK incident kill-chain timelines. */
+        get: operations["listIncidentTimelines"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1303,10 +1473,13 @@ export interface components {
             /** Format: uint64 */
             blocked: number;
         };
+        /** @enum {string} */
+        CatalogPolicyCategory: "kernel-hardening" | "network" | "credentials" | "escape" | "execution" | "persistence" | "integrity";
         CatalogPolicy: {
             id: string;
             name: string;
             title: string;
+            category: components["schemas"]["CatalogPolicyCategory"];
             summary: string;
             mode: string;
             yaml: string;
@@ -1320,6 +1493,8 @@ export interface components {
             title: string;
             summary: string;
             revision: number;
+            required_policies: string[];
+            mitre_techniques: string[];
             yaml: string;
         };
         CatalogGraphList: {
@@ -1582,6 +1757,63 @@ export interface components {
             last: string;
         };
         /** @enum {string} */
+        FirewallVerdict: "allowed" | "observed" | "flagged" | "blocked";
+        FirewallSocketInfo: {
+            protocol: string;
+            local_addr: string;
+            local_port: number;
+            remote_addr: string;
+            remote_port: number;
+            state: string;
+            /** @enum {string} */
+            scope: "loopback" | "exposed";
+        };
+        FirewallWorkloadGate: {
+            key: string;
+            name: string;
+            kind: string;
+            mode: string;
+            rule_count: number;
+            flows: number;
+            flagged: number;
+            blocked: number;
+        };
+        FirewallFlowEdge: {
+            id: string;
+            workload: string;
+            workload_kind: string;
+            container_id: string;
+            /** Format: int64 */
+            pid: number;
+            binary: string;
+            protocol: string;
+            dest_addr: string;
+            dest_port: number;
+            dest_class: string;
+            verdict: components["schemas"]["FirewallVerdict"];
+            policy: string;
+            hook: string;
+            hits: number;
+            /** Format: date-time */
+            last_at: string;
+        };
+        FirewallLiveSnapshot: {
+            /** Format: date-time */
+            captured_at: string;
+            hostname: string;
+            live: boolean;
+            total_flows: number;
+            allowed_flows: number;
+            observed_flows: number;
+            flagged_flows: number;
+            blocked_flows: number;
+            total_listeners: number;
+            exposed_listeners: number;
+            workloads: components["schemas"]["FirewallWorkloadGate"][];
+            flows: components["schemas"]["FirewallFlowEdge"][];
+            listeners: components["schemas"]["FirewallSocketInfo"][];
+        };
+        /** @enum {string} */
         FleetNodeStatus: "online" | "degraded" | "offline";
         FleetNode: {
             id: string;
@@ -1625,6 +1857,65 @@ export interface components {
             yaml: string;
             mode: components["schemas"]["FleetPolicyMode"];
             reason: string;
+        };
+        ForensicsTaintFlag: {
+            bit: number;
+            letter: string;
+            name: string;
+            description: string;
+            severity: string;
+        };
+        ForensicsTaintReport: {
+            /** Format: int64 */
+            raw_mask: number;
+            tainted: boolean;
+            flags: components["schemas"]["ForensicsTaintFlag"][];
+        };
+        ForensicsHiddenPIDs: {
+            proc_dir_count: number;
+            cross_view_checked: number;
+            hidden_pids: number[];
+            suspicious: boolean;
+            detail: string;
+        };
+        ForensicsPersistenceItem: {
+            category: string;
+            path: string;
+            detail: string;
+            suspicious: boolean;
+            reason: string;
+            mitre: string;
+            severity: string;
+        };
+        ForensicsSUIDItem: {
+            path: string;
+            mode: string;
+            /** Format: int64 */
+            size_bytes: number;
+            suspicious: boolean;
+            reason: string;
+            mitre: string;
+            severity: string;
+        };
+        HostForensicsSweep: {
+            /** Format: date-time */
+            captured_at: string;
+            hostname: string;
+            kernel_release: string;
+            live: boolean;
+            risk_score: number;
+            overall_severity: string;
+            chain_hash_sha256: string;
+            active_policies_count: number;
+            loaded_modules_count: number;
+            suspicious_modules: string[];
+            total_findings: number;
+            critical_findings: number;
+            high_findings: number;
+            taint: components["schemas"]["ForensicsTaintReport"];
+            hidden_pids: components["schemas"]["ForensicsHiddenPIDs"];
+            persistence: components["schemas"]["ForensicsPersistenceItem"][];
+            suid_binaries: components["schemas"]["ForensicsSUIDItem"][];
         };
         GraphTab: {
             name: string;
@@ -1799,6 +2090,57 @@ export interface components {
             yaml: string;
             topology?: components["schemas"]["GraphTopology"];
         };
+        /** @enum {string} */
+        PostureStatus: "hardened" | "exposed" | "unavailable";
+        KernelPostureCheck: {
+            key: string;
+            title: string;
+            category: string;
+            current: string;
+            recommended: string;
+            status: components["schemas"]["PostureStatus"];
+            remediation: string;
+            related_policy: string;
+        };
+        KernelPostureReport: {
+            hardened: number;
+            exposed: number;
+            unavailable: number;
+            score: number;
+            checks: components["schemas"]["KernelPostureCheck"][];
+        };
+        CatalogPack: {
+            id: string;
+            title: string;
+            category: components["schemas"]["CatalogPolicyCategory"];
+            summary: string;
+            policy_ids: string[];
+        };
+        CatalogPackList: {
+            packs: components["schemas"]["CatalogPack"][];
+        };
+        PolicyPackLoadRequest: {
+            reason: string;
+        };
+        PolicyPackLoadError: {
+            policy: string;
+            error: string;
+        };
+        PolicyPackLoadResult: {
+            pack_id: string;
+            loaded: string[];
+            skipped: string[];
+            failed: components["schemas"]["PolicyPackLoadError"][];
+        };
+        PolicyAllowlistRequest: {
+            yaml: string;
+            binary: string;
+        };
+        PolicyAllowlistDraft: {
+            yaml: string;
+            added_binary: string;
+            note: string;
+        };
         Status: {
             host?: string;
             tetragon?: components["schemas"]["Reading"];
@@ -1872,6 +2214,66 @@ export interface components {
         HealthNotice: {
             title: string;
             text: string;
+        };
+        /** @enum {string} */
+        KernelProcessSpace: "kernel" | "user";
+        KernelProcessNode: {
+            /** Format: int64 */
+            pid: number;
+            /** Format: int64 */
+            ppid: number;
+            name: string;
+            binary: string;
+            cmdline: string;
+            space: components["schemas"]["KernelProcessSpace"];
+            subsystem: string;
+            state: string;
+            /** Format: int64 */
+            uid: number;
+            threads: number;
+            /** Format: int64 */
+            rss_kb: number;
+            container_id: string;
+            container: string;
+            recent_events: number;
+            active_hooks: string[];
+        };
+        KernelHookBridge: {
+            /** Format: int64 */
+            pid: number;
+            process_name: string;
+            binary: string;
+            container: string;
+            hook: string;
+            policy: string;
+            kernel_subsystem: string;
+            hits: number;
+            /** Format: date-time */
+            last_at: string;
+        };
+        KernelModuleInfo: {
+            name: string;
+            /** Format: int64 */
+            size_bytes: number;
+            instances: number;
+            state: string;
+        };
+        KernelLiveSnapshot: {
+            /** Format: date-time */
+            captured_at: string;
+            hostname: string;
+            kernel_release: string;
+            live: boolean;
+            total_processes: number;
+            kernel_threads: number;
+            user_processes: number;
+            running_now: number;
+            container_processes: number;
+            loaded_modules: number;
+            kernel_nodes: components["schemas"]["KernelProcessNode"][];
+            user_nodes: components["schemas"]["KernelProcessNode"][];
+            bridges: components["schemas"]["KernelHookBridge"][];
+            modules: components["schemas"]["KernelModuleInfo"][];
         };
         /**
          * @description The type of event an entry records.
@@ -2007,6 +2409,153 @@ export interface components {
             /** Format: int64 */
             total: number;
             buckets: components["schemas"]["DensityBucket"][];
+        };
+        /** @enum {string} */
+        MemoryRegionKind: "binary" | "library" | "heap" | "stack" | "anon" | "memfd" | "vdso" | "file";
+        MemoryRegion: {
+            start: string;
+            end: string;
+            /** Format: int64 */
+            size_kb: number;
+            perms: string;
+            readable: boolean;
+            writable: boolean;
+            executable: boolean;
+            private: boolean;
+            offset: string;
+            /** Format: int64 */
+            inode: number;
+            pathname: string;
+            kind: components["schemas"]["MemoryRegionKind"];
+            flags: string[];
+            severity: string;
+        };
+        MemoryFinding: {
+            code: string;
+            severity: string;
+            title: string;
+            detail: string;
+            mitre: string;
+            region_start: string;
+            pathname: string;
+        };
+        MemoryTotals: {
+            /** Format: int64 */
+            vm_size_kb: number;
+            /** Format: int64 */
+            rss_kb: number;
+            /** Format: int64 */
+            pss_kb: number;
+            /** Format: int64 */
+            shared_clean_kb: number;
+            /** Format: int64 */
+            shared_dirty_kb: number;
+            /** Format: int64 */
+            private_clean_kb: number;
+            /** Format: int64 */
+            private_dirty_kb: number;
+            /** Format: int64 */
+            anon_kb: number;
+            /** Format: int64 */
+            file_backed_kb: number;
+            /** Format: int64 */
+            swap_kb: number;
+            /** Format: int64 */
+            locked_kb: number;
+            threads: number;
+            seccomp_mode: number;
+            no_new_privs: boolean;
+            cap_eff: string;
+            cap_prm: string;
+        };
+        MemoryEventRef: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            hook: string;
+            policy: string;
+            severity: string;
+            detail: string;
+        };
+        ProcessMemorySummary: {
+            /** Format: int64 */
+            pid: number;
+            /** Format: int64 */
+            ppid: number;
+            name: string;
+            binary: string;
+            container_id: string;
+            container: string;
+            maps_readable: boolean;
+            /** Format: int64 */
+            rss_kb: number;
+            /** Format: int64 */
+            pss_kb: number;
+            /** Format: int64 */
+            vm_size_kb: number;
+            region_count: number;
+            rwx_count: number;
+            anon_exec_count: number;
+            memfd_exec_count: number;
+            deleted_exec_count: number;
+            anomaly_score: number;
+            top_severity: string;
+            seccomp_mode: number;
+            no_new_privs: boolean;
+            memory_hooks: string[];
+        };
+        HostMemoryOverview: {
+            /** Format: date-time */
+            captured_at: string;
+            hostname: string;
+            live: boolean;
+            maps_access_count: number;
+            scanned_processes: number;
+            /** Format: int64 */
+            total_rss_kb: number;
+            total_rwx_regions: number;
+            total_anon_exec: number;
+            total_memfd_exec: number;
+            total_deleted_exec: number;
+            flagged_processes: number;
+            processes: components["schemas"]["ProcessMemorySummary"][];
+        };
+        MemoryOpenFD: {
+            fd: number;
+            target: string;
+            kind: string;
+            suspicious: boolean;
+            reason: string;
+        };
+        MemoryNamespace: {
+            name: string;
+            inode: string;
+            host_shared: boolean;
+        };
+        ProcessMemoryReport: {
+            /** Format: date-time */
+            captured_at: string;
+            hostname: string;
+            live: boolean;
+            maps_readable: boolean;
+            /** Format: int64 */
+            pid: number;
+            /** Format: int64 */
+            ppid: number;
+            name: string;
+            binary: string;
+            exe_sha256: string;
+            exe_deleted: boolean;
+            container_id: string;
+            container: string;
+            anomaly_score: number;
+            top_severity: string;
+            totals: components["schemas"]["MemoryTotals"];
+            findings: components["schemas"]["MemoryFinding"][];
+            regions: components["schemas"]["MemoryRegion"][];
+            open_fds: components["schemas"]["MemoryOpenFD"][];
+            namespaces: components["schemas"]["MemoryNamespace"][];
+            memory_events: components["schemas"]["MemoryEventRef"][];
         };
         ModelUsageReport: {
             from: string;
@@ -2406,6 +2955,41 @@ export interface components {
             budget_usd: string;
             /** @enum {string} */
             when_out: "person" | "record";
+        };
+        TimelineEvent: {
+            entry_id: string;
+            /** Format: date-time */
+            at: string;
+            binary: string;
+            hook: string;
+            policy: string;
+            target: string;
+            technique_id: string;
+            technique: string;
+            tactic: string;
+            summary: string;
+        };
+        IncidentStory: {
+            id: string;
+            scope: string;
+            /** @enum {string} */
+            scope_kind: "container" | "host";
+            node: string;
+            container_id: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium";
+            /** Format: date-time */
+            first_at: string;
+            /** Format: date-time */
+            last_at: string;
+            tactics: string[];
+            techniques: string[];
+            events: components["schemas"]["TimelineEvent"][];
+            markdown_report: string;
+        };
+        IncidentTimelineList: {
+            scanned: number;
+            stories: components["schemas"]["IncidentStory"][];
         };
         ThreatSignals: {
             scanned: number;
@@ -3199,6 +3783,26 @@ export interface operations {
             503: components["responses"]["NotConfigured"];
         };
     };
+    getFirewallLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live firewall topology enriched with host sockets, egress workload status and Tetragon network events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirewallLiveSnapshot"];
+                };
+            };
+        };
+    };
     listNodes: {
         parameters: {
             query?: never;
@@ -3298,6 +3902,26 @@ export interface operations {
             413: components["responses"]["TooLarge"];
             415: components["responses"]["NotJSON"];
             503: components["responses"]["NotConfigured"];
+        };
+    };
+    getForensicsSweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Complete host DFIR sweep dossier with chain-of-custody digest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostForensicsSweep"];
+                };
+            };
         };
     };
     compareGraphs: {
@@ -3411,6 +4035,109 @@ export interface operations {
             503: components["responses"]["NotConfigured"];
         };
     };
+    getKernelPosture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current host kernel hardening posture score and per-control findings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KernelPostureReport"];
+                };
+            };
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    listCatalogPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Curated baseline packs grouping catalog policies by defense theme. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPackList"];
+                };
+            };
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    loadPolicyPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyPackLoadRequest"];
+            };
+        };
+        responses: {
+            /** @description Summary of loaded, skipped and failed policies in the pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyPackLoadResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+            502: components["responses"]["Unavailable"];
+            503: components["responses"]["NotConfigured"];
+        };
+    };
+    draftPolicyAllowlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyAllowlistRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated monitor-mode YAML with the fail-closed binary allowlist selector. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyAllowlistDraft"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["NotJSON"];
+        };
+    };
     getStatus: {
         parameters: {
             query?: never;
@@ -3469,6 +4196,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOverview"];
+                };
+            };
+        };
+    };
+    getKernelLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live kernel-space and user-space process topology enriched with recent Tetragon hooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KernelLiveSnapshot"];
                 };
             };
         };
@@ -3600,6 +4347,57 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+        };
+    };
+    getMemoryProcesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Host-wide process memory forensics summary ranked by anomaly score and RSS. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostMemoryOverview"];
+                };
+            };
+        };
+    };
+    getProcessMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detailed per-process virtual memory forensics report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessMemoryReport"];
+                };
+            };
+            /** @description Process not found in live /proc or recent ledger. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getModelUsage: {
@@ -4057,6 +4855,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listIncidentTimelines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Correlated incident stories ordered by severity and tactic count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentTimelineList"];
                 };
             };
         };

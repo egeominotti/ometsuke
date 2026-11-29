@@ -15,6 +15,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/adapter/alertdelivery"
 	curatedcatalog "github.com/egeominotti/ometsuke/internal/adapter/catalog"
+	"github.com/egeominotti/ometsuke/internal/adapter/hostinfo"
 	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp"
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
@@ -203,7 +204,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
 			Fleet: fleetHandler, FleetService: fleetSvc, Actions: wireActions(cfg, store),
-			Catalog: curatedCatalog, Operator: cfg.Operator,
+			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Operator: cfg.Operator,
 		})
 	})
 	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)

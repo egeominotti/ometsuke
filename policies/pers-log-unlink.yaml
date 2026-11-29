@@ -1,0 +1,26 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-pers-log-unlink
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_inode_unlink
+      syscall: false
+      args:
+        - index: 1
+          type: dentry
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: Prefix
+              values:
+                - "/var/log/"
+                - "/etc/audit/"
+                - "/var/lib/ometsuke/"
+          matchActions:
+            - action: Post

@@ -1,6 +1,10 @@
 import { fixtureAlerts } from './alerts'
 import { fixtureAutonomy, fixtureReview } from './autonomy'
-import { fixtureCatalog } from './catalog'
+import { fixtureCatalog, fixturePosture, fixtureTimeline } from './catalog'
+import { fixtureFirewallLive } from './firewallLive'
+import { fixtureForensicsSweep } from './forensics'
+import { fixtureKernelLive } from './kernelLive'
+import { fixtureMemoryOverview, fixtureProcessMemory } from './memory'
 import { fixtureFleet } from './fleet'
 import { fixtureProposals } from './proposals'
 import { fixtureModelUsage } from './usage'
@@ -60,6 +64,17 @@ export function createFixtureClient(options: { reviewExecutable?: boolean } = {}
         }),
     },
     catalog: fixtureCatalog(),
+    hardening: { posture: () => Promise.resolve(fixturePosture) },
+    incidents: { timeline: () => Promise.resolve(fixtureTimeline) },
+    kernelLive: { snapshot: () => Promise.resolve(fixtureKernelLive) },
+    firewallLive: { snapshot: () => Promise.resolve(fixtureFirewallLive) },
+    memory: {
+      overview: () => Promise.resolve(fixtureMemoryOverview),
+      process: (pid) => Promise.resolve(fixtureProcessMemory(pid)),
+    },
+    forensics: {
+      sweep: () => Promise.resolve(fixtureForensicsSweep),
+    },
     proposals: fixtureProposals(),
     ledger: { ...fixtureLedger },
     status: { ...fixtureStatus },

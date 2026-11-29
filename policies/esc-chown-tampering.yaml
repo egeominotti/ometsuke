@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-esc-chown-tampering
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_chown
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_fchownat
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post

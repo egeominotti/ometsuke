@@ -1,0 +1,161 @@
+paths:
+  /api/v1/hardening/posture:
+    get:
+      operationId: getKernelPosture
+      summary: Read live CIS/KSPP Linux kernel sysctl and LSM lockdown posture checks (read-only).
+      responses:
+        '200':
+          description: Current host kernel hardening posture score and per-control findings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KernelPostureReport'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/catalog/packs:
+    get:
+      operationId: listCatalogPacks
+      summary: List curated monitor-first TracingPolicy starter packs.
+      responses:
+        '200':
+          description: Curated baseline packs grouping catalog policies by defense theme.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogPackList'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/packs/{id}/load:
+    post:
+      operationId: loadPolicyPack
+      summary: Validate and seal-load all policies in a curated starter pack in monitor mode.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyPackLoadRequest'}
+      responses:
+        '200':
+          description: Summary of loaded, skipped and failed policies in the pack.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyPackLoadResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+        '502': {$ref: '#/components/responses/Unavailable'}
+        '503': {$ref: '#/components/responses/NotConfigured'}
+  /api/v1/policies/allowlist-draft:
+    post:
+      operationId: draftPolicyAllowlist
+      summary: Synthesize a fail-closed matchBinaries In + NoPost selector to suppress a benign binary false positive.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PolicyAllowlistRequest'}
+      responses:
+        '200':
+          description: Updated monitor-mode YAML with the fail-closed binary allowlist selector.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyAllowlistDraft'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/NotJSON'}
+components:
+  schemas:
+    PostureStatus:
+      type: string
+      enum: [hardened, exposed, unavailable]
+    KernelPostureCheck:
+      type: object
+      required: [key, title, category, current, recommended, status, remediation, related_policy]
+      properties:
+        key: {type: string}
+        title: {type: string}
+        category: {type: string}
+        current: {type: string}
+        recommended: {type: string}
+        status: {$ref: '#/components/schemas/PostureStatus'}
+        remediation: {type: string}
+        related_policy: {type: string}
+    KernelPostureReport:
+      type: object
+      required: [hardened, exposed, unavailable, score, checks]
+      properties:
+        hardened: {type: integer, minimum: 0}
+        exposed: {type: integer, minimum: 0}
+        unavailable: {type: integer, minimum: 0}
+        score: {type: integer, minimum: 0, maximum: 100}
+        checks:
+          type: array
+          items: {$ref: '#/components/schemas/KernelPostureCheck'}
+    CatalogPack:
+      type: object
+      required: [id, title, category, summary, policy_ids]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        category: {$ref: '#/components/schemas/CatalogPolicyCategory'}
+        summary: {type: string}
+        policy_ids:
+          type: array
+          items: {type: string}
+    CatalogPackList:
+      type: object
+      required: [packs]
+      properties:
+        packs:
+          type: array
+          items: {$ref: '#/components/schemas/CatalogPack'}
+    PolicyPackLoadRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    PolicyPackLoadError:
+      type: object
+      required: [policy, error]
+      properties:
+        policy: {type: string}
+        error: {type: string}
+    PolicyPackLoadResult:
+      type: object
+      required: [pack_id, loaded, skipped, failed]
+      properties:
+        pack_id: {type: string}
+        loaded:
+          type: array
+          items: {type: string}
+        skipped:
+          type: array
+          items: {type: string}
+        failed:
+          type: array
+          items: {$ref: '#/components/schemas/PolicyPackLoadError'}
+    PolicyAllowlistRequest:
+      type: object
+      additionalProperties: false
+      required: [yaml, binary]
+      properties:
+        yaml:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        binary:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
+    PolicyAllowlistDraft:
+      type: object
+      required: [yaml, added_binary, note]
+      properties:
+        yaml: {type: string}
+        added_binary: {type: string}
+        note: {type: string}

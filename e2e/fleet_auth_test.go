@@ -145,8 +145,9 @@ func TestTokenAuthRBACAndFleetHubEndToEnd(t *testing.T) {
 		path, key string
 		want      int
 	}{
-		{"/api/v1/catalog/policies", "policies", 5},
-		{"/api/v1/catalog/graphs", "graphs", 4},
+		{"/api/v1/catalog/policies", "policies", 108},
+		{"/api/v1/catalog/packs", "packs", 6},
+		{"/api/v1/catalog/graphs", "graphs", 16},
 	} {
 		req, _ := http.NewRequest(http.MethodGet, p.base+tc.path, nil)
 		req.Header.Set("Authorization", "Bearer viewer-tok")
@@ -159,6 +160,22 @@ func TestTokenAuthRBACAndFleetHubEndToEnd(t *testing.T) {
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK || len(doc[tc.key]) != tc.want {
 			t.Fatalf("GET %s = %d len=%d, want %d", tc.path, resp.StatusCode, len(doc[tc.key]), tc.want)
+		}
+	}
+
+	// Real-time kernel, firewall, memory and host DFIR observatories answer with valid snapshots.
+	for _, path := range []string{"/api/v1/kernel/live", "/api/v1/firewall/live", "/api/v1/memory/processes", "/api/v1/forensics/sweep"} {
+		req, _ := http.NewRequest(http.MethodGet, p.base+path, nil)
+		req.Header.Set("Authorization", "Bearer viewer-tok")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snap map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&snap)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || snap["captured_at"] == nil {
+			t.Fatalf("GET %s = %d body=%v", path, resp.StatusCode, snap)
 		}
 	}
 }

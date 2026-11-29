@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-net-high-port-listen
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_socket_listen
+      syscall: false
+      args:
+        - index: 1
+          type: int
+      selectors:
+        - matchActions:
+            - action: Post

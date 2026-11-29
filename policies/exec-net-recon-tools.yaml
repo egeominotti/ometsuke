@@ -1,0 +1,31 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-exec-net-recon-tools
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Equal
+              values:
+                - /usr/bin/nmap
+                - /usr/bin/masscan
+                - /usr/bin/tcpdump
+                - /usr/sbin/tcpdump
+                - /usr/bin/tshark
+                - /usr/bin/arp
+                - /usr/sbin/arp
+                - /usr/bin/ss
+          matchActions:
+            - action: Post

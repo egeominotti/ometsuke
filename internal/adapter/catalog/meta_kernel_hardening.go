@@ -1,0 +1,28 @@
+package catalog
+
+var metaKernelHardening = map[string]policyInfo{
+	"bpf-program-load":        {"eBPF program loading", "kernel-hardening", "Observes sys_bpf BPF_PROG_LOAD calls to spot unauthorized kernel programs or eBPF rootkits."},
+	"kernel-module-load":      {"Kernel module loading", "kernel-hardening", "Observes sys_init_module and sys_finit_module calls to detect runtime kernel module or LKM rootkit loading."},
+	"kh-boot-grub-write":      {"Bootloader and /boot tampering", "kernel-hardening", "Observes writes to /boot, GRUB configuration and initramfs files to prevent boot-level kernel implants."},
+	"kh-bpf-link-create":      {"eBPF persistent link attachment", "kernel-hardening", "Observes sys_bpf BPF_LINK_CREATE calls used to attach persistent eBPF hooks inside the kernel."},
+	"kh-bpf-map-create":       {"eBPF map creation", "kernel-hardening", "Observes sys_bpf BPF_MAP_CREATE calls to audit new kernel eBPF maps created by user-space processes."},
+	"kh-firmware-efi-write":   {"UEFI and firmware tampering", "kernel-hardening", "Observes writes to /sys/firmware/efi and /lib/firmware to detect UEFI variable or firmware modification."},
+	"kh-io-uring-setup":       {"io_uring queue setup", "kernel-hardening", "Observes sys_io_uring_setup calls that expose asynchronous kernel submission queues and bypass syscall hooks."},
+	"kh-kallsyms-leak":        {"Kernel symbol and KASLR exposure", "kernel-hardening", "Observes opens of /proc/kallsyms, /proc/modules and /sys/kernel/debug used to defeat KASLR."},
+	"kh-kernel-module-unload": {"Kernel module unloading", "kernel-hardening", "Observes sys_delete_module calls that could unload security, audit or filesystem kernel modules."},
+	"kh-kexec-load":           {"Live kernel replacement (kexec)", "kernel-hardening", "Observes sys_kexec_load and sys_kexec_file_load calls capable of replacing the running kernel image."},
+	"kh-keyctl-keyring":       {"Kernel keyring manipulation", "kernel-hardening", "Observes sys_keyctl calls used to read, link or exploit Linux kernel session and process keyrings."},
+	"kh-lsm-securityfs-write": {"LSM and securityfs tampering", "kernel-hardening", "Observes writes to /sys/kernel/security, /sys/fs/selinux and /sys/module to protect AppArmor, SELinux and lockdown."},
+	"kh-mount-operations":     {"Kernel mount and pivot_root", "kernel-hardening", "Observes sys_mount, sys_umount and sys_pivot_root calls used to alter host or container mount namespaces."},
+	"kh-perf-event-open":      {"Kernel perf_event_open profiling", "kernel-hardening", "Observes sys_perf_event_open calls linked to hardware side channels and kernel exploit primitives."},
+	"kh-process-vm-rw":        {"Cross-process memory read/write", "kernel-hardening", "Observes sys_process_vm_readv and sys_process_vm_writev calls that inspect or patch another process's memory."},
+	"kh-ptrace-syscall":       {"Direct ptrace syscall", "kernel-hardening", "Observes sys_ptrace invocations as defense-in-depth alongside kernel.yama.ptrace_scope hardening."},
+	"kh-raw-block-device":     {"Raw block device access", "kernel-hardening", "Observes direct opens of /dev/sda, /dev/vda, /dev/nvme0n1 and /dev/mapper bypassing filesystem controls."},
+	"kh-raw-memory-dev":       {"Raw kernel memory devices", "kernel-hardening", "Observes opens of /dev/mem, /dev/kmem, /dev/port and /proc/kcore granting direct kernel memory visibility."},
+	"kh-reboot-power":         {"Host reboot and swap control", "kernel-hardening", "Observes sys_reboot, sys_swapon and sys_swapoff calls affecting host availability and memory paging."},
+	"kh-sysctl-conf-write":    {"Persistent sysctl and modprobe config", "kernel-hardening", "Observes writes to /etc/sysctl.conf, /etc/sysctl.d, /etc/modprobe.d and /etc/modules-load.d."},
+	"kh-sysctl-kernel-write":  {"Runtime /proc/sys/kernel writes", "kernel-hardening", "Observes writes under /proc/sys/kernel (kptr_restrict, yama, dmesg_restrict, unprivileged_bpf_disabled, sysrq)."},
+	"kh-sysctl-net-write":     {"Runtime /proc/sys/net writes", "kernel-hardening", "Observes writes under /proc/sys/net affecting ip_forward, rp_filter, redirects and TCP syncookies."},
+	"kh-sysctl-vm-fs-write":   {"Runtime /proc/sys/vm and /proc/sys/fs writes", "kernel-hardening", "Observes writes under /proc/sys/vm and /proc/sys/fs (mmap_min_addr, protected_symlinks, suid_dumpable)."},
+	"kh-userfaultfd-abuse":    {"userfaultfd race primitive", "kernel-hardening", "Observes sys_userfaultfd calls frequently abused to win kernel use-after-free and race exploits."},
+}

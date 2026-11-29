@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kh-kernel-module-unload
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_delete_module
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchActions:
+            - action: Post

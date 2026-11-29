@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-net-curl-wget-egress
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/curl
+                - /usr/bin/wget
+                - /usr/bin/aria2c
+                - /bin/wget
+          matchActions:
+            - action: Post

@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-net-proxy-tunnel-tools
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/ssh
+                - /usr/bin/autossh
+                - /usr/local/bin/chisel
+                - /usr/local/bin/ngrok
+                - /usr/local/bin/frpc
+          matchActions:
+            - action: Post

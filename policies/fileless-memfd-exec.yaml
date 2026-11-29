@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-fileless-memfd-exec
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_memfd_create
+      syscall: true
+      args:
+        - index: 0
+          type: string
+        - index: 1
+          type: uint32
+      selectors:
+        - matchActions:
+            - action: Post

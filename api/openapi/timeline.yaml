@@ -1,0 +1,57 @@
+paths:
+  /api/v1/incidents/timeline:
+    get:
+      operationId: listIncidentTimelines
+      summary: Correlate recent ledger observations into MITRE ATT&CK incident kill-chain timelines.
+      responses:
+        '200':
+          description: Correlated incident stories ordered by severity and tactic count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IncidentTimelineList'}
+components:
+  schemas:
+    TimelineEvent:
+      type: object
+      required: [entry_id, at, binary, hook, policy, target, technique_id, technique, tactic, summary]
+      properties:
+        entry_id: {type: string}
+        at: {type: string, format: date-time}
+        binary: {type: string}
+        hook: {type: string}
+        policy: {type: string}
+        target: {type: string}
+        technique_id: {type: string}
+        technique: {type: string}
+        tactic: {type: string}
+        summary: {type: string}
+    IncidentStory:
+      type: object
+      required: [id, scope, scope_kind, node, container_id, severity, first_at, last_at, tactics, techniques, events, markdown_report]
+      properties:
+        id: {type: string}
+        scope: {type: string}
+        scope_kind: {type: string, enum: [container, host]}
+        node: {type: string}
+        container_id: {type: string}
+        severity: {type: string, enum: [critical, high, medium]}
+        first_at: {type: string, format: date-time}
+        last_at: {type: string, format: date-time}
+        tactics:
+          type: array
+          items: {type: string}
+        techniques:
+          type: array
+          items: {type: string}
+        events:
+          type: array
+          items: {$ref: '#/components/schemas/TimelineEvent'}
+        markdown_report: {type: string}
+    IncidentTimelineList:
+      type: object
+      required: [scanned, stories]
+      properties:
+        scanned: {type: integer, minimum: 0}
+        stories:
+          type: array
+          items: {$ref: '#/components/schemas/IncidentStory'}

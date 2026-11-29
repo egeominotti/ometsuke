@@ -1,0 +1,25 @@
+graph: crypto-miner-egress
+revision: 1
+about: Correlates Stratum mining pool TCP connections with writable-path or overlay-dropped binaries.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && event.hook == "tcp_connect"
+  settle: 3s
+start: miner-port
+steps:
+  miner-port:
+    kind: read
+    ask: Did the connection target a known Stratum mining pool port?
+    expr: event.policy == "ometsuke-crypto-miner"
+    yes: overlay-check
+    no: close
+    says: {yes: Stratum mining port contacted, no: not a mining port}
+  overlay-check:
+    kind: read
+    ask: Was the binary dropped in a writable path or container overlay layer?
+    expr: process.binary.startsWith("/tmp/") || process.binary.startsWith("/dev/shm/") || (image.changes_known && image.added_files.exists(p, p == process.binary))
+    yes: propose-kill
+    no: to-a-person
+    says: {yes: dropped miner binary, no: image binary needs review}
+  propose-kill: {kind: action, ask: Propose to kill the miner process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

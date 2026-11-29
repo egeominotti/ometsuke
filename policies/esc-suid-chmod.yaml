@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-esc-suid-chmod
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_chmod
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_fchmod
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_fchmodat
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post

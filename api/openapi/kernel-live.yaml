@@ -1,0 +1,84 @@
+paths:
+  /api/v1/kernel/live:
+    get:
+      operationId: getKernelLive
+      summary: Read a real-time split snapshot of Linux kernel-space threads, user-space processes, parent-child relationships, loaded modules and eBPF hook bridges.
+      responses:
+        '200':
+          description: Live kernel-space and user-space process topology enriched with recent Tetragon hooks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KernelLiveSnapshot'}
+components:
+  schemas:
+    KernelProcessSpace:
+      type: string
+      enum: [kernel, user]
+    KernelProcessNode:
+      type: object
+      required: [pid, ppid, name, binary, cmdline, space, subsystem, state, uid, threads, rss_kb, container_id, container, recent_events, active_hooks]
+      properties:
+        pid: {type: integer, format: int64, minimum: 0}
+        ppid: {type: integer, format: int64, minimum: 0}
+        name: {type: string}
+        binary: {type: string}
+        cmdline: {type: string}
+        space: {$ref: '#/components/schemas/KernelProcessSpace'}
+        subsystem: {type: string}
+        state: {type: string}
+        uid: {type: integer, format: int64, minimum: 0}
+        threads: {type: integer, minimum: 1}
+        rss_kb: {type: integer, format: int64, minimum: 0}
+        container_id: {type: string}
+        container: {type: string}
+        recent_events: {type: integer, minimum: 0}
+        active_hooks:
+          type: array
+          items: {type: string}
+    KernelHookBridge:
+      type: object
+      required: [pid, process_name, binary, container, hook, policy, kernel_subsystem, hits, last_at]
+      properties:
+        pid: {type: integer, format: int64, minimum: 0}
+        process_name: {type: string}
+        binary: {type: string}
+        container: {type: string}
+        hook: {type: string}
+        policy: {type: string}
+        kernel_subsystem: {type: string}
+        hits: {type: integer, minimum: 1}
+        last_at: {type: string, format: date-time}
+    KernelModuleInfo:
+      type: object
+      required: [name, size_bytes, instances, state]
+      properties:
+        name: {type: string}
+        size_bytes: {type: integer, format: int64, minimum: 0}
+        instances: {type: integer, minimum: 0}
+        state: {type: string}
+    KernelLiveSnapshot:
+      type: object
+      required: [captured_at, hostname, kernel_release, live, total_processes, kernel_threads, user_processes, running_now, container_processes, loaded_modules, kernel_nodes, user_nodes, bridges, modules]
+      properties:
+        captured_at: {type: string, format: date-time}
+        hostname: {type: string}
+        kernel_release: {type: string}
+        live: {type: boolean}
+        total_processes: {type: integer, minimum: 0}
+        kernel_threads: {type: integer, minimum: 0}
+        user_processes: {type: integer, minimum: 0}
+        running_now: {type: integer, minimum: 0}
+        container_processes: {type: integer, minimum: 0}
+        loaded_modules: {type: integer, minimum: 0}
+        kernel_nodes:
+          type: array
+          items: {$ref: '#/components/schemas/KernelProcessNode'}
+        user_nodes:
+          type: array
+          items: {$ref: '#/components/schemas/KernelProcessNode'}
+        bridges:
+          type: array
+          items: {$ref: '#/components/schemas/KernelHookBridge'}
+        modules:
+          type: array
+          items: {$ref: '#/components/schemas/KernelModuleInfo'}

@@ -1,0 +1,29 @@
+graph: bpf-rootkit-watch
+revision: 1
+about: Detects unauthorized sys_bpf program loads or persistent BPF link attachments from unexpected processes.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe"
+  settle: 3s
+start: bpf-load
+steps:
+  bpf-load:
+    kind: read
+    ask: Did the event match eBPF program or link loading policies?
+    expr: event.policy == "ometsuke-bpf-program-load" || event.policy == "ometsuke-kh-bpf-link-create"
+    yes: assess-bpf
+    no: close
+    says: {yes: eBPF program load observed, no: unrelated kprobe}
+  assess-bpf:
+    kind: judged
+    ask: Is this an unauthorized eBPF program or potential rootkit?
+    proposition: Within the entries shown, a process other than the approved host observability agent loaded an eBPF program or persistent link into the kernel.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: propose-kill
+    no: close
+    uncertain: to-a-person
+    says: {yes: unauthorized eBPF load, no: approved kernel agent, uncertain: needs operator review}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

@@ -1,0 +1,25 @@
+graph: overlay-dropper-egress
+revision: 1
+about: Detects any container binary newly added to the Docker overlay filesystem that opens an outbound TCP connection.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "exec" && process.container_id != ""
+  settle: 3s
+start: added-binary
+steps:
+  added-binary:
+    kind: read
+    ask: Was the binary added on top of the container image or placed in /tmp?
+    expr: process.binary.startsWith("/tmp/") || (image.changes_known && image.added_files.exists(p, p == process.binary))
+    yes: opened-tcp
+    no: close
+    says: {yes: overlay-added or /tmp binary, no: part of base image}
+  opened-tcp:
+    kind: read
+    ask: Did this newly added binary open an outbound TCP connection?
+    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect" && e.binary == process.binary)
+    yes: propose-isolate
+    no: propose-kill
+    says: {yes: outbound TCP observed, no: no outbound TCP observed}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}

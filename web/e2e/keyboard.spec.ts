@@ -4,7 +4,27 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './binary.ts'
 import { CHECKOUT_TIMES, ledgerRow, ledgerRows, open, replayed, selectedEntry, treeRow } from './screens.ts'
 
-const SIDEBAR = ['Overview', 'Events', 'Alert', 'Process tree', 'Decisions', 'Decision graphs', 'Policies', 'Firewall', 'Audit log', 'Health', 'Nodes', 'Settings', 'Model usage']
+const SIDEBAR = [
+  'Overview',
+  'Events',
+  'Alert',
+  'Process tree',
+  'Kernel live',
+  'Memory forensics',
+  'Incident timeline',
+  'Decisions',
+  'Decision graphs',
+  'Policies',
+  'Kernel hardening',
+  'Firewall',
+  'Firewall live',
+  'Audit log',
+  'DFIR sweep',
+  'Health',
+  'Nodes',
+  'Settings',
+  'Model usage',
+]
 
 /** The accessible text of the focused element. */
 const focused = (page: Page): Promise<string> =>
@@ -76,7 +96,7 @@ test('the skip link shows while it has the focus', async ({ page }) => {
 test('every sidebar link is reached by Tab alone', async ({ page }) => {
   await open(page, '/events')
   const reached = new Set<string>()
-  for (let i = 0; i < 40 && reached.size < SIDEBAR.length; i++) {
+  for (let i = 0; i < 60 && reached.size < SIDEBAR.length; i++) {
     await page.keyboard.press('Tab')
     const inSidebar = await page.evaluate(() => document.activeElement?.closest('nav[aria-label="Main"]') !== null)
     if (inSidebar) reached.add(await focused(page))

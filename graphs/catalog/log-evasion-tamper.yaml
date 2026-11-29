@@ -1,0 +1,29 @@
+graph: log-evasion-tamper
+revision: 1
+about: Detects suspicious modifications or deletion of host audit and system logs.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe"
+  settle: 3s
+start: log-hit
+steps:
+  log-hit:
+    kind: read
+    ask: Did the event match log tampering or deletion?
+    expr: event.policy == "ometsuke-pers-log-tampering" || event.policy == "ometsuke-pers-log-unlink"
+    yes: assess-log
+    no: close
+    says: {yes: log tampering observed, no: unrelated event}
+  assess-log:
+    kind: judged
+    ask: Is this deliberate indicator removal rather than logrotate?
+    proposition: Within the entries shown, a shell or unexpected process truncated, altered or unlinked security logs outside normal system log rotation.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: propose-kill
+    no: close
+    uncertain: to-a-person
+    says: {yes: deliberate log evasion, no: routine log rotation, uncertain: needs operator review}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

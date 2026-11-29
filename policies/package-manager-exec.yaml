@@ -1,0 +1,31 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-package-manager-exec
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Equal
+              values:
+                - /usr/bin/apt
+                - /usr/bin/apt-get
+                - /usr/bin/dpkg
+                - /usr/bin/apk
+                - /usr/bin/yum
+                - /usr/bin/dnf
+                - /usr/bin/pip3
+                - /usr/bin/curl
+          matchActions:
+            - action: Post

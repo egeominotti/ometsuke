@@ -1,0 +1,29 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-net-dns-over-tcp-egress
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: Prefix
+              values:
+                - /tmp/
+                - /var/tmp/
+                - /dev/shm/
+          matchArgs:
+            - index: 0
+              operator: DPort
+              values:
+                - "53"
+                - "853"
+          matchActions:
+            - action: Post

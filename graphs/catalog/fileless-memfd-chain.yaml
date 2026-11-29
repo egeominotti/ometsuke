@@ -1,0 +1,35 @@
+graph: fileless-memfd-chain
+revision: 1
+about: Detects in-memory ELF staging via sys_memfd_create correlated with outbound network activity.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe"
+  settle: 3s
+start: memfd-hit
+steps:
+  memfd-hit:
+    kind: read
+    ask: Did the process invoke sys_memfd_create?
+    expr: event.policy == "ometsuke-fileless-memfd-exec"
+    yes: has-egress
+    no: close
+    says: {yes: memfd_create invoked, no: unrelated kprobe}
+  has-egress:
+    kind: read
+    ask: Did the same process tree open an outbound TCP connection?
+    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect")
+    yes: propose-isolate
+    no: assess-memfd
+    says: {yes: paired with TCP connection, no: no outbound TCP seen}
+  assess-memfd:
+    kind: investigated
+    ask: Is this memfd allocation consistent with fileless malware staging?
+    proposition: Within the entries shown, a process created an anonymous memory file descriptor in a pattern consistent with fileless payload execution rather than normal JIT or IPC.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    yes: propose-kill
+    no: close
+    uncertain: to-a-person
+    says: {yes: suspicious fileless staging, no: benign runtime IPC, uncertain: needs operator review}
+  propose-isolate: {kind: action, ask: Propose to isolate the container, propose: isolate-container}
+  propose-kill: {kind: action, ask: Propose to kill the process, propose: kill-process}
+  to-a-person: {kind: action, ask: Bring it to a person, propose: review}

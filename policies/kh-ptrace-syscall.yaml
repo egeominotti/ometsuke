@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kh-ptrace-syscall
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_ptrace
+      syscall: true
+      args:
+        - index: 0
+          type: long
+      selectors:
+        - matchActions:
+            - action: Post

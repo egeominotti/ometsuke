@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-proc-memory-access
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_ptrace_access_check
+      syscall: false
+      args:
+        - index: 1
+          type: uint32
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: Mask
+              values:
+                - "2"
+          matchActions:
+            - action: Post

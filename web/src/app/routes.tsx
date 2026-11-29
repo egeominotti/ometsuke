@@ -13,18 +13,24 @@ import { CasePage, useCaseTitle } from '@/features/decisions/CasePage'
 import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
+import { ForensicsPage } from '@/features/forensics/ForensicsPage'
 import { CatalogGraphsPage } from '@/features/graphs/CatalogGraphsPage'
 import { GraphComparePage } from '@/features/graphs/GraphComparePage'
 import { GraphEditorPage } from '@/features/graphs/GraphEditorPage'
 import { GraphsPage } from '@/features/graphs/GraphsPage'
+import { IncidentTimelinePage } from '@/features/threats/IncidentTimelinePage'
 import { ThreatsPage } from '@/features/threats/ThreatsPage'
 import { AutonomyPage } from '@/features/autonomy/AutonomyPage'
 import { EgressPage } from '@/features/egress/EgressPage'
+import { FirewallLivePage } from '@/features/egress/FirewallLivePage'
 import { ProtectionPage } from '@/features/protection/ProtectionPage'
 import { HealthPage } from '@/features/health/HealthPage'
+import { KernelLivePage } from '@/features/kernel/KernelLivePage'
+import { MemoryForensicsPage } from '@/features/memory/MemoryForensicsPage'
 import { NodesPage } from '@/features/nodes/NodesPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { EnforcePage } from '@/features/policies/EnforcePage'
+import { KernelHardeningPage } from '@/features/policies/KernelHardeningPage'
 import { PoliciesPage } from '@/features/policies/PoliciesPage'
 import { LoadPage } from '@/features/policies/LoadPage'
 import { PolicyPage } from '@/features/policies/PolicyPage'
@@ -140,14 +146,20 @@ export const appRoutes: RouteObject[] = [
       { path: '/graphs/editor', element: titled('Graph editor', <GraphEditorPage />) },
       { path: '/graphs', element: titled('Decision graphs', <GraphsPage />) },
       { path: '/policies', element: titled('Policies', <PoliciesPage />) },
+      { path: '/policies/hardening', element: titled('Kernel hardening', <KernelHardeningPage />) },
       { path: '/policies/:name', element: <PolicyDetail /> },
       { path: '/assist', element: titled('Assistant', <AssistantPage />) },
       { path: '/alerts', element: titled('Alert', <AlertsPage />) },
+      { path: '/threats/timeline', element: titled('Incident timeline', <IncidentTimelinePage />) },
       { path: '/threats', element: titled('Threat signals', <ThreatsPage />) },
       { path: '/protection/autonomous', element: titled('Autonomous investigation', <AutonomyPage />) },
+      { path: '/protection/egress/live', element: titled('Firewall live', <FirewallLivePage />) },
       { path: '/protection/egress', element: titled('Firewall', <EgressPage />) },
       { path: '/protection', element: titled('Protection mode', <ProtectionPage />) },
       { path: '/health', element: titled('Health', <HealthPage />) },
+      { path: '/kernel-live', element: titled('Kernel live', <KernelLivePage />) },
+      { path: '/memory/:pid?', element: titled('Memory forensics', <MemoryForensicsPage />) },
+      { path: '/forensics', element: titled('DFIR sweep', <ForensicsPage />) },
       { path: '/nodes', element: titled('Nodes', <NodesPage />) },
       { path: '/audit', element: titled('Audit log', <AuditPage />) },
       { path: '/model-usage', element: titled('Model usage', <ModelUsagePage />) },

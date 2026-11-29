@@ -17,7 +17,7 @@ func TestCuratedDecisionGraphsCompileWithRealCEL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load curated graphs: %v", err)
 	}
-	if len(gs) < 4 {
-		t.Fatalf("expected at least 4 curated graphs, got %d", len(gs))
+	if len(gs) != 16 {
+		t.Fatalf("expected 16 curated graphs, got %d", len(gs))
 	}
 }

@@ -1,0 +1,17 @@
+graph: runtime-package-drift
+revision: 1
+about: Detects runtime installation of packages or tool downloads inside running production containers.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && process.container_id != ""
+  settle: 3s
+start: pkg-hit
+steps:
+  pkg-hit:
+    kind: read
+    ask: Did the container invoke a package manager or downloader?
+    expr: event.policy == "ometsuke-package-manager-exec"
+    yes: to-a-person
+    no: close
+    says: {yes: runtime tool installation seen, no: unrelated event}
+  to-a-person: {kind: action, ask: Review runtime container drift, propose: review}

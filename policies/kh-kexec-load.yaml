@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-kh-kexec-load
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: sys_kexec_load
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_kexec_file_load
+      syscall: true
+      selectors:
+        - matchActions:
+            - action: Post

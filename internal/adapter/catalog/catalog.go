@@ -13,15 +13,20 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// Store serves the embedded policy and decision graph catalog.
+// Store serves the embedded policy, pack and decision graph catalog.
 type Store struct {
 	policies []domaincat.PolicyTemplate
+	packs    []domaincat.PolicyPack
 	graphs   []domaincat.GraphTemplate
 }
 
-// Load reads and parses every curated policy and graph template embedded in the binary.
+// Load reads and parses every curated policy, pack and graph template embedded in the binary.
 func Load() (*Store, error) {
 	pols, err := loadPolicies(policycat.FS)
+	if err != nil {
+		return nil, err
+	}
+	packs, err := validatePacks(pols)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +34,7 @@ func Load() (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{policies: pols, graphs: gs}, nil
+	return &Store{policies: pols, packs: packs, graphs: gs}, nil
 }
 
 // Policies returns a copy of the curated monitor-first TracingPolicy catalog.
@@ -37,24 +42,39 @@ func (s *Store) Policies() []domaincat.PolicyTemplate {
 	return slices.Clone(s.policies)
 }
 
+// Packs returns a copy of the curated monitor-first policy starter packs.
+func (s *Store) Packs() []domaincat.PolicyPack {
+	return slices.Clone(s.packs)
+}
+
 // Graphs returns a copy of the curated decision graph template catalog.
 func (s *Store) Graphs() []domaincat.GraphTemplate {
 	return slices.Clone(s.graphs)
 }
 
-var policyMeta = map[string][2]string{
-	"anomalous-egress": {"Anomalous egress", "Observes outbound TCP connections started by executables under /tmp, /var/tmp or /dev/shm."},
-	"container-escape": {"Container escape vectors", "Observes file opens on container runtime sockets, kernel core_pattern and host cron tables."},
-	"credential-theft": {"Credential file access", "Observes reads of /etc/shadow, /etc/gshadow, root SSH keys and Kubernetes service account tokens."},
-	"crypto-miner":     {"Crypto-mining stratum ports", "Observes outbound TCP connections to common mining pool ports (3333, 4444, 5555, 14433, 14444)."},
-	"reverse-shell":    {"Reverse shell connections", "Observes outbound TCP connections opened by shells, Python or network relay utilities."},
+type policyInfo struct {
+	title    string
+	category string
+	summary  string
 }
 
-var graphTitles = map[string]string{
-	"anomalous-egress": "Anomalous egress",
-	"container-escape": "Container escape",
-	"credential-theft": "Credential theft",
-	"reverse-shell":    "Reverse shell",
+var policyMetaGroups = []map[string]policyInfo{
+	metaKernelHardening,
+	metaNetwork,
+	metaCredentials,
+	metaEscape,
+	metaExecution,
+	metaPersistence,
+	metaIntegrity,
+}
+
+func lookupPolicyMeta(id string) policyInfo {
+	for _, group := range policyMetaGroups {
+		if info, ok := group[id]; ok {
+			return info
+		}
+	}
+	return policyInfo{}
 }
 
 func loadPolicies(fsys fs.FS) ([]domaincat.PolicyTemplate, error) {
@@ -92,18 +112,23 @@ func loadPolicies(fsys fs.FS) ([]domaincat.PolicyTemplate, error) {
 				mode = opt.Value
 			}
 		}
-		meta := policyMeta[id]
-		title := meta[0]
+		meta := lookupPolicyMeta(id)
+		title := meta.title
 		if title == "" {
 			title = doc.Metadata.Name
 		}
+		category := meta.category
+		if category == "" {
+			category = "execution"
+		}
 		out = append(out, domaincat.PolicyTemplate{
-			ID:      id,
-			Name:    doc.Metadata.Name,
-			Title:   title,
-			Summary: meta[1],
-			Mode:    mode,
-			YAML:    string(raw),
+			ID:       id,
+			Name:     doc.Metadata.Name,
+			Title:    title,
+			Category: category,
+			Summary:  meta.summary,
+			Mode:     mode,
+			YAML:     string(raw),
 		})
 	}
 	slices.SortFunc(out, func(a, b domaincat.PolicyTemplate) int { return strings.Compare(a.ID, b.ID) })
@@ -133,17 +158,20 @@ func loadGraphs(fsys fs.FS) ([]domaincat.GraphTemplate, error) {
 			return nil, fmt.Errorf("parse graph %s: %w", entry.Name(), err)
 		}
 		id := strings.TrimSuffix(entry.Name(), ".yaml")
-		title := graphTitles[id]
+		gm := graphMeta[id]
+		title := gm.title
 		if title == "" {
 			title = doc.Graph
 		}
 		out = append(out, domaincat.GraphTemplate{
-			ID:       id,
-			Name:     doc.Graph,
-			Title:    title,
-			Summary:  doc.About,
-			Revision: doc.Revision,
-			YAML:     string(raw),
+			ID:               id,
+			Name:             doc.Graph,
+			Title:            title,
+			Summary:          doc.About,
+			Revision:         doc.Revision,
+			RequiredPolicies: slices.Clone(gm.requiredPolicies),
+			MitreTechniques:  slices.Clone(gm.mitreTechniques),
+			YAML:             string(raw),
 		})
 	}
 	slices.SortFunc(out, func(a, b domaincat.GraphTemplate) int { return strings.Compare(a.ID, b.ID) })
