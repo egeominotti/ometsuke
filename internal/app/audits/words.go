@@ -120,6 +120,16 @@ func rowOf(r audit.Record) Row {
 		if r.Detail != "" {
 			row.Target = r.Subject + " · " + r.Detail
 		}
+	case audit.ActFleetEnroll:
+		row.What = "Enrolled Post-Quantum fleet node"
+	case audit.ActFleetRevoke:
+		row.What = "Revoked and removed fleet node"
+	case audit.ActFleetToken:
+		row.What = "Managed fleet enrollment token"
+	case audit.ActFleetSSHDeploy:
+		row.What = "Launched ephemeral SSH agent deployment"
+	case audit.ActFleetRemoteAction:
+		row.What = "Executed sealed remote node action: " + r.Detail
 	case audit.ActAlertSettings:
 		row.What = "Updated alert delivery settings"
 	case audit.ActAlertEmailResolve:
