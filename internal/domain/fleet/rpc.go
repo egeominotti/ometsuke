@@ -7,15 +7,15 @@ import (
 
 // Reverse RPC method names executed on remote agents over the outbound PQ channel.
 const (
-	RPCKernelLive        = "kernel_live"
-	RPCFirewallLive      = "firewall_live"
-	RPCMemoryProcesses   = "memory_processes"
-	RPCMemoryProcess     = "memory_process"
-	RPCForensicsSweep    = "forensics_sweep"
-	RPCForensicsFIM      = "forensics_fim"
-	RPCHardeningPosture  = "hardening_posture"
-	RPCPoliciesStatus    = "policies_status"
-	RPCExecuteAction     = "execute_action"
+	RPCKernelLive       = "kernel_live"
+	RPCFirewallLive     = "firewall_live"
+	RPCMemoryProcesses  = "memory_processes"
+	RPCMemoryProcess    = "memory_process"
+	RPCForensicsSweep   = "forensics_sweep"
+	RPCForensicsFIM     = "forensics_fim"
+	RPCHardeningPosture = "hardening_posture"
+	RPCPoliciesStatus   = "policies_status"
+	RPCExecuteAction    = "execute_action"
 )
 
 // RPCRequest is dispatched from the hub to a connected remote node agent.

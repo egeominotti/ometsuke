@@ -93,8 +93,8 @@ export const PILLARS = [
   {
     to: '/reference/mcp',
     icon: WatchIcon,
-    tag: '22 Tools · Untrusted Framing',
+    tag: '23 Tools · Untrusted Framing',
     title: 'Agent-Ready Read-Only MCP',
-    text: 'Expose 20 read-only telemetry and DFIR tools plus 2 audited non-enforcing proposal tools over loopback HTTP or stdio bridge, wrapped with strict untrusted-data boundaries.',
+    text: 'Expose 21 read-only telemetry, fleet and DFIR tools plus 2 audited non-enforcing proposal tools over loopback HTTP or stdio bridge, wrapped with strict untrusted-data boundaries.',
   },
 ] as const

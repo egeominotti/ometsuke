@@ -30,7 +30,7 @@ const AI_SURFACES = [
     tone: 'success' as const,
     title: 'MCP Server for Autonomous AI Agents',
     body: 'Connect Claude, Cursor, Codex, or custom SOC agents over loopback /mcp or ometsuke mcp-stdio. Agents inspect live kernel topology, process VMAs, DFIR drift, Binary FIM, and audit hash chains without ever touching the mutation token.',
-    specs: ['20 read-only DFIR & ledger tools', '2 audited proposal tools', 'Untrusted-data preface'],
+    specs: ['21 read-only fleet & DFIR tools', '2 audited proposal tools', 'Untrusted-data preface'],
     to: '/reference/mcp',
     cta: 'Explore MCP tools',
   },

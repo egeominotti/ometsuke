@@ -36,7 +36,10 @@ func (s *server) GetForensicsSweep(ctx context.Context, _ apitypes.GetForensicsS
 		raw = s.forensicsSweep(observedPIDs)
 	}
 	rep := forensics.BuildSweepReport(now, raw, activePolicies)
+	return forensicsSweepToAPI(rep), nil
+}
 
+func forensicsSweepToAPI(rep forensics.HostSweepReport) apitypes.GetForensicsSweep200JSONResponse {
 	taintFlags := make([]apitypes.ForensicsTaintFlag, 0, len(rep.Taint.Flags))
 	for _, f := range rep.Taint.Flags {
 		taintFlags = append(taintFlags, apitypes.ForensicsTaintFlag{
@@ -75,6 +78,10 @@ func (s *server) GetForensicsSweep(ctx context.Context, _ apitypes.GetForensicsS
 			Severity:   b.Severity,
 		})
 	}
+	suspMods := rep.SuspiciousModules
+	if suspMods == nil {
+		suspMods = []string{}
+	}
 	return apitypes.GetForensicsSweep200JSONResponse{
 		CapturedAt:          rep.CapturedAt,
 		Hostname:            rep.Hostname,
@@ -85,7 +92,7 @@ func (s *server) GetForensicsSweep(ctx context.Context, _ apitypes.GetForensicsS
 		ChainHashSha256:     rep.ChainHashSHA256,
 		ActivePoliciesCount: rep.ActivePoliciesCount,
 		LoadedModulesCount:  rep.LoadedModulesCount,
-		SuspiciousModules:   rep.SuspiciousModules,
+		SuspiciousModules:   suspMods,
 		TotalFindings:       rep.TotalFindings,
 		CriticalFindings:    rep.CriticalFindings,
 		HighFindings:        rep.HighFindings,
@@ -103,5 +110,5 @@ func (s *server) GetForensicsSweep(ctx context.Context, _ apitypes.GetForensicsS
 		},
 		Persistence:  persistence,
 		SuidBinaries: suids,
-	}, nil
+	}
 }

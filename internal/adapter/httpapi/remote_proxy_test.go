@@ -38,8 +38,7 @@ func TestRemoteNodeProxyLiveOfflineAndSSENodeFilter(t *testing.T) {
 	}
 
 	// 2. Online remote node proxies live RPC cleanly.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go func() {
 		for {
 			req, err := broker.Poll(ctx, "worker-01")

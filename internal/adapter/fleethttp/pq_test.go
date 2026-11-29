@@ -173,8 +173,8 @@ func TestPQEnrollInstallerRPCPollReplyAndRevocation(t *testing.T) {
 	_, _ = scriptBuf.ReadFrom(resp.Body)
 	resp.Body.Close()
 	script := scriptBuf.String()
-	if !strings.Contains(script, "X-Ometsuke-SHA256") || !strings.Contains(script, "setfacl") || !strings.Contains(script, "ometsuke agent enroll") {
-		t.Fatalf("install.sh missing required hardening/enroll steps:\n%s", script)
+	if !strings.Contains(script, "grep -i '^x-ometsuke-sha256:'") || !strings.Contains(script, "setfacl") || !strings.Contains(script, "ometsuke agent enroll") || strings.Contains(script, "IGNORECASE") {
+		t.Fatalf("install.sh missing required POSIX hardening/enroll steps:\n%s", script)
 	}
 	badResp, _ := http.Get(ts.URL + "/api/v1/fleet/install.sh?token=omk_enr_wrong")
 	if badResp.StatusCode != http.StatusUnauthorized {

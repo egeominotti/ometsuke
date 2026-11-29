@@ -66,7 +66,7 @@ func sanitizeExtraArgs(raw string) string {
 		"--insecure-allow-http":  true,
 	}
 	var out []string
-	for _, f := range strings.Fields(raw) {
+	for f := range strings.FieldsSeq(raw) {
 		if allowed[f] {
 			out = append(out, f)
 		}

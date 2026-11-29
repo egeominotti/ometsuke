@@ -96,7 +96,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                 go(results[selected])
               }
             }}
-            placeholder="Search guides, 108 policies, 17 graphs, HTTP endpoints, 22 MCP tools..."
+            placeholder="Search guides, 108 policies, 17 graphs, HTTP endpoints, 23 MCP tools..."
             className="w-full border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-muted"
           />
           <button

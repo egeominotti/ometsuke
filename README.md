@@ -47,9 +47,9 @@ Use an account permitted to open Tetragon's Unix socket (or install the full sta
 
 Start with neither `-tetragon` nor `-replay` to connect from the first-run screen. [Operations guide](docs/operations.md)
 
-### 3. Multi-host fleet & Kubernetes
+### 3. Post-Quantum Zero-Trust multi-host fleet & Kubernetes
 
-Deploy Ometsuke in hub mode with OIDC or static token RBAC (`-auth-mode=oidc|token`, TLS, `-allowed-hosts`) and stream node telemetry with `ometsuke agent` or the bundled Helm chart (`deploy/helm/ometsuke/`). [Fleet and Auth guide](docs/fleet-and-auth.md)
+Deploy Ometsuke as a hub with OIDC or static token RBAC (`-auth-mode=oidc|token`, TLS 1.3 `X25519MLKEM768`, `-allowed-hosts`) and enroll unlimited Linux servers with zero inbound ports on managed hosts via the 1-click SHA-256 installer (`Add node` on `/nodes`), optional ephemeral SSH push, `ometsuke agent enroll`, or the bundled Helm chart (`deploy/helm/ometsuke/`). Every agent envelope is signed with composite `ML-DSA-65 + Ed25519` and encrypted end-to-end with `HPKE MLKEM768X25519` over an outbound Reverse Live RPC tunnel. [Fleet and Auth guide](docs/fleet-and-auth.md)
 
 ## Capabilities
 
@@ -59,8 +59,8 @@ Deploy Ometsuke in hub mode with OIDC or static token RBAC (`-auth-mode=oidc|tok
 | **Threat signals & Alert** | Local correlation of temporary-directory executions, TCP connects, and credential file opens, plus background delivery over **Webhook, SMTP Email, Telegram, Slack, PagerDuty, Syslog (RFC 5424), and OTLP/HTTP** with per-channel receipts and retry handoff. [Alert guide](docs/alerts.md) |
 | **Decision graphs & Cases** | Interactive DAG maps, bounded CEL rules, pinned probability judges (`jev`, `Liquid AI`), AI `investigated` graph steps (`J-7`), comparative replay across revisions/thresholds (`J-8`: `/graphs/compare`), visual/YAML live Graph Editor with sealed `0600` saves & hot-reload (`J-9`: `/graphs/editor`), **16 curated decision graphs** (`/graphs/catalog`), evidence-cited explanations, Q&A, case policy drafts (`E-8`), and sealed response execution (`E-7`: `/actions/execute`). |
 | **Policies, Hardening & Firewall** | Tetragon JSON schema validation, monitor-first loading, **108 curated monitor-first TracingPolicies** (`policies/*.yaml`) with **6 starter packs**, fail-closed binary allowlist synthesis, live CIS/KSPP **Kernel hardening** audit (`/policies/hardening`), sealed mode switches, reconnect restore, autonomous watch profiles, cgroup outbound TCP workload firewall (`/protection/egress`), and real-time **Firewall live** SVG topology (`/protection/egress/live`). [Workload firewall](docs/workload-egress.md) |
-| **DFIR, Audit, Multi-host & Auth** | Host-wide **DFIR sweep** (`/forensics`: kernel taint, hidden-PID cross-view, persistence & SUID/GTFOBins, persistent baseline **Drift Diff**, **Binary FIM & OverlayFS**, **DNS tunneling**, persistent **IOC watchlist** with STIX 2.1/CSV/JSON import & live matching, SHA-256 **audit hash-chain**, JSON/Markdown/STIX 2.1/SARIF/Ed25519-signed `.tar.gz` bundles), OIDC/token RBAC (`S-7`), multi-node fleet hub & cross-node IOC hunting (`/nodes`, `S-8`), Prometheus `/metrics`, ledger archiving, and `Model usage` accounting. [Forensics guide](docs/forensics.md) |
-| **MCP for AI agents** | Opt-in loopback `/mcp` Streamable HTTP server + `ometsuke mcp-stdio` bridge exposing **20 read-only inspection & DFIR tools** (ledger, policies, cases, health, audit, `audit_verify`, `kernel_live`, `firewall_live`, `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim`, `hardening_posture`, `incident_timeline`) and **2 audited non-enforcing proposal tools** (`policy_propose`, `case_recommend`). Agent drafts stay `Unproven` outside `kept_policies`. |
+| **DFIR, Audit, Multi-host & Auth** | Host-wide **DFIR sweep** (`/forensics`: kernel taint, hidden-PID cross-view, persistence & SUID/GTFOBins, persistent baseline **Drift Diff**, **Binary FIM & OverlayFS**, **DNS tunneling**, persistent **IOC watchlist** with STIX 2.1/CSV/JSON import & live matching, SHA-256 **audit hash-chain**, JSON/Markdown/STIX 2.1/SARIF/Ed25519-signed `.tar.gz` bundles), OIDC/token RBAC (`S-7`), **Post-Quantum Zero-Trust infinite-node fleet** (`TLS 1.3 X25519MLKEM768`, composite `ML-DSA-65 + Ed25519`, `HPKE MLKEM768X25519`, Isometric 3D Fleet Map, 1-click installer, ephemeral SSH push, outbound Reverse Live RPC `?node=`, cross-node IOC hunting on `/nodes`), Prometheus `/metrics`, ledger archiving, and `Model usage` accounting. [Forensics guide](docs/forensics.md) |
+| **MCP for AI agents** | Opt-in loopback `/mcp` Streamable HTTP server + `ometsuke mcp-stdio` bridge exposing **21 read-only inspection & DFIR tools** (ledger, policies, cases, health, audit, `audit_verify`, `fleet_nodes`, `kernel_live`, `firewall_live`, `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim`, `hardening_posture`, `incident_timeline` — with optional `node_id` remote PQ RPC inspection) and **2 audited non-enforcing proposal tools** (`policy_propose`, `case_recommend`). Agent drafts stay `Unproven` outside `kept_policies`. |
 
 ## Screenshots
 
@@ -83,7 +83,7 @@ Additional captures (`alert`, `threats`, `health`, `model-usage`) live in [docs/
 |---|---|
 | `ometsuke [flags]` | Run the console, HTTP/SSE API, decision engine, and optional `/mcp` endpoint |
 | `ometsuke demo` | Launch an isolated console on bundled synthetic events and demo firewall data |
-| `ometsuke agent` | Run as a node agent forwarding Tetragon events, heartbeats, and watch-mode policy sync to a hub |
+| `ometsuke agent [enroll]` | Enroll Post-Quantum hybrid keys (`ML-DSA-65 + Ed25519 + HPKE`) and run as a remote node agent with outbound Reverse Live RPC |
 | `ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp` | Bridge a local stdio MCP client to a running `-mcp` instance |
 | `ometsuke benchmark [-format json\|markdown]` | Run the Section 7 precision/recall and noise-reduction benchmark harness |
 | `ometsuke backup-ledger` | Write an owner-only (`0600`), integrity-checked SQLite snapshot while running ([Backup guide](docs/backup-recovery.md)) |
@@ -110,7 +110,7 @@ Flags override environment variables, which override the optional `0600` `KEY=VA
 | `-operator` | `OMETSUKE_OPERATOR` | OS user | Operator name stamped on seals in loopback mode |
 | `-operator-link` | `OMETSUKE_OPERATOR_LINK` | `stderr` | `file` writes the one-time link to `<data>/operator.url` (`0600`) |
 | `-config` | `OMETSUKE_CONFIG` | unset | Path to an owner-only (`0600`) `KEY=VALUE` configuration file |
-| `-mcp` | `OMETSUKE_MCP` | `false` | Enable loopback `/mcp` endpoint (20 read-only inspection & DFIR tools + 2 audited proposal tools) |
+| `-mcp` | `OMETSUKE_MCP` | `false` | Enable loopback `/mcp` endpoint (21 read-only inspection & DFIR tools + 2 audited proposal tools) |
 | `-cri` | `OMETSUKE_CRI` | unset | Optional CRI (`containerd`/`CRI-O`) Unix socket fallback for sealed container pause |
 | `-dfir-interval` | `OMETSUKE_DFIR_INTERVAL` | `0` (off) | Periodic host DFIR & hardening baseline snapshot interval (e.g. `15m`) |
 | `-retention-days` | `OMETSUKE_RETENTION_DAYS` | `0` (keep) | Automatic ledger archiving (`0600` `.jsonl.gz`) & pruning threshold in days |

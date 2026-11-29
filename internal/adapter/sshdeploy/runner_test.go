@@ -80,7 +80,7 @@ func TestRunnerWipesEphemeralKeyOnCompletionAndCancellation(t *testing.T) {
 	job, err := runner.Start(context.Background(), sshdeploy.JobRequest{
 		Targets:    []string{"root@10.0.0.1", "root@10.0.0.2"},
 		PrivateKey: "-----BEGIN OPENSSH PRIVATE KEY-----\ndummy\n-----END OPENSSH PRIVATE KEY-----\n",
-		InstallURL: "https://hub.example.test/api/v1/fleet/install.sh?token=omk_enr_abc",
+		InstallURL: "https://hub.example.test/api/v1/fleet/install.sh?token=omk_enr_abc&cluster=prod-eu",
 		SealedBy:   "admin",
 		Reason:     "rollout test",
 	})

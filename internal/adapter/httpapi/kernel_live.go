@@ -38,6 +38,10 @@ func (s *server) GetKernelLive(ctx context.Context, _ apitypes.GetKernelLiveRequ
 		}
 	}
 	snap = kernelmap.EnrichWithLedger(snap, page.Entries, names)
+	return kernelLiveToAPI(snap), nil
+}
+
+func kernelLiveToAPI(snap kernelmap.Snapshot) apitypes.GetKernelLive200JSONResponse {
 	return apitypes.GetKernelLive200JSONResponse{
 		CapturedAt:         snap.CapturedAt,
 		Hostname:           snap.Hostname,
@@ -53,7 +57,7 @@ func (s *server) GetKernelLive(ctx context.Context, _ apitypes.GetKernelLiveRequ
 		UserNodes:          toAPIKernelNodes(snap.UserNodes),
 		Bridges:            toAPIBridges(snap.Bridges),
 		Modules:            toAPIModules(snap.Modules),
-	}, nil
+	}
 }
 
 func toAPIKernelNodes(nodes []kernelmap.ProcessNode) []apitypes.KernelProcessNode {

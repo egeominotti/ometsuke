@@ -25,7 +25,7 @@ const routes: RouteMeta[] = [
     route: '/',
     title: 'Ometsuke — eBPF Runtime Security Documentation',
     description:
-      'Open web console, CEL decision engine, and read-only DFIR workbench for Cilium Tetragon with 108 policies, 17 decision graphs, OpenAPI HTTP reference, and 22 MCP tools.',
+      'Open web console, CEL decision engine, Post-Quantum multi-node fleet hub, and read-only DFIR workbench for Cilium Tetragon with 108 policies, 17 decision graphs, OpenAPI HTTP reference, and 23 MCP tools.',
   },
   {
     route: '/reference/policies',

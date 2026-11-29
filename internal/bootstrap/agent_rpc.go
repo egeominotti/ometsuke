@@ -54,6 +54,7 @@ func runAgentRPCLoop(ctx context.Context, client *fleetagent.PQClient, live port
 	if rt := cri.Detect(cfg.CRI); rt != nil {
 		exec.SetCRIRuntime(rt)
 	}
+	sem := make(chan struct{}, 8)
 	for {
 		if ctx.Err() != nil {
 			return
@@ -74,9 +75,17 @@ func runAgentRPCLoop(ctx context.Context, client *fleetagent.PQClient, live port
 		if req == nil {
 			continue
 		}
-		rep := handleAgentRPC(ctx, *req, live, ring, exec, cfg)
-		if err := client.SendRPCReply(ctx, rep); err != nil {
-			log.Warn("fleet rpc reply failed", "id", req.ID, "method", req.Method, "err", err)
+		select {
+		case sem <- struct{}{}:
+			go func(r domainfleet.RPCRequest) {
+				defer func() { <-sem }()
+				rep := handleAgentRPC(ctx, r, live, ring, exec, cfg)
+				if err := client.SendRPCReply(ctx, rep); err != nil {
+					log.Warn("fleet rpc reply failed", "id", r.ID, "method", r.Method, "err", err)
+				}
+			}(*req)
+		case <-ctx.Done():
+			return
 		}
 	}
 }

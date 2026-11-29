@@ -16,7 +16,7 @@ Ometsuke is an open web console, decision engine, runtime DFIR workbench, and hu
 
 | Document | Scope |
 |---|---|
-| [forensics.md](forensics.md) | Kernel live, Firewall live, Memory forensics (VMA/FD/NS/SHA-256), Host DFIR sweep, Drift diff, Binary FIM, DNS tunneling, Watchlists, Audit hash-chain, Signed bundles, and 22 MCP tools |
+| [forensics.md](forensics.md) | Kernel live, Firewall live, Memory forensics (VMA/FD/NS/SHA-256), Host DFIR sweep, Drift diff, Binary FIM, DNS tunneling, Watchlists, Audit hash-chain, Signed bundles, and 23 MCP tools |
 | [threat-investigation.md](threat-investigation.md) | Correlating threat signals, reviewing evidence, and sealing targeted watch policies |
 | [workload-egress.md](workload-egress.md) | Observing outbound TCP per workload, approving cgroup v2 allowlists, and local recovery |
 | [autonomous-protection.md](autonomous-protection.md) | Delegated directory monitoring, positive-evidence proposals, and revocation |

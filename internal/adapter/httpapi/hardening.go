@@ -21,7 +21,10 @@ func (s *server) GetKernelPosture(_ context.Context, _ apitypes.GetKernelPosture
 	if s.posture == nil {
 		return nil, notBuilt()
 	}
-	r := s.posture()
+	return hardeningPostureToAPI(s.posture()), nil
+}
+
+func hardeningPostureToAPI(r hardening.Report) apitypes.GetKernelPosture200JSONResponse {
 	checks := make([]apitypes.KernelPostureCheck, 0, len(r.Checks))
 	for _, c := range r.Checks {
 		checks = append(checks, apitypes.KernelPostureCheck{
@@ -41,7 +44,7 @@ func (s *server) GetKernelPosture(_ context.Context, _ apitypes.GetKernelPosture
 		Unavailable: r.Unavailable,
 		Score:       r.Score,
 		Checks:      checks,
-	}, nil
+	}
 }
 
 func (s *server) ListCatalogPacks(_ context.Context, _ apitypes.ListCatalogPacksRequestObject) (apitypes.ListCatalogPacksResponseObject, error) {

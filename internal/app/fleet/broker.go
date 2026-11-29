@@ -23,11 +23,14 @@ type Broker struct {
 	pending map[string]chan domainfleet.RPCReply
 }
 
+const reconnectGrace = 5 * time.Second
+
 type nodeChannel struct {
-	queue  chan domainfleet.RPCRequest
-	cancel chan struct{}
-	once   sync.Once
-	refs   int
+	queue      chan domainfleet.RPCRequest
+	cancel     chan struct{}
+	once       sync.Once
+	refs       int
+	lastActive time.Time
 }
 
 func (n *nodeChannel) close() {
@@ -49,21 +52,21 @@ func NewBroker(callTimeout time.Duration) *Broker {
 // Poll blocks until an RPCRequest arrives for nodeID, ctx expires, or CloseNode revokes the tunnel.
 // Returning (nil, nil) signals a clean long-poll heartbeat window expiry.
 func (b *Broker) Poll(ctx context.Context, nodeID domainfleet.NodeID) (*domainfleet.RPCRequest, error) {
+	now := time.Now().UTC()
 	b.mu.Lock()
 	ch, ok := b.nodes[nodeID]
 	if !ok {
-		ch = &nodeChannel{queue: make(chan domainfleet.RPCRequest, 16), cancel: make(chan struct{})}
+		ch = &nodeChannel{queue: make(chan domainfleet.RPCRequest, 32), cancel: make(chan struct{})}
 		b.nodes[nodeID] = ch
 	}
 	ch.refs++
+	ch.lastActive = now
 	b.mu.Unlock()
 
 	defer func() {
 		b.mu.Lock()
 		ch.refs--
-		if ch.refs <= 0 && b.nodes[nodeID] == ch {
-			delete(b.nodes, nodeID)
-		}
+		ch.lastActive = time.Now().UTC()
 		b.mu.Unlock()
 	}()
 
@@ -97,9 +100,15 @@ func (b *Broker) CallRequest(ctx context.Context, req domainfleet.RPCRequest) (d
 	if req.ID == "" {
 		req.ID = newRPCID()
 	}
-	b.mu.RLock()
+	now := time.Now().UTC()
+	b.mu.Lock()
 	ch, ok := b.nodes[req.NodeID]
-	b.mu.RUnlock()
+	if ok && ch.refs <= 0 && now.Sub(ch.lastActive) > reconnectGrace {
+		delete(b.nodes, req.NodeID)
+		ch.close()
+		ok = false
+	}
+	b.mu.Unlock()
 	if !ok {
 		return domainfleet.RPCReply{}, errs.Unavailable(
 			fmt.Sprintf("Remote node %q is offline", req.NodeID),
@@ -169,11 +178,12 @@ func (b *Broker) CloseNode(nodeID domainfleet.NodeID) {
 
 // OnlineTunnels returns a snapshot set of node IDs currently holding a live poll tunnel.
 func (b *Broker) OnlineTunnels() map[domainfleet.NodeID]bool {
+	now := time.Now().UTC()
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	out := make(map[domainfleet.NodeID]bool, len(b.nodes))
 	for id, ch := range b.nodes {
-		if ch.refs > 0 {
+		if ch.refs > 0 || now.Sub(ch.lastActive) <= reconnectGrace {
 			out[id] = true
 		}
 	}

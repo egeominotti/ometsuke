@@ -45,19 +45,35 @@ ometsuke -listen 0.0.0.0:7070 -allowed-hosts console.example.com \
   -auth-mode bearer
 ```
 
-## 2. Multi-Host Hub & Node Agents (S-8)
+## 2. Post-Quantum Zero-Trust Unlimited Multi-Node Fleet (S-8)
 
-Set `OMETSUKE_FLEET_NODE_TOKEN` on the hub and `OMETSUKE_FLEET_TOKEN` on each node agent:
+Ometsuke supports unlimited remote Linux servers and Kubernetes nodes with **zero inbound ports** on managed hosts, using Go 1.27 standard-library hybrid Post-Quantum cryptography (`crypto/mldsa`, `crypto/hpke`, `crypto/tls`, `crypto/ed25519`, `crypto/sha3`):
+
+- **Transport:** Mandatory HTTPS TLS 1.3 negotiating `X25519MLKEM768` (FIPS 203 hybrid KEM) for non-loopback hubs.
+- **Per-request composite signatures:** Every agent request and hub RPC command carries a JSON `SignedEnvelope` signed by **both `ML-DSA-65` (FIPS 204) and `Ed25519`**, with domain-separated FIPS 204 contexts, `±30s` timestamp enforcement, and a 128-bit anti-replay nonce cache.
+- **End-to-end HPKE encryption:** Initial enrollment credentials, 12-hour automatic key rotations, and Reverse Live RPC payloads are sealed with **HPKE `MLKEM768X25519` + `HKDF-SHA256` + `AES-256-GCM`**.
+- **Anti-hijack & instant revocation:** Enrollment tokens are stored only as SHA3-256 digests (`max_uses=0` allows unlimited fleet rollouts until TTL/revocation); active `node_id` collisions fail with `409 Conflict`. `DELETE /api/v1/nodes/{id}` severs the node's live reverse tunnel immediately (`503`) and rejects future credentials (`401`) while preserving historical ledger entries.
+
+### Option A: 1-Click Self-Hosted Installer (recommended)
+
+Open `/nodes` → **Add node** (or `POST /api/v1/nodes/tokens`) to mint a scoped enrollment token and run on any Linux server:
 
 ```sh
-# On each Linux host or Kubernetes node:
-export OMETSUKE_FLEET_TOKEN="shared-node-secret"
-ometsuke agent -hub https://console.example.com -node-id worker-01 -cluster prod-eu
+curl -fsSL 'https://hub.example.com:7070/api/v1/fleet/install.sh?token=omk_enr_...&cluster=prod-eu' | sudo sh
 ```
 
-Hub endpoints:
-- Node agents (Bearer node token): `POST /api/v1/fleet/heartbeat`, `POST /api/v1/fleet/ingest`, `POST /api/v1/fleet/forensics` (periodic node DFIR & hardening posture reports), `GET /api/v1/fleet/policies?node_id=...`
-- Operators/Admins: `GET /api/v1/nodes`, `GET /api/v1/nodes/{id}`, `GET/POST /api/v1/nodes/{id}/policies` (`all` targets the whole fleet; every policy assignment requires an operator seal and reason), `GET /api/v1/nodes/forensics` (fleet-wide DFIR posture), and `GET /api/v1/nodes/ioc-hunt?q=...` (cross-node IOC hunt across persisted fleet reports and ledger entries).
+The installer downloads the hub's self-hosted binary (`/api/v1/fleet/binary?arch=amd64|arm64`), verifies its `X-Ometsuke-SHA256` digest, grants non-disruptive `setfacl` access to `/var/run/tetragon/tetragon.sock` without restarting Tetragon, runs `ometsuke agent enroll` into `0600 /var/lib/ometsuke-agent/credentials.json`, and starts hardened `ometsuke-agent.service` (with remote actions **disabled by default**, `-allow-remote-actions=false`).
+
+### Option B: Ephemeral Zero-Persistence SSH Push
+
+Enable `-allow-ssh-deploy` on non-loopback hubs (loopback hubs allow admin SSH push directly) and submit 1..500 targets (`user@host[:port]`) plus an optional `ProxyJump` bastion and operator seal reason from `/nodes` → **Add node** → **Ephemeral SSH push** (`POST /api/v1/nodes/ssh-deploy`). Strict OpenSSH argument arrays block option/shell injection, and any pasted private key is written solely to a `0600` temp file zeroed and removed on job completion — never stored in SQLite or logs.
+
+### Hub & Agent Flags and Endpoints
+
+- **Hub flags:** `-agent-binaries <dir>` (serves `ometsuke-linux-{amd64,arm64}` with `X-Ometsuke-SHA256`), `-hub-public-url <https://...>`, `-allow-ssh-deploy`. Hub persists its Post-Quantum identity at `0600 <data>/fleet-hub.key`.
+- **Agent CLI:** `ometsuke agent enroll -hub <https://...> -token <tok> [-cluster ...] [-credentials ...] [-hub-ca ...]` and `ometsuke agent -credentials <path> [-allow-remote-actions=false]`.
+- **Live remote inspection (`?node=<id>`):** Select any node in `/nodes` (Table or **Isometric 3D Fleet Map**) and click **Inspect live** to proxy `/kernel-live`, `/protection/egress/live`, `/memory`, `/forensics`, `/policies/hardening`, `/policies`, and `/events` live over that node's outbound PQ reverse tunnel.
+- **Admin endpoints (`PermAdmin`):** `GET /api/v1/nodes/page` (cursor-paginated + fleet summary + `tls_kex` + `tunnel_live`), `GET/POST/DELETE /api/v1/nodes/tokens`, `POST/GET /api/v1/nodes/ssh-deploy`, `DELETE /api/v1/nodes/{id}`, `GET/POST /api/v1/nodes/{id}/policies`, `GET /api/v1/nodes/forensics`, `GET /api/v1/nodes/ioc-hunt`, and `POST /api/v1/nodes/{id}/actions` (`PermSeal`, refused unless node opted in with `-allow-remote-actions`).
 
 ### Turnkey Installers & Packaging
 

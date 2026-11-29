@@ -1,12 +1,21 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
+	"github.com/egeominotti/ometsuke/internal/domain/forensics"
+	"github.com/egeominotti/ometsuke/internal/domain/hardening"
+	"github.com/egeominotti/ometsuke/internal/domain/kernelmap"
+	"github.com/egeominotti/ometsuke/internal/domain/memmap"
+	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
 // remoteNodeProxy intercepts live host-inspection GET routes carrying ?node=<id>
@@ -50,12 +59,126 @@ func (s *server) remoteNodeProxy(next http.Handler) http.Handler {
 			writeEnterpriseErr(w, rep.Status, msg)
 			return
 		}
+		payload := normalizeRemotePayload(method, rep.Payload)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Ometsuke-Node", string(nodeID))
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(rep.Payload)
+		_, _ = w.Write(payload)
 	})
+}
+
+func normalizeRemotePayload(method string, raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return raw
+	}
+	switch method {
+	case domainfleet.RPCKernelLive:
+		if bytes.Contains(raw, []byte(`"CapturedAt"`)) || bytes.Contains(raw, []byte(`"KernelRelease"`)) {
+			var snap kernelmap.Snapshot
+			if json.Unmarshal(raw, &snap) == nil {
+				if out, err := json.Marshal(kernelLiveToAPI(snap)); err == nil {
+					return out
+				}
+			}
+		}
+	case domainfleet.RPCFirewallLive:
+		if bytes.Contains(raw, []byte(`"CapturedAt"`)) || bytes.Contains(raw, []byte(`"TotalListeners"`)) {
+			var snap firewallmap.Snapshot
+			if json.Unmarshal(raw, &snap) == nil {
+				if out, err := json.Marshal(firewallLiveToAPI(snap)); err == nil {
+					return out
+				}
+			}
+		}
+	case domainfleet.RPCMemoryProcesses:
+		if bytes.Contains(raw, []byte(`"CapturedAt"`)) || bytes.Contains(raw, []byte(`"ScannedProcesses"`)) {
+			var ov memmap.HostOverview
+			if json.Unmarshal(raw, &ov) == nil {
+				if out, err := json.Marshal(memoryOverviewToAPI(ov)); err == nil {
+					return out
+				}
+			}
+		}
+	case domainfleet.RPCMemoryProcess:
+		if bytes.Contains(raw, []byte(`"CapturedAt"`)) || bytes.Contains(raw, []byte(`"MapsReadable"`)) {
+			var rep memmap.ProcessReport
+			if json.Unmarshal(raw, &rep) == nil {
+				if out, err := json.Marshal(memoryProcessToAPI(rep)); err == nil {
+					return out
+				}
+			}
+		}
+	case domainfleet.RPCForensicsSweep:
+		if bytes.Contains(raw, []byte(`"CapturedAt"`)) || bytes.Contains(raw, []byte(`"RiskScore"`)) {
+			var rep forensics.HostSweepReport
+			if json.Unmarshal(raw, &rep) == nil {
+				if out, err := json.Marshal(forensicsSweepToAPI(rep)); err == nil {
+					return out
+				}
+			}
+		}
+	case domainfleet.RPCHardeningPosture:
+		if bytes.Contains(raw, []byte(`"Hardened"`)) || bytes.Contains(raw, []byte(`"Checks"`)) {
+			var rep hardening.Report
+			if json.Unmarshal(raw, &rep) == nil {
+				if out, err := json.Marshal(hardeningPostureToAPI(rep)); err == nil {
+					return out
+				}
+			}
+		}
+	case domainfleet.RPCPoliciesStatus:
+		if bytes.Contains(raw, []byte(`"rows"`)) {
+			var doc struct {
+				Node string          `json:"node"`
+				Rows []policy.Status `json:"rows"`
+			}
+			if json.Unmarshal(raw, &doc) == nil {
+				if out, err := json.Marshal(remotePoliciesToAPI(doc.Node, doc.Rows)); err == nil {
+					return out
+				}
+			}
+		}
+	}
+	return raw
+}
+
+func remotePoliciesToAPI(node string, statuses []policy.Status) apitypes.Policies {
+	rows := make([]apitypes.PolicyRow, 0, len(statuses))
+	for _, st := range statuses {
+		standing := "watching"
+		if st.Mode == policy.Enforce {
+			standing = "enforcing"
+		} else if st.State == policy.PartlyEnabled {
+			standing = "partial"
+		} else if st.State != policy.Enabled {
+			standing = "not loaded"
+		}
+		loadedHooks := 0
+		for _, hk := range st.Hooks {
+			if hk.State == policy.HookLoaded {
+				loadedHooks++
+			}
+		}
+		mem := fmt.Sprintf("%d KiB", st.MemoryBytes/1024)
+		rows = append(rows, apitypes.PolicyRow{
+			Name:     st.Name,
+			Standing: standing,
+			What:     "Remote eBPF policy on " + node,
+			Hooks:    fmt.Sprintf("%d/%d", loadedHooks, len(st.Hooks)),
+			HookNote: string(st.State),
+			HookTone: apitypes.ToneSuccess,
+			Did:      fmt.Sprintf("%d posts", st.Counters.Post),
+			Memory:   mem,
+			Next:     apitypes.PolicyTarget{Label: "Inspect on node", To: "/nodes?node=" + node},
+		})
+	}
+	noun := "policies"
+	if len(rows) == 1 {
+		noun = "policy"
+	}
+	summary := apitypes.Sentence{{Text: fmt.Sprintf("%d live Tetragon %s reported by remote node %s over PQ reverse tunnel.", len(rows), noun, node)}}
+	return apitypes.Policies{Summary: summary, Rows: rows}
 }
 
 func matchRemoteProxyRoute(path string) (string, json.RawMessage, bool) {
@@ -75,8 +198,8 @@ func matchRemoteProxyRoute(path string) (string, json.RawMessage, bool) {
 	case "/api/v1/policies":
 		return domainfleet.RPCPoliciesStatus, nil, true
 	}
-	if strings.HasPrefix(path, "/api/v1/memory/processes/") {
-		pidStr := strings.TrimPrefix(path, "/api/v1/memory/processes/")
+	if after, ok := strings.CutPrefix(path, "/api/v1/memory/processes/"); ok {
+		pidStr := after
 		if pid, err := strconv.ParseUint(pidStr, 10, 32); err == nil && pid > 0 {
 			raw, _ := json.Marshal(map[string]uint32{"pid": uint32(pid)})
 			return domainfleet.RPCMemoryProcess, raw, true

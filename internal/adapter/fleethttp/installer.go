@@ -162,8 +162,8 @@ trap 'rm -f "$TMP_BIN" "$TMP_HDR"' EXIT
 
 echo "[ometsuke] Downloading linux/$ARCH binary from $HUB_URL..."
 curl $CURL_OPTS -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}&token=${ENROLL_TOKEN}"
-WANT_SHA="$(awk 'BEGIN{IGNORECASE=1} /^X-Ometsuke-SHA256:/{gsub(/\r/,"",$2); print $2}' "$TMP_HDR")"
-GOT_SHA="$(sha256sum "$TMP_BIN" | awk '{print $1}')"
+WANT_SHA="$(grep -i '^x-ometsuke-sha256:' "$TMP_HDR" | tail -n 1 | awk '{gsub(/\r/,"",$2); print tolower($2)}')"
+GOT_SHA="$(sha256sum "$TMP_BIN" | awk '{print tolower($1)}')"
 if [ -z "$WANT_SHA" ] || [ "$WANT_SHA" != "$GOT_SHA" ]; then
   echo "[ometsuke] SHA-256 verification FAILED (want=$WANT_SHA got=$GOT_SHA)" >&2
   exit 1
@@ -179,7 +179,8 @@ install -d -m 0700 -o ometsuke-agent -g ometsuke-agent /var/lib/ometsuke-agent
 # Grant non-disruptive live read/write access to Tetragon socket without restarting Tetragon
 if [ -S /var/run/tetragon/tetragon.sock ]; then
   if command -v setfacl >/dev/null 2>&1; then
-    setfacl -m g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock || true
+    setfacl -m u:ometsuke-agent:rx /var/run/tetragon 2>/dev/null || true
+    setfacl -m u:ometsuke-agent:rw,g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock || true
   else
     chgrp ometsuke-agent /var/run/tetragon/tetragon.sock || true
   fi
@@ -187,7 +188,7 @@ if [ -S /var/run/tetragon/tetragon.sock ]; then
     install -d -m 0755 /etc/systemd/system/tetragon.service.d
     cat >/etc/systemd/system/tetragon.service.d/ometsuke-agent.conf <<'DROPIN'
 [Service]
-ExecStartPost=/usr/bin/timeout 20 /bin/sh -ec 'until test -S /var/run/tetragon/tetragon.sock; do sleep 0.1; done; if command -v setfacl >/dev/null 2>&1; then setfacl -m g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock; else chgrp ometsuke-agent /var/run/tetragon/tetragon.sock; fi'
+ExecStartPost=/usr/bin/timeout 20 /bin/sh -ec 'until test -S /var/run/tetragon/tetragon.sock; do sleep 0.1; done; if command -v setfacl >/dev/null 2>&1; then setfacl -m u:ometsuke-agent:rx /var/run/tetragon 2>/dev/null || true; setfacl -m u:ometsuke-agent:rw,g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock; else chgrp ometsuke-agent /var/run/tetragon/tetragon.sock; fi'
 DROPIN
   fi
 elif [ "$SKIP_TETRAGON" -eq 0 ]; then
@@ -206,7 +207,11 @@ if [ "$INSECURE_HTTP" -eq 1 ]; then ENROLL_FLAGS="$ENROLL_FLAGS -insecure-allow-
 if [ -n "$HUB_CA" ]; then ENROLL_FLAGS="$ENROLL_FLAGS -hub-ca ${HUB_CA}"; fi
 
 echo "[ometsuke] Enrolling Post-Quantum identity (ML-DSA-65 + Ed25519 + HPKE MLKEM768X25519)..."
-sudo -u ometsuke-agent /usr/local/bin/ometsuke agent enroll $ENROLL_FLAGS
+if command -v sudo >/dev/null 2>&1; then
+  sudo -u ometsuke-agent /usr/local/bin/ometsuke agent enroll $ENROLL_FLAGS
+else
+  su -s /bin/sh ometsuke-agent -c "/usr/local/bin/ometsuke agent enroll $ENROLL_FLAGS"
+fi
 
 CAPS="CAP_SYS_PTRACE CAP_DAC_READ_SEARCH"
 RUN_EXTRA=""

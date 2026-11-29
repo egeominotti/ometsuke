@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"strconv"
@@ -55,11 +56,11 @@ type JobRequest struct {
 
 // HostState tracks per-host rollout progress.
 type HostState struct {
-	Target   string    `json:"target"`
-	Status   string    `json:"status"` // pending, running, enrolled, failed
-	Output   string    `json:"output,omitempty"`
-	Error    string    `json:"error,omitempty"`
-	Updated  time.Time `json:"updated"`
+	Target  string    `json:"target"`
+	Status  string    `json:"status"` // pending, running, enrolled, failed
+	Output  string    `json:"output,omitempty"`
+	Error   string    `json:"error,omitempty"`
+	Updated time.Time `json:"updated"`
 }
 
 // Job represents an in-memory ephemeral SSH rollout job.
@@ -93,7 +94,8 @@ func (r *Runner) Start(ctx context.Context, req JobRequest) (Job, error) {
 	if len(req.Targets) == 0 || len(req.Targets) > maxHostsPerJob {
 		return Job{}, fmt.Errorf("targets must contain 1..%d hosts", maxHostsPerJob)
 	}
-	if strings.TrimSpace(req.InstallURL) == "" || strings.ContainsAny(req.InstallURL, " \t\r\n'\"`$;&|") {
+	u, uerr := url.Parse(strings.TrimSpace(req.InstallURL))
+	if uerr != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(req.InstallURL, " \t\r\n'\"`$;|") {
 		return Job{}, errors.New("invalid install URL")
 	}
 	if err := ValidateJumpHost(req.JumpHost); err != nil {

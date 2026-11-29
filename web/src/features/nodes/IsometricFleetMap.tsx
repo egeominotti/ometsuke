@@ -150,7 +150,7 @@ export function IsometricFleetMap({ nodes, selectedId, activeScopeId, onSelect }
               <span className="font-mono text-label uppercase text-ink-muted">Isometric cluster plane</span>
             </div>
 
-            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-[10px] sm:grid-cols-2">
               {clusterNodes.map((node) => {
                 const isSelected = selectedId === node.id
                 const isScoped = activeScopeId === node.id
@@ -160,7 +160,6 @@ export function IsometricFleetMap({ nodes, selectedId, activeScopeId, onSelect }
                     key={node.id}
                     type="button"
                     aria-pressed={isSelected}
-                    aria-label={`${printable(node.id)} (${node.status})`}
                     onClick={() => onSelect(node.id)}
                     className={cx(
                       'flex cursor-pointer items-center gap-[10px] border bg-bg p-[10px] text-left [font-family:inherit] transition-colors',

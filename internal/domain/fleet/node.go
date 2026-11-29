@@ -95,8 +95,8 @@ func (h Heartbeat) Check() error {
 // DesiredPolicy is a hub-managed policy assignment pushed to one node, a cluster, or all nodes.
 type DesiredPolicy struct {
 	Name     string    `json:"name"`
-	NodeID   NodeID    `json:"node_id,omitempty"`  // empty means cluster-wide or all nodes
-	Cluster  string    `json:"cluster,omitempty"`  // when non-empty and NodeID is empty, targets all nodes in cluster
+	NodeID   NodeID    `json:"node_id,omitempty"` // empty means cluster-wide or all nodes
+	Cluster  string    `json:"cluster,omitempty"` // when non-empty and NodeID is empty, targets all nodes in cluster
 	YAML     string    `json:"yaml"`
 	Mode     string    `json:"mode"` // "monitor" or "enforce"
 	Revision int64     `json:"revision"`
