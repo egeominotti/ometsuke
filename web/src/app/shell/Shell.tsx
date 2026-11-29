@@ -1,5 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import type { MouseEvent, ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { isHubWideRoute, setActiveNode, useActiveNode } from '@/api/nodeScope'
+import { Button } from '@/components/Button'
 import { cx } from '@/components/cx'
+import { Tag } from '@/components/Tag'
+import { printable } from '@/domain/ids'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -19,6 +25,43 @@ const SKIP =
 function moveToPage(event: MouseEvent<HTMLAnchorElement>): void {
   event.preventDefault()
   document.getElementById('page')?.focus()
+}
+
+function RemoteScopeBanner() {
+  const activeNode = useActiveNode()
+  const { pathname } = useLocation()
+  const cache = useQueryClient()
+  if (activeNode === null) return null
+  const hubWide = isHubWideRoute(pathname)
+  return (
+    <div
+      role="status"
+      aria-label="Remote node scope"
+      className="flex flex-wrap items-center justify-between gap-[10px] border border-live bg-surface-raised px-[14px] py-[8px] text-caption"
+    >
+      <div className="flex flex-wrap items-center gap-[8px]">
+        <Tag tone="live" filled>
+          Remote node scope
+        </Tag>
+        <span className="font-mono text-code-sm text-ink">{printable(activeNode)}</span>
+        <span className="text-ink-muted">
+          {hubWide
+            ? 'This screen is hub-wide. Open Events, Kernel live, Firewall live, Memory, DFIR sweep, Hardening or Policies to inspect this node over its PQ reverse tunnel.'
+            : 'Live reads on this screen are proxied to the remote node over its Post-Quantum reverse tunnel.'}
+        </span>
+      </div>
+      <Button
+        variant="outline"
+        size={28}
+        onClick={() => {
+          setActiveNode(null)
+          void cache.invalidateQueries()
+        }}
+      >
+        Return to local host
+      </Button>
+    </div>
+  )
 }
 
 /**
@@ -45,6 +88,7 @@ export function Shell({ variant = 'page', children }: { variant?: 'page' | 'dial
           tabIndex={-1}
           className={cx('box-border flex min-w-0 flex-[999_1_560px] flex-col', variant === 'page' ? PAGE : DIALOG)}
         >
+          {variant === 'page' && <RemoteScopeBanner />}
           {children}
         </main>
       </div>

@@ -1,3 +1,4 @@
+import { getActiveNode, withRemoteNodeScope } from './nodeScope'
 import { SESSION_TOKEN_KEY } from './session'
 
 const TOKEN_HEADER = 'Ometsuke-Token'
@@ -129,7 +130,7 @@ function readToken(): string {
 }
 
 async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: { Accept: 'application/json' } })
+  const res = await fetch(withRemoteNodeScope(path), { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`${path} failed (${String(res.status)})`)
   return (await res.json()) as T
 }
@@ -167,6 +168,8 @@ export const enterpriseApi = {
     const q = new URLSearchParams()
     if (opts?.caseId) q.set('case_id', String(opts.caseId))
     if (opts?.pid) q.set('pid', String(opts.pid))
+    const activeNode = getActiveNode()
+    if (activeNode) q.set('node', activeNode)
     const qs = q.toString()
     return qs ? `/api/v1/forensics/bundle?${qs}` : '/api/v1/forensics/bundle'
   },

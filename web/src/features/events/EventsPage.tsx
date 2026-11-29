@@ -6,6 +6,7 @@ import type { components } from '@/api/generated/schema'
 import { useContainers } from '@/api/hooks/useContainers'
 import { useDensity } from '@/api/hooks/useDensity'
 import { type Ledger as LedgerState, type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
+import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { Button } from '@/components/Button'
 import { IncompleteMark } from '@/components/IncompleteMark'
@@ -108,7 +109,8 @@ export function EventsPage() {
   const kind = params.get('kind') ?? undefined
   const policy = params.get('policy') ?? undefined
   const container = params.get('container') ?? undefined
-  const node = params.get('node') ?? undefined
+  const activeNode = useActiveNode()
+  const node = params.get('node') ?? activeNode ?? undefined
   const asked = params.get('severity')
   const severity = asked === 'medium' || asked === 'critical' ? asked : undefined
 
