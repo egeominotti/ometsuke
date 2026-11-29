@@ -2,8 +2,15 @@ import { DecisionIcon, EnforceIcon, RecordIcon, WatchIcon } from '@/generated/ic
 
 export const QUICKSTART_TABS = [
   {
+    id: 'pq-fleet',
+    label: 'PQ Fleet (1-Click)',
+    note: 'Enrolls any Linux host into a Post-Quantum Zero-Trust hub (TLS 1.3 X25519MLKEM768 + ML-DSA-65 + HPKE), verifies binary SHA-256, and grants live setfacl Tetragon access with zero inbound ports.',
+    code: `# On any Debian, Ubuntu, RHEL or Rocky Linux server:
+curl -fsSL 'https://hub.example.internal:7070/api/v1/fleet/install.sh?token=omk_enr_...&cluster=prod-eu' | sudo sh`,
+  },
+  {
     id: 'replay',
-    label: 'Replay',
+    label: 'Replay (macOS/Linux)',
     note: 'Runs the embedded console against recorded Tetragon events on macOS or Linux. No root required.',
     code: `git clone https://github.com/egeominotti/ometsuke.git
 cd ometsuke

@@ -9,6 +9,7 @@ import { DocPage } from '@/pages/DocPage'
 import { GraphsPage } from '@/pages/GraphsPage'
 import { HomePage } from '@/pages/HomePage'
 import { McpPage } from '@/pages/McpPage'
+import { PlaygroundPage } from '@/pages/PlaygroundPage'
 import { PoliciesPage } from '@/pages/PoliciesPage'
 import { ThemeProvider } from '@/theme/ThemeContext'
 
@@ -53,6 +54,7 @@ function Shell() {
         <main className="min-w-0 flex-1">
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/playground" element={<PlaygroundPage />} />
             <Route path="/docs/*" element={<DocPage />} />
             <Route path="/reference/policies" element={<PoliciesPage />} />
             <Route path="/reference/graphs" element={<GraphsPage />} />

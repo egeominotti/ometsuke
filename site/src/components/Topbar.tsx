@@ -12,6 +12,7 @@ interface TopbarProps {
 }
 
 const TOP_LINKS = [
+  { to: '/playground', match: '/playground', label: 'Live Console' },
   { to: '/docs/installation', match: '/docs', label: 'Guides' },
   { to: '/reference/policies', match: '/reference/policies', label: 'Policies' },
   { to: '/reference/graphs', match: '/reference/graphs', label: 'Graphs' },

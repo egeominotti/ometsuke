@@ -28,6 +28,12 @@ const routes: RouteMeta[] = [
       'Open web console, CEL decision engine, Post-Quantum multi-node fleet hub, and read-only DFIR workbench for Cilium Tetragon with 108 policies, 17 decision graphs, OpenAPI HTTP reference, and 23 MCP tools.',
   },
   {
+    route: '/playground',
+    title: 'Interactive Console Sandbox — Ometsuke Docs',
+    description:
+      'Use Ometsuke interactively in the browser: Post-Quantum 3D Isometric Fleet Map, AI prompt-injection simulation, Ring 0 Kernel Live, and Human Seal audit chain.',
+  },
+  {
     route: '/reference/policies',
     title: 'TracingPolicy Catalog (108) — Ometsuke Docs',
     description: 'Browse all 108 monitor-first Tetragon TracingPolicies and 6 starter packs with raw validated YAML.',
@@ -44,8 +50,8 @@ const routes: RouteMeta[] = [
   },
   {
     route: '/reference/mcp',
-    title: 'MCP Agent Tools (22) — Ometsuke Docs',
-    description: '20 strictly read-only MCP inspection tools plus 2 audited non-enforcing proposal tools.',
+    title: 'MCP Agent Tools (23) — Ometsuke Docs',
+    description: '21 strictly read-only MCP inspection, fleet and DFIR tools plus 2 audited non-enforcing proposal tools.',
   },
   ...DOCS_MANIFEST.map((d) => ({
     route: `/docs/${d.slug}`,
