@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t d">
+  <title id="t">Ometsuke</title>
+  <desc id="d">An eye drawn as an orbit, with a ringed planet for an iris and a four-sided pupil.</desc>
+  <defs>
+    <radialGradient id="space" cx="50%" cy="42%" r="75%">
+      <stop offset="0" stop-color="#1B1F4B"/>
+      <stop offset="0.55" stop-color="#0B0E2A"/>
+      <stop offset="1" stop-color="#04050F"/>
+    </radialGradient>
+    <linearGradient id="lid" x1="76" y1="256" x2="436" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3FE0FF"/>
+      <stop offset="0.5" stop-color="#8B6CFF"/>
+      <stop offset="1" stop-color="#FF5CA8"/>
+    </linearGradient>
+    <radialGradient id="planet" cx="38%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#B8F6FF"/>
+      <stop offset="0.35" stop-color="#3FA9FF"/>
+      <stop offset="0.75" stop-color="#4B3BD6"/>
+      <stop offset="1" stop-color="#1A1460"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="-116" y1="0" x2="116" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC24B" stop-opacity="0.25"/>
+      <stop offset="0.5" stop-color="#FFE9B8"/>
+      <stop offset="1" stop-color="#FFC24B" stop-opacity="0.25"/>
+    </linearGradient>
+    <filter id="nebula" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="46"/>
+    </filter>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="tile"><rect width="512" height="512" rx="116"/></clipPath>
+    <clipPath id="disc"><circle cx="256" cy="256" r="70"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <!-- deep space -->
+    <rect width="512" height="512" fill="url(#space)"/>
+    <circle cx="120" cy="130" r="120" fill="#7C5CFF" opacity="0.35" filter="url(#nebula)"/>
+    <circle cx="410" cy="400" r="130" fill="#12B5C9" opacity="0.28" filter="url(#nebula)"/>
+    <circle cx="420" cy="110" r="80" fill="#FF5CA8" opacity="0.18" filter="url(#nebula)"/>
+
+    <!-- stars -->
+    <g fill="#FFFFFF">
+      <circle cx="60" cy="70" r="1.6" opacity="0.9"/>
+      <circle cx="110" cy="48" r="1.1" opacity="0.6"/>
+      <circle cx="180" cy="90" r="1.3" opacity="0.7"/>
+      <circle cx="250" cy="52" r="1" opacity="0.5"/>
+      <circle cx="330" cy="70" r="1.8" opacity="0.9"/>
+      <circle cx="455" cy="150" r="1.4" opacity="0.8"/>
+      <circle cx="470" cy="230" r="1" opacity="0.5"/>
+      <circle cx="40" cy="190" r="1.2" opacity="0.6"/>
+      <circle cx="52" cy="330" r="1.5" opacity="0.8"/>
+      <circle cx="95" cy="430" r="1.1" opacity="0.6"/>
+      <circle cx="150" cy="455" r="1.6" opacity="0.85"/>
+      <circle cx="230" cy="470" r="1" opacity="0.5"/>
+      <circle cx="300" cy="440" r="1.3" opacity="0.7"/>
+      <circle cx="370" cy="470" r="1.1" opacity="0.6"/>
+      <circle cx="440" cy="420" r="1.7" opacity="0.9"/>
+      <circle cx="475" cy="330" r="1.2" opacity="0.6"/>
+      <circle cx="200" cy="420" r="0.9" opacity="0.5"/>
+      <path d="M392 104 Q393.6 116.4 406 118 Q393.6 119.6 392 132 Q390.4 119.6 378 118 Q390.4 116.4 392 104Z" opacity="0.95"/>
+      <path d="M108 363 Q109.1 370.9 117 372 Q109.1 373.1 108 381 Q106.9 373.1 99 372 Q106.9 370.9 108 363Z" opacity="0.8"/>
+    </g>
+
+    <!-- the eye: two orbital arcs -->
+    <path d="M76 256 Q256 40 436 256 Q256 472 76 256Z" fill="#04061A" fill-opacity="0.6"/>
+    <path d="M76 256 Q256 40 436 256 Q256 472 76 256Z" fill="none" stroke="url(#lid)" stroke-width="13" stroke-linejoin="round" filter="url(#glow)"/>
+
+    <!-- ring, far side -->
+    <g transform="translate(256 256) rotate(-16)" fill="none" stroke="url(#ring)" stroke-width="7" stroke-linecap="round">
+      <path d="M-116 0 A116 40 0 0 1 116 0" opacity="0.55"/>
+    </g>
+
+    <!-- iris: a planet -->
+    <circle cx="256" cy="256" r="70" fill="url(#planet)"/>
+    <circle cx="284" cy="280" r="74" fill="#05061A" opacity="0.42" clip-path="url(#disc)"/>
+
+    <!-- pupil: four sides -->
+    <path d="M256 228 L284 256 L256 284 L228 256Z" fill="#04050F" stroke="#04050F" stroke-width="7" stroke-linejoin="round"/>
+    <circle cx="238" cy="234" r="5" fill="#FFFFFF" opacity="0.9"/>
+
+    <!-- ring, near side, with its moon -->
+    <g transform="translate(256 256) rotate(-16)">
+      <path d="M-116 0 A116 40 0 0 0 116 0" fill="none" stroke="url(#ring)" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="95" cy="22.9" r="9.5" fill="#FFC24B" filter="url(#glow)"/>
+    </g>
+  </g>
+</svg>
