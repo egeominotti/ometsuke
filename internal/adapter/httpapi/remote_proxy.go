@@ -32,6 +32,15 @@ func (s *server) remoteNodeProxy(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if r.URL.Path == "/api/v1/forensics/ioc-scan" {
+			nodeID := domainfleet.NodeID(nodeStr)
+			if err := domainfleet.ValidateNodeID(nodeID); err != nil {
+				writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			s.handleRemoteIOCScan(w, r, nodeID)
+			return
+		}
 		method, params, ok := matchRemoteProxyRoute(r.URL.Path)
 		if !ok {
 			next.ServeHTTP(w, r)

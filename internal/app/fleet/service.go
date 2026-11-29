@@ -112,9 +112,9 @@ func (s *Service) Ingest(ctx context.Context, batch domainfleet.IngestBatch) (in
 	}
 	tagged := make([]ledger.Entry, len(batch.Entries))
 	for i, e := range batch.Entries {
-		if e.Node == "" {
-			e.Node = string(batch.NodeID)
-		}
+		// Unconditionally stamp the authenticated node ID so a compromised agent
+		// cannot spoof telemetry attribution for another host.
+		e.Node = string(batch.NodeID)
 		tagged[i] = e
 	}
 	if err := s.sink.RecordBatch(ctx, tagged); err != nil {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	appfleet "github.com/egeominotti/ometsuke/internal/app/fleet"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
@@ -138,6 +139,7 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 	if extra != "" {
 		cmd = "curl -fsSL '" + installURL + "' | sudo sh -s --" + extra
 	}
+	s.recordFleetAudit(r.Context(), op, audit.ActFleetToken, "token:"+strconv.FormatInt(meta.ID, 10), "created "+meta.Label, "Minted Post-Quantum fleet enrollment token")
 	writeEnterpriseJSON(w, http.StatusCreated, map[string]any{
 		"token":           rawTok,
 		"metadata":        meta,
@@ -164,6 +166,8 @@ func (s *server) handleRevokeToken(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	op := domainauth.OperatorName(r.Context(), s.operator)
+	s.recordFleetAudit(r.Context(), op, audit.ActFleetToken, "token:"+strconv.FormatInt(id, 10), "revoked", "Revoked fleet enrollment token")
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"revoked": true, "id": id})
 }
 
@@ -181,6 +185,8 @@ func (s *server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	op := domainauth.OperatorName(r.Context(), s.operator)
+	s.recordFleetAudit(r.Context(), op, audit.ActFleetRevoke, string(nodeID), "revoked credentials and closed tunnel", "Revoked managed fleet node")
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"revoked": true, "node_id": nodeID})
 }
 
@@ -215,6 +221,7 @@ func (s *server) handleStartSSHDeploy(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.recordFleetAudit(r.Context(), op, audit.ActFleetSSHDeploy, strconv.Itoa(len(body.Targets))+" host(s)", strings.Join(body.Targets, ","), body.Reason)
 	writeEnterpriseJSON(w, http.StatusAccepted, job)
 }
 
@@ -257,9 +264,28 @@ func (s *server) handleRemoteNodeAction(w http.ResponseWriter, r *http.Request) 
 		writeEnterpriseErr(w, rep.Status, rep.Error)
 		return
 	}
+	s.recordFleetAudit(r.Context(), body.SealedBy, audit.ActFleetRemoteAction, string(nodeID), body.Kind, body.Reason)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(rep.Payload)
+}
+
+func (s *server) recordFleetAudit(ctx context.Context, op string, act audit.Action, subject, detail, reason string) {
+	if s.fleetAudit == nil {
+		return
+	}
+	now := time.Now().UTC()
+	if strings.TrimSpace(op) == "" {
+		op = "operator"
+	}
+	if strings.TrimSpace(reason) == "" {
+		reason = detail
+	}
+	if seal, err := audit.NewSeal(audit.Operator(op), now, audit.Approved, reason, ""); err == nil {
+		s.fleetAudit(ctx, audit.Sealed(seal, act, subject, detail))
+		return
+	}
+	s.fleetAudit(ctx, audit.ByOmetsuke(now, act, subject, detail, reason))
 }
 
 func (s *server) sshAllowed(r *http.Request) bool {

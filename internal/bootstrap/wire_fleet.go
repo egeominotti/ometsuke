@@ -84,6 +84,7 @@ type fleetWiring struct {
 	pq        *appfleet.HubSecurity
 	broker    *appfleet.Broker
 	sshDeploy httpapi.SSHDeployer
+	auditFn   func(ctx context.Context, rec audit.Record)
 }
 
 type sshDeployAdapter struct{ r *sshdeploy.Runner }
@@ -129,6 +130,12 @@ func wireFleet(cfg Config, store *sqlite.Store, pub port.Publisher) (fleetWiring
 		pq:        pqSec,
 		broker:    broker,
 		sshDeploy: sshDeployAdapter{r: sshdeploy.NewRunner(nil)},
+		auditFn: func(ctx context.Context, rec audit.Record) {
+			_ = store.Do(ctx, func(r port.Repos) error {
+				_, err := r.Audit().Append(ctx, rec)
+				return err
+			})
+		},
 	}, nil
 }
 

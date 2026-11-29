@@ -87,10 +87,15 @@ func (s *HubSecurity) RevokeNode(ctx context.Context, nodeID domainfleet.NodeID)
 	if err := domainfleet.ValidateNodeID(nodeID); err != nil {
 		return err
 	}
+	// Persist revocation in SQLite first so a concurrent agent poll reconnect cannot
+	// re-authenticate between tunnel close and DB commit.
+	if err := s.store.RevokeAndDeleteNode(ctx, nodeID, s.now().UTC()); err != nil {
+		return err
+	}
 	if s.broker != nil {
 		s.broker.CloseNode(nodeID)
 	}
-	return s.store.RevokeAndDeleteNode(ctx, nodeID, s.now().UTC())
+	return nil
 }
 
 // SealRPCRequest encrypts req.Params end-to-end to the target node's HPKE public key

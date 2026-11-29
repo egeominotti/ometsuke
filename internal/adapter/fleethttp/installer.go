@@ -41,12 +41,13 @@ func (h *Handler) serveInstallScript(w http.ResponseWriter, r *http.Request) {
 	if hubURL == "" {
 		hubURL = scheme + "://" + r.Host
 	}
-	if strings.ContainsAny(hubURL, "'\"`$;|&\r\n ") || strings.ContainsAny(rawTok, "'\"`$;|&\r\n ") {
+	const forbiddenShellChars = "'\"`$;|&\r\n\t <>()*?[]\\"
+	if strings.ContainsAny(hubURL, forbiddenShellChars) || strings.ContainsAny(rawTok, forbiddenShellChars) {
 		writeJSONError(w, http.StatusBadRequest, "invalid hub URL or token characters")
 		return
 	}
 	cluster := tok.Cluster
-	if qCluster := strings.TrimSpace(r.URL.Query().Get("cluster")); qCluster != "" && !strings.ContainsAny(qCluster, "'\"`$;|&\r\n ") {
+	if qCluster := strings.TrimSpace(r.URL.Query().Get("cluster")); qCluster != "" && !strings.ContainsAny(qCluster, forbiddenShellChars) {
 		cluster = qCluster
 	}
 

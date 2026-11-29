@@ -218,7 +218,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Desk: desk, Graphs: decisions.evaluation, Settings: settings, Providers: providers,
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
-			Fleet: fleetWire.handler, FleetService: fleetWire.svc, FleetPQ: fleetWire.pq, FleetBroker: fleetWire.broker, SSHDeploy: fleetWire.sshDeploy, AllowSSHDeploy: cfg.Enterprise.AllowSSHDeploy, HubPublicURL: cfg.Enterprise.HubPublicURL, Actions: wireActions(cfg, store),
+			Fleet: fleetWire.handler, FleetService: fleetWire.svc, FleetPQ: fleetWire.pq, FleetBroker: fleetWire.broker, SSHDeploy: fleetWire.sshDeploy, AllowSSHDeploy: cfg.Enterprise.AllowSSHDeploy, HubPublicURL: cfg.Enterprise.HubPublicURL, FleetAudit: fleetWire.auditFn, Actions: wireActions(cfg, store),
 			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: decodeSigningSeed(cfg.Enterprise.SigningKey), ExposeMetrics: cfg.Enterprise.ExposeMetrics, Operator: cfg.Operator,
 		})
 	})

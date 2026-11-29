@@ -120,10 +120,18 @@ func (s *server) handleForensicsDiff(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
 	var curr forensics.HostSweepReport
-	if nodeID != "" && s.fleetBroker != nil {
+	if nodeID != "" {
+		if s.fleetBroker == nil {
+			writeEnterpriseErr(w, http.StatusServiceUnavailable, "remote fleet RPC broker unavailable")
+			return
+		}
 		rep, err := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCForensicsSweep, nil)
 		if err != nil {
 			writeEnterpriseErr(w, http.StatusServiceUnavailable, err.Error())
+			return
+		}
+		if rep.Status >= 400 {
+			writeEnterpriseErr(w, rep.Status, rep.Error)
 			return
 		}
 		if err := json.Unmarshal(rep.Payload, &curr); err != nil {

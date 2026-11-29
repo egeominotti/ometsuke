@@ -27,14 +27,20 @@ func TestRemoteNodeProxyLiveOfflineAndSSENodeFilter(t *testing.T) {
 	ts := httptest.NewServer(h)
 	t.Cleanup(ts.Close)
 
-	// 1. Offline remote node returns 503 cleanly (Review Focus #5).
-	resp, err := http.Get(ts.URL + "/api/v1/kernel/live?node=offline-09")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("offline node status = %d, want 503", resp.StatusCode)
+	// 1. Offline remote node returns 503 cleanly on proxied endpoints & IOC scan / bundle (Review Focus #5).
+	for _, offlinePath := range []string{
+		"/api/v1/kernel/live?node=offline-09",
+		"/api/v1/forensics/ioc-scan?node=offline-09",
+		"/api/v1/forensics/bundle?node=offline-09",
+	} {
+		resp, err := http.Get(ts.URL + offlinePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("offline %s status = %d, want 503", offlinePath, resp.StatusCode)
+		}
 	}
 
 	// 2. Online remote node proxies live RPC cleanly.

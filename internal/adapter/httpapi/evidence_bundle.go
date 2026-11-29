@@ -1,15 +1,20 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/memmap"
 )
 
@@ -21,14 +26,66 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	now := time.Now().UTC()
 	host, _ := os.Hostname()
-	entries, names, err := s.memoryLedgerContext(ctx)
-	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
-		return
+	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
+	var (
+		entries []ledger.Entry
+		names   map[ledger.ContainerID]string
+		sweep   forensics.HostSweepReport
+		memOv   memmap.HostOverview
+		fwSnap  firewallmap.Snapshot
+		post    hardening.Report
+		err     error
+	)
+	if nodeID != "" {
+		if err := domainfleet.ValidateNodeID(domainfleet.NodeID(nodeID)); err != nil {
+			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if s.fleetBroker == nil {
+			writeEnterpriseErr(w, http.StatusServiceUnavailable, "remote fleet RPC broker unavailable")
+			return
+		}
+		host = nodeID
+		if s.viewer != nil {
+			if page, perr := s.viewer.Entries(ctx, ledger.Query{Node: nodeID, Limit: ledger.MaxLimit}); perr == nil {
+				entries = page.Entries
+			}
+		}
+		rep, rerr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCForensicsSweep, nil)
+		if rerr != nil {
+			writeEnterpriseErr(w, http.StatusServiceUnavailable, rerr.Error())
+			return
+		}
+		if rep.Status >= 400 {
+			writeEnterpriseErr(w, rep.Status, rep.Error)
+			return
+		}
+		_ = json.Unmarshal(rep.Payload, &sweep)
+		if sweep.Hostname != "" {
+			host = sweep.Hostname
+		}
+		if mrep, merr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCMemoryProcesses, nil); merr == nil && mrep.Status < 400 {
+			_ = json.Unmarshal(mrep.Payload, &memOv)
+		}
+		if frep, ferr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCFirewallLive, nil); ferr == nil && frep.Status < 400 {
+			_ = json.Unmarshal(frep.Payload, &fwSnap)
+		}
+		if prep, perr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCHardeningPosture, nil); perr == nil && prep.Status < 400 {
+			_ = json.Unmarshal(prep.Payload, &post)
+		}
+	} else {
+		entries, names, err = s.memoryLedgerContext(ctx)
+		if err != nil {
+			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		sweep = s.captureSweepReport(ctx, now, entries)
+		memOv = s.captureMemOverview(now, host, entries, names)
+		fwSnap = s.captureFirewallSnap(now, host, entries, names)
+		if s.posture != nil {
+			post = s.posture()
+		}
 	}
-	sweep := s.captureSweepReport(ctx, now, entries)
-	memOv := s.captureMemOverview(now, host, entries, names)
-	fwSnap := s.captureFirewallSnap(now, host, entries, names)
 	q := forensics.IOCQuery{IncludeBuiltin: true}
 	if s.enterprise != nil {
 		if wl, err := s.enterprise.ListWatchlist(ctx); err == nil {
@@ -36,10 +93,6 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ioc := forensics.RunIOCScan(now, host, q, entries, memOv, fwSnap, sweep, nil)
-	var post hardening.Report
-	if s.posture != nil {
-		post = s.posture()
-	}
 	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
 	if s.enterprise != nil {
 		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {

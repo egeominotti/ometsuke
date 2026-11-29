@@ -2,8 +2,10 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
@@ -133,17 +135,51 @@ func (t tools) forensicsTools() {
 		return forensics.BuildSweepReport(time.Now().UTC(), raw, activePolicies), nil
 	})
 
-	register(t, protocol.ForensicsIOCScan, "Hunt built-in and custom IOCs (IPs, ports, SHA-256 prefixes, path/cmdline patterns) across live ledger, memory, network and persistence.", schema[iocScanArgs](), func(ctx context.Context, args iocScanArgs) (any, error) {
-		entries, names, err := t.ledgerContext(ctx)
-		if err != nil {
-			return nil, err
-		}
+	register(t, protocol.ForensicsIOCScan, "Hunt built-in and custom IOCs (IPs, ports, SHA-256 prefixes, path/cmdline patterns) across live ledger, memory, network and persistence (optional remote fleet node_id).", schema[iocScanArgs](), func(ctx context.Context, args iocScanArgs) (any, error) {
 		now := time.Now().UTC()
-		host, _ := os.Hostname()
 		builtin := true
 		if args.IncludeBuiltin != nil {
 			builtin = *args.IncludeBuiltin
 		}
+		if nid := strings.TrimSpace(args.NodeID); nid != "" {
+			rawSweep, handled, err := t.callRemoteRPC(ctx, nid, domainfleet.RPCForensicsSweep, nil)
+			if err != nil {
+				return nil, err
+			}
+			if handled {
+				var dfir forensics.HostSweepReport
+				b, _ := json.Marshal(rawSweep)
+				_ = json.Unmarshal(b, &dfir)
+				var memOv memmap.HostOverview
+				if rawMem, _, merr := t.callRemoteRPC(ctx, nid, domainfleet.RPCMemoryProcesses, nil); merr == nil {
+					mb, _ := json.Marshal(rawMem)
+					_ = json.Unmarshal(mb, &memOv)
+				}
+				var fwSnap firewallmap.Snapshot
+				if rawFW, _, ferr := t.callRemoteRPC(ctx, nid, domainfleet.RPCFirewallLive, nil); ferr == nil {
+					fb, _ := json.Marshal(rawFW)
+					_ = json.Unmarshal(fb, &fwSnap)
+				}
+				var nodeEntries []ledger.Entry
+				if t.Viewer != nil {
+					if page, perr := t.Viewer.Entries(ctx, ledger.Query{Node: nid, Limit: ledger.MaxLimit}); perr == nil {
+						nodeEntries = page.Entries
+					}
+				}
+				host := dfir.Hostname
+				if host == "" {
+					host = nid
+				}
+				return forensics.RunIOCScan(now, host, forensics.IOCQuery{
+					IPs: args.IPs, Ports: args.Ports, Hashes: args.Hashes, Patterns: args.Patterns, IncludeBuiltin: builtin,
+				}, nodeEntries, memOv, fwSnap, dfir, nil), nil
+			}
+		}
+		entries, names, err := t.ledgerContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		host, _ := os.Hostname()
 		var rawProcs []memmap.RawProcess
 		memLive := false
 		if t.MemoryScan != nil {

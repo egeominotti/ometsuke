@@ -12,6 +12,7 @@ import (
 	appfleet "github.com/egeominotti/ometsuke/internal/app/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/pqc"
 )
 
@@ -171,6 +172,31 @@ func TestHubSecurityPQEnrollVerifyRotateAndRevoke(t *testing.T) {
 	// Wrong token rejected.
 	if _, err := sec.VerifyAgentEnvelope(context.Background(), "omk_node_wrong", "ometsuke-fleet-v1:agent:heartbeat", env); err == nil {
 		t.Fatal("expected wrong bearer token to fail")
+	}
+}
+
+type captureSink struct{ got []ledger.Entry }
+
+func (c *captureSink) RecordBatch(_ context.Context, entries []ledger.Entry) error {
+	c.got = append(c.got, entries...)
+	return nil
+}
+
+func TestIngestOverwritesSpoofedNodeAttribution(t *testing.T) {
+	sink := &captureSink{}
+	svc := appfleet.New(nil, sink, time.Now)
+	_, err := svc.Ingest(context.Background(), domainfleet.IngestBatch{
+		NodeID: "node-evil",
+		Entries: []ledger.Entry{
+			{ID: "e1", Node: "prod-db-01"},
+			{ID: "e2", Node: ""},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Ingest: %v", err)
+	}
+	if len(sink.got) != 2 || sink.got[0].Node != "node-evil" || sink.got[1].Node != "node-evil" {
+		t.Fatalf("expected unconditional authenticated node attribution, got %+v", sink.got)
 	}
 }
 
