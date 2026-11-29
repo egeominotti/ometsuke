@@ -9,6 +9,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
 	"github.com/egeominotti/ometsuke/internal/domain/kernelmap"
@@ -17,7 +18,8 @@ import (
 )
 
 type memoryProcessArgs struct {
-	PID int64 `json:"pid"`
+	PID    int64  `json:"pid"`
+	NodeID string `json:"node_id,omitempty"`
 }
 
 type iocScanArgs struct {
@@ -26,10 +28,14 @@ type iocScanArgs struct {
 	Hashes         []string `json:"hashes,omitempty"`
 	Patterns       []string `json:"patterns,omitempty"`
 	IncludeBuiltin *bool    `json:"include_builtin,omitempty"`
+	NodeID         string   `json:"node_id,omitempty"`
 }
 
 func (t tools) forensicsTools() {
-	register(t, protocol.KernelLive, "Read real-time Ring 0 kernel threads, Ring 3 user processes, loaded modules and eBPF hook bridges.", schema[noArgs](), func(ctx context.Context, _ noArgs) (any, error) {
+	register(t, protocol.KernelLive, "Read real-time Ring 0 kernel threads, Ring 3 user processes, loaded modules and eBPF hook bridges (optionally scoped to a remote fleet node_id).", schema[optionalNodeArgs](), func(ctx context.Context, args optionalNodeArgs) (any, error) {
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCKernelLive, nil); handled {
+			return v, err
+		}
 		entries, names, err := t.ledgerContext(ctx)
 		if err != nil {
 			return nil, err
@@ -41,7 +47,10 @@ func (t tools) forensicsTools() {
 		return kernelmap.EnrichWithLedger(snap, entries, names), nil
 	})
 
-	register(t, protocol.FirewallLive, "Read real-time workload egress flows, verdicts and listening host sockets.", schema[noArgs](), func(ctx context.Context, _ noArgs) (any, error) {
+	register(t, protocol.FirewallLive, "Read real-time workload egress flows, verdicts and listening host sockets (optionally scoped to a remote fleet node_id).", schema[optionalNodeArgs](), func(ctx context.Context, args optionalNodeArgs) (any, error) {
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCFirewallLive, nil); handled {
+			return v, err
+		}
 		entries, names, err := t.ledgerContext(ctx)
 		if err != nil {
 			return nil, err
@@ -55,7 +64,10 @@ func (t tools) forensicsTools() {
 		return firewallmap.BuildSnapshot(time.Now().UTC(), host, live, sockets, nil, entries, names), nil
 	})
 
-	register(t, protocol.MemoryProcesses, "Scan Ring 3 processes for VMA anomalies (RWX pages, fileless memfd, anon-exec, deleted-exec).", schema[noArgs](), func(ctx context.Context, _ noArgs) (any, error) {
+	register(t, protocol.MemoryProcesses, "Scan Ring 3 processes for VMA anomalies (RWX pages, fileless memfd, anon-exec, deleted-exec; optional remote fleet node_id).", schema[optionalNodeArgs](), func(ctx context.Context, args optionalNodeArgs) (any, error) {
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCMemoryProcesses, nil); handled {
+			return v, err
+		}
 		entries, names, err := t.ledgerContext(ctx)
 		if err != nil {
 			return nil, err
@@ -69,9 +81,12 @@ func (t tools) forensicsTools() {
 		return memmap.BuildHostOverview(time.Now().UTC(), host, live, procs, entries, names), nil
 	})
 
-	register(t, protocol.MemoryProcess, "Read deep VMA layout, executable SHA-256, open FDs, Linux namespaces and MITRE findings for one PID.", schema[memoryProcessArgs](), func(ctx context.Context, args memoryProcessArgs) (any, error) {
+	register(t, protocol.MemoryProcess, "Read deep VMA layout, executable SHA-256, open FDs, Linux namespaces and MITRE findings for one PID (optional remote fleet node_id).", schema[memoryProcessArgs](), func(ctx context.Context, args memoryProcessArgs) (any, error) {
 		if args.PID <= 0 || args.PID > 0x7fffffff {
 			return nil, errs.Invalid("Invalid PID", "pid must be a positive Linux process identifier.")
+		}
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCMemoryProcess, map[string]uint32{"pid": uint32(args.PID)}); handled {
+			return v, err
 		}
 		entries, names, err := t.ledgerContext(ctx)
 		if err != nil {
@@ -91,7 +106,10 @@ func (t tools) forensicsTools() {
 		return nil, fmt.Errorf("process %d: %w", pid, errs.ErrNotFound)
 	})
 
-	register(t, protocol.ForensicsSweep, "Run a read-only Linux host DFIR sweep (kernel taint, hidden PID cross-view, persistence, SUID/GTFOBins, chain-of-custody SHA-256).", schema[noArgs](), func(ctx context.Context, _ noArgs) (any, error) {
+	register(t, protocol.ForensicsSweep, "Run a read-only Linux host DFIR sweep (kernel taint, hidden PID cross-view, persistence, SUID/GTFOBins, chain-of-custody SHA-256; optional remote fleet node_id).", schema[optionalNodeArgs](), func(ctx context.Context, args optionalNodeArgs) (any, error) {
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCForensicsSweep, nil); handled {
+			return v, err
+		}
 		entries, _, err := t.ledgerContext(ctx)
 		if err != nil {
 			return nil, err
@@ -162,7 +180,10 @@ func (t tools) forensicsTools() {
 		}, entries, memOv, fwSnap, dfir, exeHashes), nil
 	})
 
-	register(t, protocol.HardeningPosture, "Read live CIS/KSPP host sysctl and Linux Security Module (LSM) kernel hardening posture.", schema[noArgs](), func(_ context.Context, _ noArgs) (any, error) {
+	register(t, protocol.HardeningPosture, "Read live CIS/KSPP host sysctl and Linux Security Module (LSM) kernel hardening posture (optional remote fleet node_id).", schema[optionalNodeArgs](), func(ctx context.Context, args optionalNodeArgs) (any, error) {
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCHardeningPosture, nil); handled {
+			return v, err
+		}
 		if t.Posture == nil {
 			return hardening.Evaluate(func(string) (string, bool) { return "", false }), nil
 		}

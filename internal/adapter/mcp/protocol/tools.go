@@ -26,6 +26,7 @@ const (
 	AuditVerify      = "audit_verify"
 	ForensicsDiff    = "forensics_diff"
 	ForensicsFIM     = "forensics_fim"
+	FleetNodes       = "fleet_nodes"
 )
 
 // IsReadOnly reports whether name is one of the read-only MCP inspection tools.
@@ -34,7 +35,7 @@ func IsReadOnly(name string) bool {
 	case Query, Entry, Tree, Policies, Validate, Cases, Case, Health, Audit,
 		KernelLive, FirewallLive, MemoryProcesses, MemoryProcess,
 		ForensicsSweep, ForensicsIOCScan, HardeningPosture, IncidentTimeline,
-		AuditVerify, ForensicsDiff, ForensicsFIM:
+		AuditVerify, ForensicsDiff, ForensicsFIM, FleetNodes:
 		return true
 	}
 	return false

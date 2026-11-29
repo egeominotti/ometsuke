@@ -7,6 +7,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 )
 
@@ -41,7 +42,10 @@ func (t tools) enterpriseTools() {
 		return forensics.DiffSweeps(prev, curr), nil
 	})
 
-	register(t, protocol.ForensicsFIM, "Run a read-only File Integrity Monitoring (FIM) SHA-256 check on critical host binaries and container overlayfs upperdirs.", schema[noArgs](), func(_ context.Context, _ noArgs) (any, error) {
+	register(t, protocol.ForensicsFIM, "Run a read-only File Integrity Monitoring (FIM) SHA-256 check on critical host binaries and container overlayfs upperdirs (optional remote fleet node_id).", schema[optionalNodeArgs](), func(ctx context.Context, args optionalNodeArgs) (any, error) {
+		if v, handled, err := t.callRemoteRPC(ctx, args.NodeID, domainfleet.RPCForensicsFIM, nil); handled {
+			return v, err
+		}
 		if t.FIM == nil {
 			host, _ := os.Hostname()
 			return forensics.BuildFIMReport(time.Now().UTC(), host, false, nil, nil), nil

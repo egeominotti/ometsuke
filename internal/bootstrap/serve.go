@@ -32,6 +32,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/proposals"
 	"github.com/egeominotti/ometsuke/internal/app/view"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 )
 
 const (
@@ -184,6 +185,10 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	audit := audits.New(store)
 	proposalSvc := proposals.New(store, policyschema.New(), time.Now)
 	catalog := policies.Console{Service: policyService}
+	fleetWire, err := wireFleet(cfg, store, watchedPub)
+	if err != nil {
+		return err
+	}
 	var agentTools http.Handler
 	if cfg.MCP {
 		agentTools = mcp.Handler(mcp.Uses{
@@ -192,6 +197,10 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory,
 			ForensicsSweep: hostinfo.RunForensicsSweep, Posture: hostinfo.ReadPosture,
 			AuditVerify: store.VerifyAuditChain, LatestSweep: store.LatestDFIRSnapshot, FIM: hostinfo.ReadBinaryFIM,
+			FleetNodes: func(ctx context.Context, q domainfleet.NodeQuery) (domainfleet.NodePage, error) {
+				return fleetWire.svc.QueryNodesPage(ctx, q, fleetWire.broker.OnlineTunnels())
+			},
+			FleetRPC: fleetWire.broker.Call,
 		}, cfg.BuildVersion, log)
 	}
 	authn, err := wireAuth(cfg.Auth)
@@ -201,10 +210,6 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	curatedCatalog, err := curatedcatalog.Load()
 	if err != nil {
 		return fmt.Errorf("load curated catalog: %w", err)
-	}
-	fleetWire, err := wireFleet(cfg, store, watchedPub)
-	if err != nil {
-		return err
 	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{

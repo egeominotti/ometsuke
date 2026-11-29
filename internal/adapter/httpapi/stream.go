@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
@@ -48,6 +49,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	}
 	sub := s.feed.Subscribe()
 	defer sub.Close()
+	nodeFilter := strings.TrimSpace(r.URL.Query().Get("node"))
 
 	rc := http.NewResponseController(w)
 	sw := streamWriter{w: w, rc: rc, canDeadline: true}
@@ -82,6 +84,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 					_ = sw.send([]byte("event: reset\ndata: {}\n\n"))
 				}
 				return
+			}
+			if nodeFilter != "" && e.Node != nodeFilter {
+				continue
 			}
 			buf.Reset()
 			buf.WriteString("event: entry\ndata: ")

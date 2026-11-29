@@ -32,6 +32,7 @@ type fleetEntrySink struct {
 func (s fleetEntrySink) RecordBatch(ctx context.Context, entries []ledger.Entry) error {
 	var stored []ledger.Entry
 	err := s.store.Do(ctx, func(r port.Repos) error {
+		procs := make([]ledger.Process, 0, len(entries))
 		for _, e := range entries {
 			inserted, err := r.Entries().Add(ctx, e)
 			if err != nil {
@@ -41,19 +42,21 @@ func (s fleetEntrySink) RecordBatch(ctx context.Context, entries []ledger.Entry)
 				stored = append(stored, e)
 			}
 			if e.Process.ExecID != "" {
-				proc := ledger.Process{
-					ExecID:      e.Process.ExecID,
-					Parent:      e.Process.Parent,
-					PID:         e.Process.PID,
-					UID:         e.Process.UID,
-					Binary:      e.Process.Binary,
-					Args:        e.Process.Args,
-					ContainerID: e.ContainerID,
-					InInitTree:  e.Process.InInitTree,
-					Started:     e.Process.Started,
-				}
-				_ = r.Processes().Upsert(ctx, proc)
+				procs = append(procs, ledger.Process{
+					ExecID:     e.Process.ExecID,
+					Parent:     e.Process.Parent,
+					PID:        e.Process.PID,
+					UID:        e.Process.UID,
+					Binary:     e.Process.Binary,
+					Args:       e.Process.Args,
+					Container:  e.Process.Container,
+					InInitTree: e.Process.InInitTree,
+					Started:    e.Process.Started,
+				})
 			}
+		}
+		if len(procs) > 0 {
+			_ = r.Processes().Upsert(ctx, procs)
 		}
 		return nil
 	})

@@ -11,9 +11,19 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
 )
+
+// NodeSnapshotStore optionally scopes DFIR and hardening snapshot history to remote node IDs.
+type NodeSnapshotStore interface {
+	SaveDFIRSnapshotForNode(ctx context.Context, nodeID string, rep forensics.HostSweepReport) (forensics.SnapshotMeta, error)
+	ListDFIRSnapshotsForNode(ctx context.Context, nodeID string, limit int) ([]forensics.SnapshotMeta, error)
+	LatestDFIRSnapshotForNode(ctx context.Context, nodeID string) (*forensics.HostSweepReport, error)
+	SaveHardeningSnapshotForNode(ctx context.Context, nodeID string, now time.Time, hostname string, rep hardening.Report) (forensics.HardeningSnapshotMeta, error)
+	ListHardeningSnapshotsForNode(ctx context.Context, nodeID string, limit int) ([]forensics.HardeningSnapshotMeta, error)
+}
 
 // EnterpriseStore provides SQLite persistence for audit verification, DFIR history, IOC watchlists, and fleet forensics.
 type EnterpriseStore interface {
@@ -77,12 +87,23 @@ func (s *server) handleForensicsHistory(w http.ResponseWriter, r *http.Request) 
 		writeEnterpriseJSON(w, http.StatusOK, map[string]any{"dfir": []any{}, "hardening": []any{}})
 		return
 	}
-	dfirList, err := s.enterprise.ListDFIRSnapshots(r.Context(), 50)
-	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
-		return
+	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
+	var (
+		dfirList []forensics.SnapshotMeta
+		hardList []forensics.HardeningSnapshotMeta
+		err      error
+	)
+	if ns, ok := s.enterprise.(NodeSnapshotStore); ok {
+		dfirList, err = ns.ListDFIRSnapshotsForNode(r.Context(), nodeID, 50)
+		if err == nil {
+			hardList, err = ns.ListHardeningSnapshotsForNode(r.Context(), nodeID, 50)
+		}
+	} else {
+		dfirList, err = s.enterprise.ListDFIRSnapshots(r.Context(), 50)
+		if err == nil {
+			hardList, err = s.enterprise.ListHardeningSnapshots(r.Context(), 50)
+		}
 	}
-	hardList, err := s.enterprise.ListHardeningSnapshots(r.Context(), 50)
 	if err != nil {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -97,12 +118,26 @@ func (s *server) handleForensicsDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	now := time.Now().UTC()
-	entries, _, err := s.memoryLedgerContext(ctx)
-	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
-		return
+	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
+	var curr forensics.HostSweepReport
+	if nodeID != "" && s.fleetBroker != nil {
+		rep, err := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCForensicsSweep, nil)
+		if err != nil {
+			writeEnterpriseErr(w, http.StatusServiceUnavailable, err.Error())
+			return
+		}
+		if err := json.Unmarshal(rep.Payload, &curr); err != nil {
+			writeEnterpriseErr(w, http.StatusBadGateway, "invalid remote dfir sweep payload")
+			return
+		}
+	} else {
+		entries, _, err := s.memoryLedgerContext(ctx)
+		if err != nil {
+			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		curr = s.captureSweepReport(ctx, now, entries)
 	}
-	curr := s.captureSweepReport(ctx, now, entries)
 	var prev *forensics.HostSweepReport
 	if s.enterprise != nil {
 		if fromStr := r.URL.Query().Get("from"); fromStr != "" {
@@ -111,6 +146,8 @@ func (s *server) handleForensicsDiff(w http.ResponseWriter, r *http.Request) {
 					prev = &loaded
 				}
 			}
+		} else if ns, ok := s.enterprise.(NodeSnapshotStore); ok {
+			prev, _ = ns.LatestDFIRSnapshotForNode(ctx, nodeID)
 		} else {
 			prev, _ = s.enterprise.LatestDFIRSnapshot(ctx)
 		}
@@ -184,8 +221,12 @@ func (s *server) handleForensicsDNS(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	nodeFilter := strings.TrimSpace(r.URL.Query().Get("node"))
 	agg := map[string]*firewallmap.DNSObservation{}
 	for _, e := range entries {
+		if nodeFilter != "" && e.Node != nodeFilter {
+			continue
+		}
 		blob := e.Process.Args + " " + strings.Join(e.Args, " ")
 		for _, d := range firewallmap.ExtractDNSFromCommand(e.Process.Binary, blob) {
 			obs, ok := agg[d]

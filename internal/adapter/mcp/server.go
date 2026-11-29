@@ -17,6 +17,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/disclosure"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
 	"github.com/egeominotti/ometsuke/internal/domain/kernelmap"
@@ -42,6 +43,8 @@ type Uses struct {
 	AuditVerify    func(context.Context) (audit.ChainReport, error)
 	LatestSweep    func(context.Context) (*forensics.HostSweepReport, error)
 	FIM            func(map[string]string) forensics.FIMReport
+	FleetNodes     func(context.Context, domainfleet.NodeQuery) (domainfleet.NodePage, error)
+	FleetRPC       func(context.Context, domainfleet.NodeID, string, json.RawMessage) (domainfleet.RPCReply, error)
 }
 
 func Handler(u Uses, version string, log *slog.Logger) http.Handler {
@@ -70,6 +73,7 @@ func newServer(u Uses, version string, log *slog.Logger) *sdk.Server {
 	t.systemTools()
 	t.forensicsTools()
 	t.enterpriseTools()
+	t.fleetTools()
 	return t.server
 }
 

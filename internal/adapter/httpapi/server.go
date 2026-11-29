@@ -190,7 +190,7 @@ func New(d Deps) http.Handler {
 	if d.Fleet != nil {
 		mux.Handle("/api/v1/fleet/", d.Fleet)
 	}
-	return secured(s.loopbackOnly(s.authMiddleware(s.mcpRoute(d.MCP, s.guarded(routed(mux, console, d.ExposeMetrics))))))
+	return secured(s.loopbackOnly(s.authMiddleware(s.mcpRoute(d.MCP, s.guarded(routed(s.remoteNodeProxy(mux), console, d.ExposeMetrics))))))
 }
 
 // ListEntries answers listEntries. Errors go to the strict server's error
