@@ -92,9 +92,16 @@ func (s *server) GetAuthIdentity(ctx context.Context, _ apitypes.GetAuthIdentity
 }
 
 func requiredPermission(method, path string) domainauth.Permission {
+	// Enrollment token metadata and ephemeral SSH deploy logs are admin-only even on GET.
+	if strings.HasPrefix(path, "/api/v1/nodes/tokens") || strings.HasPrefix(path, "/api/v1/nodes/ssh-deploy") {
+		return domainauth.PermAdmin
+	}
 	switch method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return domainauth.PermRead
+	}
+	if strings.HasPrefix(path, "/api/v1/nodes/") && strings.HasSuffix(path, "/actions") {
+		return domainauth.PermSeal
 	}
 	if strings.HasPrefix(path, "/api/v1/settings") ||
 		strings.HasPrefix(path, "/api/v1/alerts/channels") ||

@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import { MissingTokenError } from '../client'
 import type { paths } from '../generated/schema'
+import { withRemoteNodeScope } from '../nodeScope'
 import { SESSION_READY, SESSION_TOKEN_KEY } from '../session'
 
 /** The header that carries the run's mutation token on a request that changes something. */
@@ -106,7 +107,7 @@ export function isSessionAuthenticated(): boolean {
 export function createApi(send: typeof fetch, token: () => string = heldToken, allowSession: () => boolean = isSessionAuthenticated) {
   const signed: typeof fetch = (input, init) => {
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
-    if (READS.has(method.toUpperCase())) return send(input, init)
+    if (READS.has(method.toUpperCase())) return send(withRemoteNodeScope(input), init)
     const value = token()
     if (value === '') {
       if (allowSession()) return send(input, init)

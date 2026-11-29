@@ -80,7 +80,7 @@ Enabling Docker (`-docker unix:///var/run/docker.sock`) resolves container names
 
 ## 5. MCP server for AI agents
 
-MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **22 tools** (**20 strictly read-only inspection & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
+MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **23 tools** (**21 strictly read-only inspection, fleet & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
 
 ```sh
 ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp

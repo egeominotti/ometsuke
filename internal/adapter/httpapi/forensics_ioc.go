@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/memmap"
@@ -76,6 +79,10 @@ func (s *server) ScanForensicsIOCs(ctx context.Context, req apitypes.ScanForensi
 	dfir := forensics.BuildSweepReport(now, rawSweep, 0)
 
 	res := forensics.RunIOCScan(now, host, q, entries, memOv, fwSnap, dfir, exeHashes)
+	return iocScanToAPI(res), nil
+}
+
+func iocScanToAPI(res forensics.IOCScanResult) apitypes.ScanForensicsIOCs200JSONResponse {
 	matches := make([]apitypes.ForensicsIOCMatch, 0, len(res.Matches))
 	for _, m := range res.Matches {
 		matches = append(matches, apitypes.ForensicsIOCMatch{
@@ -103,7 +110,68 @@ func (s *server) ScanForensicsIOCs(ctx context.Context, req apitypes.ScanForensi
 		CriticalMatches:    res.CriticalMatches,
 		HighMatches:        res.HighMatches,
 		Matches:            matches,
-	}, nil
+	}
+}
+
+func (s *server) handleRemoteIOCScan(w http.ResponseWriter, r *http.Request, nodeID domainfleet.NodeID) {
+	if s.fleetBroker == nil {
+		writeEnterpriseErr(w, http.StatusServiceUnavailable, "remote fleet RPC broker is not configured")
+		return
+	}
+	ctx := r.Context()
+	now := time.Now().UTC()
+	rep, err := s.fleetBroker.Call(ctx, nodeID, domainfleet.RPCForensicsSweep, nil)
+	if err != nil {
+		writeEnterpriseErr(w, http.StatusServiceUnavailable, err.Error())
+		return
+	}
+	if rep.Status >= 400 {
+		writeEnterpriseErr(w, rep.Status, rep.Error)
+		return
+	}
+	var dfir forensics.HostSweepReport
+	_ = json.Unmarshal(rep.Payload, &dfir)
+	var memOv memmap.HostOverview
+	if mrep, merr := s.fleetBroker.Call(ctx, nodeID, domainfleet.RPCMemoryProcesses, nil); merr == nil && mrep.Status < 400 {
+		_ = json.Unmarshal(mrep.Payload, &memOv)
+	}
+	var fwSnap firewallmap.Snapshot
+	if frep, ferr := s.fleetBroker.Call(ctx, nodeID, domainfleet.RPCFirewallLive, nil); ferr == nil && frep.Status < 400 {
+		_ = json.Unmarshal(frep.Payload, &fwSnap)
+	}
+	var entries []ledger.Entry
+	if s.viewer != nil {
+		if page, perr := s.viewer.Entries(ctx, ledger.Query{Node: string(nodeID), Limit: ledger.MaxLimit}); perr == nil {
+			entries = page.Entries
+		}
+	}
+	qv := r.URL.Query()
+	strPtr := func(k string) *string {
+		v := qv.Get(k)
+		if v == "" {
+			return nil
+		}
+		return &v
+	}
+	q := forensics.IOCQuery{
+		IPs:            splitCSV(strPtr("ips")),
+		Hashes:         splitCSV(strPtr("hashes")),
+		Patterns:       splitCSV(strPtr("patterns")),
+		Ports:          splitCSVInts(strPtr("ports")),
+		IncludeBuiltin: qv.Get("builtin") != "false",
+	}
+	if s.enterprise != nil {
+		if wl, werr := s.enterprise.ListWatchlist(ctx); werr == nil {
+			q = forensics.MergeWatchlistIntoQuery(q, wl)
+		}
+	}
+	host := dfir.Hostname
+	if host == "" {
+		host = string(nodeID)
+	}
+	res := forensics.RunIOCScan(now, host, q, entries, memOv, fwSnap, dfir, nil)
+	w.Header().Set("X-Ometsuke-Node", string(nodeID))
+	writeEnterpriseJSON(w, http.StatusOK, iocScanToAPI(res))
 }
 
 func splitCSV(s *string) []string {

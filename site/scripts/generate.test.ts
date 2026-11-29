@@ -6,7 +6,7 @@ const genDir = join(import.meta.dirname, '../src/generated')
 const shotsDir = join(import.meta.dirname, '../../docs/screenshots')
 
 describe('docs site single-source-of-truth generation', () => {
-  test('generates all canonical docs, policies, graphs, OpenAPI endpoints and 22 MCP tools', () => {
+  test('generates all canonical docs, policies, graphs, OpenAPI endpoints and 23 MCP tools', () => {
     expect(existsSync(join(genDir, 'tokens.css'))).toBe(true)
     expect(existsSync(join(genDir, 'tailwind-theme.css'))).toBe(true)
     expect(existsSync(join(genDir, 'docs.json'))).toBe(true)
@@ -22,8 +22,8 @@ describe('docs site single-source-of-truth generation', () => {
     expect(catalog.packs.length).toBe(6)
     expect(catalog.graphs.length).toBe(17)
     expect(ref.api.endpoints.length).toBeGreaterThan(40)
-    expect(ref.mcp.tools.length).toBe(22)
-    expect(ref.mcp.tools.filter((t: { mode: string }) => t.mode === 'read-only').length).toBe(20)
+    expect(ref.mcp.tools.length).toBe(23)
+    expect(ref.mcp.tools.filter((t: { mode: string }) => t.mode === 'read-only').length).toBe(21)
     expect(ref.mcp.tools.filter((t: { mode: string }) => t.mode === 'proposal').length).toBe(2)
   })
 

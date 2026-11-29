@@ -2,6 +2,7 @@
 package fleethttp
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -15,19 +16,38 @@ import (
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 )
 
-const maxFleetBody = 4 << 20
+const (
+	maxFleetBody        = 4 << 20
+	maxEntriesPerIngest = 500
+)
 
-// Handler serves /api/v1/fleet/* (node-token auth) and /api/v1/nodes* (operator auth).
+// Handler serves /api/v1/fleet/* (Post-Quantum or legacy node-token auth) and /api/v1/nodes* (operator auth).
 type Handler struct {
-	svc       *appfleet.Service
-	nodeToken string
-	operator  string
-	forensics ForensicsStore
+	svc           *appfleet.Service
+	nodeToken     string
+	operator      string
+	forensics     ForensicsStore
+	pq            *appfleet.HubSecurity
+	broker        *appfleet.Broker
+	agentBinDir   string
+	onEnrollAudit func(ctx context.Context, nodeID domainfleet.NodeID, hostname, tlsKex string)
 }
 
 // New creates a fleet hub HTTP handler.
 func New(svc *appfleet.Service, nodeToken, defaultOperator string) *Handler {
 	return &Handler{svc: svc, nodeToken: nodeToken, operator: defaultOperator}
+}
+
+// SetPostQuantum attaches Post-Quantum enrollment, reverse RPC broker, and binary distribution.
+func (h *Handler) SetPostQuantum(sec *appfleet.HubSecurity, broker *appfleet.Broker, agentBinDir string) {
+	h.pq = sec
+	h.broker = broker
+	h.agentBinDir = agentBinDir
+}
+
+// SetEnrollAuditHook registers an audit hook fired when a node finishes PQ enrollment.
+func (h *Handler) SetEnrollAuditHook(fn func(ctx context.Context, nodeID domainfleet.NodeID, hostname, tlsKex string)) {
+	h.onEnrollAudit = fn
 }
 
 // ServeHTTP dispatches fleet node agent and operator requests.
@@ -45,8 +65,27 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
-	if !h.validNodeToken(r) {
-		writeJSONError(w, http.StatusUnauthorized, "unauthorized node token")
+	switch r.URL.Path {
+	case "/api/v1/fleet/enroll":
+		h.serveEnroll(w, r)
+		return
+	case "/api/v1/fleet/install.sh":
+		h.serveInstallScript(w, r)
+		return
+	case "/api/v1/fleet/binary":
+		h.serveBinary(w, r)
+		return
+	case "/api/v1/fleet/rpc/poll":
+		h.serveRPCPoll(w, r)
+		return
+	case "/api/v1/fleet/rpc/reply":
+		h.serveRPCReply(w, r)
+		return
+	case "/api/v1/fleet/policies/sync":
+		h.servePoliciesSync(w, r)
+		return
+	case "/api/v1/fleet/rotate":
+		h.serveRotate(w, r)
 		return
 	}
 	switch r.URL.Path {
@@ -55,9 +94,17 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusMethodNotAllowed, "POST required")
 			return
 		}
+		authNode, body, ok := h.decodeAgentPayload(w, r, "ometsuke-fleet-v1:agent:heartbeat")
+		if !ok {
+			return
+		}
 		var hb domainfleet.Heartbeat
-		if err := decodeJSON(r, &hb); err != nil {
+		if err := json.Unmarshal(body, &hb); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid heartbeat json")
+			return
+		}
+		if authNode != "" && hb.NodeID != authNode {
+			writeJSONError(w, http.StatusForbidden, "heartbeat node_id mismatch")
 			return
 		}
 		node, err := h.svc.RecordHeartbeat(r.Context(), hb)
@@ -71,9 +118,25 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusMethodNotAllowed, "POST required")
 			return
 		}
+		authNode, body, ok := h.decodeAgentPayload(w, r, "ometsuke-fleet-v1:agent:ingest")
+		if !ok {
+			return
+		}
 		var batch domainfleet.IngestBatch
-		if err := decodeJSON(r, &batch); err != nil {
+		if err := json.Unmarshal(body, &batch); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid ingest batch json")
+			return
+		}
+		if authNode != "" && batch.NodeID != authNode {
+			writeJSONError(w, http.StatusForbidden, "ingest node_id mismatch")
+			return
+		}
+		if len(batch.Entries) > maxEntriesPerIngest {
+			writeJSONError(w, http.StatusRequestEntityTooLarge, "ingest batch exceeds 500 entries")
+			return
+		}
+		if h.pq != nil && !h.pq.AllowNodeIngest(batch.NodeID) {
+			writeJSONError(w, http.StatusTooManyRequests, "node ingest rate limit exceeded")
 			return
 		}
 		n, err := h.svc.Ingest(r.Context(), batch)
@@ -83,6 +146,10 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusAccepted, map[string]int{"accepted": n})
 	case "/api/v1/fleet/policies":
+		if !h.validNodeToken(r) {
+			writeJSONError(w, http.StatusUnauthorized, "unauthorized node token")
+			return
+		}
 		if r.Method != http.MethodGet {
 			writeJSONError(w, http.StatusMethodNotAllowed, "GET required")
 			return
@@ -177,8 +244,12 @@ func (h *Handler) validNodeToken(r *http.Request) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(h.nodeToken)) == 1
 }
 
+func readLimitedBody(r *http.Request) ([]byte, error) {
+	return io.ReadAll(io.LimitReader(r.Body, maxFleetBody))
+}
+
 func decodeJSON(r *http.Request, dst any) error {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxFleetBody))
+	body, err := readLimitedBody(r)
 	if err != nil {
 		return err
 	}

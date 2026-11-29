@@ -31,6 +31,10 @@ func (s *server) GetMemoryProcesses(ctx context.Context, _ apitypes.GetMemoryPro
 		return nil, err
 	}
 	ov := memmap.BuildHostOverview(now, host, live, procs, entries, names)
+	return memoryOverviewToAPI(ov), nil
+}
+
+func memoryOverviewToAPI(ov memmap.HostOverview) apitypes.GetMemoryProcesses200JSONResponse {
 	out := make([]apitypes.ProcessMemorySummary, 0, len(ov.Processes))
 	for _, p := range ov.Processes {
 		hooks := p.MemoryHooks
@@ -73,7 +77,7 @@ func (s *server) GetMemoryProcesses(ctx context.Context, _ apitypes.GetMemoryPro
 		TotalDeletedExec: ov.TotalDeletedExec,
 		FlaggedProcesses: ov.FlaggedProcesses,
 		Processes:        out,
-	}, nil
+	}
 }
 
 func (s *server) GetProcessMemory(ctx context.Context, req apitypes.GetProcessMemoryRequestObject) (apitypes.GetProcessMemoryResponseObject, error) {
@@ -102,6 +106,10 @@ func (s *server) GetProcessMemory(ctx context.Context, req apitypes.GetProcessMe
 		rep = synth
 	}
 
+	return memoryProcessToAPI(rep), nil
+}
+
+func memoryProcessToAPI(rep memmap.ProcessReport) apitypes.GetProcessMemory200JSONResponse {
 	findings := make([]apitypes.MemoryFinding, 0, len(rep.Findings))
 	for _, f := range rep.Findings {
 		findings = append(findings, apitypes.MemoryFinding{
@@ -204,7 +212,7 @@ func (s *server) GetProcessMemory(ctx context.Context, req apitypes.GetProcessMe
 		OpenFds:      fds,
 		Namespaces:   namespaces,
 		MemoryEvents: events,
-	}, nil
+	}
 }
 
 func (s *server) memoryLedgerContext(ctx context.Context) ([]ledger.Entry, map[ledger.ContainerID]string, error) {

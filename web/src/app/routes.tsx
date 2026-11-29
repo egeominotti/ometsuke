@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, type RouteObject, useParams, useRoutes } from 'react-router'
 import { useNewest } from '@/api/hooks/useNewest'
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
@@ -73,8 +74,9 @@ function titled(title: string, page: ReactNode): ReactNode {
  * its address stays, also on an empty ledger. The newest entry is the top bar's query too.
  */
 function Overview() {
+  const activeNode = useActiveNode()
   const newest = useNewest()
-  if (newest.status === 'ready' && newest.data === null) return <Navigate to="/first-run" replace />
+  if (activeNode === null && newest.status === 'ready' && newest.data === null) return <Navigate to="/first-run" replace />
   return (
     <Titled title="Overview">
       <OverviewPage />

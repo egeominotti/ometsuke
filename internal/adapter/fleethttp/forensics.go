@@ -2,6 +2,7 @@ package fleethttp
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -31,9 +32,17 @@ func (h *Handler) serveAgentForensics(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "fleet forensics store not configured")
 		return
 	}
+	authNode, body, ok := h.decodeAgentPayload(w, r, "ometsuke-fleet-v1:agent:forensics")
+	if !ok {
+		return
+	}
 	var payload forensics.FleetNodeForensics
-	if err := decodeJSON(r, &payload); err != nil {
+	if err := json.Unmarshal(body, &payload); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid fleet forensics json")
+		return
+	}
+	if authNode != "" && payload.NodeID != string(authNode) {
+		writeJSONError(w, http.StatusForbidden, "forensics node_id mismatch")
 		return
 	}
 	if err := h.forensics.UpsertFleetForensics(r.Context(), payload); err != nil {

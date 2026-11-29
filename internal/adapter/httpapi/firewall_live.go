@@ -63,6 +63,10 @@ func (s *server) GetFirewallLive(ctx context.Context, _ apitypes.GetFirewallLive
 		}
 	}
 	snap := firewallmap.BuildSnapshot(now, host, live, sockets, gates, page.Entries, names)
+	return firewallLiveToAPI(snap), nil
+}
+
+func firewallLiveToAPI(snap firewallmap.Snapshot) apitypes.GetFirewallLive200JSONResponse {
 	workloads := make([]apitypes.FirewallWorkloadGate, 0, len(snap.Workloads))
 	for _, w := range snap.Workloads {
 		workloads = append(workloads, apitypes.FirewallWorkloadGate{
@@ -122,5 +126,5 @@ func (s *server) GetFirewallLive(ctx context.Context, _ apitypes.GetFirewallLive
 		Workloads:        workloads,
 		Flows:            flows,
 		Listeners:        listeners,
-	}, nil
+	}
 }

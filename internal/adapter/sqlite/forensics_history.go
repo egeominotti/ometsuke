@@ -11,8 +11,13 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
 )
 
-// SaveDFIRSnapshot persists one HostSweepReport for historical drift diffing.
+// SaveDFIRSnapshot persists one local HostSweepReport for historical drift diffing.
 func (s *Store) SaveDFIRSnapshot(ctx context.Context, rep forensics.HostSweepReport) (forensics.SnapshotMeta, error) {
+	return s.SaveDFIRSnapshotForNode(ctx, "", rep)
+}
+
+// SaveDFIRSnapshotForNode persists one HostSweepReport scoped to nodeID (empty for local hub).
+func (s *Store) SaveDFIRSnapshotForNode(ctx context.Context, nodeID string, rep forensics.HostSweepReport) (forensics.SnapshotMeta, error) {
 	raw, err := json.Marshal(rep)
 	if err != nil {
 		return forensics.SnapshotMeta{}, fmt.Errorf("marshal dfir snapshot: %w", err)
@@ -23,9 +28,9 @@ func (s *Store) SaveDFIRSnapshot(ctx context.Context, rep forensics.HostSweepRep
 	}
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO dfir_snapshots (captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256, payload_json)
-		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		at.UnixNano(), rep.Hostname, rep.RiskScore, int64(rep.Taint.RawMask), rep.TotalFindings, rep.ChainHashSHA256, string(raw),
+		`INSERT INTO dfir_snapshots (node_id, captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256, payload_json)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		nodeID, at.UnixNano(), rep.Hostname, rep.RiskScore, int64(rep.Taint.RawMask), rep.TotalFindings, rep.ChainHashSHA256, string(raw),
 	).Scan(&id)
 	if err != nil {
 		return forensics.SnapshotMeta{}, fmt.Errorf("save dfir snapshot: %w", err)
@@ -42,14 +47,19 @@ func (s *Store) SaveDFIRSnapshot(ctx context.Context, rep forensics.HostSweepRep
 	}, nil
 }
 
-// ListDFIRSnapshots returns newest stored DFIR snapshot metadata.
+// ListDFIRSnapshots returns newest stored local DFIR snapshot metadata.
 func (s *Store) ListDFIRSnapshots(ctx context.Context, limit int) ([]forensics.SnapshotMeta, error) {
+	return s.ListDFIRSnapshotsForNode(ctx, "", limit)
+}
+
+// ListDFIRSnapshotsForNode returns newest stored DFIR snapshots scoped to nodeID.
+func (s *Store) ListDFIRSnapshotsForNode(ctx context.Context, nodeID string, limit int) ([]forensics.SnapshotMeta, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	rows, err := s.reads.QueryContext(ctx,
 		`SELECT id, captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256
-		 FROM dfir_snapshots ORDER BY captured_at DESC, id DESC LIMIT ?`, limit)
+		 FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`, nodeID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list dfir snapshots: %w", err)
 	}
@@ -85,10 +95,15 @@ func (s *Store) LoadDFIRSnapshot(ctx context.Context, id int64) (forensics.HostS
 	return rep, true, nil
 }
 
-// LatestDFIRSnapshot returns the most recently stored DFIR HostSweepReport, if any.
+// LatestDFIRSnapshot returns the most recently stored local DFIR HostSweepReport.
 func (s *Store) LatestDFIRSnapshot(ctx context.Context) (*forensics.HostSweepReport, error) {
+	return s.LatestDFIRSnapshotForNode(ctx, "")
+}
+
+// LatestDFIRSnapshotForNode returns the newest DFIR HostSweepReport for nodeID.
+func (s *Store) LatestDFIRSnapshotForNode(ctx context.Context, nodeID string) (*forensics.HostSweepReport, error) {
 	var payload string
-	err := s.reads.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots ORDER BY captured_at DESC, id DESC LIMIT 1`).Scan(&payload)
+	err := s.reads.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT 1`, nodeID).Scan(&payload)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -102,8 +117,13 @@ func (s *Store) LatestDFIRSnapshot(ctx context.Context) (*forensics.HostSweepRep
 	return &rep, nil
 }
 
-// SaveHardeningSnapshot persists one CIS/KSPP hardening posture evaluation.
+// SaveHardeningSnapshot persists one local CIS/KSPP hardening posture evaluation.
 func (s *Store) SaveHardeningSnapshot(ctx context.Context, now time.Time, hostname string, rep hardening.Report) (forensics.HardeningSnapshotMeta, error) {
+	return s.SaveHardeningSnapshotForNode(ctx, "", now, hostname, rep)
+}
+
+// SaveHardeningSnapshotForNode persists one CIS/KSPP hardening posture evaluation scoped to nodeID.
+func (s *Store) SaveHardeningSnapshotForNode(ctx context.Context, nodeID string, now time.Time, hostname string, rep hardening.Report) (forensics.HardeningSnapshotMeta, error) {
 	raw, err := json.Marshal(rep)
 	if err != nil {
 		return forensics.HardeningSnapshotMeta{}, err
@@ -111,9 +131,9 @@ func (s *Store) SaveHardeningSnapshot(ctx context.Context, now time.Time, hostna
 	at := now.UTC()
 	var id int64
 	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO hardening_snapshots (captured_at, hostname, score_percent, hardened, exposed, payload_json)
-		 VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
-		at.UnixNano(), hostname, rep.Score, rep.Hardened, rep.Exposed, string(raw),
+		`INSERT INTO hardening_snapshots (node_id, captured_at, hostname, score_percent, hardened, exposed, payload_json)
+		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		nodeID, at.UnixNano(), hostname, rep.Score, rep.Hardened, rep.Exposed, string(raw),
 	).Scan(&id)
 	if err != nil {
 		return forensics.HardeningSnapshotMeta{}, err
@@ -129,14 +149,19 @@ func (s *Store) SaveHardeningSnapshot(ctx context.Context, now time.Time, hostna
 	}, nil
 }
 
-// ListHardeningSnapshots returns newest stored hardening posture summaries.
+// ListHardeningSnapshots returns newest stored local hardening posture summaries.
 func (s *Store) ListHardeningSnapshots(ctx context.Context, limit int) ([]forensics.HardeningSnapshotMeta, error) {
+	return s.ListHardeningSnapshotsForNode(ctx, "", limit)
+}
+
+// ListHardeningSnapshotsForNode returns newest stored hardening summaries scoped to nodeID.
+func (s *Store) ListHardeningSnapshotsForNode(ctx context.Context, nodeID string, limit int) ([]forensics.HardeningSnapshotMeta, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	rows, err := s.reads.QueryContext(ctx,
 		`SELECT id, captured_at, hostname, score_percent, hardened, exposed
-		 FROM hardening_snapshots ORDER BY captured_at DESC, id DESC LIMIT ?`, limit)
+		 FROM hardening_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`, nodeID, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -30,16 +30,23 @@ const StaleAfter = 90 * time.Second
 
 // Node describes a Linux host or Kubernetes node reporting to the Ometsuke hub.
 type Node struct {
-	ID              NodeID            `json:"id"`
-	Hostname        string            `json:"hostname"`
-	Cluster         string            `json:"cluster,omitempty"`
-	Labels          map[string]string `json:"labels,omitempty"`
-	TetragonVersion string            `json:"tetragon_version,omitempty"`
-	KernelVersion   string            `json:"kernel_version,omitempty"`
-	Capabilities    []string          `json:"capabilities,omitempty"`
-	LossCount       uint64            `json:"loss_count"`
-	LastSeen        time.Time         `json:"last_seen"`
-	Status          Status            `json:"status"`
+	ID                 NodeID            `json:"id"`
+	Hostname           string            `json:"hostname"`
+	Cluster            string            `json:"cluster,omitempty"`
+	Labels             map[string]string `json:"labels,omitempty"`
+	TetragonVersion    string            `json:"tetragon_version,omitempty"`
+	KernelVersion      string            `json:"kernel_version,omitempty"`
+	Capabilities       []string          `json:"capabilities,omitempty"`
+	LossCount          uint64            `json:"loss_count"`
+	LastSeen           time.Time         `json:"last_seen"`
+	Status             Status            `json:"status"`
+	TunnelLive         bool              `json:"tunnel_live"`
+	CryptoSuite        string            `json:"crypto_suite,omitempty"`
+	TLSKex             string            `json:"tls_kex,omitempty"`
+	AgentVersion       string            `json:"agent_version,omitempty"`
+	AllowRemoteActions bool              `json:"allow_remote_actions"`
+	DFIRRiskScore      int               `json:"dfir_risk_score"`
+	HardeningScore     int               `json:"hardening_score"`
 }
 
 // ValidateNodeID checks that id is a safe, bounded node identifier.
@@ -85,10 +92,11 @@ func (h Heartbeat) Check() error {
 	return nil
 }
 
-// DesiredPolicy is a hub-managed policy assignment pushed to one or all nodes.
+// DesiredPolicy is a hub-managed policy assignment pushed to one node, a cluster, or all nodes.
 type DesiredPolicy struct {
 	Name     string    `json:"name"`
-	NodeID   NodeID    `json:"node_id,omitempty"` // empty means all nodes
+	NodeID   NodeID    `json:"node_id,omitempty"` // empty means cluster-wide or all nodes
+	Cluster  string    `json:"cluster,omitempty"` // when non-empty and NodeID is empty, targets all nodes in cluster
 	YAML     string    `json:"yaml"`
 	Mode     string    `json:"mode"` // "monitor" or "enforce"
 	Revision int64     `json:"revision"`
@@ -119,8 +127,9 @@ func (p DesiredPolicy) Check() error {
 	return nil
 }
 
-// IngestBatch carries ledger entries forwarded from a node agent to the hub.
+// IngestBatch carries ledger entries and optional container metadata forwarded from a node agent.
 type IngestBatch struct {
-	NodeID  NodeID         `json:"node_id"`
-	Entries []ledger.Entry `json:"entries"`
+	NodeID     NodeID          `json:"node_id"`
+	Entries    []ledger.Entry  `json:"entries"`
+	Containers []ContainerMeta `json:"containers,omitempty"`
 }

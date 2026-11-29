@@ -75,44 +75,27 @@ func (s *Store) GetNode(ctx context.Context, id domainfleet.NodeID) (domainfleet
 // PutDesiredPolicy saves or increments the revision of a hub-managed policy assignment.
 func (s *Store) PutDesiredPolicy(ctx context.Context, p domainfleet.DesiredPolicy) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO fleet_policies (name, node_id, yaml_text, mode, revision, sealed_by, reason, updated_ns)
-		VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+		INSERT INTO fleet_policies (name, node_id, cluster, yaml_text, mode, revision, sealed_by, reason, updated_ns)
+		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
 		ON CONFLICT(name, node_id) DO UPDATE SET
+			cluster = excluded.cluster,
 			yaml_text = excluded.yaml_text,
 			mode = excluded.mode,
 			revision = fleet_policies.revision + 1,
 			sealed_by = excluded.sealed_by,
 			reason = excluded.reason,
 			updated_ns = excluded.updated_ns
-	`, p.Name, string(p.NodeID), p.YAML, p.Mode, p.SealedBy, p.Reason, p.Updated.UTC().UnixNano())
+	`, p.Name, string(p.NodeID), p.Cluster, p.YAML, p.Mode, p.SealedBy, p.Reason, p.Updated.UTC().UnixNano())
 	return err
 }
 
-// ListDesiredPolicies returns policies targeted at nodeID as well as cluster-wide policies (node_id = ”).
+// ListDesiredPolicies returns policies targeted at nodeID as well as cluster-wide policies.
 func (s *Store) ListDesiredPolicies(ctx context.Context, nodeID domainfleet.NodeID) ([]domainfleet.DesiredPolicy, error) {
-	rows, err := s.reads.QueryContext(ctx, `
-		SELECT name, node_id, yaml_text, mode, revision, sealed_by, reason, updated_ns
-		FROM fleet_policies
-		WHERE node_id = '' OR node_id = ?
-		ORDER BY name ASC, node_id ASC
-	`, string(nodeID))
-	if err != nil {
-		return nil, err
+	cluster := ""
+	if n, err := s.GetNode(ctx, nodeID); err == nil {
+		cluster = n.Cluster
 	}
-	defer rows.Close()
-	var out []domainfleet.DesiredPolicy
-	for rows.Next() {
-		var p domainfleet.DesiredPolicy
-		var nid string
-		var updatedNs int64
-		if err := rows.Scan(&p.Name, &nid, &p.YAML, &p.Mode, &p.Revision, &p.SealedBy, &p.Reason, &updatedNs); err != nil {
-			return nil, err
-		}
-		p.NodeID = domainfleet.NodeID(nid)
-		p.Updated = time.Unix(0, updatedNs).UTC()
-		out = append(out, p)
-	}
-	return out, rows.Err()
+	return s.ListDesiredPoliciesForNode(ctx, nodeID, cluster)
 }
 
 type fleetScanner interface {

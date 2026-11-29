@@ -1,6 +1,6 @@
 # Architecture: adapters
 
-Driven adapters implement ports from [application.md](application.md); driving adapters expose the HTTP/SSE API, the 22-tool MCP server, and the embedded React console. Adapters never import each other; shared wire/mapping code lives under `internal/adapter/shared/`. [Architecture overview](README.md)
+Driven adapters implement ports from [application.md](application.md); driving adapters expose the HTTP/SSE API, the 23-tool MCP server, and the embedded React console. Adapters never import each other; shared wire/mapping code lives under `internal/adapter/shared/`. [Architecture overview](README.md)
 
 ## 1. Driven adapters
 
@@ -18,7 +18,7 @@ Driven adapters implement ports from [application.md](application.md); driving a
 | `llm`, `screen` | `Explainer`, `Screener` | Five language-model protocols (`anthropic`, `openai-chat`, `openai-responses`, `gemini`, `ollama`) with fenced evidence documents and prompt-injection screening |
 | `alertdelivery`, `webhook` | `AlertDelivery` | Background delivery for Webhook, SMTP Email, Telegram, Slack, PagerDuty, Syslog (RFC 5424), and OTLP/HTTP |
 | `egresskernel`, `egressjournal` | `EgressKernel` | Local cgroup v2 outbound TCP allowlist enforcement and recovery journal |
-| `auth`, `fleethttp`, `fleetagent`, `response` | Auth, Fleet, Actions | OIDC (PKCE + JWKS) & bearer token RBAC, multi-node hub/agent transport, and sealed process/container response execution |
+| `auth`, `fleethttp`, `fleetagent`, `sshdeploy`, `response` | Auth, PQ Fleet, Actions | OIDC (PKCE + JWKS) & bearer token RBAC, Post-Quantum hybrid (`TLS 1.3 X25519MLKEM768` + composite `ML-DSA-65/Ed25519` + `HPKE MLKEM768X25519`) hub/agent reverse RPC transport, zero-persistence OpenSSH rollout runner, and sealed process/container response execution |
 
 ## 2. Driving adapters
 
@@ -28,14 +28,14 @@ Driven adapters implement ports from [application.md](application.md); driving a
 | `mcp` | Opt-in loopback Streamable HTTP server at `/mcp` (`github.com/modelcontextprotocol/go-sdk`) + `ometsuke mcp-stdio` bridge. Wraps all tool results with the untrusted-data preface, redacts credentials, and logs tool/client/duration without arguments |
 | `web` | Serves `internal/adapter/web/dist` embedded via `go:embed` behind the same Host check and strict CSP headers (GET/HEAD only, immutable hashed assets, `no-store` SPA fallback) |
 
-### MCP tool roster (22 tools)
+### MCP tool roster (23 tools)
 
 | Category | Tools | Annotation |
 |---|---|---|
 | **Ledger & cases** | `ledger_query`, `ledger_entry`, `process_tree`, `cases_list`, `case_read` | Read-only (`ReadOnlyHint: true`) |
-| **Policies & system** | `policies_list`, `policy_validate`, `health_read`, `audit_read`, `audit_verify` | Read-only (`ReadOnlyHint: true`) |
-| **Live observatories** | `kernel_live`, `firewall_live`, `hardening_posture`, `incident_timeline` | Read-only (`ReadOnlyHint: true`) |
-| **Memory & DFIR** | `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim` | Read-only (`ReadOnlyHint: true`) |
+| **Policies & system** | `policies_list`, `policy_validate`, `health_read`, `audit_read`, `audit_verify`, `fleet_nodes` | Read-only (`ReadOnlyHint: true`) |
+| **Live observatories** | `kernel_live`, `firewall_live`, `hardening_posture`, `incident_timeline` (optional `node_id` PQ RPC) | Read-only (`ReadOnlyHint: true`) |
+| **Memory & DFIR** | `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim` (optional `node_id` PQ RPC) | Read-only (`ReadOnlyHint: true`) |
 | **Audited proposals** | `policy_propose`, `case_recommend` | Non-enforcing (`DestructiveHint: false`), never alters kernel state or seals cases |
 
 ## 3. Web console (`web/`)

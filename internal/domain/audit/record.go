@@ -79,6 +79,16 @@ const (
 	ActDFIRDrift Action = "dfir-drift"
 	// ActWatchlistHit: a live ledger entry matched an operator IOC watchlist indicator.
 	ActWatchlistHit Action = "watchlist-hit"
+	// ActFleetEnroll: a remote Linux node completed Post-Quantum enrollment.
+	ActFleetEnroll Action = "fleet-enroll"
+	// ActFleetRevoke: an administrator revoked and removed a fleet node.
+	ActFleetRevoke Action = "fleet-revoke"
+	// ActFleetToken: an administrator created or revoked a fleet enrollment token.
+	ActFleetToken Action = "fleet-token"
+	// ActFleetSSHDeploy: an administrator launched an ephemeral remote SSH agent install.
+	ActFleetSSHDeploy Action = "fleet-ssh-deploy"
+	// ActFleetRemoteAction: an operator executed a sealed action on an opt-in remote node.
+	ActFleetRemoteAction Action = "fleet-remote-action"
 )
 
 // The acts a policy-refused record names in its Detail.
@@ -175,12 +185,12 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit, ActFleetRevoke, ActFleetToken, ActFleetSSHDeploy, ActFleetRemoteAction:
 		return v == Approved
 	case ActCaseSeal:
 		return v == Approved || v == Rejected
 	case ActEgressResult, ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
-		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal, ActDFIRDrift, ActWatchlistHit:
+		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal, ActDFIRDrift, ActWatchlistHit, ActFleetEnroll:
 		return v == Machine
 	}
 	return false

@@ -1,5 +1,6 @@
 import type { components } from '../generated/schema'
 import type { LiveStatus, StreamHandlers } from '../client'
+import { getActiveNode } from '../nodeScope'
 import { isEntry } from './entryShape'
 
 type Entry = components['schemas']['Entry']
@@ -87,7 +88,9 @@ export function openLedgerStream(
   const connect = (): void => {
     reopen = undefined
     if (stopped) return
-    const current = open(url)
+    const activeNode = url === URL ? getActiveNode() : null
+    const targetUrl = activeNode ? `${url}?node=${encodeURIComponent(activeNode)}` : url
+    const current = open(targetUrl)
     source = current
     current.addEventListener('open', () => {
       if (stopped || source !== current) return
