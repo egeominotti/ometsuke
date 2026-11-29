@@ -32,11 +32,11 @@ case "${1:-help}" in
       printf '%s\n' "$link"
     fi
     ;;
-  link|smoke|emit|inbox)
+  link|smoke|emit|inbox|simulate-all)
     compose exec -T simulator /lab "$1"
     ;;
   status) compose ps --all ;;
   logs) compose logs --tail=100 ;;
   down) compose down ;;
-  *) printf '%s\n' 'Usage: ./dev/ctl up | dev | open | link | smoke | emit | inbox | status | logs | down' ;;
+  *) printf '%s\n' 'Usage: ./dev/ctl up | dev | open | link | smoke | simulate-all | emit | inbox | status | logs | down' ;;
 esac

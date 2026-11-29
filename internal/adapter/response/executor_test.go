@@ -66,6 +66,35 @@ func TestSealedKillAndRefusals(t *testing.T) {
 	}
 }
 
+func TestSealedFreezeProcessSIGSTOP(t *testing.T) {
+	var gotPID int
+	var gotSig syscall.Signal
+	exec := &Executor{
+		killFn: func(pid int, sig syscall.Signal) error {
+			gotPID = pid
+			gotSig = sig
+			return nil
+		},
+		selfPID: 9999,
+		now:     time.Now,
+	}
+	if _, err := exec.Execute(t.Context(), action.Request{
+		Kind: action.KindFreezeProcess,
+		PID:  9999,
+		Seal: approvedSeal(t),
+	}); err == nil {
+		t.Fatal("self PID freeze must be refused")
+	}
+	out, err := exec.Execute(t.Context(), action.Request{
+		Kind: action.KindFreezeProcess,
+		PID:  4201,
+		Seal: approvedSeal(t),
+	})
+	if err != nil || !out.Success || gotPID != 4201 || gotSig != syscall.SIGSTOP {
+		t.Fatalf("expected SIGSTOP on 4201, got out=%+v err=%v pid=%d sig=%v", out, err, gotPID, gotSig)
+	}
+}
+
 func TestSealedIsolateContainer(t *testing.T) {
 	var calls []string
 	exec := &Executor{

@@ -39,11 +39,12 @@ func checkMCPTools(t *testing.T, cs *mcptest.Session) {
 	}
 	slices.Sort(names)
 	want := []string{
-		"audit_read", "audit_verify", "case_read", "case_recommend", "cases_list",
-		"firewall_live", "fleet_nodes", "forensics_diff", "forensics_fim", "forensics_ioc_scan", "forensics_sweep",
-		"hardening_posture", "health_read", "incident_timeline", "kernel_live", "ledger_entry",
-		"ledger_query", "memory_process", "memory_processes", "policies_list", "policy_propose",
-		"policy_validate", "process_tree",
+		"ai_agents_inspect", "audit_read", "audit_verify", "case_read", "case_recommend", "cases_list",
+		"compliance_posture", "firewall_live", "fleet_lateral_movement", "fleet_nodes",
+		"forensics_diff", "forensics_fim", "forensics_ioc_scan", "forensics_sweep",
+		"gitops_manifest_preview", "hardening_posture", "health_read", "incident_timeline",
+		"kernel_live", "ledger_entry", "ledger_query", "memory_process", "memory_processes",
+		"policies_list", "policy_propose", "policy_validate", "process_tree", "seal_approvals_list",
 	}
 	if !slices.Equal(names, want) {
 		t.Fatalf("advertised %v", names)

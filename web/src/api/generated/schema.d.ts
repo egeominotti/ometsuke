@@ -1192,7 +1192,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ActionKind: "kill-process" | "pause-container" | "isolate-container";
+        ActionKind: "kill-process" | "freeze-process" | "pause-container" | "isolate-container";
         ActionExecuteRequest: {
             case_id?: string;
             kind: components["schemas"]["ActionKind"];

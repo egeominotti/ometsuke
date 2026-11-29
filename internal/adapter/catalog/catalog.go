@@ -66,6 +66,7 @@ var policyMetaGroups = []map[string]policyInfo{
 	metaExecution,
 	metaPersistence,
 	metaIntegrity,
+	metaAIAgents,
 }
 
 func lookupPolicyMeta(id string) policyInfo {

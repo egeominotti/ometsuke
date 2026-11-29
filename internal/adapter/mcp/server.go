@@ -19,9 +19,11 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
+	"github.com/egeominotti/ometsuke/internal/domain/gitops"
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
 	"github.com/egeominotti/ometsuke/internal/domain/kernelmap"
 	"github.com/egeominotti/ometsuke/internal/domain/memmap"
+	"github.com/egeominotti/ometsuke/internal/domain/seal"
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -45,6 +47,8 @@ type Uses struct {
 	FIM            func(map[string]string) forensics.FIMReport
 	FleetNodes     func(context.Context, domainfleet.NodeQuery) (domainfleet.NodePage, error)
 	FleetRPC       func(context.Context, domainfleet.NodeID, string, json.RawMessage) (domainfleet.RPCReply, error)
+	FourEyesList   func(context.Context, string, int) ([]seal.Approval, error)
+	GitOpsSpecs    func(packID string) []gitops.PolicySpec
 }
 
 func Handler(u Uses, version string, log *slog.Logger) http.Handler {
@@ -74,6 +78,7 @@ func newServer(u Uses, version string, log *slog.Logger) *sdk.Server {
 	t.forensicsTools()
 	t.enterpriseTools()
 	t.fleetTools()
+	t.governanceTools()
 	return t.server
 }
 

@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-ai-agent-imds-ssrf
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: DAddr
+              values:
+                - 169.254.169.254
+                - 169.254.170.2
+                - 100.100.100.200
+                - 169.254.169.253
+          matchActions:
+            - action: Post

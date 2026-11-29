@@ -23,6 +23,11 @@ type ActionKind = S['ActionKind']
 
 const KINDS: { value: ActionKind; label: string; effect: string }[] = [
   {
+    value: 'freeze-process',
+    label: 'Freeze process (forensic SIGSTOP)',
+    effect: 'Pauses the target PID in memory via SIGSTOP without killing it, preserving RAM and /proc state for DFIR inspection.',
+  },
+  {
     value: 'kill-process',
     label: 'Terminate process (SIGKILL)',
     effect: 'Sends SIGKILL to the target PID on this host. PID 0, PID 1 and Ometsuke itself are refused.',
@@ -40,7 +45,7 @@ const KINDS: { value: ActionKind; label: string; effect: string }[] = [
 ]
 
 function parseKind(raw: string | null): ActionKind {
-  if (raw === 'pause-container' || raw === 'isolate-container') return raw
+  if (raw === 'freeze-process' || raw === 'pause-container' || raw === 'isolate-container') return raw
   return 'kill-process'
 }
 
@@ -69,7 +74,8 @@ export function ActionExecutePage() {
   const reasonRef = useRef<HTMLTextAreaElement>(null)
 
   const spec = KINDS.find((k) => k.value === kind) ?? KINDS[0]!
-  const targetValue = kind === 'kill-process' ? pid.trim() : containerId.trim()
+  const isPIDAction = kind === 'kill-process' || kind === 'freeze-process'
+  const targetValue = isPIDAction ? pid.trim() : containerId.trim()
   const allowed = access.data === true && auth.canOperate
   const locked = !allowed || busy
 
@@ -78,7 +84,7 @@ export function ActionExecutePage() {
     if (locked) return
     setProblem('')
     if (targetValue === '') {
-      setProblem(kind === 'kill-process' ? 'Enter a valid numeric PID.' : 'Enter the target container ID.')
+      setProblem(isPIDAction ? 'Enter a valid numeric PID.' : 'Enter the target container ID.')
       return
     }
     if (confirmText.trim() !== targetValue) {
@@ -95,7 +101,7 @@ export function ActionExecutePage() {
       kind,
       reason: reason.trim(),
       ...(initialCase !== '' ? { case_id: initialCase } : {}),
-      ...(kind === 'kill-process' ? { pid: Number(targetValue) } : { container_id: targetValue }),
+      ...(isPIDAction ? { pid: Number(targetValue) } : { container_id: targetValue }),
     }
     setBusy(true)
     try {
@@ -178,7 +184,7 @@ export function ActionExecutePage() {
                 ))}
               </Select>
             </Field>
-            {kind === 'kill-process' ? (
+            {isPIDAction ? (
               <Field htmlFor="action-pid" label="Target PID">
                 <TextInput id="action-pid" mono type="number" min={1} value={pid} onChange={(e) => setPid(e.currentTarget.value)} required />
               </Field>

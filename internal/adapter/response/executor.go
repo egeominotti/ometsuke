@@ -80,6 +80,20 @@ func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outc
 			Success:    true,
 			Detail:     fmt.Sprintf("sent SIGKILL to pid %d under seal by %s", req.PID, req.Seal.By.Name),
 		}, nil
+	case action.KindFreezeProcess:
+		if int(req.PID) == e.selfPID {
+			return action.Outcome{}, errs.Invalid("Invalid PID", "Ometsuke refuses to signal its own process.")
+		}
+		if err := e.killFn(int(req.PID), syscall.SIGSTOP); err != nil {
+			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: fmt.Sprintf("pid:%d", req.PID), Detail: err.Error()}, err
+		}
+		return action.Outcome{
+			ExecutedAt: now,
+			Kind:       req.Kind,
+			Target:     fmt.Sprintf("pid:%d", req.PID),
+			Success:    true,
+			Detail:     fmt.Sprintf("sent forensic SIGSTOP freeze to pid %d under seal by %s", req.PID, req.Seal.By.Name),
+		}, nil
 	case action.KindPauseContainer:
 		if err := e.pauseContainer(ctx, string(req.ContainerID)); err != nil {
 			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: string(req.ContainerID), Detail: err.Error()}, err

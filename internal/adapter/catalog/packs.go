@@ -92,6 +92,22 @@ var curatedPacks = []domaincat.PolicyPack{
 			"fim-tetragon-ometsuke-write",
 		},
 	},
+	{
+		ID:       "ai-agent-runtime-guard",
+		Title:    "AI-Agent & LLM Runtime Guard",
+		Category: "ai-agents",
+		Summary:  "Monitors autonomous AI coding agents, MCP configs, cloud IMDS SSRF, host secrets, container sockets, model weight tampering and GPU hijacking in Ring 0.",
+		PolicyIDs: []string{
+			"ai-agent-credential-read",
+			"ai-agent-shell-escape",
+			"ai-agent-imds-ssrf",
+			"ai-agent-docker-sock",
+			"ai-agent-model-weight-tamper",
+			"ai-agent-gpu-hijack",
+			"ai-agent-mcp-config-tamper",
+			"ai-agent-prompt-exfil-egress",
+		},
+	},
 }
 
 func validatePacks(pols []domaincat.PolicyTemplate) ([]domaincat.PolicyPack, error) {

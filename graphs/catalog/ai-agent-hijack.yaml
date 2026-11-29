@@ -1,0 +1,36 @@
+graph: ai-agent-hijack
+revision: 1
+about: Detects indirect prompt injection or rogue AI coding/automation agents reading host credentials, tampering MCP configs, or opening unexpected egress.
+judge: {name: jev, version: jev-1.14.0}
+enter:
+  when: event.kind == "kprobe" && (event.policy == "ometsuke-ai-agent-credential-read" || event.policy == "ometsuke-ai-agent-mcp-config-tamper" || event.policy == "ometsuke-ai-agent-shell-escape")
+  settle: 3s
+start: ai-sensitive-access
+steps:
+  ai-sensitive-access:
+    kind: read
+    ask: Did an AI agent process or child shell access credentials, MCP config, or tunnel tools?
+    expr: event.policy == "ometsuke-ai-agent-credential-read" || event.policy == "ometsuke-ai-agent-mcp-config-tamper" || event.policy == "ometsuke-ai-agent-shell-escape"
+    yes: egress-correlate
+    no: close
+    says: {yes: sensitive AI runtime operation observed, no: unrelated event}
+  egress-correlate:
+    kind: read
+    ask: Did the same process tree also open outbound TCP egress or cloud metadata access?
+    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect" && e.binary == process.binary)
+    yes: propose-freeze
+    no: judge-intent
+    says: {yes: correlated outbound egress detected, no: local access only}
+  judge-intent:
+    kind: judged
+    ask: Is this activity indicative of prompt injection or unauthorized autonomous agent behavior?
+    proposition: Within the entries shown, an AI coding or automation agent accessed secrets, altered MCP configuration, or launched tunnel utilities outside normal workspace operations.
+    evidence: {scope: process-tree, window: 60s, max_entries: 40}
+    no_at: 0.15
+    yes_at: 0.85
+    yes: propose-freeze
+    no: close
+    uncertain: to-a-person
+    says: {yes: high-confidence AI hijack signal, no: expected developer workflow, uncertain: needs human operator review}
+  propose-freeze: {kind: action, ask: Propose forensic SIGSTOP freeze or container isolation under Human Seal, propose: freeze-process}
+  to-a-person: {kind: action, ask: Bring evidence to human operator desk, propose: review}

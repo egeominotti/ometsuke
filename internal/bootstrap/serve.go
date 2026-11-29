@@ -189,6 +189,10 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err != nil {
 		return err
 	}
+	curatedCatalog, err := curatedcatalog.Load()
+	if err != nil {
+		return fmt.Errorf("load curated catalog: %w", err)
+	}
 	var agentTools http.Handler
 	if cfg.MCP {
 		agentTools = mcp.Handler(mcp.Uses{
@@ -200,16 +204,14 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			FleetNodes: func(ctx context.Context, q domainfleet.NodeQuery) (domainfleet.NodePage, error) {
 				return fleetWire.svc.QueryNodesPage(ctx, q, fleetWire.broker.OnlineTunnels())
 			},
-			FleetRPC: fleetWire.broker.Call,
+			FleetRPC:     fleetWire.broker.Call,
+			FourEyesList: store.ListFourEyesApprovals,
+			GitOpsSpecs:  gitOpsSpecsFromCatalog(curatedCatalog),
 		}, cfg.BuildVersion, log)
 	}
 	authn, err := wireAuth(cfg.Auth)
 	if err != nil {
 		return fmt.Errorf("configure auth: %w", err)
-	}
-	curatedCatalog, err := curatedcatalog.Load()
-	if err != nil {
-		return fmt.Errorf("load curated catalog: %w", err)
 	}
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
@@ -219,7 +221,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
 			Fleet: fleetWire.handler, FleetService: fleetWire.svc, FleetPQ: fleetWire.pq, FleetBroker: fleetWire.broker, SSHDeploy: fleetWire.sshDeploy, AllowSSHDeploy: cfg.Enterprise.AllowSSHDeploy, HubPublicURL: cfg.Enterprise.HubPublicURL, FleetAudit: fleetWire.auditFn, Actions: wireActions(cfg, store),
-			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: decodeSigningSeed(cfg.Enterprise.SigningKey), ExposeMetrics: cfg.Enterprise.ExposeMetrics, Operator: cfg.Operator,
+			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: signingSeedOrDefault(cfg.Enterprise.SigningKey, fleetWire.ed25519Seed), ExposeMetrics: cfg.Enterprise.ExposeMetrics, Operator: cfg.Operator,
 		})
 	})
 	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)

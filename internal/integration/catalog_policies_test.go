@@ -14,8 +14,8 @@ func TestCuratedPoliciesPassTetragonSchema(t *testing.T) {
 	}
 	schema := policyschema.New()
 	pols := store.Policies()
-	if len(pols) != 108 {
-		t.Fatalf("curated policies = %d, want 108", len(pols))
+	if len(pols) != 116 {
+		t.Fatalf("curated policies = %d, want 116", len(pols))
 	}
 	for _, p := range pols {
 		spec, problems := schema.Parse(p.YAML)

@@ -34,7 +34,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: /lab simulator | ingress | console | init | link | emit | inbox | smoke | ready | ingress-ready | connected")
+		return errors.New("usage: /lab simulator | ingress | console | fleet-sim | init | link | emit | inbox | smoke | simulate-all | ready | ingress-ready | connected")
 	}
 	switch args[0] {
 	case "simulator":
@@ -43,7 +43,7 @@ func run(ctx context.Context, args []string) error {
 		return serveIngress(ctx)
 	case "console":
 		cfg, err := bootstrap.ParseConfig([]string{
-			"-data", state, "-operator-link", "file", "-operator", "Dev operator", "-mcp",
+			"-data", state, "-operator-link", "file", "-operator", "Dev operator", "-mcp", "-metrics-expose",
 			"-tetragon", "unix://" + socketDir + "tetragon.sock", "-tetragon-metrics", mockURL + "/metrics",
 			"-docker", "unix://" + socketDir + "docker.sock",
 		}, os.Getenv, bootstrap.ReadLocalFile, func() string { return "Dev operator" })
@@ -52,6 +52,10 @@ func run(ctx context.Context, args []string) error {
 		}
 		cfg.Demo, cfg.DevelopmentTelegramLoopback, cfg.BuildVersion = true, mockURL, "compose-dev"
 		return bootstrap.Run(ctx, cfg, slog.Default(), nil)
+	case "fleet-sim":
+		return runFleetSimulator(ctx)
+	case "simulate-all":
+		return simulateAll(ctx)
 	case "link":
 		token, err := operatorToken()
 		if err != nil {

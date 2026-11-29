@@ -52,6 +52,7 @@ type Evidence struct {
 const (
 	ProposeIsolate = "isolate-container"
 	ProposeKill    = "kill-process"
+	ProposeFreeze  = "freeze-process"
 	ProposeReview  = "review"
 )
 
@@ -119,8 +120,8 @@ func (s Step) validate() error {
 		if err := s.validateInvestigated(); err != nil {
 			return err
 		}
-	case s.Kind == KindAction && !slices.Contains([]string{ProposeIsolate, ProposeKill, ProposeReview}, s.Propose):
-		return fmt.Errorf("propose %q is not %s, %s or %s", s.Propose, ProposeIsolate, ProposeKill, ProposeReview)
+	case s.Kind == KindAction && !slices.Contains([]string{ProposeIsolate, ProposeKill, ProposeFreeze, ProposeReview}, s.Propose):
+		return fmt.Errorf("propose %q is not %s, %s, %s or %s", s.Propose, ProposeIsolate, ProposeKill, ProposeFreeze, ProposeReview)
 	}
 	if err := exactly(s.Exits, want, "exit"); err != nil {
 		return err

@@ -190,6 +190,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("/api/v1/stream", s.stream)
 	s.registerEnterpriseRoutes(mux, d.ExposeMetrics)
 	s.registerFleetAdminRoutes(mux)
+	s.registerGovernanceRoutes(mux)
 	if d.Fleet != nil {
 		mux.Handle("/api/v1/fleet/", d.Fleet)
 	}

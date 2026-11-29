@@ -19,6 +19,7 @@ import (
 
 // Defines values for ActionKind.
 const (
+	ActionKindFreezeProcess    ActionKind = "freeze-process"
 	ActionKindIsolateContainer ActionKind = "isolate-container"
 	ActionKindKillProcess      ActionKind = "kill-process"
 	ActionKindPauseContainer   ActionKind = "pause-container"
@@ -27,6 +28,8 @@ const (
 // Valid indicates whether the value is a known member of the ActionKind enum.
 func (e ActionKind) Valid() bool {
 	switch e {
+	case ActionKindFreezeProcess:
+		return true
 	case ActionKindIsolateContainer:
 		return true
 	case ActionKindKillProcess:

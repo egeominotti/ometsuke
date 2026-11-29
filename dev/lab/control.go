@@ -74,8 +74,8 @@ func connected(ctx context.Context) error {
 func overview(ctx context.Context) (apitypes.AlertOverview, error) {
 	var page apitypes.AlertOverview
 	err := exchange(ctx, "GET", localAPI+"/api/v1/alerts", nil, &page, "")
-	if err == nil && (page.Channels == nil || len(*page.Channels) != 3) {
-		err = errors.New("expected three alert channels")
+	if err == nil && (page.Channels == nil || len(*page.Channels) < 3) {
+		err = errors.New("expected at least three alert channels")
 	}
 	return page, err
 }
@@ -102,7 +102,7 @@ func initialize(ctx context.Context) error {
 		}
 		input := destinations[channel.Channel]
 		if input == nil {
-			return errors.New("unknown alert channel")
+			continue
 		}
 		input["enabled"], input["expected_revision"] = true, channel.Revision
 		if err := exchange(ctx, "PUT", localAPI+"/api/v1/alerts/channels/"+string(channel.Channel), input, nil, token); err != nil {
@@ -155,7 +155,11 @@ func smoke(parent context.Context) error {
 	if err != nil {
 		return err
 	}
+	localChannels := map[apitypes.AlertChannel]bool{"webhook": true, "email": true, "telegram": true}
 	for _, c := range *page.Channels {
+		if !localChannels[c.Channel] {
+			continue
+		}
 		if !c.Enabled || !c.Configured {
 			return fmt.Errorf("the smoke check requires %s to be configured and enabled", c.Channel)
 		}

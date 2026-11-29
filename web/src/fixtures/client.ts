@@ -58,7 +58,10 @@ export function createFixtureClient(options: { reviewExecutable?: boolean } = {}
         Promise.resolve({
           executed_at: NOW,
           kind: req.kind,
-          target: req.kind === 'kill-process' ? `pid:${String(req.pid ?? 0)}` : `container:${req.container_id ?? ''}`,
+          target:
+            req.kind === 'kill-process' || req.kind === 'freeze-process'
+              ? `pid:${String(req.pid ?? 0)}`
+              : `container:${req.container_id ?? ''}`,
           success: true,
           detail: `Simulated ${req.kind} sealed for fixture review.`,
         }),

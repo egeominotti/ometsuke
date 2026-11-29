@@ -98,3 +98,13 @@ func decodeSigningSeed(s Secret) []byte {
 	}
 	return b
 }
+
+func signingSeedOrDefault(s Secret, fallback []byte) []byte {
+	if b := decodeSigningSeed(s); len(b) == ed25519.SeedSize {
+		return b
+	}
+	if len(fallback) == ed25519.SeedSize {
+		return fallback
+	}
+	return nil
+}

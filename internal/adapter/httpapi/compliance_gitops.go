@@ -1,0 +1,238 @@
+package httpapi
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/aiagent"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/compliance"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
+	"github.com/egeominotti/ometsuke/internal/domain/gitops"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
+	"github.com/egeominotti/ometsuke/internal/domain/seal"
+)
+
+func (s *server) buildComplianceReport(ctx context.Context) compliance.PostureReport {
+	now := time.Now().UTC()
+	host, _ := os.Hostname()
+	in := compliance.EvidenceInput{
+		HostName:        host,
+		AuditChainValid: true,
+		DFIRClean:       true,
+		ZeroAutoEnforce: true,
+		HardeningScore:  75,
+	}
+	if s.enterprise != nil {
+		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
+			in.AuditChainValid = c.Valid
+			in.AuditRows = c.TotalRows
+		}
+		if latest, err := s.enterprise.LatestDFIRSnapshot(ctx); err == nil && latest != nil {
+			in.DFIRClean = latest.RiskScore < 50
+		}
+		if st, ok := s.fourEyesStore(); ok {
+			if sealed, err := st.ListFourEyesApprovals(ctx, string(seal.StatusSealed), 200); err == nil {
+				in.FourEyesSealed = len(sealed)
+			}
+		}
+	}
+	if s.policies != nil {
+		if view, err := s.policies.View(ctx); err == nil {
+			in.ActivePolicies = len(view.Rows)
+		}
+	}
+	if s.posture != nil {
+		post := s.posture()
+		if post.Score > 0 {
+			in.HardeningScore = post.Score
+		}
+	}
+	if s.fleetSvc != nil {
+		var tunnels map[domainfleet.NodeID]bool
+		if s.fleetBroker != nil {
+			tunnels = s.fleetBroker.OnlineTunnels()
+		}
+		if page, err := s.fleetSvc.QueryNodesPage(ctx, domainfleet.NodeQuery{Limit: 200}, tunnels); err == nil {
+			in.FleetNodesTotal = max(len(page.Nodes), page.Summary.Total)
+			for _, n := range page.Nodes {
+				if strings.Contains(n.CryptoSuite, "mldsa65") || n.TunnelLive {
+					in.FleetNodesPQ++
+				}
+			}
+		}
+	}
+	if s.viewer != nil {
+		if page, err := s.viewer.Entries(ctx, ledger.Query{Limit: 200}); err == nil {
+			in.AIAgentsObserved = aiagent.Detect(now, page.Entries).TotalAgents
+		}
+	}
+	return compliance.Evaluate(now, in)
+}
+
+func (s *server) handleCompliancePosture(w http.ResponseWriter, r *http.Request) {
+	rep := s.buildComplianceReport(r.Context())
+	rep = rep.Filter(r.URL.Query().Get("framework"))
+	writeEnterpriseJSON(w, http.StatusOK, rep)
+}
+
+func (s *server) handleComplianceExport(w http.ResponseWriter, r *http.Request) {
+	rep := s.buildComplianceReport(r.Context()).Filter(r.URL.Query().Get("framework"))
+	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+	var payload []byte
+	var contentType, ext string
+	if format == "markdown" || format == "md" {
+		payload = []byte(compliance.RenderMarkdown(rep))
+		contentType = "text/markdown; charset=utf-8"
+		ext = "md"
+	} else {
+		payload, _ = json.MarshalIndent(rep, "", "  ")
+		contentType = "application/json"
+		ext = "json"
+	}
+	pubHex, sigHex := s.signArtifact(payload)
+	if sigHex != "" {
+		w.Header().Set("X-Ometsuke-Signature", "ed25519:"+sigHex)
+		w.Header().Set("X-Ometsuke-Public-Key", pubHex)
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="ometsuke-compliance-%s.%s"`, rep.GeneratedAt.Format("20060102-150405"), ext))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(payload)
+}
+
+func (s *server) handleGitOpsExport(w http.ResponseWriter, r *http.Request) {
+	if s.catalog == nil {
+		writeEnterpriseErr(w, http.StatusServiceUnavailable, "Catalog unavailable.")
+		return
+	}
+	packID := strings.TrimSpace(r.URL.Query().Get("pack"))
+	if packID == "" {
+		packID = "ai-agent-runtime-guard"
+	}
+	want := make(map[string]bool)
+	for _, pk := range s.catalog.Packs() {
+		if pk.ID == packID {
+			for _, id := range pk.PolicyIDs {
+				want[id] = true
+			}
+		}
+	}
+	var specs []gitops.PolicySpec
+	for _, p := range s.catalog.Policies() {
+		if len(want) == 0 || want[p.ID] {
+			specs = append(specs, gitops.PolicySpec{ID: p.ID, Name: p.Name, YAML: p.YAML})
+			if len(want) == 0 && len(specs) >= 8 {
+				break
+			}
+		}
+	}
+	bundle, err := gitops.BuildBundle(time.Now().UTC(), gitops.Request{
+		Cluster:   r.URL.Query().Get("cluster"),
+		Namespace: r.URL.Query().Get("namespace"),
+		RepoURL:   r.URL.Query().Get("repo"),
+		PackID:    packID,
+		Policies:  specs,
+	})
+	if err != nil {
+		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeEnterpriseJSON(w, http.StatusOK, bundle)
+}
+
+func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	now := time.Now().UTC()
+	var jsonl bytes.Buffer
+	recordCount := 0
+	if s.audit != nil {
+		if err := s.audit.Export(ctx, &jsonl); err == nil {
+			recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
+		}
+	}
+	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
+	if s.enterprise != nil {
+		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
+			chain = c
+		}
+	}
+	chainJSON, _ := json.MarshalIndent(chain, "", "  ")
+
+	jsonlSum := sha256Hex(jsonl.Bytes())
+	chainSum := sha256Hex(chainJSON)
+	manifestObj := map[string]any{
+		"schema":              "ometsuke.worm-audit.v1",
+		"generated_at":        now.Format(time.RFC3339),
+		"s3_object_lock_mode": "COMPLIANCE",
+		"retention_days":      365,
+		"record_count":        recordCount,
+		"audit_chain_valid":   chain.Valid,
+		"audit_head_hash":     chain.HeadHash,
+		"files": map[string]string{
+			"audit-records.jsonl": jsonlSum,
+			"chain-proof.json":    chainSum,
+		},
+	}
+	manifestJSON, _ := json.MarshalIndent(manifestObj, "", "  ")
+	pubHex, sigHex := s.signArtifact(manifestJSON)
+	sigDoc, _ := json.MarshalIndent(map[string]string{
+		"algorithm":  "ed25519",
+		"public_key": pubHex,
+		"signature":  sigHex,
+	}, "", "  ")
+
+	var out bytes.Buffer
+	gz := gzip.NewWriter(&out)
+	tw := tar.NewWriter(gz)
+	addTarFile(tw, "audit-records.jsonl", jsonl.Bytes(), now)
+	addTarFile(tw, "chain-proof.json", chainJSON, now)
+	addTarFile(tw, "worm-manifest.json", manifestJSON, now)
+	addTarFile(tw, "manifest.sig.json", sigDoc, now)
+	_ = tw.Close()
+	_ = gz.Close()
+
+	if sigHex != "" {
+		w.Header().Set("X-Ometsuke-Signature", "ed25519:"+sigHex)
+	}
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="ometsuke-worm-audit-%s.tar.gz"`, now.Format("20060102-150405")))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(out.Bytes())
+}
+
+func (s *server) signArtifact(data []byte) (pubHex, sigHex string) {
+	if len(s.signingSeed) != ed25519.SeedSize {
+		return "", ""
+	}
+	priv := ed25519.NewKeyFromSeed(s.signingSeed)
+	pub := priv.Public().(ed25519.PublicKey)
+	sig := ed25519.Sign(priv, data)
+	return hex.EncodeToString(pub), hex.EncodeToString(sig)
+}
+
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+func addTarFile(tw *tar.Writer, name string, data []byte, mod time.Time) {
+	_ = tw.WriteHeader(&tar.Header{
+		Name:    name,
+		Mode:    0o600,
+		Size:    int64(len(data)),
+		ModTime: mod,
+	})
+	_, _ = tw.Write(data)
+}

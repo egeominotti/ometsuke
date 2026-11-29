@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { FleetNodePQ } from '@/api/fleetAdmin'
+import type { LateralEdge } from '@/api/governance'
 import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -105,13 +106,22 @@ function HubTopologyVector({ clusterCount, totalNodes, tunnelCount }: { clusterC
 
 export interface IsometricFleetMapProps {
   nodes: FleetNodePQ[]
+  lateralEdges?: LateralEdge[]
   selectedId?: string
   activeScopeId?: string | null
   onSelect: (nodeId: string) => void
 }
 
-export function IsometricFleetMap({ nodes, selectedId, activeScopeId, onSelect }: IsometricFleetMapProps) {
+export function IsometricFleetMap({ nodes, lateralEdges = [], selectedId, activeScopeId, onSelect }: IsometricFleetMapProps) {
   const [plate, setPlate] = useState(0)
+  const lateralNodes = useMemo(() => {
+    const s = new Set<string>()
+    for (const e of lateralEdges) {
+      s.add(e.source_node)
+      s.add(e.target_node)
+    }
+    return s
+  }, [lateralEdges])
   const totalPlates = Math.max(1, Math.ceil(nodes.length / PLATE_SIZE))
   const safePlate = Math.min(plate, totalPlates - 1)
 
@@ -136,6 +146,22 @@ export function IsometricFleetMap({ nodes, selectedId, activeScopeId, onSelect }
   return (
     <Panel as="section" aria-label="Isometric fleet topology" className="min-w-0 flex-[3_1_520px] overflow-hidden">
       <HubTopologyVector clusterCount={groups.length} totalNodes={nodes.length} tunnelCount={tunnelCount} />
+
+      {lateralEdges.length > 0 && (
+        <div className="flex flex-col gap-[6px] border-b border-danger bg-danger-soft px-[16px] py-[10px]">
+          <div className="flex flex-wrap items-center gap-[8px]">
+            <Tag tone="danger" filled>{`${count(lateralEdges.length)} LATERAL MOVEMENT ${lateralEdges.length === 1 ? 'PATH' : 'PATHS'}`}</Tag>
+            <span className="font-mono text-caption text-ink">Correlated cross-node kill-chain edges detected across fleet ledger</span>
+          </div>
+          {lateralEdges.slice(0, 3).map((edge) => (
+            <div key={edge.id} className="flex flex-wrap items-center gap-[8px] font-mono text-code-sm text-ink">
+              <span className="text-danger">{`${printable(edge.source_node)} ━━▶ ${printable(edge.target_node)}`}</span>
+              <Tag tone="warning">{printable(edge.mitre)}</Tag>
+              <span className="text-ink-muted">{`${String(edge.confidence)}% · ${printable(edge.summary)}`}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="dot-grid flex flex-col gap-[18px] p-[16px]">
         {groups.map(([clusterName, clusterNodes]) => (
@@ -177,6 +203,7 @@ export function IsometricFleetMap({ nodes, selectedId, activeScopeId, onSelect }
                         {hasPQ && <Tag tone="live">PQ</Tag>}
                         {node.tunnel_live && <Tag tone="live" filled>TUNNEL</Tag>}
                         {isScoped && <Tag tone="warning" filled>SCOPED</Tag>}
+                        {lateralNodes.has(node.id) && <Tag tone="danger" filled>LATERAL</Tag>}
                       </div>
                     </div>
                   </button>

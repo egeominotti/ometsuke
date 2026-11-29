@@ -1,0 +1,29 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-ai-agent-shell-escape
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
+  kprobes:
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /nc
+                - /ncat
+                - /socat
+                - /chisel
+                - /ngrok
+                - /cloudflared
+          matchActions:
+            - action: Post

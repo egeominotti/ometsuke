@@ -8,13 +8,35 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/catalog"
 	"github.com/egeominotti/ometsuke/internal/adapter/hostinfo"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
+	"github.com/egeominotti/ometsuke/internal/domain/gitops"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
+
+func gitOpsSpecsFromCatalog(cat *catalog.Store) func(packID string) []gitops.PolicySpec {
+	return func(packID string) []gitops.PolicySpec {
+		want := make(map[string]bool)
+		for _, pk := range cat.Packs() {
+			if pk.ID == packID {
+				for _, id := range pk.PolicyIDs {
+					want[id] = true
+				}
+			}
+		}
+		var specs []gitops.PolicySpec
+		for _, p := range cat.Policies() {
+			if len(want) == 0 || want[p.ID] {
+				specs = append(specs, gitops.PolicySpec{ID: p.ID, Name: p.Name, YAML: p.YAML})
+			}
+		}
+		return specs
+	}
+}
 
 // runDFIRScheduler periodically captures host DFIR + hardening baselines and logs/audits drift.
 func runDFIRScheduler(ctx context.Context, interval time.Duration, store *sqlite.Store, log *slog.Logger) {

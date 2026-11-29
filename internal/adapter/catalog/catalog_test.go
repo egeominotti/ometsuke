@@ -12,8 +12,8 @@ func TestLoadCuratedCatalog(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	pols := store.Policies()
-	if len(pols) != 108 {
-		t.Fatalf("policies = %d, want 108", len(pols))
+	if len(pols) != 116 {
+		t.Fatalf("policies = %d, want 116", len(pols))
 	}
 	hardening := 0
 	for _, p := range pols {
@@ -31,12 +31,12 @@ func TestLoadCuratedCatalog(t *testing.T) {
 		t.Fatalf("kernel-hardening policies = %d, want >= 24", hardening)
 	}
 	packs := store.Packs()
-	if len(packs) != 6 {
-		t.Fatalf("packs = %d, want 6", len(packs))
+	if len(packs) != 7 {
+		t.Fatalf("packs = %d, want 7", len(packs))
 	}
 	graphs := store.Graphs()
-	if len(graphs) != 16 {
-		t.Fatalf("graphs = %d, want 16", len(graphs))
+	if len(graphs) != 17 {
+		t.Fatalf("graphs = %d, want 17", len(graphs))
 	}
 	for _, g := range graphs {
 		if g.ID == "" || g.Name == "" || g.Title == "" || g.Summary == "" || g.Revision < 1 || g.YAML == "" || len(g.RequiredPolicies) == 0 || len(g.MitreTechniques) == 0 {

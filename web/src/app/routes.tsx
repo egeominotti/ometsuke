@@ -15,6 +15,7 @@ import { DecisionsPage } from '@/features/decisions/DecisionsPage'
 import { EventsPage } from '@/features/events/EventsPage'
 import { FirstRunPage } from '@/features/first-run/FirstRunPage'
 import { ForensicsPage } from '@/features/forensics/ForensicsPage'
+import { GovernancePage } from '@/features/governance/GovernancePage'
 import { CatalogGraphsPage } from '@/features/graphs/CatalogGraphsPage'
 import { GraphComparePage } from '@/features/graphs/GraphComparePage'
 import { GraphEditorPage } from '@/features/graphs/GraphEditorPage'
@@ -162,6 +163,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/kernel-live', element: titled('Kernel live', <KernelLivePage />) },
       { path: '/memory/:pid?', element: titled('Memory forensics', <MemoryForensicsPage />) },
       { path: '/forensics', element: titled('DFIR sweep', <ForensicsPage />) },
+      { path: '/governance', element: titled('AI Guard & Governance', <GovernancePage />) },
       { path: '/nodes', element: titled('Nodes', <NodesPage />) },
       { path: '/audit', element: titled('Audit log', <AuditPage />) },
       { path: '/model-usage', element: titled('Model usage', <ModelUsagePage />) },

@@ -145,9 +145,9 @@ func TestTokenAuthRBACAndFleetHubEndToEnd(t *testing.T) {
 		path, key string
 		want      int
 	}{
-		{"/api/v1/catalog/policies", "policies", 108},
-		{"/api/v1/catalog/packs", "packs", 6},
-		{"/api/v1/catalog/graphs", "graphs", 16},
+		{"/api/v1/catalog/policies", "policies", 116},
+		{"/api/v1/catalog/packs", "packs", 7},
+		{"/api/v1/catalog/graphs", "graphs", 17},
 	} {
 		req, _ := http.NewRequest(http.MethodGet, p.base+tc.path, nil)
 		req.Header.Set("Authorization", "Bearer viewer-tok")

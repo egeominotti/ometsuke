@@ -1,0 +1,31 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: ometsuke-ai-agent-prompt-exfil-egress
+spec:
+  options:
+    - name: policy-mode
+      value: monitor
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchBinaries:
+            - operator: Postfix
+              values:
+                - /curl
+                - /wget
+                - /python3
+                - /node
+          matchArgs:
+            - index: 0
+              operator: NotDPort
+              values:
+                - "443"
+                - "80"
+                - "53"
+          matchActions:
+            - action: Post

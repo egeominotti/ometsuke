@@ -18,6 +18,7 @@ type Kind string
 
 const (
 	KindKillProcess      Kind = "kill-process"
+	KindFreezeProcess    Kind = "freeze-process"
 	KindPauseContainer   Kind = "pause-container"
 	KindIsolateContainer Kind = "isolate-container"
 )
@@ -51,7 +52,7 @@ func (r Request) Check() error {
 		return fmt.Errorf("%w: only an approved seal may execute a response action", errs.ErrSealRequired)
 	}
 	switch r.Kind {
-	case KindKillProcess:
+	case KindKillProcess, KindFreezeProcess:
 		if r.PID <= 1 {
 			return errs.Invalid("Invalid PID", "Refusing to signal PID 0 or 1.")
 		}

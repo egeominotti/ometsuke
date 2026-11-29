@@ -6,7 +6,7 @@ const genDir = join(import.meta.dirname, '../src/generated')
 const shotsDir = join(import.meta.dirname, '../../docs/screenshots')
 
 describe('docs site single-source-of-truth generation', () => {
-  test('generates all canonical docs, policies, graphs, OpenAPI endpoints and 23 MCP tools', () => {
+  test('generates all canonical docs, policies, graphs, OpenAPI endpoints and 28 MCP tools', () => {
     expect(existsSync(join(genDir, 'tokens.css'))).toBe(true)
     expect(existsSync(join(genDir, 'tailwind-theme.css'))).toBe(true)
     expect(existsSync(join(genDir, 'docs.json'))).toBe(true)
@@ -17,13 +17,13 @@ describe('docs site single-source-of-truth generation', () => {
     const catalog = JSON.parse(readFileSync(join(genDir, 'catalog.json'), 'utf8'))
     const ref = JSON.parse(readFileSync(join(genDir, 'reference.json'), 'utf8'))
 
-    expect(docs.docs.length).toBe(34)
-    expect(catalog.policies.length).toBe(108)
-    expect(catalog.packs.length).toBe(6)
-    expect(catalog.graphs.length).toBe(17)
+    expect(docs.docs.length).toBe(36)
+    expect(catalog.policies.length).toBe(116)
+    expect(catalog.packs.length).toBe(7)
+    expect(catalog.graphs.length).toBe(18)
     expect(ref.api.endpoints.length).toBeGreaterThan(40)
-    expect(ref.mcp.tools.length).toBe(23)
-    expect(ref.mcp.tools.filter((t: { mode: string }) => t.mode === 'read-only').length).toBe(21)
+    expect(ref.mcp.tools.length).toBe(28)
+    expect(ref.mcp.tools.filter((t: { mode: string }) => t.mode === 'read-only').length).toBe(26)
     expect(ref.mcp.tools.filter((t: { mode: string }) => t.mode === 'proposal').length).toBe(2)
   })
 

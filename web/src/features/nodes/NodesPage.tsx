@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { type FleetNodePQ, fleetAdminApi } from '@/api/fleetAdmin'
+import { governanceApi } from '@/api/governance'
 import { usePending } from '@/api/hooks/usePending'
 import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
@@ -14,6 +15,7 @@ import { StatePanel } from '@/components/StatePanel'
 import { count, printable } from '@/domain/ids'
 import { AddNodePanel } from './AddNodePanel'
 import { FleetForensicsPanel } from './FleetForensicsPanel'
+import { FleetRolloutPanel } from './FleetRolloutPanel'
 import { IsometricFleetMap } from './IsometricFleetMap'
 import { NodeDetailAside } from './NodeDetailAside'
 import { NodePolicyForm } from './NodePolicyForm'
@@ -50,6 +52,13 @@ export function NodesPage() {
       }),
     retry: false,
     refetchInterval: 10_000,
+  })
+
+  const lateral = useQuery({
+    queryKey: ['fleet', 'lateral-movement'],
+    queryFn: () => governanceApi.lateralMovement(),
+    retry: false,
+    refetchInterval: 15_000,
   })
 
   const mergedNodes = useMemo<FleetNodePQ[]>(() => {
@@ -90,6 +99,7 @@ export function NodesPage() {
   return (
     <>
       <PageHeader seal={<SectionSeal icon="settings" size={32} />} title="Nodes">
+        <AppLink href="/governance">AI Guard &amp; Governance</AppLink>
         <AppLink href="/policies">Local policies</AppLink>
         <Button variant="primary" size={28} onClick={() => setShowAdd((open) => !open)}>
           Add node
@@ -172,6 +182,7 @@ export function NodesPage() {
               {view === 'isometric' ? (
                 <IsometricFleetMap
                   nodes={filtered}
+                  lateralEdges={lateral.data?.edges ?? []}
                   selectedId={selected?.id}
                   activeScopeId={activeScopeId}
                   onSelect={selectNode}
@@ -190,6 +201,7 @@ export function NodesPage() {
               {selected !== undefined && <NodeDetailAside key={selected.id} node={selected} />}
             </div>
           )}
+          <FleetRolloutPanel clusters={clusters} />
           <NodePolicyForm key={selected?.id ?? 'all'} selectedNodeId={selected?.id} />
           <FleetForensicsPanel />
         </>

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -79,12 +80,13 @@ func (s fleetEntrySink) RecordContainers(ctx context.Context, nodeID string, con
 }
 
 type fleetWiring struct {
-	svc       *appfleet.Service
-	handler   http.Handler
-	pq        *appfleet.HubSecurity
-	broker    *appfleet.Broker
-	sshDeploy httpapi.SSHDeployer
-	auditFn   func(ctx context.Context, rec audit.Record)
+	svc         *appfleet.Service
+	handler     http.Handler
+	pq          *appfleet.HubSecurity
+	broker      *appfleet.Broker
+	sshDeploy   httpapi.SSHDeployer
+	auditFn     func(ctx context.Context, rec audit.Record)
+	ed25519Seed []byte
 }
 
 type sshDeployAdapter struct{ r *sshdeploy.Runner }
@@ -124,12 +126,19 @@ func wireFleet(cfg Config, store *sqlite.Store, pub port.Publisher) (fleetWiring
 			return err
 		})
 	})
+	var defaultSeed []byte
+	if seeds, serr := hubID.Seeds(); serr == nil {
+		if raw, derr := base64.RawURLEncoding.DecodeString(seeds.Ed25519); derr == nil {
+			defaultSeed = raw
+		}
+	}
 	return fleetWiring{
-		svc:       svc,
-		handler:   h,
-		pq:        pqSec,
-		broker:    broker,
-		sshDeploy: sshDeployAdapter{r: sshdeploy.NewRunner(nil)},
+		svc:         svc,
+		handler:     h,
+		pq:          pqSec,
+		broker:      broker,
+		sshDeploy:   sshDeployAdapter{r: sshdeploy.NewRunner(nil)},
+		ed25519Seed: defaultSeed,
 		auditFn: func(ctx context.Context, rec audit.Record) {
 			_ = store.Do(ctx, func(r port.Repos) error {
 				_, err := r.Audit().Append(ctx, rec)

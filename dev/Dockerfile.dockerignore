@@ -3,6 +3,8 @@
 !go.sum
 !graphs/
 !graphs/**
+!policies/
+!policies/**
 !internal/
 !internal/**
 internal/adapter/web/dist/

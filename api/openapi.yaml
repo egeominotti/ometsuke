@@ -1202,7 +1202,7 @@ components:
   schemas:
     ActionKind:
       type: string
-      enum: [kill-process, pause-container, isolate-container]
+      enum: [kill-process, freeze-process, pause-container, isolate-container]
     ActionExecuteRequest:
       type: object
       additionalProperties: false

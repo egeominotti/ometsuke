@@ -89,6 +89,14 @@ const (
 	ActFleetSSHDeploy Action = "fleet-ssh-deploy"
 	// ActFleetRemoteAction: an operator executed a sealed action on an opt-in remote node.
 	ActFleetRemoteAction Action = "fleet-remote-action"
+	// ActFleetRollout: an operator staged a monitor-only policy canary rollout across a cluster.
+	ActFleetRollout Action = "fleet-rollout"
+	// ActFourEyesRequest: first operator requested a Four-Eyes cryptographic seal approval.
+	ActFourEyesRequest Action = "four-eyes-request"
+	// ActFourEyesCosign: second distinct operator cosigned a Four-Eyes approval seal.
+	ActFourEyesCosign Action = "four-eyes-cosign"
+	// ActFourEyesReject: second operator rejected a pending Four-Eyes approval request.
+	ActFourEyesReject Action = "four-eyes-reject"
 )
 
 // The acts a policy-refused record names in its Detail.
@@ -185,9 +193,9 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit, ActFleetRevoke, ActFleetToken, ActFleetSSHDeploy, ActFleetRemoteAction:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit, ActFleetRevoke, ActFleetToken, ActFleetSSHDeploy, ActFleetRemoteAction, ActFleetRollout, ActFourEyesRequest, ActFourEyesCosign:
 		return v == Approved
-	case ActCaseSeal:
+	case ActCaseSeal, ActFourEyesReject:
 		return v == Approved || v == Rejected
 	case ActEgressResult, ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
 		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal, ActDFIRDrift, ActWatchlistHit, ActFleetEnroll:

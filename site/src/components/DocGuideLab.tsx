@@ -22,6 +22,8 @@ const GUIDE_LAB_MAP: Record<string, DocLabConfig> = {
   'threat-investigation': { sandboxTab: 'events', scenarioId: 'ai-prompt-injection', defaultView: 'simulator', labContext: 'MITRE ATT&CK kill-chain triage' },
   'workload-egress': { sandboxTab: 'kernel', scenarioId: 'workload-egress-seal', defaultView: 'simulator', labContext: 'cgroup v2 egress allowlist & seal' },
   'autonomous-protection': { sandboxTab: 'decision', scenarioId: 'mcp-read-only', defaultView: 'simulator', labContext: 'Non-enforcing proposals & revocation' },
+  'ai-agent-guard': { sandboxTab: 'kernel', scenarioId: 'ai-prompt-injection', defaultView: 'simulator', labContext: 'AI coding agents, IMDS, GPU & MCP guard' },
+  'enterprise-governance': { sandboxTab: 'isometric', scenarioId: 'pq-reverse-rpc', defaultView: 'simulator', labContext: 'Four-Eyes seals, Lateral 3D, NIS2/AI Act & GitOps' },
   // Decisions, AI & Fleet
   'decision-graph': { sandboxTab: 'decision', scenarioId: 'cel-alert-pipeline', defaultView: 'simulator', labContext: 'Bounded CEL & judge probability' },
   'language-models': { sandboxTab: 'decision', scenarioId: 'mcp-read-only', defaultView: 'simulator', labContext: 'Hostile-data framing & UTC spend caps' },

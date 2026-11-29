@@ -68,6 +68,17 @@ services:
     healthcheck:
       <<: *health
       test: [CMD, /lab, connected]
+  fleet-sim:
+    <<: *lab
+    pull_policy: never
+    command: [fleet-sim]
+    network_mode: service:simulator
+    depends_on:
+      console:
+        condition: service_healthy
+        restart: true
+    volumes:
+      - state:/lab-data/state:ro
   initialize:
     <<: *lab
     pull_policy: never
@@ -78,6 +89,8 @@ services:
         condition: service_healthy
       ingress:
         condition: service_healthy
+      fleet-sim:
+        condition: service_started
     volumes:
       - state:/lab-data/state
 
