@@ -114,6 +114,27 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 		})
 	}
 
+	var (
+		dfirRunning atomic.Bool
+		dfirPushed  atomic.Bool
+	)
+	triggerForensics := func() {
+		if !dfirRunning.CompareAndSwap(false, true) {
+			return
+		}
+		wg.Go(func() {
+			defer dfirRunning.Store(false)
+			now := time.Now().UTC()
+			posture := hostinfo.ReadPosture()
+			sweep := forensics.BuildSweepReport(now, hostinfo.RunForensicsSweep(nil), 0)
+			if err := transport.SendForensics(ctx, sweep, posture.Score); err != nil {
+				log.Warn("fleet forensics push failed", "err", err)
+				return
+			}
+			dfirPushed.Store(true)
+		})
+	}
+
 	sendHeartbeat := func() {
 		live := getLive()
 		var ver string
@@ -137,27 +158,13 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 			return
 		}
 		deadman.HeartbeatOK(time.Now().UTC())
+		if !dfirPushed.Load() {
+			triggerForensics()
+		}
 		reconcileFleetPolicies(ctx, transport, live, deadman, loadedHashes, log)
 	}
 
-	var dfirRunning atomic.Bool
-	triggerForensics := func() {
-		if !dfirRunning.CompareAndSwap(false, true) {
-			return
-		}
-		wg.Go(func() {
-			defer dfirRunning.Store(false)
-			now := time.Now().UTC()
-			posture := hostinfo.ReadPosture()
-			sweep := forensics.BuildSweepReport(now, hostinfo.RunForensicsSweep(nil), 0)
-			if err := transport.SendForensics(ctx, sweep, posture.Score); err != nil {
-				log.Warn("fleet forensics push failed", "err", err)
-			}
-		})
-	}
-
 	sendHeartbeat()
-	triggerForensics()
 
 	if pqClient != nil {
 		wg.Go(func() {

@@ -46,6 +46,12 @@ for tpl in (chart / "templates").glob("*.yaml"):
     opens = txt.count("{{")
     closes = txt.count("}}")
     assert opens == closes, f"{tpl.name}: unbalanced Go template delimiters ({opens} vs {closes})"
+hub_tpl = (chart / "templates/hub-deployment.yaml").read_text()
+for req_line in ("fsGroupChangePolicy: OnRootMismatch", "runAsGroup: 10001", "runAsNonRoot: true"):
+    assert req_line in hub_tpl, f"hub-deployment.yaml missing required securityContext setting: {req_line}"
+agent_tpl = (chart / "templates/agent-daemonset.yaml").read_text()
+for req_line in ("supplementalGroups: [0]", "runAsNonRoot: true"):
+    assert req_line in agent_tpl, f"agent-daemonset.yaml missing required securityContext setting: {req_line}"
 print("Helm static manifest & template checks passed.")
 PY
 fi
