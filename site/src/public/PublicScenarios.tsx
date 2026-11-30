@@ -104,7 +104,11 @@ export function PublicScenarios({ onSelectConsoleTab }: { onSelectConsoleTab: (t
   const active = SCENARIOS.find((s) => s.id === activeId) ?? SCENARIOS[0]
 
   return (
-    <section id="scenarios" aria-label="Real-world attack scenarios" className="w-full border-b border-border bg-bg">
+    <section
+      id="scenarios"
+      aria-label="Real-world attack scenarios"
+      className="w-full scroll-mt-[56px] border-b border-border bg-bg"
+    >
       <div className="w-full px-[20px] py-[44px] md:px-[40px] lg:py-[60px] xl:px-[64px]">
         <div className="mb-[20px] flex flex-wrap items-end justify-between gap-[14px]">
           <div className="space-y-[8px]">

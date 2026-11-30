@@ -9,7 +9,7 @@ const NAV_ITEMS = [
   { to: '/#scenarios', label: 'Scenarios' },
   { to: '/#edge-iot', label: 'Edge & IoT' },
   { to: '/#live-demo', label: 'Live Dashboard' },
-  { to: '/#how-it-works', label: 'How It Works' },
+  { to: '/#compare', label: 'Compare' },
   { to: '/#compliance', label: 'Compliance' },
   { to: '/#pilot', label: 'Plans' },
 ] as const

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { PublicBuyers } from './PublicBuyers'
+import { PublicComparison } from './PublicComparison'
 import { PublicCompliance } from './PublicCompliance'
 import { PublicDashboardPreview, type DashTab } from './PublicDashboardPreview'
 import { PublicEdgeAndMetrics } from './PublicEdgeAndMetrics'
@@ -23,6 +24,7 @@ export function PublicHomePage() {
       <PublicScenarios onSelectConsoleTab={openConsoleTab} />
       <PublicEdgeAndMetrics />
       <PublicDashboardPreview activeTab={dashTab} onTabChange={setDashTab} />
+      <PublicComparison />
       <PublicHowItWorks onSelectConsoleTab={openConsoleTab} />
       <PublicBuyers />
       <PublicCompliance />

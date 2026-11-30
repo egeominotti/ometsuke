@@ -46,7 +46,7 @@ export function PublicEdgeAndMetrics() {
     <section
       id="edge-iot"
       aria-label="Embedded Linux, IoT hub offloading, and verified platform metrics"
-      className="w-full border-b border-border bg-surface"
+      className="w-full scroll-mt-[56px] border-b border-border bg-surface"
     >
       <div className="w-full px-[20px] py-[44px] md:px-[40px] lg:py-[60px] xl:px-[64px]">
         <div className="mb-[24px] flex flex-wrap items-end justify-between gap-[16px]">

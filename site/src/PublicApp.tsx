@@ -63,6 +63,7 @@ function PublicShell() {
                 <li><Link to="/#scenarios">Real-World Scenarios</Link></li>
                 <li><Link to="/#edge-iot">Embedded &amp; IoT Edge</Link></li>
                 <li><Link to="/#live-demo">Live Dashboard Preview</Link></li>
+                <li><Link to="/#compare">KPIs &amp; Comparison</Link></li>
                 <li><Link to="/#compliance">Regulatory Readiness</Link></li>
               </ul>
             </div>
