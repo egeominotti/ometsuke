@@ -108,7 +108,7 @@ func (s sources) resolveAuth(cfg *Config) error {
 		a.AllowInsecureHTTP = v
 	}
 	if (a.TLSCert == "") != (a.TLSKey == "") {
-		return errors.New("give both -tls-cert and -tls-key, or neither")
+		return errors.New("give both -tls-cert and -tls-priv, or neither")
 	}
 	if a.Mode == "oidc" && (a.OIDCIssuer == "" || a.OIDCClientID == "" || a.OIDCRedirectURL == "") {
 		return errors.New("oidc auth mode requires -oidc-issuer, -oidc-client-id and -oidc-redirect-url")
@@ -132,7 +132,7 @@ func validateListenWithAuth(addr string, a AuthConfig) error {
 	}
 	_ = host
 	if a.TLSCert == "" && !a.AllowInsecureHTTP {
-		return fmt.Errorf("-listen %q is not loopback: configure -tls-cert and -tls-key (or -allow-insecure-http behind a TLS proxy)", addr)
+		return fmt.Errorf("-listen %q is not loopback: configure -tls-cert and -tls-priv (or -allow-insecure-http behind a TLS proxy)", addr)
 	}
 	return nil
 }

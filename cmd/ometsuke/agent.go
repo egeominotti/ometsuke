@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -36,7 +37,12 @@ func runAgent(args []string, getenv func(string) string, stderr io.Writer) int {
 	allowActions := fs.Bool("allow-remote-actions", false, "opt-in: allow hub-sealed kill-process/pause-container/isolate-container RPC actions")
 	interval := fs.Duration("heartbeat", 20*time.Second, "heartbeat interval")
 	deadmanTimeout := fs.Duration("deadman-timeout", 60*time.Second, "auto-rollback grace timeout for newly enforced policies if hub heartbeat fails")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil || fs.NArg() != 0 {
+		if err == nil {
+			fmt.Fprintf(stderr, "ometsuke agent: unexpected arguments: %v\n", fs.Args())
+		}
 		return 2
 	}
 	hostname, _ := os.Hostname()
@@ -82,7 +88,12 @@ func runAgentEnroll(args []string, getenv func(string) string, stderr io.Writer)
 	hubCA := fs.String("hub-ca", getenv("OMETSUKE_HUB_CA"), "Optional PEM CA certificate for hub TLS 1.3")
 	insecureHTTP := fs.Bool("insecure-allow-http", false, "Allow plain http:// for non-loopback lab hubs")
 	allowActions := fs.Bool("allow-remote-actions", false, "Opt-in: record remote action capability on this node")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil || fs.NArg() != 0 {
+		if err == nil {
+			fmt.Fprintf(stderr, "ometsuke agent enroll: unexpected arguments: %v\n", fs.Args())
+		}
 		return 2
 	}
 	hostname, _ := os.Hostname()

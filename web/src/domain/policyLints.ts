@@ -22,27 +22,40 @@ export function lintTracingPolicyYAML(yaml: string): PolicyLint[] {
     return idx >= 0 ? idx + 1 : undefined
   }
 
-  // 1. Hard Rule #4: Always load in monitor mode first.
-  const enforceLine = findLine(/policy-mode:\s*["']?enforce["']?/u)
+  const findSpecOptionLine = (optionName: string, wantValue: RegExp): number | undefined => {
+    for (let i = 0; i < lines.length; i++) {
+      if (new RegExp(`^\\s*-\\s*name:\\s*["']?${optionName}["']?\\s*$`, 'u').test(lines[i] ?? '')) {
+        const nextLine = lines[i + 1] ?? ''
+        if (wantValue.test(nextLine)) return i + 2
+      }
+    }
+    return undefined
+  }
+
+  // 1. Hard Rule #4: Always load in monitor mode first (check spec.options and legacy annotation form).
+  const enforceLine =
+    findSpecOptionLine('policy-mode', /^\s*value:\s*["']?enforce["']?\s*$/u) ?? findLine(/policy-mode:\s*["']?enforce["']?/u)
   if (enforceLine !== undefined) {
     lints.push({
       severity: 'error',
       line: enforceLine,
       rule: 'monitor-first',
-      message: 'Hard Rule #4: Policies must load with metadata.annotations["policy-mode"]: "monitor" first.',
+      message: 'Hard Rule #4: Policies must load with spec.options policy-mode: "monitor" first.',
     })
   }
 
-  // 2. Tetragon v1.8.0 quirk: Override on security_* kprobe requires disable-kprobe-multi: "1".
+  // 2. Tetragon v1.8.0 quirk: Override on security_* kprobe requires spec.options disable-kprobe-multi: "1".
   const hasSecurityKprobe = /call:\s*["']?security_/u.test(yaml)
   const hasOverride = /action:\s*["']?Override["']?/u.test(yaml)
-  const hasDisableMulti = /disable-kprobe-multi:\s*["']?1["']?/u.test(yaml)
+  const hasDisableMulti =
+    findSpecOptionLine('disable-kprobe-multi', /^\s*value:\s*["']?1["']?\s*$/u) !== undefined ||
+    /disable-kprobe-multi:\s*["']?1["']?/u.test(yaml)
   if (hasSecurityKprobe && hasOverride && !hasDisableMulti) {
     lints.push({
       severity: 'error',
       line: findLine(/action:\s*["']?Override["']?/u),
       rule: 'kprobe-multi-override',
-      message: 'Tetragon v1.8.0: Override on security_* kprobes fails silently unless metadata.annotations["disable-kprobe-multi"] = "1".',
+      message: 'Tetragon v1.8.0: Override on security_* kprobes fails silently unless spec.options includes disable-kprobe-multi: "1".',
     })
   }
 
@@ -101,9 +114,10 @@ export const STUDIO_TEMPLATES: StudioTemplate[] = [
 kind: TracingPolicy
 metadata:
   name: custom-ai-credential-watch
-  annotations:
-    policy-mode: monitor
 spec:
+  options:
+    - name: policy-mode
+      value: monitor
   kprobes:
     - call: security_file_open
       syscall: false
@@ -126,9 +140,10 @@ spec:
 kind: TracingPolicy
 metadata:
   name: custom-fileless-memfd-watch
-  annotations:
-    policy-mode: monitor
 spec:
+  options:
+    - name: policy-mode
+      value: monitor
   kprobes:
     - call: sys_memfd_create
       syscall: true
@@ -144,10 +159,12 @@ spec:
 kind: TracingPolicy
 metadata:
   name: custom-security-override-watch
-  annotations:
-    policy-mode: monitor
-    disable-kprobe-multi: "1"
 spec:
+  options:
+    - name: policy-mode
+      value: monitor
+    - name: disable-kprobe-multi
+      value: "1"
   kprobes:
     - call: security_file_open
       syscall: false

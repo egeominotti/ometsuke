@@ -1,6 +1,6 @@
 import type { components } from '../generated/schema'
 import type { LiveStatus, StreamHandlers } from '../client'
-import { getActiveNode } from '../nodeScope'
+import { getActiveNode, subscribeActiveNode } from '../nodeScope'
 import { isEntry } from './entryShape'
 
 type Entry = components['schemas']['Entry']
@@ -29,11 +29,7 @@ function parseEntry(data: unknown): Entry | undefined {
  * Follows `GET /api/v1/stream`. A `reset` closes the source, tells the handler and reopens it
  * after a second; a source the browser gave up on is reopened with a growing delay.
  */
-export function openLedgerStream(
-  open: (url: string) => EventSource,
-  h: StreamHandlers,
-  url: string = URL,
-): { close(): void } {
+export function openLedgerStream(open: (url: string) => EventSource, h: StreamHandlers, url: string = URL): { close(): void } {
   let source: EventSource | undefined
   let stopped = false
   let delay = FIRST_DELAY
@@ -139,12 +135,30 @@ export function openLedgerStream(
   }
 
   const ticker = setInterval(() => report(false), REPORT_EVERY)
+  const unsubscribeNode =
+    url === URL
+      ? subscribeActiveNode(() => {
+          if (stopped) return
+          if (reopen !== undefined) {
+            clearTimeout(reopen)
+            reopen = undefined
+          }
+          source?.close()
+          source = undefined
+          state = 'connecting'
+          delay = FIRST_DELAY
+          report(true)
+          h.onReset()
+          connect()
+        })
+      : undefined
   report(true)
   connect()
 
   return {
     close() {
       stopped = true
+      unsubscribeNode?.()
       clearInterval(ticker)
       if (reopen !== undefined) clearTimeout(reopen)
       source?.close()

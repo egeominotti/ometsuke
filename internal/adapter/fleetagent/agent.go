@@ -22,14 +22,16 @@ import (
 
 // Config configures a remote node agent.
 type Config struct {
-	HubURL     string
-	Token      string
-	NodeID     domainfleet.NodeID
-	Hostname   string
-	Cluster    string
-	Labels     map[string]string
-	HTTPClient *http.Client
-	Log        *slog.Logger
+	HubURL            string
+	Token             string
+	NodeID            domainfleet.NodeID
+	Hostname          string
+	Cluster           string
+	Labels            map[string]string
+	HubCAPath         string
+	InsecureAllowHTTP bool
+	HTTPClient        *http.Client
+	Log               *slog.Logger
 }
 
 // Client talks to the Ometsuke hub over HTTPS.
@@ -44,17 +46,20 @@ func New(cfg Config) (*Client, error) {
 	if err := domainfleet.ValidateNodeID(cfg.NodeID); err != nil {
 		return nil, err
 	}
-	u, err := url.Parse(strings.TrimRight(cfg.HubURL, "/"))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return nil, errors.New("fleet agent requires a valid http(s) hub URL")
+	hubURL, err := CheckHubURL(cfg.HubURL, cfg.InsecureAllowHTTP)
+	if err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(cfg.Token) == "" {
 		return nil, errors.New("fleet agent requires a node bearer token")
 	}
-	cfg.HubURL = strings.TrimRight(cfg.HubURL, "/")
+	cfg.HubURL = hubURL
 	httpClient := cfg.HTTPClient
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 15 * time.Second}
+		httpClient, err = BuildPQHTTPClient(cfg.HubCAPath, 15*time.Second)
+		if err != nil {
+			return nil, err
+		}
 	}
 	log := cfg.Log
 	if log == nil {

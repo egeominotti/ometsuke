@@ -4,8 +4,8 @@ package action
 
 import (
 	"fmt"
+	"math"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
@@ -53,11 +53,11 @@ func (r Request) Check() error {
 	}
 	switch r.Kind {
 	case KindKillProcess, KindFreezeProcess:
-		if r.PID <= 1 {
-			return errs.Invalid("Invalid PID", "Refusing to signal PID 0 or 1.")
+		if r.PID <= 1 || r.PID > math.MaxInt32 {
+			return errs.Invalid("Invalid PID", "PID must be between 2 and 2147483647 (signed pid_t range).")
 		}
 	case KindPauseContainer, KindIsolateContainer:
-		if !containerIDPattern.MatchString(strings.TrimSpace(string(r.ContainerID))) {
+		if !containerIDPattern.MatchString(string(r.ContainerID)) {
 			return errs.Invalid("Invalid container ID", "Container actions require a 12 to 64 hex-character container ID.")
 		}
 	default:

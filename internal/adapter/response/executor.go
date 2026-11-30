@@ -6,10 +6,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"syscall"
@@ -44,6 +47,9 @@ func New(dockerSocket string) *Executor {
 	if sock := strings.TrimPrefix(dockerSocket, "unix://"); dockerSocket != "" && dockerSocket != "off" && sock != "" {
 		client = &http.Client{
 			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 			Transport: &http.Transport{
 				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 					return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", sock)
@@ -67,6 +73,9 @@ func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outc
 	now := e.now().UTC()
 	switch req.Kind {
 	case action.KindKillProcess:
+		if req.PID <= 1 || req.PID > math.MaxInt32 {
+			return action.Outcome{}, errs.Invalid("Invalid PID", "PID must be between 2 and 2147483647.")
+		}
 		if int(req.PID) == e.selfPID {
 			return action.Outcome{}, errs.Invalid("Invalid PID", "Ometsuke refuses to signal its own process.")
 		}
@@ -81,6 +90,9 @@ func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outc
 			Detail:     fmt.Sprintf("sent SIGKILL to pid %d under seal by %s", req.PID, req.Seal.By.Name),
 		}, nil
 	case action.KindFreezeProcess:
+		if req.PID <= 1 || req.PID > math.MaxInt32 {
+			return action.Outcome{}, errs.Invalid("Invalid PID", "PID must be between 2 and 2147483647.")
+		}
 		if int(req.PID) == e.selfPID {
 			return action.Outcome{}, errs.Invalid("Invalid PID", "Ometsuke refuses to signal its own process.")
 		}
@@ -169,22 +181,26 @@ func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error)
 		return 0, err
 	}
 	disconnected := 0
+	var errsList []error
 	for netName := range info.NetworkSettings.Networks {
 		payload, _ := json.Marshal(map[string]any{"Container": id, "Force": true})
-		discReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/networks/"+netName+"/disconnect", bytes.NewReader(payload))
+		discReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/networks/"+url.PathEscape(netName)+"/disconnect", bytes.NewReader(payload))
 		if err != nil {
-			return disconnected, err
+			errsList = append(errsList, err)
+			continue
 		}
 		discReq.Header.Set("Content-Type", "application/json")
 		discResp, err := e.dockerClient.Do(discReq)
 		if err != nil {
-			return disconnected, err
+			errsList = append(errsList, err)
+			continue
 		}
 		_ = discResp.Body.Close()
 		if discResp.StatusCode < 200 || discResp.StatusCode >= 300 {
-			return disconnected, fmt.Errorf("docker disconnect %s returned %d", netName, discResp.StatusCode)
+			errsList = append(errsList, fmt.Errorf("docker disconnect %s returned %d", netName, discResp.StatusCode))
+			continue
 		}
 		disconnected++
 	}
-	return disconnected, nil
+	return disconnected, errors.Join(errsList...)
 }

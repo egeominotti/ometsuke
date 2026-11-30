@@ -38,8 +38,8 @@ func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRe
 		in.CaseID = *b.CaseID
 	}
 	if b.PID != nil {
-		if *b.PID < 0 || *b.PID > math.MaxUint32 {
-			return nil, errs.Invalid(invalidTitle, "PID must be between 0 and 4294967295.")
+		if *b.PID < 0 || *b.PID > math.MaxInt32 {
+			return nil, errs.Invalid(invalidTitle, "PID must be between 0 and 2147483647.")
 		}
 		in.PID = uint32(*b.PID)
 	}
@@ -49,8 +49,8 @@ func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRe
 	var target string
 	switch in.Kind {
 	case action.KindKillProcess, action.KindFreezeProcess:
-		if in.PID <= 1 {
-			return nil, errs.Invalid("Invalid PID", "Refusing to signal PID 0 or 1.")
+		if in.PID <= 1 || in.PID > math.MaxInt32 {
+			return nil, errs.Invalid("Invalid PID", "PID must be between 2 and 2147483647.")
 		}
 		target = strconv.FormatUint(uint64(in.PID), 10)
 	case action.KindPauseContainer, action.KindIsolateContainer:

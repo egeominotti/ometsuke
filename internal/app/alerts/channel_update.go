@@ -44,6 +44,9 @@ func (u ChannelUpdate) apply(dest alert.Destination) (alert.Destination, error) 
 	if dest.OTLPBearerToken != "" && u.OTLPBearerToken == nil && u.OTLPEndpoint != nil && *u.OTLPEndpoint != dest.OTLPEndpoint {
 		return dest, errs.Invalid("OTLP endpoint changed", "Re-enter the bearer token for the new endpoint, or clear it if the collector needs no token.")
 	}
+	if dest.PagerDutyRoutingKey != "" && u.PagerDutyRoutingKey == nil && u.PagerDutyEndpoint != nil && *u.PagerDutyEndpoint != dest.PagerDutyEndpoint {
+		return dest, errs.Invalid("PagerDuty endpoint changed", "Re-enter the routing key for the new endpoint.")
+	}
 
 	retain(&dest.WebhookURL, u.WebhookURL)
 	retain(&dest.SMTPHost, u.SMTPHost)

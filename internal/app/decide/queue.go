@@ -58,7 +58,9 @@ type loadedFact struct {
 	err   error
 }
 
-func (s *Service) matchBatch(ctx context.Context, ids []ledger.EntryID, h *schedule, needContainer bool) {
+func (s *Service) matchBatch(ctx context.Context, ids []ledger.EntryID, h *schedule) {
+	progs := s.loadedPrograms()
+	needContainer := slices.ContainsFunc(progs, func(p *program) bool { return p.enter.Inputs().Container })
 	loaded := make([]loadedFact, len(ids))
 	err := s.store.Read(ctx, func(r port.Repos) error {
 		var containers map[ledger.ContainerID]ledger.Container
@@ -122,7 +124,7 @@ func (s *Service) matchBatch(ctx context.Context, ids []ledger.EntryID, h *sched
 			continue
 		}
 		batch := &matched{entry: item.id}
-		for _, p := range s.loadedPrograms() {
+		for _, p := range progs {
 			yes, err := p.enter.Eval(ctx, item.facts)
 			if !yes && err == nil {
 				continue
@@ -155,7 +157,6 @@ func (s *Service) Run(ctx context.Context) error {
 			}
 		})
 	}
-	needContainer := slices.ContainsFunc(s.loadedPrograms(), func(p *program) bool { return p.enter.Inputs().Container })
 	var pending schedule
 	defer func() {
 		close(jobs)
@@ -195,7 +196,7 @@ func (s *Service) Run(ctx context.Context) error {
 					break drain
 				}
 			}
-			s.matchBatch(ctx, batch, &pending, needContainer)
+			s.matchBatch(ctx, batch, &pending)
 		case ready <- next:
 			heap.Pop(&pending)
 		case <-tick.C:

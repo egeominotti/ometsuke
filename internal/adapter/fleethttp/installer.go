@@ -34,14 +34,12 @@ func (h *Handler) serveInstallScript(w http.ResponseWriter, r *http.Request) {
 	scheme := "https"
 	if r.TLS == nil && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "http") {
 		scheme = "http"
-	} else if r.TLS == nil && (strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost")) {
+	} else if r.TLS == nil && (strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost") || strings.HasPrefix(r.Host, "[::1]")) {
 		scheme = "http"
 	}
-	hubURL := strings.TrimRight(r.URL.Query().Get("hub"), "/")
-	if hubURL == "" {
-		hubURL = scheme + "://" + r.Host
-	}
-	const forbiddenShellChars = "'\"`$;|&\r\n\t <>()*?[]\\"
+	// Never trust an arbitrary ?hub= query override (prevents binary download hijacking).
+	hubURL := scheme + "://" + r.Host
+	const forbiddenShellChars = "'\"`$;|&#\r\n\t <>()*?\\"
 	if strings.ContainsAny(hubURL, forbiddenShellChars) || strings.ContainsAny(rawTok, forbiddenShellChars) {
 		writeJSONError(w, http.StatusBadRequest, "invalid hub URL or token characters")
 		return
@@ -159,15 +157,26 @@ case "$(uname -m)" in
   *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
-CURL_OPTS="-fsSL"
-if [ -n "$HUB_CA" ]; then CURL_OPTS="$CURL_OPTS --cacert $HUB_CA"; fi
+if [ -n "$HUB_CA" ]; then
+  case "$HUB_CA" in
+    *[!A-Za-z0-9._/@:+-]*|-*)
+      echo "[ometsuke] Invalid --hub-ca path" >&2; exit 2 ;;
+  esac
+  if [ ! -f "$HUB_CA" ]; then
+    echo "[ometsuke] --hub-ca file not found: $HUB_CA" >&2; exit 2
+  fi
+fi
 
 TMP_BIN="$(mktemp /tmp/ometsuke-bin.XXXXXX)"
 TMP_HDR="$(mktemp /tmp/ometsuke-hdr.XXXXXX)"
 trap 'rm -f "$TMP_BIN" "$TMP_HDR"' EXIT
 
 echo "[ometsuke] Downloading linux/$ARCH binary from $HUB_URL..."
-curl $CURL_OPTS -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}&token=${ENROLL_TOKEN}"
+if [ -n "$HUB_CA" ]; then
+  curl -fsSL --cacert "$HUB_CA" -H "Authorization: Bearer ${ENROLL_TOKEN}" -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}"
+else
+  curl -fsSL -H "Authorization: Bearer ${ENROLL_TOKEN}" -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}"
+fi
 WANT_SHA="$(grep -i '^x-ometsuke-sha256:' "$TMP_HDR" | tail -n 1 | awk '{gsub(/\r/,"",$2); print tolower($2)}')"
 GOT_SHA="$(sha256sum "$TMP_BIN" | awk '{print tolower($1)}')"
 if [ -z "$WANT_SHA" ] || [ "$WANT_SHA" != "$GOT_SHA" ]; then
@@ -206,17 +215,17 @@ if [ "$AUTO_SUFFIX" -eq 1 ]; then
   NODE_ID="${NODE_ID}-$(head -c 3 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 
-ENROLL_FLAGS="-hub ${HUB_URL} -token ${ENROLL_TOKEN} -node-id ${NODE_ID} -credentials /var/lib/ometsuke-agent/credentials.json"
-if [ -n "$CLUSTER" ]; then ENROLL_FLAGS="$ENROLL_FLAGS -cluster ${CLUSTER}"; fi
-if [ "$ALLOW_REMOTE_ACTIONS" -eq 1 ]; then ENROLL_FLAGS="$ENROLL_FLAGS -allow-remote-actions"; fi
-if [ "$INSECURE_HTTP" -eq 1 ]; then ENROLL_FLAGS="$ENROLL_FLAGS -insecure-allow-http"; fi
-if [ -n "$HUB_CA" ]; then ENROLL_FLAGS="$ENROLL_FLAGS -hub-ca ${HUB_CA}"; fi
+set -- -hub "$HUB_URL" -node-id "$NODE_ID" -credentials /var/lib/ometsuke-agent/credentials.json
+if [ -n "$CLUSTER" ]; then set -- "$@" -cluster "$CLUSTER"; fi
+if [ "$ALLOW_REMOTE_ACTIONS" -eq 1 ]; then set -- "$@" -allow-remote-actions; fi
+if [ "$INSECURE_HTTP" -eq 1 ]; then set -- "$@" -insecure-allow-http; fi
+if [ -n "$HUB_CA" ]; then set -- "$@" -hub-ca "$HUB_CA"; fi
 
 echo "[ometsuke] Enrolling Post-Quantum identity (ML-DSA-65 + Ed25519 + HPKE MLKEM768X25519)..."
 if command -v sudo >/dev/null 2>&1; then
-  sudo -u ometsuke-agent /usr/local/bin/ometsuke agent enroll $ENROLL_FLAGS
+  sudo -u ometsuke-agent env OMETSUKE_ENROLL_TOKEN="$ENROLL_TOKEN" /usr/local/bin/ometsuke agent enroll "$@"
 else
-  su -s /bin/sh ometsuke-agent -c "/usr/local/bin/ometsuke agent enroll $ENROLL_FLAGS"
+  OMETSUKE_ENROLL_TOKEN="$ENROLL_TOKEN" su -s /bin/sh ometsuke-agent -c 'exec /usr/local/bin/ometsuke agent enroll "$@"' -- "$@"
 fi
 
 CAPS="CAP_SYS_PTRACE CAP_DAC_READ_SEARCH"

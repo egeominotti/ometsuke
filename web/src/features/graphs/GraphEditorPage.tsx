@@ -24,7 +24,8 @@ function bumpRevisionYaml(yaml: string): string {
 }
 
 function appendInvestigatedSnippet(yaml: string): string {
-  const id = `ai_check_${String(Math.floor(Date.now() % 1000))}`
+  const id = `ai-check-${String(Math.floor(Date.now() % 1000))}`
+  const reviewTarget = /^\s{2}to-a-person:/mu.test(yaml) ? 'to-a-person' : 'review'
   const snippet = [
     `  ${id}:`,
     '    kind: investigated',
@@ -34,9 +35,9 @@ function appendInvestigatedSnippet(yaml: string): string {
     '      scope: process-tree',
     '      window: 1m',
     '      max_entries: 20',
-    '    yes: review',
+    `    yes: ${reviewTarget}`,
     '    no: close',
-    '    uncertain: review',
+    `    uncertain: ${reviewTarget}`,
   ].join('\n')
   return yaml.trimEnd() + '\n' + snippet + '\n'
 }
@@ -60,7 +61,12 @@ function EditorWorkspace({
   const [validating, setValidating] = useState(false)
   const [reason, setReason] = useState('')
   const reasonField = useRef<HTMLTextAreaElement>(null)
-  const seal = useSeal<'reason'>({ invalidate: [['pending', 'graphs'], ['pending', 'audit']] })
+  const seal = useSeal<'reason'>({
+    invalidate: [
+      ['pending', 'graphs'],
+      ['pending', 'audit'],
+    ],
+  })
   const reasonProblem = seal.problemOf('reason')
 
   async function validateText(nextYaml: string) {
@@ -98,11 +104,22 @@ function EditorWorkspace({
         <div className="min-w-[220px] flex-1">
           <Field label="Loaded graph" htmlFor="editor-graph-select">
             <Select id="editor-graph-select" value={initial.name} onChange={(e) => onSelectGraph(e.target.value)}>
-              {available.map((n) => <option key={n} value={n}>{printable(n)}</option>)}
+              {available.map((n) => (
+                <option key={n} value={n}>
+                  {printable(n)}
+                </option>
+              ))}
             </Select>
           </Field>
         </div>
-        <Button variant="outline" onClick={() => { const next = bumpRevisionYaml(yaml); setYaml(next); void validateText(next) }}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            const next = bumpRevisionYaml(yaml)
+            setYaml(next)
+            void validateText(next)
+          }}
+        >
           Bump revision
         </Button>
         <Button variant="outline" onClick={() => setYaml(appendInvestigatedSnippet(yaml))}>
@@ -113,7 +130,11 @@ function EditorWorkspace({
         </Button>
       </Panel>
 
-      {valError && <Notice title="Validation failed" role="alert">{valError}</Notice>}
+      {valError && (
+        <Notice title="Validation failed" role="alert">
+          {valError}
+        </Notice>
+      )}
       {validation && !validation.valid && (
         <Notice title="Graph validation problems" role="alert">
           {validation.problems.join(' · ')}
@@ -125,9 +146,7 @@ function EditorWorkspace({
         </Notice>
       )}
 
-      {preview && (
-        <DecisionDiagram key={`${preview.name}/${String(preview.revision)}/${String(preview.nodes.length)}`} graph={preview} />
-      )}
+      {preview && <DecisionDiagram key={`${preview.name}/${String(preview.revision)}/${String(preview.nodes.length)}`} graph={preview} />}
 
       <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
         <Panel as="section" aria-label="Graph YAML source" className="flex flex-col gap-[10px] p-[20px]">
@@ -145,7 +164,8 @@ function EditorWorkspace({
         <Panel as="section" ticks aria-label="Seal and save revision" className="flex flex-col gap-[14px] p-[20px]">
           <h2 className="m-0 text-subtitle">Seal and save revision</h2>
           <p className="m-0 text-ink-muted">
-            Saving writes the validated YAML atomically (0600), records a graph-edit seal in the audit log, and hot-reloads active evaluators without enforcing any kernel action.
+            Saving writes the validated YAML atomically (0600), records a graph-edit seal in the audit log, and hot-reloads active
+            evaluators without enforcing any kernel action.
           </p>
           <Field label="Reason, kept in the audit log" htmlFor="graph-save-reason">
             <TextArea
@@ -184,13 +204,22 @@ export function GraphEditorPage() {
         <AppLink href="/graphs/catalog">Catalog</AppLink>
       </PageHeader>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
-        Edit decision graph steps, expressions, thresholds and AI investigation branches, preview the compiled DAG, and seal a new revision to hot-reload evaluators.
+        Edit decision graph steps, expressions, thresholds and AI investigation branches, preview the compiled DAG, and seal a new revision
+        to hot-reload evaluators.
       </p>
-      {savedNote && <Notice title="Revision saved" role="status">{savedNote}</Notice>}
+      {savedNote && (
+        <Notice title="Revision saved" role="status">
+          {savedNote}
+        </Notice>
+      )}
       {graphName === '' && graphsView.status === 'loading' && <StatePanel state="loading">Reading loaded graphs</StatePanel>}
       {graphName === '' && graphsView.status === 'ready' && <StatePanel state="empty">No decision graph is loaded.</StatePanel>}
       {graphName !== '' && source.status === 'loading' && <StatePanel state="loading">Reading graph source</StatePanel>}
-      {graphName !== '' && source.status === 'error' && <StatePanel state="error" onRetry={() => source.retry()}>{source.message}</StatePanel>}
+      {graphName !== '' && source.status === 'error' && (
+        <StatePanel state="error" onRetry={() => source.retry()}>
+          {source.message}
+        </StatePanel>
+      )}
       {graphName !== '' && source.status === 'unavailable' && <StatePanel state="empty">{source.why.text}</StatePanel>}
       {graphName !== '' && source.status === 'ready' && (
         <EditorWorkspace

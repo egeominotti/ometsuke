@@ -53,7 +53,9 @@ export function MenuChoice({
   const labelId = useId()
   return (
     <DropdownMenu.Group aria-labelledby={labelId}>
-      <DropdownMenu.Label id={labelId} className="block px-[12px] pt-[4px] pb-[4px] text-label text-ink-muted uppercase">{label}</DropdownMenu.Label>
+      <DropdownMenu.Label id={labelId} className="block px-[12px] pt-[4px] pb-[4px] text-label text-ink-muted uppercase">
+        {label}
+      </DropdownMenu.Label>
       <DropdownMenu.RadioGroup value={value} onValueChange={onValueChange}>
         {children}
       </DropdownMenu.RadioGroup>
@@ -88,6 +90,17 @@ export function MenuLinkItem({ href, children }: { href: string; children: React
       >
         {children}
       </a>
+    </DropdownMenu.Item>
+  )
+}
+
+export function MenuActionItem({ onSelect, children }: { onSelect: () => void; children: ReactNode }) {
+  return (
+    <DropdownMenu.Item
+      onSelect={onSelect}
+      className="flex h-[32px] cursor-pointer items-center gap-[8px] px-[12px] text-body text-ink outline-none data-[highlighted]:bg-accent-soft"
+    >
+      {children}
     </DropdownMenu.Item>
   )
 }

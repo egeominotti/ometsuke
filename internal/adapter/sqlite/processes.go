@@ -14,8 +14,14 @@ import (
 const processColumns = `exec_id, parent, pid, uid, binary, args, container_id, in_init_tree, started, exited,
 exit_signal, cwd, auid, exit_status, replaced_by, exec_seen`
 
-const upsertProcess = `INSERT OR REPLACE INTO processes (` + processColumns + `)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+const upsertProcess = `INSERT INTO processes (` + processColumns + `)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(exec_id) DO UPDATE SET
+	parent = excluded.parent, pid = excluded.pid, uid = excluded.uid,
+	binary = excluded.binary, args = excluded.args, container_id = excluded.container_id,
+	in_init_tree = excluded.in_init_tree, started = excluded.started, exited = excluded.exited,
+	exit_signal = excluded.exit_signal, cwd = excluded.cwd, auid = excluded.auid,
+	exit_status = excluded.exit_status, replaced_by = excluded.replaced_by, exec_seen = excluded.exec_seen`
 
 // byContainer reads a container's newest processes in the order of the
 // processes_container_started index, so it never sorts them all.

@@ -25,7 +25,7 @@ components:
   schemas:
     CatalogPolicyCategory:
       type: string
-      enum: [kernel-hardening, network, credentials, escape, execution, persistence, integrity]
+      enum: [kernel-hardening, network, credentials, escape, execution, persistence, integrity, ai-agents]
     CatalogPolicy:
       type: object
       required: [id, name, title, category, summary, mode, yaml]

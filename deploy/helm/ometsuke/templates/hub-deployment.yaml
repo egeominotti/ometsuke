@@ -33,19 +33,27 @@ spec:
         app.kubernetes.io/name: ometsuke-hub
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: hub
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           args:
             - "-listen={{ .Values.hub.listen }}"
             - "-data=/var/lib/ometsuke"
             - "-auth-mode={{ .Values.hub.auth.mode }}"
-            - "-allowed-hosts={{ .Values.hub.allowedHosts }}"
+            - "-allowed-hosts={{ .Values.hub.allowedHosts }},{{ .Release.Name }}-hub,{{ .Release.Name }}-hub.{{ .Release.Namespace }}.svc,{{ .Release.Name }}-hub.{{ .Release.Namespace }}.svc.cluster.local"
             {{- if eq .Values.hub.auth.mode "oidc" }}
             - "-oidc-issuer={{ .Values.hub.auth.oidcIssuer }}"
             - "-oidc-client-id={{ .Values.hub.auth.oidcClientID }}"

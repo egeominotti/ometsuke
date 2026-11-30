@@ -196,6 +196,6 @@ describe('OIDC and RBAC identity in the operator menu', () => {
     await userEvent.click(trigger)
     expect(screen.getByText('alice@example.test')).toBeInTheDocument()
     expect(screen.getByText('admin')).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveAttribute('href', '/auth/logout')
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
   })
 })

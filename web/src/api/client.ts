@@ -94,10 +94,13 @@ export interface ConsoleClient {
     uncertainEmails: (after?: string) => Promise<S['UncertainEmailPage']>
   }
   threats(): Promise<S['ThreatSignals']>
-  autonomy: { read: () => Promise<S['AutonomyView']>; update: (request: S['AutonomyChange']) => Promise<S['AutonomyView']> }
+  autonomy: {
+    read: () => Promise<S['AutonomyView']>
+    update: (request: S['AutonomyChange'], fourEyesApprovalId?: string) => Promise<S['AutonomyView']>
+  }
   egress: {
     read: (query: { target?: string; generation?: string; from?: string; until?: string }, signal?: AbortSignal) => Promise<S['EgressView']>
-    update: (request: S['EgressChange']) => Promise<S['EgressView']>
+    update: (request: S['EgressChange'], fourEyesApprovalId?: string) => Promise<S['EgressView']>
   }
   protection: { read: () => Promise<S['ProtectionView']>; update: (request: S['ProtectionChange']) => Promise<S['ProtectionView']> }
   auth: {
@@ -137,7 +140,13 @@ export interface ConsoleClient {
   }
   forensics: {
     sweep: () => Promise<S['HostForensicsSweep']>
-    iocScan: (query?: { ips?: string; ports?: string; hashes?: string; patterns?: string; builtin?: boolean }) => Promise<S['ForensicsIOCScanResult']>
+    iocScan: (query?: {
+      ips?: string
+      ports?: string
+      hashes?: string
+      patterns?: string
+      builtin?: boolean
+    }) => Promise<S['ForensicsIOCScanResult']>
   }
   proposals: {
     policyDrafts: () => Promise<S['PolicyDraft'][]>

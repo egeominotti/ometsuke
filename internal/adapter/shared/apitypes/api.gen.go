@@ -580,6 +580,7 @@ func (e CaseRecommendationVerdict) Valid() bool {
 
 // Defines values for CatalogPolicyCategory.
 const (
+	CatalogPolicyCategoryAiAgents        CatalogPolicyCategory = "ai-agents"
 	CatalogPolicyCategoryCredentials     CatalogPolicyCategory = "credentials"
 	CatalogPolicyCategoryEscape          CatalogPolicyCategory = "escape"
 	CatalogPolicyCategoryExecution       CatalogPolicyCategory = "execution"
@@ -592,6 +593,8 @@ const (
 // Valid indicates whether the value is a known member of the CatalogPolicyCategory enum.
 func (e CatalogPolicyCategory) Valid() bool {
 	switch e {
+	case CatalogPolicyCategoryAiAgents:
+		return true
 	case CatalogPolicyCategoryCredentials:
 		return true
 	case CatalogPolicyCategoryEscape:

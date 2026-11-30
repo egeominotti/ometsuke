@@ -12,8 +12,8 @@ import (
 
 // Replay counts mutually exclusive outcomes from a local, read-only graph walk.
 type Replay struct {
-	Graph                                                                  string
-	Revision, Sampled, Skipped, Closed, Review, Isolate, Kill, Unavailable int
+	Graph                                                                          string
+	Revision, Sampled, Skipped, Closed, Review, Isolate, Freeze, Kill, Unavailable int
 }
 
 // Replay samples the newest ledger entries in the same read snapshot as their
@@ -75,6 +75,8 @@ func (v *Replay) visit(ctx context.Context, r port.Repos, p *program, e ledger.E
 		v.Review++
 	case outcome.Propose == decision.ProposeIsolate:
 		v.Isolate++
+	case outcome.Propose == decision.ProposeFreeze:
+		v.Freeze++
 	case outcome.Propose == decision.ProposeKill:
 		v.Kill++
 	}

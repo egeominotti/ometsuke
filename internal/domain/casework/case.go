@@ -61,6 +61,9 @@ func (c Case) Proposal() (words, target string) {
 	switch c.Propose {
 	case decision.ProposeIsolate:
 		return "Isolate " + container, container
+	case decision.ProposeFreeze:
+		target = fmt.Sprintf("pid %d", c.PID)
+		return "Freeze " + target, target
 	case decision.ProposeKill:
 		target = fmt.Sprintf("pid %d", c.PID)
 		return "Kill " + target, target

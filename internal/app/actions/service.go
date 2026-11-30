@@ -3,6 +3,8 @@ package actions
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -75,10 +77,15 @@ func (s *Service) Execute(ctx context.Context, in Input) (action.Outcome, error)
 		if rec.Subject == "" {
 			rec.Subject = in.CaseID
 		}
-		_ = s.uow.Do(ctx, func(r port.Repos) error {
-			_, err := r.Audit().Append(ctx, rec)
+		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		auditErr := s.uow.Do(auditCtx, func(r port.Repos) error {
+			_, err := r.Audit().Append(auditCtx, rec)
 			return err
 		})
+		cancel()
+		if auditErr != nil {
+			execErr = errors.Join(execErr, fmt.Errorf("record action audit: %w", auditErr))
+		}
 	}
 	return outcome, execErr
 }

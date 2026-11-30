@@ -14,7 +14,8 @@ type containerRepo struct{ tx querier }
 
 func (r containerRepo) Put(ctx context.Context, c ledger.Container) error {
 	_, err := r.tx.ExecContext(ctx,
-		`INSERT OR REPLACE INTO containers (id, name, image) VALUES (?, ?, ?)`,
+		`INSERT INTO containers (id, name, image) VALUES (?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET name = excluded.name, image = excluded.image`,
 		string(c.ID), c.Name, c.Image)
 	if err != nil {
 		return fmt.Errorf("put container %q: %w", c.ID, err)

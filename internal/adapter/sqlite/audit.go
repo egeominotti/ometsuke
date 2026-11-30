@@ -74,7 +74,22 @@ func (l auditLog) ExportPage(ctx context.Context, through int64, after *audit.Re
 
 // VerifyAuditChain streams the audit log in ascending ID order and verifies its SHA-256 hash chain in O(1) memory.
 func (s *Store) VerifyAuditChain(ctx context.Context) (audit.ChainReport, error) {
-	rows, err := s.reads.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
+	return verifyAuditChainDB(ctx, s.reads)
+}
+
+// VerifyAuditChainFile opens path read-only (no migrations or writer lock) and verifies its audit hash chain.
+func VerifyAuditChainFile(ctx context.Context, path string) (audit.ChainReport, error) {
+	db, err := sql.Open("sqlite", dsn(path, readerPragmas))
+	if err != nil {
+		return audit.ChainReport{}, fmt.Errorf("open audit ledger %s: %w", path, err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	return verifyAuditChainDB(ctx, db)
+}
+
+func verifyAuditChainDB(ctx context.Context, db *sql.DB) (audit.ChainReport, error) {
+	rows, err := db.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
 	if err != nil {
 		return audit.ChainReport{}, fmt.Errorf("verify audit chain: %w", err)
 	}

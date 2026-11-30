@@ -127,7 +127,7 @@ func (id *Identity) Seeds() (IdentitySeeds, error) {
 
 // Public returns the shareable hybrid public key bundle for id.
 func (id *Identity) Public() PublicIdentity {
-	if id == nil {
+	if id == nil || len(id.edPub) == 0 || id.mlPub == nil || id.hpkePub == nil {
 		return PublicIdentity{}
 	}
 	return PublicIdentity{

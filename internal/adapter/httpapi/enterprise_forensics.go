@@ -240,5 +240,8 @@ func writeEnterpriseJSON(w http.ResponseWriter, code int, v any) {
 }
 
 func writeEnterpriseErr(w http.ResponseWriter, code int, msg string) {
+	if code < 400 || code > 599 {
+		code = http.StatusBadGateway
+	}
 	writeEnterpriseJSON(w, code, map[string]string{"error": msg})
 }

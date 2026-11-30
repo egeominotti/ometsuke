@@ -77,42 +77,39 @@ func (s *Service) Compare(ctx context.Context, req CompareRequest) (CompareResul
 		Right: Replay{Graph: rightProg.Graph.Name(), Revision: rightProg.Graph.Revision()},
 	}
 	judging := s.judging.Load()
+	var entries []ledger.Entry
 	err = s.store.Read(ctx, func(r port.Repos) error {
 		page, err := r.Entries().List(ctx, ledger.Query{Limit: limit})
 		if err != nil {
 			return err
 		}
-		res.Sampled = len(page.Entries)
-		res.Left.Sampled = len(page.Entries)
-		res.Right.Sampled = len(page.Entries)
-		for _, e := range page.Entries {
-			lo, lp, err := s.walkCompare(ctx, r, leftProg, leftBase, e, &res.Left, judging, req.LiveJudge)
-			if err != nil {
-				return err
-			}
-			ro, rp, err := s.walkCompare(ctx, r, rightProg, rightBase, e, &res.Right, judging, req.LiveJudge)
-			if err != nil {
-				return err
-			}
-			if lo != ro {
-				res.ChangedCount++
-				if len(res.Diffs) < maxCompareDiffs {
-					res.Diffs = append(res.Diffs, CompareDiff{
-						EntryID:          string(e.ID),
-						At:               e.At,
-						Binary:           e.Process.Binary,
-						LeftOutcome:      lo,
-						RightOutcome:     ro,
-						LeftProbability:  lp,
-						RightProbability: rp,
-					})
-				}
-			}
-		}
+		entries = page.Entries
 		return nil
 	})
 	if err != nil {
 		return CompareResult{}, err
+	}
+	res.Sampled = len(entries)
+	res.Left.Sampled = len(entries)
+	res.Right.Sampled = len(entries)
+	for _, e := range entries {
+		lo, lp, err := s.walkCompare(ctx, leftProg, leftBase, e, &res.Left, judging, req.LiveJudge)
+		if err != nil {
+			return CompareResult{}, err
+		}
+		ro, rp, err := s.walkCompare(ctx, rightProg, rightBase, e, &res.Right, judging, req.LiveJudge)
+		if err != nil {
+			return CompareResult{}, err
+		}
+		if lo != ro {
+			res.ChangedCount++
+			if len(res.Diffs) < maxCompareDiffs {
+				res.Diffs = append(res.Diffs, CompareDiff{
+					EntryID: string(e.ID), At: e.At, Binary: e.Process.Binary,
+					LeftOutcome: lo, RightOutcome: ro, LeftProbability: lp, RightProbability: rp,
+				})
+			}
+		}
 	}
 	return res, nil
 }
@@ -176,25 +173,20 @@ func applyThresholds(g decision.Graph, noAt, yesAt *float64) (decision.Graph, er
 		return g, nil
 	}
 	return decision.NewGraph(decision.Fields{
-		Name:     g.Name(),
-		About:    g.About(),
-		Revision: g.Revision(),
-		Judge:    g.Judge(),
-		Enter:    g.Enter(),
-		Settle:   g.Settle(),
-		Start:    g.Start(),
-		Steps:    steps,
+		Name: g.Name(), About: g.About(), Revision: g.Revision(), Judge: g.Judge(),
+		Enter: g.Enter(), Settle: g.Settle(), Start: g.Start(), Steps: steps,
 	})
 }
 
-func (s *Service) walkCompare(ctx context.Context, r port.Repos, p *program, base *decision.Graph, e ledger.Entry, acc *Replay, judging *judgeConfig, liveJudge bool) (string, *float64, error) {
+func (s *Service) walkCompare(ctx context.Context, p *program, base *decision.Graph, e ledger.Entry, acc *Replay, judging *judgeConfig, liveJudge bool) (string, *float64, error) {
 	f := decision.Facts{Entry: e, Container: ledger.Container{ID: e.Process.Container}}
 	if p.enter.Inputs().Container {
-		c, err := readContainer(ctx, r.Containers(), e.Process.Container)
-		if err != nil {
+		if err := s.store.Read(ctx, func(r port.Repos) (err error) {
+			f.Container, err = readContainer(ctx, r.Containers(), e.Process.Container)
+			return err
+		}); err != nil {
 			return "", nil, err
 		}
-		f.Container = c
 	}
 	matches, err := p.enter.Eval(ctx, f)
 	if err != nil {
@@ -204,7 +196,7 @@ func (s *Service) walkCompare(ctx context.Context, r port.Repos, p *program, bas
 		acc.Skipped++
 		return "skipped", nil, nil
 	}
-	o := compareOracle{s: s, r: r, p: p, base: base, judging: judging, liveJudge: liveJudge}
+	o := compareOracle{s: s, p: p, base: base, judging: judging, liveJudge: liveJudge}
 	_, outcome, err := decision.Walk(ctx, p.Graph, f, &o)
 	switch {
 	case errors.Is(err, errMissingJudgment):
@@ -221,6 +213,9 @@ func (s *Service) walkCompare(ctx context.Context, r port.Repos, p *program, bas
 	case outcome.Propose == decision.ProposeIsolate:
 		acc.Isolate++
 		return decision.ProposeIsolate, o.lastProb, nil
+	case outcome.Propose == decision.ProposeFreeze:
+		acc.Freeze++
+		return decision.ProposeFreeze, o.lastProb, nil
 	case outcome.Propose == decision.ProposeKill:
 		acc.Kill++
 		return decision.ProposeKill, o.lastProb, nil
@@ -231,7 +226,6 @@ func (s *Service) walkCompare(ctx context.Context, r port.Repos, p *program, bas
 
 type compareOracle struct {
 	s         *Service
-	r         port.Repos
 	p         *program
 	base      *decision.Graph
 	judging   *judgeConfig
@@ -242,7 +236,11 @@ type compareOracle struct {
 
 func (o *compareOracle) loadFacts(ctx context.Context, e ledger.Entry) (decision.Facts, error) {
 	if o.facts == nil {
-		related, err := evidence(ctx, o.r, e, o.p)
+		var related decision.Facts
+		err := o.s.store.Read(ctx, func(r port.Repos) (err error) {
+			related, err = evidence(ctx, r, e, o.p)
+			return err
+		})
 		if err != nil {
 			return decision.Facts{}, err
 		}
@@ -259,17 +257,23 @@ func (o *compareOracle) Read(ctx context.Context, step decision.Step, f decision
 
 func (o *compareOracle) Judge(ctx context.Context, step decision.Step, f decision.Facts) (decision.Judgment, error) {
 	g := o.p.Graph
-	k := port.JudgmentKey{Entry: f.Entry.ID, Graph: g.Name(), Revision: g.Revision(), Step: step.Name, Pin: g.Judge()}
-	prob, ok, err := o.r.Evaluations().RecordedProbability(ctx, k)
+	var prob float64
+	var ok bool
+	err := o.s.store.Read(ctx, func(r port.Repos) error {
+		k := port.JudgmentKey{Entry: f.Entry.ID, Graph: g.Name(), Revision: g.Revision(), Step: step.Name, Pin: g.Judge()}
+		var err error
+		prob, ok, err = r.Evaluations().RecordedProbability(ctx, k)
+		if err != nil || ok {
+			return err
+		}
+		if o.base != nil && (o.base.Revision() != g.Revision() || o.base.Name() != g.Name()) && o.base.Judge() == g.Judge() {
+			bk := port.JudgmentKey{Entry: f.Entry.ID, Graph: o.base.Name(), Revision: o.base.Revision(), Step: step.Name, Pin: g.Judge()}
+			prob, ok, err = r.Evaluations().RecordedProbability(ctx, bk)
+		}
+		return err
+	})
 	if err != nil {
 		return decision.Judgment{}, err
-	}
-	if !ok && o.base != nil && (o.base.Revision() != g.Revision() || o.base.Name() != g.Name()) && o.base.Judge() == g.Judge() {
-		bk := port.JudgmentKey{Entry: f.Entry.ID, Graph: o.base.Name(), Revision: o.base.Revision(), Step: step.Name, Pin: g.Judge()}
-		prob, ok, err = o.r.Evaluations().RecordedProbability(ctx, bk)
-		if err != nil {
-			return decision.Judgment{}, err
-		}
 	}
 	if !ok && o.liveJudge && o.judging != nil {
 		binding := o.judging.pins[g.Judge()]

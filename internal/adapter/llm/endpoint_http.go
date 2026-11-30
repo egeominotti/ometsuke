@@ -6,10 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/app/port"
@@ -19,27 +16,8 @@ import (
 const wireLimit = 1 << 20
 
 var endpointHTTP = &http.Client{
-	Transport:     &http.Transport{DialContext: dialEndpoint, ForceAttemptHTTP2: true, TLSHandshakeTimeout: 10 * time.Second, IdleConnTimeout: 90 * time.Second, MaxIdleConns: 16, MaxResponseHeaderBytes: 64 << 10},
+	Transport:     serviceurl.NewTransport(),
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-}
-
-func dialEndpoint(ctx context.Context, network, address string) (net.Conn, error) {
-	// A plain HTTP localhost credential must stay on loopback even on hosts
-	// whose name resolver has a custom entry for localhost.
-	d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
-	host, port, err := net.SplitHostPort(address)
-	if err == nil && strings.EqualFold(host, "localhost") {
-		conn, err4 := d.DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
-		if err4 == nil || ctx.Err() != nil {
-			return conn, err4
-		}
-		conn6, err6 := d.DialContext(ctx, network, net.JoinHostPort("::1", port))
-		if err6 == nil {
-			return conn6, nil
-		}
-		return nil, err4
-	}
-	return d.DialContext(ctx, network, address)
 }
 
 func (e *endpoint) post(ctx context.Context, path string, body any) ([]byte, error) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
@@ -26,19 +27,28 @@ func (s *server) loopbackOnly(next http.Handler) http.Handler {
 }
 
 func (s *server) hostAllowed(hostport string) bool {
-	if loopbackHost(hostport) {
+	host, port, ok := parseHostHeader(hostport)
+	if !ok {
+		return false
+	}
+	if isLoopbackName(host) {
 		return true
 	}
 	if s.auth == nil || len(s.allowedHosts) == 0 {
 		return false
 	}
-	host := hostport
-	if h, _, err := net.SplitHostPort(hostport); err == nil {
-		host = h
-	}
-	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 	for _, allowed := range s.allowedHosts {
-		if strings.EqualFold(allowed, host) || strings.EqualFold(allowed, hostport) {
+		ah, ap, aok := parseHostHeader(strings.TrimSpace(allowed))
+		if !aok {
+			continue
+		}
+		if ap != "" {
+			if strings.EqualFold(ah, host) && ap == port {
+				return true
+			}
+			continue
+		}
+		if strings.EqualFold(ah, host) {
 			return true
 		}
 	}
@@ -46,16 +56,55 @@ func (s *server) hostAllowed(hostport string) bool {
 }
 
 // loopbackHost reports whether the host of a Host header, with or without a
-// port, is localhost or a loopback IP.
+// valid numeric port, is localhost or a loopback IP.
 func loopbackHost(hostport string) bool {
-	host := hostport
-	if h, _, err := net.SplitHostPort(hostport); err == nil {
-		host = h
-	}
-	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	host, _, ok := parseHostHeader(hostport)
+	return ok && isLoopbackName(host)
+}
+
+func isLoopbackName(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+func parseHostHeader(raw string) (host, port string, ok bool) {
+	if raw == "" || strings.ContainsAny(raw, " \t\r\n/\\@") {
+		return "", "", false
+	}
+	if strings.HasPrefix(raw, "[") {
+		if strings.HasSuffix(raw, "]") {
+			ip := raw[1 : len(raw)-1]
+			if net.ParseIP(ip) == nil || !strings.Contains(ip, ":") {
+				return "", "", false
+			}
+			return ip, "", true
+		}
+		h, p, err := net.SplitHostPort(raw)
+		if err != nil || net.ParseIP(h) == nil || !strings.Contains(h, ":") || !validHostPort(p) {
+			return "", "", false
+		}
+		return h, p, true
+	}
+	if strings.Count(raw, ":") > 1 {
+		return "", "", false
+	}
+	if strings.Contains(raw, ":") {
+		h, p, err := net.SplitHostPort(raw)
+		if err != nil || h == "" || !validHostPort(p) {
+			return "", "", false
+		}
+		return h, p, true
+	}
+	return raw, "", true
+}
+
+func validHostPort(p string) bool {
+	if p == "" {
+		return false
+	}
+	n, err := strconv.Atoi(p)
+	return err == nil && n >= 1 && n <= 65535 && strconv.Itoa(n) == p
 }

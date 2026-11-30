@@ -226,7 +226,11 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: signSeed, ExposeMetrics: cfg.Enterprise.ExposeMetrics, RequireFourEyes: cfg.Enterprise.RequireFourEyes, WORMPusher: wormHTTP, Operator: cfg.Operator,
 		})
 	})
-	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)
+	scheme := "http"
+	if cfg.Auth.TLSCert != "" {
+		scheme = "https"
+	}
+	operatorURL := fmt.Sprintf("%s://%s/#k=%s", scheme, ln.Addr(), token)
 	if cfg.PrivateOperatorLink {
 		removeLink, err := publishOperatorLink(cfg.DataDir, operatorURL)
 		if err != nil {
@@ -270,7 +274,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			log.Error("explanation workers stopped", "err", err)
 		}
 	})
-	defer func() { stopWorkers(); workers.Wait() }()
+	defer func() { stopWorkers(); workers.Wait(); fleetWire.closeSSH() }()
 	return supervise(ctx, srv, ln, run, events.finished, log)
 }
 

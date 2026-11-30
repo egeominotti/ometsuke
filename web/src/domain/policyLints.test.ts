@@ -7,9 +7,10 @@ describe('Policy Studio eBPF safety linter', () => {
 kind: TracingPolicy
 metadata:
   name: bad-policy
-  annotations:
-    policy-mode: enforce
 spec:
+  options:
+    - name: policy-mode
+      value: enforce
   kprobes:
     - call: security_file_open
       syscall: true

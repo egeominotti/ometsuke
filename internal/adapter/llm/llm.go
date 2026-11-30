@@ -72,7 +72,10 @@ func (c *client) request(ctx context.Context, b port.Brief, question string, ans
 	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(key),
 		option.WithResponseInto(&response),
 		option.WithHeaderDel("Authorization"), option.WithHeader("X-Api-Key", key),
-		option.WithHTTPClient(boundedClient{http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}})}
+		option.WithHTTPClient(boundedClient{http.Client{
+			Transport:     serviceurl.NewTransport(),
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}})}
 	if c.baseURL != "" {
 		base, ok := serviceurl.Base(c.baseURL)
 		if !ok {
@@ -123,13 +126,12 @@ func (c *client) request(ctx context.Context, b port.Brief, question string, ans
 	var content strings.Builder
 	found := false
 	for _, part := range result.Content {
-		if part.Type == "text" {
+		switch part.Type {
+		case "text":
 			found = true
 			content.WriteString(part.Text)
-			if kind != assessmentOutput {
-				break
-			}
-		} else if kind == assessmentOutput && part.Type != "thinking" && part.Type != "redacted_thinking" {
+		case "thinking", "redacted_thinking":
+		default:
 			return empty, usage, errors.Join(port.ErrInvalidResponse, badReply())
 		}
 	}

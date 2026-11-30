@@ -7,8 +7,8 @@ export const autonomyKey = ['autonomous-response']
 export function useAutonomyChange() {
   const client = useClient()
   const cache = useQueryClient()
-  return async (request: components['schemas']['AutonomyChange']) => {
-    const updated = await client.autonomy.update(request)
+  return async (request: components['schemas']['AutonomyChange'], fourEyesApprovalId?: string) => {
+    const updated = fourEyesApprovalId ? await client.autonomy.update(request, fourEyesApprovalId) : await client.autonomy.update(request)
     await cache.cancelQueries({ queryKey: autonomyKey })
     cache.setQueryData(autonomyKey, updated)
     void cache.invalidateQueries({ queryKey: ['instruments'] })

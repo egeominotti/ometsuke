@@ -1,5 +1,5 @@
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
-import { Menu, MenuChoice, MenuChoiceItem, MenuLinkItem, MenuSeparator } from '@/components/Menu'
+import { Menu, MenuActionItem, MenuChoice, MenuChoiceItem, MenuSeparator } from '@/components/Menu'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { type ThemeChoice, useTheme } from '../theme/ThemeProvider'
@@ -49,7 +49,17 @@ export function OperatorMenu() {
               ))}
             </div>
           </div>
-          {identity.source === 'oidc' && <MenuLinkItem href="/auth/logout">Sign out</MenuLinkItem>}
+          {identity.source === 'oidc' && (
+            <MenuActionItem
+              onSelect={() => {
+                void fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
+                  window.location.assign('/auth/login')
+                })
+              }}
+            >
+              Sign out
+            </MenuActionItem>
+          )}
           <MenuSeparator />
         </>
       )}

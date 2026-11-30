@@ -116,21 +116,37 @@ func TestHandleAgentRPCExecuteActionRequiresOptInAndConstructsValidSeal(t *testi
 	})
 }
 
-func TestResolveDesiredPrecedencePrefersNodeSpecificOverGlobal(t *testing.T) {
+func TestResolveDesiredPrecedencePrefersNodeOverClusterOverGlobal(t *testing.T) {
 	got := resolveDesiredPrecedence([]domainfleet.DesiredPolicy{
-		{Name: "pol-a", NodeID: "", Mode: "monitor", Revision: 5},
-		{Name: "pol-a", NodeID: "node-1", Mode: "enforce", Revision: 2},
-		{Name: "pol-b", NodeID: "node-1", Mode: "monitor", Revision: 1},
-		{Name: "pol-b", NodeID: "", Mode: "enforce", Revision: 9},
+		{Name: "pol-a", NodeID: "", Cluster: "", Mode: "monitor", Revision: 5},
+		{Name: "pol-a", NodeID: "", Cluster: "prod", Mode: "enforce", Revision: 3},
+		{Name: "pol-a", NodeID: "node-1", Cluster: "prod", Mode: "monitor", Revision: 2},
+		{Name: "pol-b", NodeID: "", Cluster: "prod", Mode: "enforce", Revision: 1},
+		{Name: "pol-b", NodeID: "", Cluster: "", Mode: "monitor", Revision: 9},
 	})
 	if len(got) != 2 {
 		t.Fatalf("len = %d, want 2: %+v", len(got), got)
 	}
-	if got[0].Name != "pol-a" || got[0].Mode != "enforce" || got[0].NodeID != "node-1" {
-		t.Fatalf("pol-a = %+v, want node-1 enforce", got[0])
+	if got[0].Name != "pol-a" || got[0].Mode != "monitor" || got[0].NodeID != "node-1" {
+		t.Fatalf("pol-a = %+v, want node-1 monitor", got[0])
 	}
-	if got[1].Name != "pol-b" || got[1].Mode != "monitor" || got[1].NodeID != "node-1" {
-		t.Fatalf("pol-b = %+v, want node-1 monitor", got[1])
+	if got[1].Name != "pol-b" || got[1].Mode != "enforce" || got[1].Cluster != "prod" {
+		t.Fatalf("pol-b = %+v, want cluster prod enforce", got[1])
+	}
+}
+
+func TestLoadOrCreateHubPQIdentityRefusesOverwriteOnCorruptFile(t *testing.T) {
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "fleet-hub.key")
+	if err := os.WriteFile(keyPath, []byte("{corrupt-json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadOrCreateHubPQIdentity(dir); err == nil {
+		t.Fatal("expected loadOrCreateHubPQIdentity to fail on corrupt key file")
+	}
+	raw, err := os.ReadFile(keyPath)
+	if err != nil || string(raw) != "{corrupt-json" {
+		t.Fatalf("corrupt key file was overwritten: %q err=%v", raw, err)
 	}
 }
 

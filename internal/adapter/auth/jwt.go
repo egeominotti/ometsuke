@@ -40,6 +40,8 @@ type jwtHeader struct {
 	Kid string `json:"kid"`
 }
 
+var errJWTSignature = errors.New("jwt signature verification failed")
+
 func verifyJWT(token string, keys []jwk, issuer, audience, nonce string, now time.Time) (map[string]any, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
@@ -59,7 +61,7 @@ func verifyJWT(token string, keys []jwk, issuer, audience, nonce string, now tim
 	}
 	signingInput := []byte(parts[0] + "." + parts[1])
 	if !verifyWithKeys(hdr, signingInput, sig, keys) {
-		return nil, errors.New("jwt signature verification failed")
+		return nil, errJWTSignature
 	}
 	rawClaims, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
@@ -77,7 +79,13 @@ func verifyJWT(token string, keys []jwk, issuer, audience, nonce string, now tim
 
 func verifyWithKeys(hdr jwtHeader, input, sig []byte, keys []jwk) bool {
 	for _, k := range keys {
-		if hdr.Kid != "" && k.Kid != "" && k.Kid != hdr.Kid {
+		if k.Use != "" && k.Use != "sig" {
+			continue
+		}
+		if k.Alg != "" && k.Alg != hdr.Alg {
+			continue
+		}
+		if hdr.Kid != "" && k.Kid != hdr.Kid {
 			continue
 		}
 		if verifyOneKey(hdr.Alg, input, sig, k) {
@@ -164,7 +172,7 @@ func checkClaims(claims map[string]any, issuer, audience, nonce string, now time
 	if iss, _ := claims["iss"].(string); strings.TrimRight(iss, "/") != strings.TrimRight(issuer, "/") {
 		return errors.New("jwt issuer mismatch")
 	}
-	if !audienceMatches(claims["aud"], audience) {
+	if !audienceMatches(claims, audience) {
 		return errors.New("jwt audience mismatch")
 	}
 	exp, ok := numericClaim(claims["exp"])
@@ -185,15 +193,22 @@ func checkClaims(claims map[string]any, issuer, audience, nonce string, now time
 	return nil
 }
 
-func audienceMatches(raw any, want string) bool {
-	switch v := raw.(type) {
+func audienceMatches(claims map[string]any, want string) bool {
+	switch v := claims["aud"].(type) {
 	case string:
 		return v == want
 	case []any:
-		return slices.ContainsFunc(v, func(item any) bool {
+		if !slices.ContainsFunc(v, func(item any) bool {
 			s, ok := item.(string)
 			return ok && s == want
-		})
+		}) {
+			return false
+		}
+		if len(v) > 1 {
+			azp, _ := claims["azp"].(string)
+			return azp == want
+		}
+		return true
 	default:
 		return false
 	}

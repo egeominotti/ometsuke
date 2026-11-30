@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"time"
 
@@ -12,18 +14,28 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
-// resolveDesiredPrecedence deduplicates global (node_id=="") and node-specific
-// policy rows by Name so a node-specific assignment always overrides a global
-// default instead of flapping enforce/monitor across heartbeats.
+func policyScopeRank(p domainfleet.DesiredPolicy) int {
+	if p.NodeID != "" {
+		return 2
+	}
+	if p.Cluster != "" {
+		return 1
+	}
+	return 0
+}
+
+// resolveDesiredPrecedence deduplicates global, cluster, and node-specific
+// policy rows by Name with strict 3-tier precedence (node > cluster > global),
+// breaking ties by highest revision so enforce/monitor modes never flap.
 func resolveDesiredPrecedence(desired []domainfleet.DesiredPolicy) []domainfleet.DesiredPolicy {
 	idxByName := make(map[string]int, len(desired))
 	out := make([]domainfleet.DesiredPolicy, 0, len(desired))
 	for _, p := range desired {
 		if idx, exists := idxByName[p.Name]; exists {
 			prev := out[idx]
-			prevNode := prev.NodeID != ""
-			curNode := p.NodeID != ""
-			if (curNode && !prevNode) || (curNode == prevNode && p.Revision > prev.Revision) {
+			prevRank := policyScopeRank(prev)
+			curRank := policyScopeRank(p)
+			if curRank > prevRank || (curRank == prevRank && p.Revision > prev.Revision) {
 				out[idx] = p
 			}
 			continue
@@ -34,7 +46,24 @@ func resolveDesiredPrecedence(desired []domainfleet.DesiredPolicy) []domainfleet
 	return out
 }
 
-func reconcileFleetPolicies(ctx context.Context, client agentTransport, live port.Agent, dm *appfleet.DeadManSwitch, log *slog.Logger) {
+func yamlDigest(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+func allHooksLoaded(st policy.Status) bool {
+	if st.Error != "" || len(st.Hooks) == 0 {
+		return false
+	}
+	for _, hk := range st.Hooks {
+		if hk.State != policy.HookLoaded {
+			return false
+		}
+	}
+	return true
+}
+
+func reconcileFleetPolicies(ctx context.Context, client agentTransport, live port.Agent, dm *appfleet.DeadManSwitch, loadedHashes map[string]string, log *slog.Logger) {
 	desired, err := client.FetchDesiredPolicies(ctx)
 	if err != nil {
 		log.Warn("fleet policy fetch failed", "err", err)
@@ -57,6 +86,7 @@ func reconcileFleetPolicies(ctx context.Context, client agentTransport, live por
 	now := time.Now().UTC()
 	for _, p := range desired {
 		cur, loaded := byName[p.Name]
+		wantHash := yamlDigest(p.YAML)
 		if !loaded {
 			// Hard Rule #4: ALWAYS load in monitor mode first regardless of desired mode.
 			watchYAML, err := schema.InWatch(p.YAML)
@@ -68,10 +98,39 @@ func reconcileFleetPolicies(ctx context.Context, client agentTransport, live por
 				log.Warn("fleet policy load failed", "policy", p.Name, "err", err)
 				continue
 			}
+			if loadedHashes != nil {
+				loadedHashes[p.Name] = wantHash
+			}
 			log.Info("fleet policy loaded in monitor mode", "policy", p.Name)
 			continue
 		}
-		if p.Mode == "enforce" && cur.Mode == policy.Watch && cur.State == policy.Enabled && p.SealedBy != "" {
+		// If the operator updated the policy YAML (e.g. adding an allowlist after a dead-man trip),
+		// reload it in monitor mode for at least one cycle before any enforce transition.
+		if loadedHashes != nil && loadedHashes[p.Name] != "" && loadedHashes[p.Name] != wantHash {
+			watchYAML, err := schema.InWatch(p.YAML)
+			if err != nil {
+				log.Warn("updated fleet policy failed monitor rewrite", "policy", p.Name, "err", err)
+				continue
+			}
+			if err := live.DeletePolicy(ctx, p.Name); err != nil {
+				log.Warn("delete stale fleet policy before reload failed", "policy", p.Name, "err", err)
+				continue
+			}
+			if err := live.AddPolicy(ctx, watchYAML); err != nil {
+				log.Warn("reload updated fleet policy failed", "policy", p.Name, "err", err)
+				continue
+			}
+			loadedHashes[p.Name] = wantHash
+			if dm != nil {
+				dm.Disarm(p.Name)
+			}
+			log.Info("fleet policy YAML updated and reloaded in monitor mode", "policy", p.Name, "revision", p.Revision)
+			continue
+		}
+		if loadedHashes != nil && loadedHashes[p.Name] == "" {
+			loadedHashes[p.Name] = wantHash
+		}
+		if p.Mode == "enforce" && cur.Mode == policy.Watch && cur.State == policy.Enabled && p.SealedBy != "" && allHooksLoaded(cur) {
 			if dm != nil && dm.IsTripped(p.Name, p.Revision) {
 				log.Warn("dead-man switch tripped this policy revision; refusing automatic re-enforce until a new human-sealed revision is published",
 					"policy", p.Name, "revision", p.Revision)

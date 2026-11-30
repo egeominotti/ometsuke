@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -25,7 +26,7 @@ func (s *Sink) sendSlack(ctx context.Context, d alert.Destination, n alert.Notif
 				"text": map[string]string{
 					"type": "mrkdwn",
 					"text": fmt.Sprintf("*Ometsuke alert* (`%s`)\n*Kind:* %s\n*Severity:* %s\n*Observed:* %s",
-						n.ID[:12], ledger.SignalTitle(n.Kind), ledger.SignalSeverity(n.Kind).String(), n.ObservedAt.UTC().Format(time.RFC3339)),
+						n.ID[:min(len(n.ID), 12)], ledger.SignalTitle(n.Kind), ledger.SignalSeverity(n.Kind).String(), n.ObservedAt.UTC().Format(time.RFC3339)),
 				},
 			},
 		},
@@ -131,7 +132,7 @@ func (s *Sink) postJSON(ctx context.Context, endpoint, bearer string, payload an
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return errors.New("delivery request could not be constructed")
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if bearer != "" {
@@ -139,7 +140,10 @@ func (s *Sink) postJSON(ctx context.Context, endpoint, bearer string, payload an
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return err
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("delivery request failed")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

@@ -84,7 +84,12 @@ func (h *Handler) rejectLegacyForPQNode(w http.ResponseWriter, r *http.Request, 
 	if authNode != "" || h.pq == nil || targetNode == "" {
 		return false
 	}
-	if _, active, err := h.pq.LookupNodeCred(r.Context(), targetNode); err == nil && active {
+	_, active, err := h.pq.LookupNodeCred(r.Context(), targetNode)
+	if err != nil {
+		writeJSONError(w, http.StatusServiceUnavailable, "failed to verify node Post-Quantum credential state")
+		return true
+	}
+	if active {
 		writeJSONError(w, http.StatusUnauthorized, "node requires Post-Quantum signed envelope authentication")
 		return true
 	}

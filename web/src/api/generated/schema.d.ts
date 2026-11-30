@@ -1494,7 +1494,7 @@ export interface components {
             blocked: number;
         };
         /** @enum {string} */
-        CatalogPolicyCategory: "kernel-hardening" | "network" | "credentials" | "escape" | "execution" | "persistence" | "integrity";
+        CatalogPolicyCategory: "kernel-hardening" | "network" | "credentials" | "escape" | "execution" | "persistence" | "integrity" | "ai-agents";
         CatalogPolicy: {
             id: string;
             name: string;

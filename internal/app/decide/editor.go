@@ -149,14 +149,14 @@ func (s *Service) SaveGraph(ctx context.Context, name, yamlText, reason string) 
 	if err != nil {
 		return SaveGraphResult{}, err
 	}
-	if err := s.opts.Writer.Write(name, formatted); err != nil {
-		return SaveGraphResult{}, err
-	}
 	rec := audit.Sealed(seal, audit.ActGraphEdit, g.Name(), strconv.Itoa(g.Revision()))
 	if err := s.store.Do(ctx, func(r port.Repos) error {
 		_, err := r.Audit().Append(ctx, rec)
 		return err
 	}); err != nil {
+		return SaveGraphResult{}, err
+	}
+	if err := s.opts.Writer.Write(name, formatted); err != nil {
 		return SaveGraphResult{}, err
 	}
 	s.installProgram(prog)

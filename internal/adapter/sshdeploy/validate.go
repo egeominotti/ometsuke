@@ -30,7 +30,25 @@ func ValidateTarget(raw string) (Target, error) {
 	}
 	host := s
 	port := 22
-	if strings.HasPrefix(s, "[") || strings.Count(s, ":") == 1 {
+	if strings.HasPrefix(s, "[") {
+		if strings.HasSuffix(s, "]") {
+			host = s[1 : len(s)-1]
+			if net.ParseIP(host) == nil || !strings.Contains(host, ":") {
+				return Target{}, fmt.Errorf("invalid ipv6 host %q", raw)
+			}
+		} else {
+			h, pStr, err := net.SplitHostPort(s)
+			if err != nil || net.ParseIP(h) == nil || !strings.Contains(h, ":") {
+				return Target{}, fmt.Errorf("invalid host:port %q", raw)
+			}
+			host = h
+			p, err := strconv.Atoi(pStr)
+			if err != nil || p < 1 || p > 65535 {
+				return Target{}, fmt.Errorf("invalid ssh port %q", pStr)
+			}
+			port = p
+		}
+	} else if strings.Count(s, ":") == 1 {
 		h, pStr, err := net.SplitHostPort(s)
 		if err != nil {
 			return Target{}, fmt.Errorf("invalid host:port %q", raw)
@@ -41,11 +59,21 @@ func ValidateTarget(raw string) (Target, error) {
 			return Target{}, fmt.Errorf("invalid ssh port %q", pStr)
 		}
 		port = p
+	} else if strings.Count(s, ":") > 1 {
+		if net.ParseIP(s) == nil {
+			return Target{}, fmt.Errorf("invalid ipv6 host %q", raw)
+		}
+		host = s
 	}
 	if net.ParseIP(host) == nil && !validHostRe.MatchString(host) {
 		return Target{}, fmt.Errorf("invalid ssh host %q", host)
 	}
 	return Target{User: user, Host: host, Port: port}, nil
+}
+
+// FormatAddr renders user@host:port (with brackets around IPv6 addresses) safe for OpenSSH -J and logs.
+func (t Target) FormatAddr() string {
+	return t.User + "@" + net.JoinHostPort(t.Host, strconv.Itoa(t.Port))
 }
 
 // ValidateJumpHost validates an optional ProxyJump specification.

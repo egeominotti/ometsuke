@@ -11,6 +11,8 @@ func ProposalHop(proposal string) string {
 	switch proposal {
 	case decision.ProposeIsolate:
 		return "isolate the container"
+	case decision.ProposeFreeze:
+		return "freeze the process"
 	case decision.ProposeKill:
 		return "kill the process"
 	default:

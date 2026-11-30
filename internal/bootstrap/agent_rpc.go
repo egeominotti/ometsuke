@@ -51,12 +51,14 @@ func (r *recentRing) snapshot() []ledger.Entry {
 	return append([]ledger.Entry(nil), r.entries...)
 }
 
-func runAgentRPCLoop(ctx context.Context, client *fleetagent.PQClient, live port.Agent, ring *recentRing, cfg AgentConfig, log *slog.Logger) {
+func runAgentRPCLoop(ctx context.Context, client *fleetagent.PQClient, liveFn func() port.Agent, ring *recentRing, cfg AgentConfig, log *slog.Logger) {
 	exec := response.New(cfg.Docker)
 	if rt := cri.Detect(cfg.CRI); rt != nil {
 		exec.SetCRIRuntime(rt)
 	}
 	sem := make(chan struct{}, 8)
+	var workers sync.WaitGroup
+	defer workers.Wait()
 	for {
 		if ctx.Err() != nil {
 			return
@@ -79,8 +81,14 @@ func runAgentRPCLoop(ctx context.Context, client *fleetagent.PQClient, live port
 		}
 		select {
 		case sem <- struct{}{}:
+			workers.Add(1)
 			go func(r domainfleet.RPCRequest) {
+				defer workers.Done()
 				defer func() { <-sem }()
+				var live port.Agent
+				if liveFn != nil {
+					live = liveFn()
+				}
 				rep := handleAgentRPC(ctx, r, live, ring, exec, cfg)
 				if err := client.SendRPCReply(ctx, rep); err != nil {
 					log.Warn("fleet rpc reply failed", "id", r.ID, "method", r.Method, "err", err)

@@ -11,21 +11,17 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 )
 
-// VerifyAudit opens the ledger database in dataDir and cryptographically verifies its audit hash chain.
+// VerifyAudit opens the ledger database in dataDir read-only and verifies its audit hash chain.
 func VerifyAudit(ctx context.Context, dataDir string) (audit.ChainReport, error) {
 	path := filepath.Join(dataDir, ledgerName)
 	if _, err := os.Stat(path); err != nil {
 		return audit.ChainReport{}, fmt.Errorf("ledger database not found at %s: %w", path, err)
 	}
-	store, err := sqlite.Open(path, nil)
-	if err != nil {
-		return audit.ChainReport{}, fmt.Errorf("open ledger %s: %w", path, err)
-	}
-	defer store.Close()
-	return store.VerifyAuditChain(ctx)
+	return sqlite.VerifyAuditChainFile(ctx, path)
 }
 
 // PruneLedger archives (optionally) and prunes ledger entries older than olderThan in dataDir.
+// It acquires the daemon writer locks so offline pruning cannot race a live daemon or cold backup.
 func PruneLedger(ctx context.Context, dataDir string, olderThan time.Duration, archivePath string) (sqlite.PruneResult, error) {
 	if olderThan <= 0 {
 		return sqlite.PruneResult{}, fmt.Errorf("older-than duration must be positive")
@@ -34,11 +30,16 @@ func PruneLedger(ctx context.Context, dataDir string, olderThan time.Duration, a
 	if _, err := os.Stat(path); err != nil {
 		return sqlite.PruneResult{}, fmt.Errorf("ledger database not found at %s: %w", path, err)
 	}
-	store, err := sqlite.Open(path, nil)
+	unlock, err := lockDataDir(dataDir)
+	if err != nil {
+		return sqlite.PruneResult{}, err
+	}
+	defer unlock()
+	store, closeStore, err := openDaemonLedger(dataDir, nil)
 	if err != nil {
 		return sqlite.PruneResult{}, fmt.Errorf("open ledger %s: %w", path, err)
 	}
-	defer store.Close()
+	defer closeStore()
 	cutoff := time.Now().UTC().Add(-olderThan)
 	return store.PruneLedgerBefore(ctx, cutoff, archivePath)
 }

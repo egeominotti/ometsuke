@@ -88,6 +88,9 @@ func (d Destination) Validate() error {
 		}
 		return nil
 	case OTLP:
+		if len(d.OTLPBearerToken) > 4096 || strings.ContainsFunc(d.OTLPBearerToken, unicode.IsControl) {
+			return errs.Invalid("Invalid OTLP bearer token", "Bearer token must be at most 4096 characters without control characters.")
+		}
 		_, err := DestinationHost(d.OTLPEndpoint)
 		return err
 	default:

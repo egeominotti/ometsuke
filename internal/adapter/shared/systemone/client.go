@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/budget"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -71,8 +72,11 @@ type noulWire struct {
 	Instructions string `json:"instructions"`
 }
 
-// noRedirect is the default client: it hands a redirect back as the answer.
-var noRedirect = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+// noRedirect is the default client: it pins localhost to loopback and hands a redirect back as the answer.
+var noRedirect = &http.Client{
+	Transport:     serviceurl.NewTransport(),
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // Ask asks whether instructions hold of state, with model. It tries at most
 // three times within Deadline, as retry.go says. An error after the judge

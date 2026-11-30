@@ -1,4 +1,6 @@
+import type { components } from './generated/schema'
 import { heldToken } from './http/api'
+import { parseResponseError } from './http/problem'
 
 const TOKEN_HEADER = 'Ometsuke-Token'
 
@@ -102,10 +104,7 @@ export interface StartSSHDeployRequest {
 
 async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: 'application/json' } })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(text || `${path} failed (${String(res.status)})`)
-  }
+  if (!res.ok) throw await parseResponseError(res, `${path} failed (${String(res.status)})`)
   return (await res.json()) as T
 }
 
@@ -114,10 +113,7 @@ async function mutateJSON<T>(method: 'POST' | 'DELETE', path: string, body?: unk
   const tok = heldToken()
   if (tok !== '') headers[TOKEN_HEADER] = tok
   const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : '{}' })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(text || `${method} ${path} failed (${String(res.status)})`)
-  }
+  if (!res.ok) throw await parseResponseError(res, `${method} ${path} failed (${String(res.status)})`)
   return (await res.json()) as T
 }
 
@@ -135,9 +131,9 @@ export const fleetAdminApi = {
   listTokens: () => getJSON<TokensListResponse>('/api/v1/nodes/tokens'),
   createToken: (body: CreateTokenRequest) => mutateJSON<CreateTokenResponse>('POST', '/api/v1/nodes/tokens', body),
   revokeToken: (id: number) => mutateJSON<{ revoked: boolean; id: number }>('DELETE', `/api/v1/nodes/tokens/${String(id)}`),
-  deleteNode: (id: string) =>
-    mutateJSON<{ revoked: boolean; node_id: string }>('DELETE', `/api/v1/nodes/${encodeURIComponent(id)}`),
+  deleteNode: (id: string) => mutateJSON<{ revoked: boolean; node_id: string }>('DELETE', `/api/v1/nodes/${encodeURIComponent(id)}`),
+  executeRemoteAction: (nodeId: string, body: components['schemas']['ActionExecuteRequest']) =>
+    mutateJSON<components['schemas']['ActionExecuteOutcome']>('POST', `/api/v1/nodes/${encodeURIComponent(nodeId)}/actions`, body),
   startSSHDeploy: (body: StartSSHDeployRequest) => mutateJSON<SSHDeployJob>('POST', '/api/v1/nodes/ssh-deploy', body),
-  getSSHDeploy: (jobId: string) =>
-    getJSON<SSHDeployJob>(`/api/v1/nodes/ssh-deploy?job_id=${encodeURIComponent(jobId)}`),
+  getSSHDeploy: (jobId: string) => getJSON<SSHDeployJob>(`/api/v1/nodes/ssh-deploy?job_id=${encodeURIComponent(jobId)}`),
 }

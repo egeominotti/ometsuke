@@ -220,6 +220,9 @@ func (s *HubSecurity) EnrollNode(ctx context.Context, in EnrollInput) (EnrollRes
 	if err := s.store.ConsumeEnrollmentAndStoreCred(ctx, pqc.SHA3Hex(strings.TrimSpace(in.EnrollmentToken)), cred, node, now); err != nil {
 		return EnrollResponse{}, err
 	}
+	if s.broker != nil {
+		s.broker.AllowNode(in.NodeID)
+	}
 	secretJSON, err := json.Marshal(EnrolledCredentials{
 		NodeID:      in.NodeID,
 		NodeToken:   nodeToken,

@@ -116,14 +116,15 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	const badShell = "'\"`$;|&#\r\n\t <>()*?\\"
+	validHubURL := func(raw string) bool {
+		u, uerr := url.Parse(raw)
+		return uerr == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && !strings.ContainsAny(raw, badShell)
+	}
 	hubURL := strings.TrimRight(strings.TrimSpace(body.HubURL), "/")
-	if hubURL != "" {
-		u, uerr := url.Parse(hubURL)
-		const badShell = "'\"`$;|&\r\n\t <>()*?[]\\"
-		if uerr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(hubURL, badShell) {
-			writeEnterpriseErr(w, http.StatusBadRequest, "hub_url must be a valid http:// or https:// URL without shell metacharacters")
-			return
-		}
+	if hubURL != "" && !validHubURL(hubURL) {
+		writeEnterpriseErr(w, http.StatusBadRequest, "hub_url must be a valid http:// or https:// URL without shell metacharacters")
+		return
 	}
 	ttl := time.Duration(body.TTLHours) * time.Hour
 	if ttl <= 0 {
@@ -151,6 +152,10 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 			scheme = "http"
 		}
 		hubURL = scheme + "://" + r.Host
+	}
+	if !validHubURL(hubURL) {
+		writeEnterpriseErr(w, http.StatusBadRequest, "resolved hub URL is invalid or contains unsafe characters")
+		return
 	}
 	installURL := hubURL + "/api/v1/fleet/install.sh?token=" + url.QueryEscape(rawTok)
 	if cluster != "" {

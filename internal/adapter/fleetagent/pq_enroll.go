@@ -73,7 +73,13 @@ func BuildPQHTTPClient(hubCAPath string, timeout time.Duration) (*http.Client, e
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = tlsCfg
-	return &http.Client{Transport: tr, Timeout: timeout}, nil
+	return &http.Client{
+		Transport: tr,
+		Timeout:   timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}, nil
 }
 
 // CheckHubURL enforces HTTPS for non-loopback hub URLs unless insecureAllowHTTP is true.
@@ -195,20 +201,47 @@ func Enroll(ctx context.Context, cfg EnrollConfig) (CredentialsFile, error) {
 	return cf, nil
 }
 
-// SaveCredentials writes cf atomically with mode 0600.
+// SaveCredentials writes cf atomically with mode 0600 using an exclusive temp file + fsync.
 func SaveCredentials(path string, cf CredentialsFile) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	raw, err := json.MarshalIndent(cf, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+	f, err := os.CreateTemp(dir, ".ometsuke-cred-*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if _, err := f.Write(raw); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
 
 // LoadCredentials reads a 0600 credentials file and reconstructs the agent's PQ Identity.

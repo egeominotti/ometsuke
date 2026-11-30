@@ -36,6 +36,21 @@ func describe(doc map[string]any, text string) (policy.Spec, []policy.Problem) {
 	}
 	macros := object(spec["selectorsMacros"])
 	seenMacros := make(map[string]bool)
+	var expandMacro func(name string)
+	expandMacro = func(name string) {
+		if name == "" || seenMacros[name] {
+			return
+		}
+		seenMacros[name] = true
+		m := object(macros[name])
+		if m == nil {
+			return
+		}
+		readSelector(m, "/spec/selectorsMacros/"+name, &p, &ps)
+		for _, nested := range array(m["macros"]) {
+			expandMacro(word(nested))
+		}
+	}
 	sections := 0
 	for _, section := range []string{"kprobes", "fentries", "tracepoints", "lsmhooks", "uprobes", "usdts"} {
 		hooks := array(spec[section])
@@ -53,11 +68,7 @@ func describe(doc map[string]any, text string) (policy.Spec, []policy.Problem) {
 				sel := object(selector)
 				readSelector(sel, path, &p, &ps)
 				for _, entry := range array(sel["macros"]) {
-					name := word(entry)
-					if !seenMacros[name] {
-						readSelector(object(macros[name]), "/spec/selectorsMacros/"+name, &p, &ps)
-						seenMacros[name] = true
-					}
+					expandMacro(word(entry))
 				}
 			}
 		}

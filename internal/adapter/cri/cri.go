@@ -100,7 +100,7 @@ func (r *Runtime) PauseContainer(ctx context.Context, containerID string) error 
 }
 
 func validContainerID(id string) bool {
-	if len(id) < 6 || len(id) > 128 {
+	if len(id) < 6 || len(id) > 128 || id[0] == '-' {
 		return false
 	}
 	for _, r := range id {

@@ -33,7 +33,10 @@ func secured(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("Permissions-Policy", permissionsPolicy)
-		if apiPath(r.URL.Path) {
+		if r.TLS != nil {
+			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+		}
+		if apiPath(r.URL.Path) || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/metrics" {
 			h.Set("Cache-Control", "no-store")
 		}
 		next.ServeHTTP(w, r)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -17,7 +18,12 @@ func runBenchmark(args []string, stdout, stderr io.Writer) int {
 	corpusPath := fs.String("corpus", "", "optional JSON file of labeled benchmark scenarios (defaults to built-in corpus)")
 	threshold := fs.Float64("threshold", 0.85, "judge probability threshold")
 	format := fs.String("format", "markdown", "output format: markdown or json")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil || fs.NArg() != 0 {
+		if err == nil {
+			fmt.Fprintf(stderr, "ometsuke benchmark: unexpected arguments: %v\n", fs.Args())
+		}
 		return 2
 	}
 	corpus := bench.DefaultCorpus()

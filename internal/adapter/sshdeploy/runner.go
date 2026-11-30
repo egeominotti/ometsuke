@@ -3,26 +3,24 @@
 package sshdeploy
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
-	"os/exec"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	maxWorkers     = 8
-	maxHostsPerJob = 500
-	perHostTimeout = 2 * time.Minute
-	maxOutputBytes = 8192
+	maxWorkers      = 8
+	maxHostsPerJob  = 500
+	maxActiveJobs   = 8
+	maxRetainedJobs = 64
+	perHostTimeout  = 2 * time.Minute
+	maxOutputBytes  = 8192
 )
 
 // Target is one validated SSH host destination.
@@ -75,9 +73,13 @@ type Job struct {
 
 // Runner coordinates bounded concurrent ephemeral SSH installation jobs.
 type Runner struct {
-	execFn ExecFunc
-	mu     sync.RWMutex
-	jobs   map[string]*Job
+	execFn  ExecFunc
+	baseCtx context.Context
+	cancel  context.CancelFunc
+	wg      sync.WaitGroup
+	mu      sync.RWMutex
+	closed  bool
+	jobs    map[string]*Job
 }
 
 // NewRunner creates a Runner; nil execFn uses the hardened OpenSSH executor.
@@ -85,7 +87,17 @@ func NewRunner(execFn ExecFunc) *Runner {
 	if execFn == nil {
 		execFn = defaultOpenSSHExec
 	}
-	return &Runner{execFn: execFn, jobs: make(map[string]*Job, 16)}
+	baseCtx, cancel := context.WithCancel(context.Background())
+	return &Runner{execFn: execFn, baseCtx: baseCtx, cancel: cancel, jobs: make(map[string]*Job, 16)}
+}
+
+// Close cancels all running SSH jobs and waits for every ephemeral key file to be wiped.
+func (r *Runner) Close() {
+	r.mu.Lock()
+	r.closed = true
+	r.mu.Unlock()
+	r.cancel()
+	r.wg.Wait()
 }
 
 // Start validates all targets, writes any ephemeral private key to a 0600 temp file
@@ -94,12 +106,19 @@ func (r *Runner) Start(ctx context.Context, req JobRequest) (Job, error) {
 	if len(req.Targets) == 0 || len(req.Targets) > maxHostsPerJob {
 		return Job{}, fmt.Errorf("targets must contain 1..%d hosts", maxHostsPerJob)
 	}
-	u, uerr := url.Parse(strings.TrimSpace(req.InstallURL))
-	if uerr != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(req.InstallURL, " \t\r\n'\"`$;|") {
+	const badInstallURL = " \t\r\n'\"`$;|#<>()\\"
+	installURL := strings.TrimSpace(req.InstallURL)
+	u, uerr := url.Parse(installURL)
+	if uerr != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(installURL, badInstallURL) {
 		return Job{}, errors.New("invalid install URL")
 	}
-	if err := ValidateJumpHost(req.JumpHost); err != nil {
-		return Job{}, err
+	jumpHost := strings.TrimSpace(req.JumpHost)
+	if jumpHost != "" {
+		jt, err := ValidateTarget(jumpHost)
+		if err != nil {
+			return Job{}, err
+		}
+		jumpHost = jt.FormatAddr()
 	}
 	targets := make([]Target, 0, len(req.Targets))
 	hosts := make([]HostState, 0, len(req.Targets))
@@ -110,60 +129,79 @@ func (r *Runner) Start(ctx context.Context, req JobRequest) (Job, error) {
 			return Job{}, err
 		}
 		targets = append(targets, t)
-		hosts = append(hosts, HostState{Target: fmt.Sprintf("%s@%s:%d", t.User, t.Host, t.Port), Status: "pending", Updated: now})
+		hosts = append(hosts, HostState{Target: t.FormatAddr(), Status: "pending", Updated: now})
 	}
 
-	var keyPath string
-	if strings.TrimSpace(req.PrivateKey) != "" {
-		f, err := os.CreateTemp("", "ometsuke-ssh-*")
-		if err != nil {
-			return Job{}, fmt.Errorf("create temp key: %w", err)
-		}
-		if err := f.Chmod(0o600); err != nil {
-			_ = f.Close()
-			_ = os.Remove(f.Name())
-			return Job{}, err
-		}
-		keyData := strings.TrimRight(req.PrivateKey, "\r\n") + "\n"
-		if _, err := f.WriteString(keyData); err != nil {
-			_ = f.Close()
-			_ = os.Remove(f.Name())
-			return Job{}, err
-		}
-		if err := f.Close(); err != nil {
-			_ = os.Remove(f.Name())
-			return Job{}, err
-		}
-		keyPath = f.Name()
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return Job{}, errors.New("ssh deploy runner is shutting down")
 	}
-
+	active := 0
+	for _, j := range r.jobs {
+		if !j.Done {
+			active++
+		}
+	}
+	if active >= maxActiveJobs {
+		r.mu.Unlock()
+		return Job{}, fmt.Errorf("too many active ssh deploy jobs (%d max)", maxActiveJobs)
+	}
+	r.evictOldestCompletedLocked()
 	var idRaw [8]byte
 	_, _ = rand.Read(idRaw[:])
 	job := &Job{
-		ID:        "ssh-" + hex.EncodeToString(idRaw[:]),
-		CreatedAt: now,
-		SealedBy:  req.SealedBy,
-		Reason:    req.Reason,
-		Hosts:     hosts,
+		ID: "ssh-" + hex.EncodeToString(idRaw[:]), CreatedAt: now,
+		SealedBy: req.SealedBy, Reason: req.Reason, Hosts: hosts,
 	}
-	r.mu.Lock()
-	if len(r.jobs) > 64 {
-		for k, j := range r.jobs {
-			if j.Done && time.Since(j.CreatedAt) > time.Hour {
-				delete(r.jobs, k)
-			}
-		}
+	keyPath, err := writeEphemeralKey(req.PrivateKey)
+	if err != nil {
+		r.mu.Unlock()
+		return Job{}, err
 	}
 	r.jobs[job.ID] = job
+	r.wg.Add(1)
 	r.mu.Unlock()
 
-	go r.runJob(ctx, job, targets, ExecOpts{
-		KeyPath:    keyPath,
-		JumpHost:   strings.TrimSpace(req.JumpHost),
-		InstallURL: strings.TrimSpace(req.InstallURL),
-		ExtraArgs:  strings.TrimSpace(req.ExtraArgs),
-	})
+	jobCtx, jobCancel := context.WithCancel(r.baseCtx)
+	if ctx != nil {
+		stopLink := context.AfterFunc(ctx, jobCancel)
+		go func() {
+			defer stopLink()
+			defer jobCancel()
+			defer r.wg.Done()
+			r.runJob(jobCtx, job, targets, ExecOpts{
+				KeyPath: keyPath, JumpHost: jumpHost,
+				InstallURL: installURL, ExtraArgs: strings.TrimSpace(req.ExtraArgs),
+			})
+		}()
+	} else {
+		go func() {
+			defer jobCancel()
+			defer r.wg.Done()
+			r.runJob(jobCtx, job, targets, ExecOpts{
+				KeyPath: keyPath, JumpHost: jumpHost,
+				InstallURL: installURL, ExtraArgs: strings.TrimSpace(req.ExtraArgs),
+			})
+		}()
+	}
 	return r.snapshot(job), nil
+}
+
+func (r *Runner) evictOldestCompletedLocked() {
+	for len(r.jobs) >= maxRetainedJobs {
+		var oldestID string
+		var oldestAt time.Time
+		for id, j := range r.jobs {
+			if j.Done && (oldestID == "" || j.CreatedAt.Before(oldestAt)) {
+				oldestID, oldestAt = id, j.CreatedAt
+			}
+		}
+		if oldestID == "" {
+			break
+		}
+		delete(r.jobs, oldestID)
+	}
 }
 
 // Get returns a copy of the current job state.
@@ -189,8 +227,13 @@ func (r *Runner) runJob(ctx context.Context, job *Job, targets []Target, opts Ex
 	sem := make(chan struct{}, maxWorkers)
 	var wg sync.WaitGroup
 	for i, target := range targets {
+		select {
+		case <-ctx.Done():
+			r.updateHost(job, i, "failed", "", "cancelled")
+			continue
+		case sem <- struct{}{}:
+		}
 		wg.Add(1)
-		sem <- struct{}{}
 		go func(idx int, t Target) {
 			defer wg.Done()
 			defer func() { <-sem }()
@@ -230,35 +273,4 @@ func (r *Runner) snapshotLocked(job *Job) Job {
 	cp := *job
 	cp.Hosts = append([]HostState(nil), job.Hosts...)
 	return cp
-}
-
-func wipeAndRemove(path string) {
-	if info, err := os.Stat(path); err == nil && info.Size() > 0 && info.Size() < 1<<20 {
-		zeros := make([]byte, info.Size())
-		_ = os.WriteFile(path, zeros, 0o600)
-	}
-	_ = os.Remove(path)
-}
-
-func defaultOpenSSHExec(ctx context.Context, t Target, opts ExecOpts) (string, error) {
-	args := []string{
-		"-o", "BatchMode=yes",
-		"-o", "StrictHostKeyChecking=accept-new",
-		"-o", "ConnectTimeout=15",
-		"-p", strconv.Itoa(t.Port),
-	}
-	if opts.KeyPath != "" {
-		args = append(args, "-i", opts.KeyPath, "-o", "IdentitiesOnly=yes")
-	}
-	if opts.JumpHost != "" {
-		args = append(args, "-J", opts.JumpHost)
-	}
-	remoteCmd := fmt.Sprintf("curl -fsSL '%s' | sudo sh -s -- %s", opts.InstallURL, sanitizeExtraArgs(opts.ExtraArgs))
-	args = append(args, "--", t.User+"@"+t.Host, remoteCmd)
-	cmd := exec.CommandContext(ctx, "ssh", args...)
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	err := cmd.Run()
-	return buf.String(), err
 }

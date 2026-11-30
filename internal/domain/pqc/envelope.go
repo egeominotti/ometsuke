@@ -201,8 +201,10 @@ func (c *NonceCache) SeenOrAdd(key string, now time.Time) bool {
 				delete(c.seen, k)
 			}
 		}
+		// Never wipe unexpired nonces globally — fail closed so one flooding node
+		// cannot clear anti-replay protection for other nodes.
 		if len(c.seen) >= c.maxEntries {
-			clear(c.seen)
+			return true
 		}
 	}
 	c.seen[key] = now.Add(c.ttl)

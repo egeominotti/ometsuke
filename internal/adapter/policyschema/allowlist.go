@@ -97,7 +97,10 @@ func mergeLeadingAllowlist(selectors []any, bin string) ([]any, bool) {
 		return nil, false
 	}
 	entry, ok := bins[0].(map[string]any)
-	if !ok || entry["operator"] != "In" {
+	if !ok || len(entry) != 2 || entry["operator"] != "In" {
+		return nil, false
+	}
+	if fc, _ := entry["followChildren"].(bool); fc {
 		return nil, false
 	}
 	rawVals, _ := entry["values"].([]any)

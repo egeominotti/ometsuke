@@ -17,16 +17,29 @@ spec:
         app.kubernetes.io/name: ometsuke-agent
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: agent
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           args:
             - "agent"
             - "-hub={{ if .Values.hub.tls.enabled }}https{{ else }}http{{ end }}://{{ .Release.Name }}-hub:{{ .Values.hub.service.port }}"
+            - "-tetragon=unix://{{ .Values.agent.tetragonSocketPath }}"
             - "-cluster={{ .Values.clusterName }}"
             - "-heartbeat={{ .Values.agent.heartbeatInterval }}"
             - "-deadman-timeout={{ .Values.agent.deadmanTimeout }}"
+            {{- if not .Values.hub.tls.enabled }}
+            - "-insecure-allow-http=true"
+            {{- end }}
           env:
             - name: OMETSUKE_NODE_ID
               valueFrom:

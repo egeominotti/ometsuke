@@ -45,17 +45,23 @@ type pendingAuth struct {
 	CreatedAt time.Time
 }
 
+const (
+	maxPendingAuth         = 4096
+	jwksForceRefreshWindow = 30 * time.Second
+)
+
 // OIDC handles OpenID Connect discovery, PKCE authorization and ID token verification.
 type OIDC struct {
 	cfg    OIDCConfig
 	client *http.Client
 	now    func() time.Time
 
-	mu        sync.Mutex
-	meta      *oidcMetadata
-	keys      []jwk
-	keysUntil time.Time
-	pending   map[string]pendingAuth
+	mu          sync.Mutex
+	meta        *oidcMetadata
+	keys        []jwk
+	keysUntil   time.Time
+	lastRefresh time.Time
+	pending     map[string]pendingAuth
 }
 
 // NewOIDC constructs an OIDC adapter. Discovery is loaded lazily on first use.
@@ -71,7 +77,12 @@ func NewOIDC(cfg OIDCConfig) (*OIDC, error) {
 	}
 	client := cfg.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	return &OIDC{
 		cfg:     cfg,
@@ -87,6 +98,10 @@ func (o *OIDC) BeginLogin(ctx context.Context) (authURL, state string, err error
 	if err != nil {
 		return "", "", err
 	}
+	u, err := url.Parse(meta.AuthEndpoint)
+	if err != nil {
+		return "", "", fmt.Errorf("parse oidc authorization_endpoint: %w", err)
+	}
 	state = randomURLToken(24)
 	verifier := randomURLToken(32)
 	nonce := randomURLToken(24)
@@ -95,10 +110,14 @@ func (o *OIDC) BeginLogin(ctx context.Context) (authURL, state string, err error
 
 	o.mu.Lock()
 	o.prunePendingLocked()
+	if len(o.pending) >= maxPendingAuth {
+		o.mu.Unlock()
+		return "", "", errors.New("too many pending oidc logins")
+	}
 	o.pending[state] = pendingAuth{Verifier: verifier, Nonce: nonce, CreatedAt: o.now()}
 	o.mu.Unlock()
 
-	q := url.Values{}
+	q := u.Query()
 	q.Set("response_type", "code")
 	q.Set("client_id", o.cfg.ClientID)
 	q.Set("redirect_uri", o.cfg.RedirectURL)
@@ -107,7 +126,8 @@ func (o *OIDC) BeginLogin(ctx context.Context) (authURL, state string, err error
 	q.Set("nonce", nonce)
 	q.Set("code_challenge", challenge)
 	q.Set("code_challenge_method", "S256")
-	return meta.AuthEndpoint + "?" + q.Encode(), state, nil
+	u.RawQuery = q.Encode()
+	return u.String(), state, nil
 }
 
 // Exchange exchanges an authorization code and verifies the returned ID token.
@@ -159,12 +179,21 @@ func (o *OIDC) Exchange(ctx context.Context, code, state string) (domainauth.Ide
 
 // VerifyIDToken verifies a raw OIDC JWT and maps it to a domain Identity.
 func (o *OIDC) VerifyIDToken(ctx context.Context, rawToken, nonce string) (domainauth.Identity, error) {
-	keys, err := o.loadKeys(ctx)
+	keys, err := o.loadKeys(ctx, false)
 	if err != nil {
 		return domainauth.Identity{}, err
 	}
 	now := o.now()
 	claims, err := verifyJWT(rawToken, keys, o.cfg.Issuer, o.cfg.ClientID, nonce, now)
+	if errors.Is(err, errJWTSignature) {
+		if refreshed, rerr := o.loadKeys(ctx, true); rerr == nil && len(refreshed) > 0 {
+			claims, err = verifyJWT(rawToken, refreshed, o.cfg.Issuer, o.cfg.ClientID, nonce, now)
+		}
+	}
+	if err != nil {
+		return domainauth.Identity{}, err
+	}
+	clusters, err := o.resolveClusters(claims)
 	if err != nil {
 		return domainauth.Identity{}, err
 	}
@@ -173,29 +202,10 @@ func (o *OIDC) VerifyIDToken(ctx context.Context, rawToken, nonce string) (domai
 	email, _ := claims["email"].(string)
 	exp, _ := numericClaim(claims["exp"])
 	return domainauth.Identity{
-		Subject:         sub,
-		Name:            name,
-		Email:           email,
-		Role:            o.resolveRole(claims),
-		Source:          domainauth.SourceOIDC,
-		AllowedClusters: o.resolveClusters(claims),
-		ExpiresAt:       time.Unix(exp, 0).UTC(),
+		Subject: sub, Name: name, Email: email,
+		Role: o.resolveRole(claims), Source: domainauth.SourceOIDC,
+		AllowedClusters: clusters, ExpiresAt: time.Unix(exp, 0).UTC(),
 	}, nil
-}
-
-func (o *OIDC) resolveRole(claims map[string]any) domainauth.Role {
-	groups := extractStrings(claims[o.cfg.RoleClaim])
-	for _, g := range groups {
-		if slices.Contains(o.cfg.AdminGroups, g) {
-			return domainauth.RoleAdmin
-		}
-	}
-	for _, g := range groups {
-		if slices.Contains(o.cfg.OperatorGroups, g) {
-			return domainauth.RoleOperator
-		}
-	}
-	return o.cfg.DefaultRole
 }
 
 func (o *OIDC) discover(ctx context.Context) (*oidcMetadata, error) {
@@ -222,8 +232,8 @@ func (o *OIDC) discover(ctx context.Context) (*oidcMetadata, error) {
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&meta); err != nil {
 		return nil, fmt.Errorf("decode oidc discovery: %w", err)
 	}
-	if meta.AuthEndpoint == "" || meta.TokenEndpoint == "" || meta.JWKSURI == "" {
-		return nil, errors.New("incomplete oidc discovery document")
+	if err := validateDiscoveryMeta(o.cfg.Issuer, meta); err != nil {
+		return nil, err
 	}
 	o.mu.Lock()
 	o.meta = &meta
@@ -231,9 +241,10 @@ func (o *OIDC) discover(ctx context.Context) (*oidcMetadata, error) {
 	return &meta, nil
 }
 
-func (o *OIDC) loadKeys(ctx context.Context) ([]jwk, error) {
+func (o *OIDC) loadKeys(ctx context.Context, forceRefresh bool) ([]jwk, error) {
+	now := o.now()
 	o.mu.Lock()
-	if len(o.keys) > 0 && o.now().Before(o.keysUntil) {
+	if len(o.keys) > 0 && ((!forceRefresh && now.Before(o.keysUntil)) || (forceRefresh && now.Sub(o.lastRefresh) < jwksForceRefreshWindow)) {
 		out := slices.Clone(o.keys)
 		o.mu.Unlock()
 		return out, nil
@@ -262,7 +273,8 @@ func (o *OIDC) loadKeys(ctx context.Context) ([]jwk, error) {
 	}
 	o.mu.Lock()
 	o.keys = set.Keys
-	o.keysUntil = o.now().Add(15 * time.Minute)
+	o.lastRefresh = o.now()
+	o.keysUntil = o.lastRefresh.Add(15 * time.Minute)
 	o.mu.Unlock()
 	return set.Keys, nil
 }

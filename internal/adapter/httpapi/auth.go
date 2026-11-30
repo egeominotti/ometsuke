@@ -31,6 +31,14 @@ func (s *server) authMiddleware(next http.Handler) http.Handler {
 			s.auth.HandleCallback(w, r)
 			return
 		case "/auth/logout":
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			if crossOrigin.Check(r) != nil {
+				http.Error(w, "cross-origin logout refused", http.StatusForbidden)
+				return
+			}
 			s.auth.HandleLogout(w, r)
 			return
 		}

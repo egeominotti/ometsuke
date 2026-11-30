@@ -21,12 +21,11 @@ install -d -m 0755 \
   "$STAGE/DEBIAN" \
   "$STAGE/usr/local/bin" \
   "$STAGE/etc/systemd/system" \
-  "$STAGE/etc/systemd/system/ometsuke.service.d" \
-  "$STAGE/usr/share/doc/ometsuke"
+  "$STAGE/usr/share/doc/ometsuke/examples"
 
 install -m 0755 "$BIN_PATH" "$STAGE/usr/local/bin/ometsuke"
 install -m 0644 deploy/systemd/ometsuke.service "$STAGE/etc/systemd/system/ometsuke.service"
-install -m 0644 deploy/systemd/ometsuke-forensics.conf "$STAGE/etc/systemd/system/ometsuke.service.d/forensics.conf"
+install -m 0644 deploy/systemd/ometsuke-forensics.conf "$STAGE/usr/share/doc/ometsuke/examples/ometsuke-forensics.conf"
 install -m 0644 LICENSE README.md "$STAGE/usr/share/doc/ometsuke/"
 
 cat > "$STAGE/DEBIAN/control" <<EOF

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -31,11 +33,21 @@ func runStandbySync(args []string, getenv func(string) string, stdout, stderr io
 	fs := flag.NewFlagSet("ometsuke standby-sync", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	hub := fs.String("hub", getenv("OMETSUKE_PRIMARY_HUB"), "primary hub base URL (OMETSUKE_PRIMARY_HUB)")
-	dest := fs.String("dest", "/var/lib/ometsuke-standby/ledger.db", "destination standby ledger SQLite path")
+	dest := fs.String("dest", "/var/lib/ometsuke-standby/ometsuke.db", "destination standby ledger SQLite path")
 	interval := fs.Duration("interval", 0, "sync interval (e.g. 60s); 0 performs one-shot sync and exits")
+	hubCA := fs.String("hub-ca", getenv("OMETSUKE_HUB_CA"), "optional PEM CA bundle for primary hub TLS 1.3 verification")
 	insecureHTTP := fs.Bool("insecure-allow-http", false, "allow plain http:// for non-loopback hub (closed lab VPN only)")
-	operatorToken := fs.String("operator-token", getenv("OMETSUKE_OPERATOR_TOKEN"), "loopback operator token for Ometsuke-Token header (OMETSUKE_OPERATOR_TOKEN)")
-	if err := fs.Parse(args); err != nil {
+	operatorToken := fs.String("operator-token", getenv("OMETSUKE_OPERATOR_TOKEN"), "loopback operator token (prefer OMETSUKE_OPERATOR_TOKEN env var)")
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil || fs.NArg() != 0 {
+		if err == nil {
+			fmt.Fprintf(stderr, "ometsuke standby-sync: unexpected arguments: %v\n", fs.Args())
+		}
+		return 2
+	}
+	if *interval < 0 {
+		fmt.Fprintln(stderr, "ometsuke standby-sync: -interval must be >= 0")
 		return 2
 	}
 	base, err := validateStandbyHubURL(*hub, *insecureHTTP)
@@ -52,8 +64,25 @@ func runStandbySync(args []string, getenv func(string) string, stdout, stderr io
 
 	bearerToken := strings.TrimSpace(getenv("OMETSUKE_STANDBY_TOKEN"))
 	opToken := strings.TrimSpace(*operatorToken)
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS13}
+	if strings.TrimSpace(*hubCA) != "" {
+		pemData, perr := os.ReadFile(*hubCA)
+		if perr != nil {
+			fmt.Fprintf(stderr, "ometsuke standby-sync: read -hub-ca: %v\n", perr)
+			return 2
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemData) {
+			fmt.Fprintln(stderr, "ometsuke standby-sync: -hub-ca contains no valid PEM certificates")
+			return 2
+		}
+		tlsCfg.RootCAs = pool
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = tlsCfg
+	tr.ResponseHeaderTimeout = 30 * time.Second
 	client := &http.Client{
-		Timeout: 60 * time.Second,
+		Transport: tr,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

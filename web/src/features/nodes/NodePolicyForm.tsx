@@ -29,12 +29,14 @@ export function NodePolicyForm({ selectedNodeId }: NodePolicyFormProps) {
   const [mode, setMode] = useState<S['FleetPolicyMode']>('monitor')
   const [yaml, setYaml] = useState('')
   const [reason, setReason] = useState('')
+  const [fourEyesId, setFourEyesId] = useState('')
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
 
   const allowed = access.data === true && auth.canAdmin
   const locked = !allowed || busy
+  const needsFourEyes = mode === 'enforce' && auth.identity.require_four_eyes === true
 
   function pickTemplate(id: string) {
     if (catalog.status !== 'ready') return
@@ -54,6 +56,10 @@ export function NodePolicyForm({ selectedNodeId }: NodePolicyFormProps) {
       setError('Enter the policy name, YAML definition and reason for the audit seal.')
       return
     }
+    if (needsFourEyes && !fourEyesId.trim()) {
+      setError('Enter a cosigned Four-Eyes approval ID before assigning an enforce policy.')
+      return
+    }
     setBusy(true)
     setFeedback('')
     setError('')
@@ -63,9 +69,13 @@ export function NodePolicyForm({ selectedNodeId }: NodePolicyFormProps) {
         yaml,
         mode,
         reason: reason.trim(),
+        ...(mode === 'enforce' && fourEyesId.trim() !== '' ? { four_eyes_approval_id: fourEyesId.trim() } : {}),
       })
-      setFeedback(`Assigned ${printable(saved.name)} (${saved.mode}, revision ${String(saved.revision)}) to ${saved.node_id === '' ? 'all nodes' : printable(saved.node_id)}.`)
+      setFeedback(
+        `Assigned ${printable(saved.name)} (${saved.mode}, revision ${String(saved.revision)}) to ${saved.node_id === '' ? 'all nodes' : printable(saved.node_id)}.`,
+      )
       setReason('')
+      setFourEyesId('')
       void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
     } catch (failure) {
       setError(messageOf(failure))
@@ -144,6 +154,22 @@ export function NodePolicyForm({ selectedNodeId }: NodePolicyFormProps) {
               required
             />
           </Field>
+          {mode === 'enforce' && (
+            <Field
+              htmlFor="fleet-policy-four-eyes"
+              label={needsFourEyes ? 'Four-Eyes cosigned approval ID (required)' : 'Four-Eyes cosigned approval ID (optional)'}
+            >
+              <TextInput
+                id="fleet-policy-four-eyes"
+                mono
+                autoComplete="off"
+                value={fourEyesId}
+                onChange={(e) => setFourEyesId(e.currentTarget.value)}
+                placeholder="seal-..."
+                required={needsFourEyes}
+              />
+            </Field>
+          )}
         </fieldset>
         <Button type="submit" variant={allowed ? 'primary' : 'outline'} seal="approved" disabled={locked}>
           Seal and assign policy

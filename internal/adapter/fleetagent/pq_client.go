@@ -48,10 +48,11 @@ type PQClient struct {
 	nonces   *pqc.NonceCache
 	log      *slog.Logger
 
-	mu     sync.RWMutex
-	token  string
-	id     *pqc.Identity
-	hubPub pqc.PublicIdentity
+	rotateMu sync.Mutex
+	mu       sync.RWMutex
+	token    string
+	id       *pqc.Identity
+	hubPub   pqc.PublicIdentity
 }
 
 // NewPQClient creates a validated Post-Quantum fleet agent client.
@@ -160,6 +161,9 @@ func (c *PQClient) FetchDesiredPolicies(ctx context.Context) ([]domainfleet.Desi
 	if err != nil {
 		return nil, err
 	}
+	if req.Method != "policies_sync" {
+		return nil, fmt.Errorf("unexpected hub method %q on policies/sync", req.Method)
+	}
 	var out struct {
 		Policies []domainfleet.DesiredPolicy `json:"policies"`
 	}
@@ -182,7 +186,14 @@ func (c *PQClient) PollRPC(ctx context.Context) (*domainfleet.RPCRequest, error)
 	if status != http.StatusOK {
 		return nil, fmt.Errorf("rpc poll returned %d", status)
 	}
-	return c.verifyAndOpenHubRPC(body)
+	req, err := c.verifyAndOpenHubRPC(body)
+	if err != nil {
+		return nil, err
+	}
+	if req.Method == "policies_sync" {
+		return nil, errors.New("unexpected policies_sync envelope on rpc/poll")
+	}
+	return req, nil
 }
 
 // SendRPCReply HPKE-encrypts reply.Payload to the pinned hub public key and signs the reply.

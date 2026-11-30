@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { type FleetNodePQ, fleetAdminApi } from '@/api/fleetAdmin'
@@ -38,21 +38,39 @@ export function NodesPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [view, setView] = useState<'table' | 'isometric'>('table')
   const [showAdd, setShowAdd] = useState(false)
-  const [pageLimit, setPageLimit] = useState(100)
 
   const nodes = usePending(['fleet', 'nodes'], (c) => c.fleet.listNodes(), true, 10_000)
-  const pqPage = useQuery({
-    queryKey: ['fleet', 'page', queryText, clusterFilter, statusFilter, pageLimit],
-    queryFn: () =>
+  const pqPage = useInfiniteQuery({
+    queryKey: ['fleet', 'page', queryText, clusterFilter, statusFilter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
       fleetAdminApi.nodesPage({
         q: queryText || undefined,
         cluster: clusterFilter || undefined,
         status: statusFilter || undefined,
-        limit: pageLimit,
+        cursor: pageParam,
+        limit: 100,
       }),
+    getNextPageParam: (lastPage) => (lastPage.next_cursor ? lastPage.next_cursor : undefined),
     retry: false,
     refetchInterval: 10_000,
   })
+
+  const pqNodes = useMemo<FleetNodePQ[]>(() => {
+    const pages = pqPage.data?.pages ?? []
+    const seen = new Set<string>()
+    const out: FleetNodePQ[] = []
+    for (const page of pages) {
+      for (const n of page.nodes) {
+        if (!seen.has(n.id)) {
+          seen.add(n.id)
+          out.push(n)
+        }
+      }
+    }
+    return out
+  }, [pqPage.data])
+  const pqSummary = pqPage.data?.pages[0]?.summary
 
   const lateral = useQuery({
     queryKey: ['fleet', 'lateral-movement'],
@@ -62,20 +80,20 @@ export function NodesPage() {
   })
 
   const mergedNodes = useMemo<FleetNodePQ[]>(() => {
-    const pqById = new Map((pqPage.data?.nodes ?? []).map((n) => [n.id, n]))
-    if (nodes.status !== 'ready') return pqPage.data?.nodes ?? []
+    const pqById = new Map(pqNodes.map((n) => [n.id, n]))
+    if (nodes.status !== 'ready') return pqNodes
     const base: FleetNodePQ[] = nodes.data.map((n) => ({ ...n, ...(pqById.get(n.id) ?? {}) }))
-    if (pqPage.data && pqPage.data.nodes.length > base.length) return pqPage.data.nodes
+    if (pqNodes.length > base.length) return pqNodes
     return base
-  }, [nodes, pqPage.data])
+  }, [nodes, pqNodes])
 
   const clusters = useMemo(() => {
-    const set = new Set<string>(pqPage.data?.summary.clusters ?? [])
+    const set = new Set<string>(pqSummary?.clusters ?? [])
     for (const n of mergedNodes) {
       if (n.cluster && n.cluster.trim() !== '') set.add(n.cluster)
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b))
-  }, [mergedNodes, pqPage.data])
+  }, [mergedNodes, pqSummary])
 
   const filtered = useMemo(() => {
     const q = queryText.trim().toLowerCase()
@@ -83,11 +101,7 @@ export function NodesPage() {
       if (clusterFilter !== '' && (n.cluster || 'standalone') !== clusterFilter) return false
       if (statusFilter !== '' && n.status !== statusFilter) return false
       if (q === '') return true
-      return (
-        n.id.toLowerCase().includes(q) ||
-        n.hostname.toLowerCase().includes(q) ||
-        (n.cluster ?? '').toLowerCase().includes(q)
-      )
+      return n.id.toLowerCase().includes(q) || n.hostname.toLowerCase().includes(q) || (n.cluster ?? '').toLowerCase().includes(q)
     })
   }, [mergedNodes, queryText, clusterFilter, statusFilter])
 
@@ -118,9 +132,7 @@ export function NodesPage() {
       {(nodes.status === 'ready' || pqPage.data !== undefined) && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-[12px]">
-            <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
-              {summaryText(mergedNodes, pqPage.data?.summary)}
-            </p>
+            <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">{summaryText(mergedNodes, pqSummary)}</p>
             <div className="flex flex-wrap items-center gap-[8px]">
               <input
                 type="search"
@@ -154,7 +166,12 @@ export function NodesPage() {
                 <option value="degraded">Degraded</option>
                 <option value="offline">Offline</option>
               </Select>
-              <Button variant={view === 'table' ? 'primary' : 'outline'} size={28} aria-pressed={view === 'table'} onClick={() => setView('table')}>
+              <Button
+                variant={view === 'table' ? 'primary' : 'outline'}
+                size={28}
+                aria-pressed={view === 'table'}
+                onClick={() => setView('table')}
+              >
                 Table
               </Button>
               <Button
@@ -170,9 +187,7 @@ export function NodesPage() {
 
           {mergedNodes.length === 0 ? (
             <Panel className="flex flex-col items-start gap-[10px] p-[20px]">
-              <p className="m-0">
-                Enroll your first Linux server using Post-Quantum Zero-Trust 1-click install or ephemeral SSH push.
-              </p>
+              <p className="m-0">Enroll your first Linux server using Post-Quantum Zero-Trust 1-click install or ephemeral SSH push.</p>
               <Button variant="primary" onClick={() => setShowAdd(true)}>
                 Open Post-Quantum onboarding
               </Button>
@@ -192,10 +207,10 @@ export function NodesPage() {
                   rows={filtered}
                   selectedId={selected?.id}
                   activeScopeId={activeScopeId}
-                  totalCount={pqPage.data?.summary.total}
-                  hasMore={Boolean(pqPage.data?.next_cursor)}
+                  totalCount={pqSummary?.total}
+                  hasMore={Boolean(pqPage.hasNextPage)}
                   onSelect={selectNode}
-                  onLoadMore={() => setPageLimit((l) => l + 100)}
+                  onLoadMore={() => void pqPage.fetchNextPage()}
                 />
               )}
               {selected !== undefined && <NodeDetailAside key={selected.id} node={selected} />}

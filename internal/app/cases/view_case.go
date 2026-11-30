@@ -130,6 +130,8 @@ func caseSteps(c casework.Case, g decision.Graph) ([]Step, Confidence) {
 	switch c.Propose {
 	case decision.ProposeIsolate:
 		note = "Would cut its network and leave it running for inspection. Ometsuke does not do this itself."
+	case decision.ProposeFreeze:
+		note = "Would pause the process with SIGSTOP while preserving live memory for forensics. Ometsuke does not do this itself."
 	case decision.ProposeKill:
 		note = "Would end the process. Ometsuke does not do this itself."
 	}

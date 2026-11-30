@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { governanceApi } from '@/api/governance'
+import { useActiveNode } from '@/api/nodeScope'
 import { Button } from '@/components/Button'
 import { Field, Select, TextInput } from '@/components/Field'
 import { Notice } from '@/components/Notice'
@@ -27,8 +28,10 @@ export function FourEyesPanel() {
     retry: false,
   })
 
+  const activeNode = useActiveNode()
   const [kind, setKind] = useState('policy-enforce')
   const [subject, setSubject] = useState('ometsuke-ai-agent-credential-read')
+  const [nodeId, setNodeId] = useState(() => activeNode ?? '')
   const [actor, setActor] = useState('')
   const [reason, setReason] = useState('')
   const [cosigner, setCosigner] = useState('')
@@ -44,6 +47,7 @@ export function FourEyesPanel() {
       await governanceApi.createFourEyes({
         kind,
         subject: subject.trim(),
+        node_id: nodeId.trim() || undefined,
         reason: reason.trim(),
         actor: actor.trim() || undefined,
       })
@@ -111,7 +115,7 @@ export function FourEyesPanel() {
       </Notice>
 
       <Panel className="p-[16px]">
-        <form onSubmit={(e) => void onCreate(e)} className="grid grid-cols-1 gap-[12px] md:grid-cols-4">
+        <form onSubmit={(e) => void onCreate(e)} className="grid grid-cols-1 gap-[12px] md:grid-cols-5">
           <Field htmlFor="fe-kind" label="Action kind">
             <Select id="fe-kind" value={kind} onChange={(e) => setKind(e.currentTarget.value)}>
               <option value="policy-enforce">policy-enforce</option>
@@ -121,6 +125,9 @@ export function FourEyesPanel() {
           </Field>
           <Field htmlFor="fe-subject" label="Subject / Policy / PID">
             <TextInput id="fe-subject" mono value={subject} onChange={(e) => setSubject(e.currentTarget.value)} required />
+          </Field>
+          <Field htmlFor="fe-node" label="Target node (optional)">
+            <TextInput id="fe-node" mono value={nodeId} placeholder="prod-eu-1" onChange={(e) => setNodeId(e.currentTarget.value)} />
           </Field>
           <Field htmlFor="fe-actor" label="First operator (optional)">
             <TextInput id="fe-actor" value={actor} placeholder="alice@acme.io" onChange={(e) => setActor(e.currentTarget.value)} />
@@ -134,7 +141,7 @@ export function FourEyesPanel() {
               required
             />
           </Field>
-          <div className="md:col-span-4 flex flex-wrap items-center gap-[10px]">
+          <div className="md:col-span-5 flex flex-wrap items-center gap-[10px]">
             <Button type="submit" variant="primary" disabled={busy}>
               Request Four-Eyes seal
             </Button>
@@ -173,6 +180,7 @@ export function FourEyesPanel() {
                   <Tag tone={statusTone(item.status)}>{item.status}</Tag>
                   <span className="font-mono text-body-strong text-ink">{printable(item.subject)}</span>
                   <Tag tone="info">{printable(item.kind)}</Tag>
+                  {item.node_id && <Tag tone="live">{`node:${printable(item.node_id)}`}</Tag>}
                   {item.verified_crypto && (
                     <Tag tone="success" filled>
                       CRYPTO VERIFIED

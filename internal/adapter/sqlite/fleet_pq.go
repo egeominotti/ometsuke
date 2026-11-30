@@ -214,14 +214,23 @@ func (s *Store) RotateNodeCred(ctx context.Context, nodeID domainfleet.NodeID, e
 // RevokeAndDeleteNode revokes active credentials (keeping a tombstone), removes the node
 // and node-specific policy/forensics rows, and preserves all historical ledger entries.
 func (s *Store) RevokeAndDeleteNode(ctx context.Context, nodeID domainfleet.NodeID, now time.Time) error {
+	if err := domainfleet.ValidateNodeID(nodeID); err != nil {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, _ = tx.ExecContext(ctx, `UPDATE fleet_node_credentials SET revoked_at = ? WHERE node_id = ? AND revoked_at IS NULL`, now.UTC().UnixNano(), string(nodeID))
-	_, _ = tx.ExecContext(ctx, `DELETE FROM fleet_forensics WHERE node_id = ?`, string(nodeID))
-	_, _ = tx.ExecContext(ctx, `DELETE FROM fleet_policies WHERE node_id = ?`, string(nodeID))
+	if _, err := tx.ExecContext(ctx, `UPDATE fleet_node_credentials SET revoked_at = ? WHERE node_id = ? AND revoked_at IS NULL`, now.UTC().UnixNano(), string(nodeID)); err != nil {
+		return fmt.Errorf("revoke node credentials: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM fleet_forensics WHERE node_id = ?`, string(nodeID)); err != nil {
+		return fmt.Errorf("delete node forensics: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM fleet_policies WHERE node_id = ?`, string(nodeID)); err != nil {
+		return fmt.Errorf("delete node policies: %w", err)
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM fleet_nodes WHERE id = ?`, string(nodeID))
 	if err != nil {
 		return err

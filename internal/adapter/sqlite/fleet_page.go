@@ -15,8 +15,10 @@ import (
 // suitable for infinite-scale fleets (100..100,000+ nodes).
 func (s *Store) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now time.Time) (domainfleet.NodePage, error) {
 	limit := q.Limit
-	if limit <= 0 || limit > 500 {
+	if limit <= 0 {
 		limit = 100
+	} else if limit > 500 {
+		limit = 500
 	}
 	staleCutoff := now.UTC().Add(-domainfleet.StaleAfter).UnixNano()
 

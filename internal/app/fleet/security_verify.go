@@ -46,17 +46,19 @@ func (s *HubSecurity) RecordTLSKex(ctx context.Context, nodeID domainfleet.NodeI
 	_ = s.store.UpdateNodeTLSKex(ctx, nodeID, curve)
 }
 
-// RotateNode rotates an authenticated node's bearer secret and PQ public identity, returning HPKE-sealed creds.
-func (s *HubSecurity) RotateNode(ctx context.Context, cred domainfleet.NodeCredential, in RotateInput) (EnrollResponse, error) {
+// RotateNode rotates an authenticated node's bearer secret and PQ public identity,
+// returning a hub-signed composite envelope containing the HPKE-sealed credentials.
+func (s *HubSecurity) RotateNode(ctx context.Context, cred domainfleet.NodeCredential, in RotateInput) (pqc.SignedEnvelope, error) {
 	if err := in.NewPublic.Check(); err != nil {
-		return EnrollResponse{}, errs.Invalid("Invalid new PQ public identity", err.Error())
+		return pqc.SignedEnvelope{}, errs.Invalid("Invalid new PQ public identity", err.Error())
 	}
 	newToken, err := randomSecret("omk_node_")
 	if err != nil {
-		return EnrollResponse{}, err
+		return pqc.SignedEnvelope{}, err
 	}
-	if err := s.store.RotateNodeCred(ctx, cred.NodeID, cred.TokenHash, pqc.SHA3Hex(newToken), in.NewPublic, s.now().UTC()); err != nil {
-		return EnrollResponse{}, err
+	now := s.now().UTC()
+	if err := s.store.RotateNodeCred(ctx, cred.NodeID, cred.TokenHash, pqc.SHA3Hex(newToken), in.NewPublic, now); err != nil {
+		return pqc.SignedEnvelope{}, err
 	}
 	secretJSON, err := json.Marshal(EnrolledCredentials{
 		NodeID:      cred.NodeID,
@@ -66,19 +68,24 @@ func (s *HubSecurity) RotateNode(ctx context.Context, cred domainfleet.NodeCrede
 		HPKESuite:   pqc.HPKESuiteV1,
 	})
 	if err != nil {
-		return EnrollResponse{}, err
+		return pqc.SignedEnvelope{}, err
 	}
 	info := []byte("ometsuke-hpke-v1:" + string(cred.NodeID) + ":rotate")
 	sealed, err := pqc.SealHPKE(in.NewPublic.HPKE, info, secretJSON)
 	if err != nil {
-		return EnrollResponse{}, fmt.Errorf("seal rotated credentials: %w", err)
+		return pqc.SignedEnvelope{}, fmt.Errorf("seal rotated credentials: %w", err)
 	}
-	return EnrollResponse{
+	resp := EnrollResponse{
 		NodeID:            cred.NodeID,
 		CryptoSuite:       pqc.SuiteCompositeV1,
 		HPKESuite:         pqc.HPKESuiteV1,
 		SealedCredentials: sealed,
-	}, nil
+	}
+	raw, err := json.Marshal(resp)
+	if err != nil {
+		return pqc.SignedEnvelope{}, err
+	}
+	return pqc.SignEnvelope(s.hubID, string(cred.NodeID), "ometsuke-fleet-v1:hub:rotate-resp", raw, now)
 }
 
 // RevokeNode immediately invalidates a node's credentials, deletes the active node record,

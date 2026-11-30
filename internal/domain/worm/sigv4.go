@@ -80,6 +80,9 @@ func SignPutObject(in PutSignInput) (SignedPut, error) {
 	if days <= 0 {
 		days = 365
 	}
+	if days > 36500 {
+		return SignedPut{}, fmt.Errorf("worm retention days %d exceeds maximum 36500", days)
+	}
 	nowUTC := in.Now.UTC()
 	if nowUTC.IsZero() {
 		nowUTC = time.Now().UTC()
@@ -87,22 +90,23 @@ func SignPutObject(in PutSignInput) (SignedPut, error) {
 
 	amzDate := nowUTC.Format("20060102T150405Z")
 	dateStamp := nowUTC.Format("20060102")
-	retainUntil := nowUTC.Add(time.Duration(days) * 24 * time.Hour).Format(time.RFC3339)
+	retainUntil := nowUTC.AddDate(0, 0, days).Format(time.RFC3339)
 
 	shaSum := sha256.Sum256(in.Payload)
 	payloadSHA := hex.EncodeToString(shaSum[:])
 	md5Sum := md5.Sum(in.Payload)
 	contentMD5 := base64.StdEncoding.EncodeToString(md5Sum[:])
 
+	canonHost := canonicalHost(u)
 	basePath := strings.TrimRight(u.Path, "/")
 	rawPath := basePath + "/" + bucket + "/" + key
 	canonicalURI := encodeS3Path(rawPath)
-	targetURL := u.Scheme + "://" + u.Host + canonicalURI
+	targetURL := u.Scheme + "://" + canonHost + canonicalURI
 
 	headers := map[string]string{
 		"content-md5":                         contentMD5,
 		"content-type":                        "application/gzip",
-		"host":                                u.Host,
+		"host":                                canonHost,
 		"x-amz-content-sha256":                payloadSHA,
 		"x-amz-date":                          amzDate,
 		"x-amz-object-lock-mode":              mode,
@@ -169,7 +173,7 @@ func validateEndpoint(raw string) (*url.URL, error) {
 		return nil, fmt.Errorf("worm s3 endpoint, bucket and object key are required")
 	}
 	u, err := url.Parse(ep)
-	if err != nil || u.Host == "" || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Opaque != "" {
+	if err != nil || u.Host == "" || u.Hostname() == "" || strings.HasSuffix(u.Host, ":") || (u.Scheme != "http" && u.Scheme != "https") || u.Opaque != "" {
 		return nil, fmt.Errorf("invalid worm s3 endpoint")
 	}
 	if u.User != nil {
@@ -184,6 +188,18 @@ func validateEndpoint(raw string) (*url.URL, error) {
 		}
 	}
 	return u, nil
+}
+
+func canonicalHost(u *url.URL) string {
+	p := u.Port()
+	if (u.Scheme == "https" && p == "443") || (u.Scheme == "http" && p == "80") {
+		h := u.Hostname()
+		if strings.Contains(h, ":") {
+			return "[" + h + "]"
+		}
+		return h
+	}
+	return u.Host
 }
 
 func validateBucket(raw string) (string, error) {

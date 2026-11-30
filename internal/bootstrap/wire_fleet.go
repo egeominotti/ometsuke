@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -33,7 +34,6 @@ type fleetEntrySink struct {
 func (s fleetEntrySink) RecordBatch(ctx context.Context, entries []ledger.Entry) error {
 	var stored []ledger.Entry
 	err := s.store.Do(ctx, func(r port.Repos) error {
-		procs := make([]ledger.Process, 0, len(entries))
 		for _, e := range entries {
 			inserted, err := r.Entries().Add(ctx, e)
 			if err != nil {
@@ -42,22 +42,11 @@ func (s fleetEntrySink) RecordBatch(ctx context.Context, entries []ledger.Entry)
 			if inserted {
 				stored = append(stored, e)
 			}
-			if e.Process.ExecID != "" {
-				procs = append(procs, ledger.Process{
-					ExecID:     e.Process.ExecID,
-					Parent:     e.Process.Parent,
-					PID:        e.Process.PID,
-					UID:        e.Process.UID,
-					Binary:     e.Process.Binary,
-					Args:       e.Process.Args,
-					Container:  e.Process.Container,
-					InInitTree: e.Process.InInitTree,
-					Started:    e.Process.Started,
-				})
-			}
 		}
-		if len(procs) > 0 {
-			_ = r.Processes().Upsert(ctx, procs)
+		if procs := ledger.ProcessUpdates(entries); len(procs) > 0 {
+			if err := r.Processes().Upsert(ctx, procs); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -85,6 +74,7 @@ type fleetWiring struct {
 	pq          *appfleet.HubSecurity
 	broker      *appfleet.Broker
 	sshDeploy   httpapi.SSHDeployer
+	closeSSH    func()
 	auditFn     func(ctx context.Context, rec audit.Record)
 	ed25519Seed []byte
 }
@@ -132,12 +122,14 @@ func wireFleet(cfg Config, store *sqlite.Store, pub port.Publisher) (fleetWiring
 			defaultSeed = raw
 		}
 	}
+	sshRunner := sshdeploy.NewRunner(nil)
 	return fleetWiring{
 		svc:         svc,
 		handler:     h,
 		pq:          pqSec,
 		broker:      broker,
-		sshDeploy:   sshDeployAdapter{r: sshdeploy.NewRunner(nil)},
+		sshDeploy:   sshDeployAdapter{r: sshRunner},
+		closeSSH:    sshRunner.Close,
 		ed25519Seed: defaultSeed,
 		auditFn: func(ctx context.Context, rec audit.Record) {
 			_ = store.Do(ctx, func(r port.Repos) error {
@@ -153,13 +145,23 @@ func loadOrCreateHubPQIdentity(dataDir string) (*pqc.Identity, error) {
 		return pqc.GenerateIdentity()
 	}
 	path := filepath.Join(dataDir, "fleet-hub.key")
-	if raw, err := os.ReadFile(path); err == nil {
-		var seeds pqc.IdentitySeeds
-		if err := json.Unmarshal(raw, &seeds); err == nil {
-			if id, err := pqc.IdentityFromSeeds(seeds); err == nil {
-				return id, nil
-			}
+	info, err := os.Stat(path)
+	if err == nil {
+		if info.Mode().Perm()&0o077 != 0 {
+			return nil, fmt.Errorf("hub PQ key %s has insecure permissions %o; run chmod 600", path, info.Mode().Perm())
 		}
+		raw, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return nil, fmt.Errorf("read hub PQ key %s: %w", path, rerr)
+		}
+		var seeds pqc.IdentitySeeds
+		if jerr := json.Unmarshal(raw, &seeds); jerr != nil {
+			return nil, fmt.Errorf("parse hub PQ key %s: %w", path, jerr)
+		}
+		return pqc.IdentityFromSeeds(seeds)
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("stat hub PQ key %s: %w", path, err)
 	}
 	id, err := pqc.GenerateIdentity()
 	if err != nil {
@@ -173,9 +175,36 @@ func loadOrCreateHubPQIdentity(dataDir string) (*pqc.Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
+	f, err := os.CreateTemp(dataDir, ".fleet-hub-*.key.tmp")
+	if err != nil {
 		return nil, err
 	}
+	tmp := f.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmp)
+		}
+	}()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if _, err := f.Write(raw); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return nil, err
+	}
+	cleanup = false
 	return id, nil
 }
 

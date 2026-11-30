@@ -1612,7 +1612,7 @@ components:
         blocked: {type: integer, format: uint64}
     CatalogPolicyCategory:
       type: string
-      enum: [kernel-hardening, network, credentials, escape, execution, persistence, integrity]
+      enum: [kernel-hardening, network, credentials, escape, execution, persistence, integrity, ai-agents]
     CatalogPolicy:
       type: object
       required: [id, name, title, category, summary, mode, yaml]

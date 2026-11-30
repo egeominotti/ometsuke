@@ -51,7 +51,10 @@ func NewAuthenticator(cfg Config) (*Authenticator, error) {
 		return nil, errors.New("authenticator requires OIDC or at least one static token")
 	}
 	secret := cfg.SessionSecret
-	if len(secret) < 32 {
+	if len(secret) > 0 && len(secret) < 32 {
+		return nil, errors.New("session secret must be at least 32 bytes")
+	}
+	if len(secret) == 0 {
 		secret = make([]byte, 32)
 		_, _ = rand.Read(secret)
 	}
@@ -155,8 +158,20 @@ func (a *Authenticator) HandleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-// HandleLogout clears the session cookie.
-func (a *Authenticator) HandleLogout(w http.ResponseWriter, _ *http.Request) {
+var logoutCrossOrigin = http.NewCrossOriginProtection()
+
+// HandleLogout clears the session cookie (POST + same-origin only to prevent logout CSRF).
+func (a *Authenticator) HandleLogout(w http.ResponseWriter, r *http.Request) {
+	if r != nil {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST required", http.StatusMethodNotAllowed)
+			return
+		}
+		if logoutCrossOrigin.Check(r) != nil {
+			http.Error(w, "cross-origin logout refused", http.StatusForbidden)
+			return
+		}
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    "",

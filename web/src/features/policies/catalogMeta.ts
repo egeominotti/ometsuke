@@ -20,6 +20,7 @@ export const CATEGORIES: CategoryMeta[] = [
   { id: 'execution', label: 'Execution', tone: 'info' },
   { id: 'persistence', label: 'Persistence', tone: 'danger' },
   { id: 'integrity', label: 'Integrity', tone: 'info' },
+  { id: 'ai-agents', label: 'AI Agents', tone: 'live' },
 ]
 
 export const HOOK_FAMILIES: { id: HookFamily; label: string }[] = [
@@ -72,7 +73,10 @@ export function parsePolicyMeta(yaml: string): ParsedPolicyMeta {
     }
     if (inValues) {
       if (trimmed.startsWith('- ')) {
-        const val = trimmed.slice(2).trim().replace(/^["']|["']$/g, '')
+        const val = trimmed
+          .slice(2)
+          .trim()
+          .replace(/^["']|["']$/g, '')
         if (val !== '' && !targets.includes(val)) targets.push(val)
       } else if (trimmed !== '') {
         inValues = false

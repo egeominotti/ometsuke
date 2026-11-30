@@ -3,11 +3,13 @@ package decide
 import (
 	"context"
 	"errors"
+	"slices"
+	"time"
+
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/decision"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
-	"slices"
 )
 
 func evidence(ctx context.Context, r port.Repos, e ledger.Entry, p *program) (decision.Facts, error) {
@@ -16,7 +18,7 @@ func evidence(ctx context.Context, r port.Repos, e ledger.Entry, p *program) (de
 	if err != nil {
 		return decision.Facts{}, err
 	}
-	q := ledger.Query{Container: id, From: e.At.Add(-p.evidence.Window), Until: e.At.Add(p.Graph.Settle()), Limit: ledger.MaxLimit}
+	q := ledger.Query{Container: id, From: e.At.Add(-p.evidence.Window), Until: e.At.Add(p.Graph.Settle() + time.Nanosecond), Limit: ledger.MaxLimit}
 	page, err := r.Entries().List(ctx, q)
 	if err != nil {
 		return decision.Facts{}, err

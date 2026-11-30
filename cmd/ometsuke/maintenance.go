@@ -18,7 +18,7 @@ import (
 func runVerifyAudit(args []string, stdout, stderr io.Writer) int {
 	f := flag.NewFlagSet("verify-audit", flag.ContinueOnError)
 	f.SetOutput(stderr)
-	data := f.String("data", "", "Ometsuke data directory containing ledger.db")
+	data := f.String("data", "", "Ometsuke data directory containing ometsuke.db")
 	asJSON := f.Bool("json", false, "emit JSON verification report")
 	if err := f.Parse(args); errors.Is(err, flag.ErrHelp) {
 		return 0
@@ -56,7 +56,7 @@ func runVerifyAudit(args []string, stdout, stderr io.Writer) int {
 func runPruneLedger(args []string, stdout, stderr io.Writer) int {
 	f := flag.NewFlagSet("prune-ledger", flag.ContinueOnError)
 	f.SetOutput(stderr)
-	data := f.String("data", "", "Ometsuke data directory containing ledger.db")
+	data := f.String("data", "", "Ometsuke data directory containing ometsuke.db")
 	older := f.Duration("older-than", 30*24*time.Hour, "delete ledger entries older than this duration (e.g. 720h)")
 	archive := f.String("archive", "", "optional 0600 .ndjson.gz archive path written before pruning")
 	if err := f.Parse(args); errors.Is(err, flag.ErrHelp) {

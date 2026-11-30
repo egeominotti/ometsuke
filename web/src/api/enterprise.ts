@@ -1,5 +1,6 @@
+import { heldToken } from './http/api'
+import { parseResponseError } from './http/problem'
 import { getActiveNode, withRemoteNodeScope } from './nodeScope'
-import { SESSION_TOKEN_KEY } from './session'
 
 const TOKEN_HEADER = 'Ometsuke-Token'
 
@@ -121,29 +122,18 @@ export interface FleetIOCHuntResult {
   }[]
 }
 
-function readToken(): string {
-  try {
-    return window.sessionStorage.getItem(SESSION_TOKEN_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
 async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(withRemoteNodeScope(path), { headers: { Accept: 'application/json' } })
-  if (!res.ok) throw new Error(`${path} failed (${String(res.status)})`)
+  if (!res.ok) throw await parseResponseError(res, `${path} failed (${String(res.status)})`)
   return (await res.json()) as T
 }
 
 async function mutateJSON<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' }
-  const tok = readToken()
+  const tok = heldToken()
   if (tok !== '') headers[TOKEN_HEADER] = tok
   const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : '{}' })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(text || `${method} ${path} failed (${String(res.status)})`)
-  }
+  if (!res.ok) throw await parseResponseError(res, `${method} ${path} failed (${String(res.status)})`)
   return (await res.json()) as T
 }
 
@@ -151,8 +141,7 @@ export const enterpriseApi = {
   verifyAudit: () => getJSON<AuditChainReport>('/api/v1/audit/verify'),
   forensicsHistory: () => getJSON<{ dfir: DFIRSnapshotMeta[]; hardening: HardeningSnapshotMeta[] }>('/api/v1/forensics/history'),
   forensicsDiff: () => getJSON<SweepDiffReport>('/api/v1/forensics/diff'),
-  saveSnapshot: () =>
-    mutateJSON<{ dfir_snapshot: DFIRSnapshotMeta; diff: SweepDiffReport }>('POST', '/api/v1/forensics/snapshot', {}),
+  saveSnapshot: () => mutateJSON<{ dfir_snapshot: DFIRSnapshotMeta; diff: SweepDiffReport }>('POST', '/api/v1/forensics/snapshot', {}),
   listWatchlist: () => getJSON<{ items: WatchlistItem[]; count: number }>('/api/v1/forensics/watchlist'),
   addWatchlist: (item: { kind: string; value: string; label?: string; severity?: string; mitre?: string }) =>
     mutateJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', item),
@@ -162,8 +151,7 @@ export const enterpriseApi = {
   fim: () => getJSON<FIMReport>('/api/v1/forensics/fim'),
   dns: () => getJSON<DNSReport>('/api/v1/forensics/dns'),
   fleetForensics: () => getJSON<{ nodes: FleetForensicsNode[]; count: number }>('/api/v1/nodes/forensics'),
-  fleetIOCHunt: (patterns: string) =>
-    getJSON<FleetIOCHuntResult>(`/api/v1/nodes/ioc-hunt?patterns=${encodeURIComponent(patterns)}`),
+  fleetIOCHunt: (patterns: string) => getJSON<FleetIOCHuntResult>(`/api/v1/nodes/ioc-hunt?patterns=${encodeURIComponent(patterns)}`),
   bundleUrl: (opts?: { caseId?: number; pid?: number }) => {
     const q = new URLSearchParams()
     if (opts?.caseId) q.set('case_id', String(opts.caseId))

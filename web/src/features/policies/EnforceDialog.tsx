@@ -123,7 +123,7 @@ export function SealedSwitch({
   view: EnforceView
   back: string
   watching?: boolean
-  confirmProposal?: (reason: string) => Promise<void>
+  confirmProposal?: (reason: string, fourEyesApprovalId?: string) => Promise<void>
 }) {
   const client = useClient()
   const navigate = useNavigate()
@@ -161,9 +161,9 @@ export function SealedSwitch({
           : []),
       ],
       () => {
-        if (confirmProposal) return confirmProposal(reason.trim())
-        if (watching) return client.policies.returnToWatching(view.name, reason.trim())
         const trimmedApproval = approvalId.trim()
+        if (confirmProposal) return confirmProposal(reason.trim(), trimmedApproval !== '' ? trimmedApproval : undefined)
+        if (watching) return client.policies.returnToWatching(view.name, reason.trim())
         return trimmedApproval !== ''
           ? client.policies.switchToEnforce(view.name, reason.trim(), undefined, trimmedApproval)
           : client.policies.switchToEnforce(view.name, reason.trim())

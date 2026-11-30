@@ -11,11 +11,7 @@ const SCOPED_PREFIXES = [
   '/api/v1/policies',
 ] as const
 
-const HUB_ONLY_API_PREFIXES = [
-  '/api/v1/forensics/watchlist',
-  '/api/v1/policies/packs/',
-  '/api/v1/policies/allowlist-draft',
-] as const
+const HUB_ONLY_API_PREFIXES = ['/api/v1/forensics/watchlist', '/api/v1/policies/packs/', '/api/v1/policies/allowlist-draft'] as const
 
 const HUB_WIDE_ROUTES = [
   '/health',
@@ -60,13 +56,13 @@ export function setActiveNode(nodeId: string | null): void {
   for (const fn of listeners) fn()
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeActiveNode(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
 export function useActiveNode(): string | null {
-  return useSyncExternalStore(subscribe, getActiveNode, () => null)
+  return useSyncExternalStore(subscribeActiveNode, getActiveNode, () => null)
 }
 
 export function isNodeScopedPath(pathname: string): boolean {

@@ -48,7 +48,11 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
       const res = await client.catalog.loadPack(selected.id, { reason: why })
       setResult(res)
       setReason('')
-      await qc.invalidateQueries({ queryKey: ['policies'] })
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['pending', 'policies'] }),
+        qc.invalidateQueries({ queryKey: ['pending', 'audit'] }),
+        qc.invalidateQueries({ queryKey: ['instruments'] }),
+      ])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load policy pack.')
     } finally {

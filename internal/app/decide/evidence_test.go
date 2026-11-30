@@ -41,8 +41,8 @@ func TestOldSessionIsFoundInALargeContainer(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if len(f.Entries) != 1 || f.Entries[0].ID != sibling.ID {
-			t.Fatalf("sibling absent or another node included: %v", f.Entries)
+		if len(f.Entries) != 2 || f.Entries[0].ID != sibling.ID || f.Entries[1].ID != origin.ID {
+			t.Fatalf("sibling/origin absent or another node included: %v", f.Entries)
 		}
 		return nil
 	}); err != nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -123,8 +124,8 @@ func validateRemoteActionTarget(req *domainfleet.RemoteActionRequest) (string, e
 	req.Kind = strings.TrimSpace(req.Kind)
 	switch action.Kind(req.Kind) {
 	case action.KindKillProcess, action.KindFreezeProcess:
-		if req.PID <= 1 {
-			return "", errs.Invalid("Invalid PID", "Refusing to signal PID 0 or 1.")
+		if req.PID <= 1 || req.PID > math.MaxInt32 {
+			return "", errs.Invalid("Invalid PID", "PID must be between 2 and 2147483647.")
 		}
 		req.ContainerID = ""
 		return strconv.FormatUint(uint64(req.PID), 10), nil

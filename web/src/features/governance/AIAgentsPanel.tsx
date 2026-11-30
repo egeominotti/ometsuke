@@ -24,7 +24,12 @@ export function AIAgentsPanel() {
   })
 
   if (q.isLoading) return <StatePanel state="loading">Scanning Ring 0 telemetry for AI coding agents and LLM runtimes</StatePanel>
-  if (q.isError) return <StatePanel state="error" onRetry={() => void q.refetch()}>{q.error.message}</StatePanel>
+  if (q.isError)
+    return (
+      <StatePanel state="error" onRetry={() => void q.refetch()}>
+        {q.error.message}
+      </StatePanel>
+    )
   const report = q.data
   if (!report) return null
 
@@ -39,7 +44,8 @@ export function AIAgentsPanel() {
             </Tag>
           </div>
           <p className="m-0 text-caption text-ink-muted">
-            Automatically discovers Claude Code, Codex, Cursor, Aider, Ollama, vLLM, MCP servers and agent orchestrators from Ring 0 exec &amp; kprobe lineage.
+            Automatically discovers Claude Code, Codex, Cursor, Aider, Ollama, vLLM, MCP servers and agent orchestrators from Ring 0 exec
+            &amp; kprobe lineage.
           </p>
         </div>
         <AppLink href="/policies" className="text-body-strong">
@@ -49,7 +55,8 @@ export function AIAgentsPanel() {
 
       {report.agents.length === 0 ? (
         <StatePanel state="empty">
-          No AI coding agents or LLM runtimes observed in the current ledger window. Load the ai-agent-runtime-guard starter pack to watch credentials, MCP configs, IMDS and GPU devices in Ring 0.
+          No AI coding agents or LLM runtimes observed in the current ledger window. Load the ai-agent-runtime-guard starter pack to watch
+          credentials, MCP configs, IMDS and GPU devices in Ring 0.
         </StatePanel>
       ) : (
         <div className="grid grid-cols-1 gap-[12px] lg:grid-cols-2">
@@ -93,7 +100,10 @@ export function AIAgentsPanel() {
                 <span className="font-mono text-caption text-ink-muted">
                   Recommended: {agent.recommended_policies.map((p) => printable(p)).join(', ')}
                 </span>
-                <AppLink href={`/actions/execute?kind=freeze-process&pid=${String(agent.pid)}`} className="text-caption">
+                <AppLink
+                  href={`/actions/execute?kind=freeze-process&pid=${String(agent.pid)}${agent.node ? `&node=${encodeURIComponent(agent.node)}` : ''}`}
+                  className="text-caption"
+                >
                   Forensic SIGSTOP →
                 </AppLink>
               </div>

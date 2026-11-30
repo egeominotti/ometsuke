@@ -77,8 +77,7 @@ func (s *Store) PutDesiredPolicy(ctx context.Context, p domainfleet.DesiredPolic
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO fleet_policies (name, node_id, cluster, yaml_text, mode, revision, sealed_by, reason, updated_ns)
 		VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
-		ON CONFLICT(name, node_id) DO UPDATE SET
-			cluster = excluded.cluster,
+		ON CONFLICT(name, node_id, cluster) DO UPDATE SET
 			yaml_text = excluded.yaml_text,
 			mode = excluded.mode,
 			revision = fleet_policies.revision + 1,

@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { components } from '@/api/generated/schema'
+import { fleetAdminApi } from '@/api/fleetAdmin'
 import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
@@ -59,6 +60,7 @@ export function ActionExecutePage() {
   const initialCase = params.get('case_id') ?? ''
   const initialPid = params.get('pid') ?? ''
   const initialContainer = params.get('container') ?? ''
+  const targetNode = (params.get('node') ?? '').trim()
   const backTo = initialCase
     ? `/decisions/${encodeURIComponent(initialCase)}`
     : initialContainer
@@ -111,7 +113,7 @@ export function ActionExecutePage() {
     }
     setBusy(true)
     try {
-      const result = await client.actions.execute(body)
+      const result = targetNode !== '' ? await fleetAdminApi.executeRemoteAction(targetNode, body) : await client.actions.execute(body)
       setOutcome(result)
     } catch (failure) {
       setProblem(messageOf(failure))
@@ -140,10 +142,15 @@ export function ActionExecutePage() {
         <Seal verdict={outcome ? 'approved' : 'owed'} size={64} className="shrink-0" />
       </div>
 
-      {initialCase !== '' && (
+      {(initialCase !== '' || targetNode !== '') && (
         <div className="flex flex-wrap items-center gap-[8px] text-caption text-ink-muted">
-          <span className="text-label uppercase">Linked case</span>
-          <span className="font-mono text-code-sm text-ink">{printable(initialCase)}</span>
+          {targetNode !== '' && <Tag tone="live">{`Remote node: ${printable(targetNode)}`}</Tag>}
+          {initialCase !== '' && (
+            <>
+              <span className="text-label uppercase">Linked case</span>
+              <span className="font-mono text-code-sm text-ink">{printable(initialCase)}</span>
+            </>
+          )}
         </div>
       )}
 

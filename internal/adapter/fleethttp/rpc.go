@@ -2,6 +2,8 @@ package fleethttp
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -95,8 +97,10 @@ func (h *Handler) servePoliciesSync(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "marshal policies failed")
 		return
 	}
+	var reqID [8]byte
+	_, _ = rand.Read(reqID[:])
 	env, err := h.pq.SealRPCRequest(r.Context(), domainfleet.RPCRequest{
-		ID:        "pol-sync",
+		ID:        "pol-sync-" + hex.EncodeToString(reqID[:]),
 		NodeID:    cred.NodeID,
 		Method:    "policies_sync",
 		Params:    raw,
