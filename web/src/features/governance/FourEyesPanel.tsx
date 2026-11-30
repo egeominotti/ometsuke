@@ -8,9 +8,11 @@ import { Panel } from '@/components/Panel'
 import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
+import { signChallengeP256 } from './webcrypto'
 
 function statusTone(s: string): 'success' | 'warning' | 'danger' | 'info' {
   if (s === 'sealed') return 'success'
+  if (s === 'consumed') return 'info'
   if (s === 'pending_second_seal') return 'warning'
   if (s === 'rejected' || s === 'expired') return 'danger'
   return 'info'
@@ -54,7 +56,7 @@ export function FourEyesPanel() {
     }
   }
 
-  async function onCosign(id: string) {
+  async function onCosign(id: string, challengeHex?: string) {
     setErr('')
     if (cosigner.trim() === '' || cosignReason.trim() === '') {
       setErr('Enter a distinct second operator name and cosign reason before approving.')
@@ -62,7 +64,20 @@ export function FourEyesPanel() {
     }
     setBusy(true)
     try {
-      await governanceApi.cosignFourEyes(id, { actor: cosigner.trim(), reason: cosignReason.trim() })
+      let cryptoProof: { signature_alg: string; public_key_hex: string; signature_hex: string } | undefined
+      if (challengeHex) {
+        const signed = await signChallengeP256(challengeHex)
+        cryptoProof = {
+          signature_alg: signed.signature_alg,
+          public_key_hex: signed.public_key_hex,
+          signature_hex: signed.signature_hex,
+        }
+      }
+      await governanceApi.cosignFourEyes(id, {
+        actor: cosigner.trim(),
+        reason: cosignReason.trim(),
+        ...cryptoProof,
+      })
       await qc.invalidateQueries({ queryKey: ['governance', 'four-eyes'] })
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : String(ex))
@@ -90,7 +105,9 @@ export function FourEyesPanel() {
   return (
     <div className="flex flex-col gap-[16px]">
       <Notice title="Two-Person (Four-Eyes) cryptographic approval invariant">
-        A single operator can never self-cosign a Four-Eyes seal. Optional Ed25519 or WebAuthn P-256 hardware signatures are cryptographically verified over each approval&apos;s SHA-256 challenge and appended to the audit chain.
+        A single operator can never self-cosign a Four-Eyes seal. Browser WebCrypto ECDSA P-256 or Ed25519 signatures are verified over each
+        approval&apos;s SHA-256 challenge and atomically consumed once (single-use CAS).
+        {q.data?.require_four_eyes ? ' Strict -require-four-eyes enforcement gate is ACTIVE on this hub.' : ''}
       </Notice>
 
       <Panel className="p-[16px]">
@@ -109,7 +126,13 @@ export function FourEyesPanel() {
             <TextInput id="fe-actor" value={actor} placeholder="alice@acme.io" onChange={(e) => setActor(e.currentTarget.value)} />
           </Field>
           <Field htmlFor="fe-reason" label="Audit reason">
-            <TextInput id="fe-reason" value={reason} placeholder="Verified monitor telemetry…" onChange={(e) => setReason(e.currentTarget.value)} required />
+            <TextInput
+              id="fe-reason"
+              value={reason}
+              placeholder="Verified monitor telemetry…"
+              onChange={(e) => setReason(e.currentTarget.value)}
+              required
+            />
           </Field>
           <div className="md:col-span-4 flex flex-wrap items-center gap-[10px]">
             <Button type="submit" variant="primary" disabled={busy}>
@@ -125,12 +148,21 @@ export function FourEyesPanel() {
           <TextInput id="fe-cosigner" value={cosigner} placeholder="bob@acme.io" onChange={(e) => setCosigner(e.currentTarget.value)} />
         </Field>
         <Field htmlFor="fe-cosign-reason" label="Cosign / reject reason">
-          <TextInput id="fe-cosign-reason" value={cosignReason} placeholder="Independent review passed" onChange={(e) => setCosignReason(e.currentTarget.value)} />
+          <TextInput
+            id="fe-cosign-reason"
+            value={cosignReason}
+            placeholder="Independent review passed"
+            onChange={(e) => setCosignReason(e.currentTarget.value)}
+          />
         </Field>
       </Panel>
 
       {q.isLoading && <StatePanel state="loading">Loading Four-Eyes seal queue</StatePanel>}
-      {q.isError && <StatePanel state="error" onRetry={() => void q.refetch()}>{q.error.message}</StatePanel>}
+      {q.isError && (
+        <StatePanel state="error" onRetry={() => void q.refetch()}>
+          {q.error.message}
+        </StatePanel>
+      )}
       {q.data && q.data.approvals.length === 0 && <StatePanel state="empty">No Four-Eyes seal approvals requested yet.</StatePanel>}
       {q.data && q.data.approvals.length > 0 && (
         <div className="flex flex-col gap-[10px]">
@@ -141,7 +173,11 @@ export function FourEyesPanel() {
                   <Tag tone={statusTone(item.status)}>{item.status}</Tag>
                   <span className="font-mono text-body-strong text-ink">{printable(item.subject)}</span>
                   <Tag tone="info">{printable(item.kind)}</Tag>
-                  {item.verified_crypto && <Tag tone="success" filled>CRYPTO VERIFIED</Tag>}
+                  {item.verified_crypto && (
+                    <Tag tone="success" filled>
+                      CRYPTO VERIFIED
+                    </Tag>
+                  )}
                 </div>
                 <span className="font-mono text-caption text-ink-muted">{printable(item.id)}</span>
               </div>
@@ -153,9 +189,15 @@ export function FourEyesPanel() {
                   {`Second seal by ${printable(item.cosigned_by)} — "${printable(item.cosign_reason ?? '')}"`}
                 </div>
               )}
+              {item.consumed_by && (
+                <div className="font-mono text-caption text-live">{`Consumed (single-use) by ${printable(item.consumed_by)}`}</div>
+              )}
               {item.status === 'pending_second_seal' && (
                 <div className="flex flex-wrap gap-[8px] pt-[4px]">
-                  <Button variant="primary" size={28} disabled={busy} onClick={() => void onCosign(item.id)}>
+                  <Button variant="primary" size={28} disabled={busy} onClick={() => void onCosign(item.id, item.challenge_hex)}>
+                    Sign with P-256 &amp; cosign
+                  </Button>
+                  <Button variant="outline" size={28} disabled={busy} onClick={() => void onCosign(item.id)}>
                     Cosign as second operator
                   </Button>
                   <Button variant="outline" size={28} disabled={busy} onClick={() => void onReject(item.id)}>

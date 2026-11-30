@@ -73,6 +73,7 @@ emit_summary() {
 check_doctor() {
   run_step "toolchain" bash -c 'go version && bun --version && git --version'
   run_step "harness-and-skills" bun test ./scripts/harness/validate.test.ts
+  run_step "helm-chart-verify" ./scripts/verify-helm.sh
   run_step "archtest-300lines-and-layers" go test -count=1 ./internal/archtest/...
 }
 
@@ -119,7 +120,7 @@ check_formal() {
 }
 
 check_compose() {
-  run_step "compose-9-stage-sim" ./dev/ctl simulate-all
+  run_step "compose-10-stage-sim" ./dev/ctl simulate-all
 }
 
 check_visual() {

@@ -188,9 +188,7 @@ func (s *server) handleGitOpsExport(w http.ResponseWriter, r *http.Request) {
 	writeEnterpriseJSON(w, http.StatusOK, bundle)
 }
 
-func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	now := time.Now().UTC()
+func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (archive []byte, pubHex, sigHex string) {
 	var jsonl bytes.Buffer
 	recordCount := 0
 	if s.audit != nil {
@@ -222,7 +220,7 @@ func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 	manifestJSON, _ := json.MarshalIndent(manifestObj, "", "  ")
-	pubHex, sigHex := s.signArtifact(manifestJSON)
+	pubHex, sigHex = s.signArtifact(manifestJSON)
 	sigDoc, _ := json.MarshalIndent(map[string]string{
 		"algorithm":  "ed25519",
 		"public_key": pubHex,
@@ -238,14 +236,19 @@ func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
 	addTarFile(tw, "manifest.sig.json", sigDoc, now)
 	_ = tw.Close()
 	_ = gz.Close()
+	return out.Bytes(), pubHex, sigHex
+}
 
+func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
+	now := time.Now().UTC()
+	archive, _, sigHex := s.buildWORMArchiveBytes(r.Context(), now)
 	if sigHex != "" {
 		w.Header().Set("X-Ometsuke-Signature", "ed25519:"+sigHex)
 	}
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="ometsuke-worm-audit-%s.tar.gz"`, now.Format("20060102-150405")))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(out.Bytes())
+	_, _ = w.Write(archive)
 }
 
 func (s *server) signArtifact(data []byte) (pubHex, sigHex string) {

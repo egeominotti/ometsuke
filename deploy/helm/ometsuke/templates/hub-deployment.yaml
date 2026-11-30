@@ -51,9 +51,21 @@ spec:
             - "-oidc-client-id={{ .Values.hub.auth.oidcClientID }}"
             - "-oidc-redirect-url={{ .Values.hub.auth.oidcRedirectURL }}"
             - "-oidc-role-claim={{ .Values.hub.auth.oidcRoleClaim }}"
+            - "-oidc-cluster-claim={{ .Values.hub.auth.oidcClusterClaim }}"
             - "-oidc-admin-groups={{ .Values.hub.auth.oidcAdminGroups }}"
             - "-oidc-operator-groups={{ .Values.hub.auth.oidcOperatorGroups }}"
             - "-auth-default-role={{ .Values.hub.auth.defaultRole }}"
+            {{- end }}
+            {{- if .Values.hub.governance.requireFourEyes }}
+            - "-require-four-eyes=true"
+            {{- end }}
+            {{- if and .Values.hub.wormS3.endpoint .Values.hub.wormS3.bucket }}
+            - "-worm-s3-endpoint={{ .Values.hub.wormS3.endpoint }}"
+            - "-worm-s3-bucket={{ .Values.hub.wormS3.bucket }}"
+            - "-worm-s3-region={{ .Values.hub.wormS3.region }}"
+            - "-worm-s3-prefix={{ .Values.hub.wormS3.prefix }}"
+            - "-worm-s3-interval={{ .Values.hub.wormS3.interval }}"
+            - "-worm-s3-retention-days={{ .Values.hub.wormS3.retentionDays }}"
             {{- end }}
             {{- if .Values.hub.auth.allowInsecureHTTP }}
             - "-allow-insecure-http=true"

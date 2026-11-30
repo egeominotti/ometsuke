@@ -35,7 +35,10 @@ func (s *server) fourEyesStore() (FourEyesStore, bool) {
 func (s *server) handleListFourEyes(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.fourEyesStore()
 	if !ok {
-		writeEnterpriseJSON(w, http.StatusOK, map[string]any{"approvals": []seal.Approval{}})
+		writeEnterpriseJSON(w, http.StatusOK, map[string]any{
+			"require_four_eyes": s.requireFourEyes,
+			"approvals":         []seal.Approval{},
+		})
 		return
 	}
 	list, err := st.ListFourEyesApprovals(r.Context(), strings.TrimSpace(r.URL.Query().Get("status")), 100)
@@ -50,7 +53,10 @@ func (s *server) handleListFourEyes(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []seal.Approval{}
 	}
-	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"approvals": list})
+	writeEnterpriseJSON(w, http.StatusOK, map[string]any{
+		"require_four_eyes": s.requireFourEyes,
+		"approvals":         list,
+	})
 }
 
 func (s *server) handleCreateFourEyes(w http.ResponseWriter, r *http.Request) {

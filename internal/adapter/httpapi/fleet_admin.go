@@ -40,9 +40,16 @@ func (s *server) handleNodesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	cluster := strings.TrimSpace(r.URL.Query().Get("cluster"))
+	if cluster != "" {
+		if err := s.checkClusterAccess(r.Context(), cluster); err != nil {
+			s.writeClusterScopeErr(w, err)
+			return
+		}
+	}
 	q := domainfleet.NodeQuery{
 		Q:       r.URL.Query().Get("q"),
-		Cluster: r.URL.Query().Get("cluster"),
+		Cluster: cluster,
 		Status:  r.URL.Query().Get("status"),
 		Cursor:  r.URL.Query().Get("cursor"),
 		Limit:   limit,
@@ -56,7 +63,7 @@ func (s *server) handleNodesPage(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeEnterpriseJSON(w, http.StatusOK, page)
+	writeEnterpriseJSON(w, http.StatusOK, s.filterNodesPageByScope(r.Context(), page))
 }
 
 func (s *server) handleListTokens(w http.ResponseWriter, r *http.Request) {
@@ -177,6 +184,10 @@ func (s *server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nodeID := domainfleet.NodeID(r.PathValue("id"))
+	if err := s.checkNodeAccess(r.Context(), nodeID); err != nil {
+		s.writeClusterScopeErr(w, err)
+		return
+	}
 	if err := s.fleetPQ.RevokeNode(r.Context(), nodeID); err != nil {
 		if errors.Is(err, errs.ErrNotFound) {
 			writeEnterpriseErr(w, http.StatusNotFound, "node not found")
@@ -244,6 +255,10 @@ func (s *server) handleRemoteNodeAction(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	nodeID := domainfleet.NodeID(r.PathValue("id"))
+	if err := s.checkNodeAccess(r.Context(), nodeID); err != nil {
+		s.writeClusterScopeErr(w, err)
+		return
+	}
 	var body domainfleet.RemoteActionRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeEnterpriseErr(w, http.StatusBadRequest, "invalid json body")
@@ -268,29 +283,4 @@ func (s *server) handleRemoteNodeAction(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(rep.Payload)
-}
-
-func (s *server) recordFleetAudit(ctx context.Context, op string, act audit.Action, subject, detail, reason string) {
-	if s.fleetAudit == nil {
-		return
-	}
-	now := time.Now().UTC()
-	if strings.TrimSpace(op) == "" {
-		op = "operator"
-	}
-	if strings.TrimSpace(reason) == "" {
-		reason = detail
-	}
-	if seal, err := audit.NewSeal(audit.Operator(op), now, audit.Approved, reason, ""); err == nil {
-		s.fleetAudit(ctx, audit.Sealed(seal, act, subject, detail))
-		return
-	}
-	s.fleetAudit(ctx, audit.ByOmetsuke(now, act, subject, detail, reason))
-}
-
-func (s *server) sshAllowed(r *http.Request) bool {
-	if s.allowSSHDeploy {
-		return true
-	}
-	return s.auth == nil && loopbackHost(r.Host)
 }

@@ -22,6 +22,7 @@ type Status string
 const (
 	StatusPending  Status = "pending_second_seal"
 	StatusSealed   Status = "sealed"
+	StatusConsumed Status = "consumed"
 	StatusRejected Status = "rejected"
 	StatusExpired  Status = "expired"
 )
@@ -46,6 +47,8 @@ type Approval struct {
 	PublicKeyHex   string    `json:"public_key_hex,omitempty"`
 	SignatureHex   string    `json:"signature_hex,omitempty"`
 	VerifiedCrypto bool      `json:"verified_crypto"`
+	ConsumedBy     string    `json:"consumed_by,omitempty"`
+	ConsumedAt     time.Time `json:"consumed_at,omitzero"`
 }
 
 // CreateRequest initiates a Four-Eyes approval request by the first operator.
@@ -181,10 +184,31 @@ func (a Approval) Reject(now time.Time, actor, reason string) (Approval, error) 
 
 // EffectiveStatus reflects expiry when inspecting a stored approval at now.
 func (a Approval) EffectiveStatus(now time.Time) Status {
-	if a.Status == StatusPending && now.UTC().After(a.ExpiresAt) {
+	if (a.Status == StatusPending || a.Status == StatusSealed) && now.UTC().After(a.ExpiresAt) {
 		return StatusExpired
 	}
 	return a.Status
+}
+
+// ValidateForExecution verifies that an approval is dual-sealed, unexpired, unconsumed,
+// and bound to the exact requested action kind and subject before single-use consumption.
+func (a Approval) ValidateForExecution(now time.Time, kind, subject string) error {
+	if a.Status == StatusConsumed || !a.ConsumedAt.IsZero() {
+		return fmt.Errorf("%w: Four-Eyes approval %s was already consumed", errs.ErrConflict, a.ID)
+	}
+	if a.Status != StatusSealed {
+		return fmt.Errorf("%w: Four-Eyes approval %s is %s (must be sealed by a second distinct operator)", errs.ErrSealRequired, a.ID, a.EffectiveStatus(now))
+	}
+	if now.UTC().After(a.ExpiresAt) {
+		return fmt.Errorf("%w: Four-Eyes approval %s expired at %s", errs.ErrSealRequired, a.ID, a.ExpiresAt.UTC().Format(time.RFC3339))
+	}
+	if strings.TrimSpace(a.RequestedBy) == "" || strings.TrimSpace(a.CosignedBy) == "" || strings.EqualFold(strings.TrimSpace(a.RequestedBy), strings.TrimSpace(a.CosignedBy)) {
+		return fmt.Errorf("%w: Four-Eyes approval %s lacks two distinct operators", errs.ErrSealRequired, a.ID)
+	}
+	if !strings.EqualFold(strings.TrimSpace(a.Kind), strings.TrimSpace(kind)) || strings.TrimSpace(a.Subject) != strings.TrimSpace(subject) {
+		return errs.Invalid("Four-Eyes approval mismatch", fmt.Sprintf("Approval %s is bound to %s/%s, not %s/%s.", a.ID, a.Kind, a.Subject, kind, subject))
+	}
+	return nil
 }
 
 func verifyCosignSignature(alg, pubHex, sigHex, challengeHex string) error {

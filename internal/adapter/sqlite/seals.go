@@ -17,12 +17,14 @@ func (s *Store) CreateFourEyesApproval(ctx context.Context, a seal.Approval) err
 			id, kind, subject, node_id, payload_sha256, reason, status,
 			requested_by, requested_at, expires_at, challenge_hex,
 			cosigned_by, cosigned_at, cosign_reason,
-			signature_alg, public_key_hex, signature_hex, verified_crypto
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			signature_alg, public_key_hex, signature_hex, verified_crypto,
+			consumed_at, consumed_by
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.ID, a.Kind, a.Subject, a.NodeID, a.PayloadSHA256, a.Reason, string(a.Status),
 		a.RequestedBy, a.RequestedAt.UTC().UnixNano(), a.ExpiresAt.UTC().UnixNano(), a.ChallengeHex,
 		a.CosignedBy, timeToUnixNano(a.CosignedAt), a.CosignReason,
 		a.SignatureAlg, a.PublicKeyHex, a.SignatureHex, boolInt(a.VerifiedCrypto),
+		timeToUnixNano(a.ConsumedAt), a.ConsumedBy,
 	)
 	return err
 }
@@ -33,7 +35,8 @@ func (s *Store) GetFourEyesApproval(ctx context.Context, id string) (seal.Approv
 		SELECT id, kind, subject, node_id, payload_sha256, reason, status,
 		       requested_by, requested_at, expires_at, challenge_hex,
 		       cosigned_by, cosigned_at, cosign_reason,
-		       signature_alg, public_key_hex, signature_hex, verified_crypto
+		       signature_alg, public_key_hex, signature_hex, verified_crypto,
+		       consumed_at, consumed_by
 		FROM four_eyes_seals WHERE id = ?`, id)
 	a, err := scanFourEyes(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -54,14 +57,16 @@ func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit 
 			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
 			       requested_by, requested_at, expires_at, challenge_hex,
 			       cosigned_by, cosigned_at, cosign_reason,
-			       signature_alg, public_key_hex, signature_hex, verified_crypto
+			       signature_alg, public_key_hex, signature_hex, verified_crypto,
+			       consumed_at, consumed_by
 			FROM four_eyes_seals WHERE status = ? ORDER BY requested_at DESC LIMIT ?`, status, limit)
 	} else {
 		rows, err = s.reads.QueryContext(ctx, `
 			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
 			       requested_by, requested_at, expires_at, challenge_hex,
 			       cosigned_by, cosigned_at, cosign_reason,
-			       signature_alg, public_key_hex, signature_hex, verified_crypto
+			       signature_alg, public_key_hex, signature_hex, verified_crypto,
+			       consumed_at, consumed_by
 			FROM four_eyes_seals ORDER BY requested_at DESC LIMIT ?`, limit)
 	}
 	if err != nil {
@@ -107,6 +112,44 @@ func (s *Store) UpdateFourEyesApproval(ctx context.Context, a seal.Approval) err
 	return nil
 }
 
+// ConsumeFourEyesApproval atomically marks one sealed, unexpired approval as consumed
+// for an exact (kind, subject) enforcement or containment action. Concurrent callers
+// racing with the same approval ID are serialized by the SQLite CAS guard (proven by
+// NoApprovalReplay in specs/tla/FourEyesSeal.tla).
+func (s *Store) ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, actor string, now time.Time) (seal.Approval, error) {
+	nowUTC := now.UTC()
+	nowNS := nowUTC.UnixNano()
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE four_eyes_seals
+		SET status = ?, consumed_at = ?, consumed_by = ?
+		WHERE id = ?
+		  AND status = ?
+		  AND consumed_at = 0
+		  AND LOWER(kind) = LOWER(?)
+		  AND subject = ?
+		  AND expires_at > ?
+		  AND LOWER(TRIM(requested_by)) != LOWER(TRIM(cosigned_by))
+		  AND TRIM(cosigned_by) != ''`,
+		string(seal.StatusConsumed), nowNS, actor,
+		id, string(seal.StatusSealed), kind, subject, nowNS,
+	)
+	if err != nil {
+		return seal.Approval{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		cur, gerr := s.GetFourEyesApproval(ctx, id)
+		if gerr != nil {
+			return seal.Approval{}, gerr
+		}
+		if verr := cur.ValidateForExecution(nowUTC, kind, subject); verr != nil {
+			return seal.Approval{}, verr
+		}
+		return seal.Approval{}, errs.ErrConflict
+	}
+	return s.GetFourEyesApproval(ctx, id)
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }
@@ -114,13 +157,14 @@ type rowScanner interface {
 func scanFourEyes(r rowScanner) (seal.Approval, error) {
 	var a seal.Approval
 	var st string
-	var reqNS, expNS, cosignNS int64
+	var reqNS, expNS, cosignNS, consumedNS int64
 	var verified int
 	if err := r.Scan(
 		&a.ID, &a.Kind, &a.Subject, &a.NodeID, &a.PayloadSHA256, &a.Reason, &st,
 		&a.RequestedBy, &reqNS, &expNS, &a.ChallengeHex,
 		&a.CosignedBy, &cosignNS, &a.CosignReason,
 		&a.SignatureAlg, &a.PublicKeyHex, &a.SignatureHex, &verified,
+		&consumedNS, &a.ConsumedBy,
 	); err != nil {
 		return seal.Approval{}, err
 	}
@@ -129,6 +173,9 @@ func scanFourEyes(r rowScanner) (seal.Approval, error) {
 	a.ExpiresAt = time.Unix(0, expNS).UTC()
 	if cosignNS > 0 {
 		a.CosignedAt = time.Unix(0, cosignNS).UTC()
+	}
+	if consumedNS > 0 {
+		a.ConsumedAt = time.Unix(0, consumedNS).UTC()
 	}
 	a.VerifiedCrypto = verified != 0
 	return a, nil

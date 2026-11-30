@@ -7,10 +7,10 @@
 (*  - Concurrent goroutines performing two-phase Read -> Verify -> CAS     *)
 (*    Write transitions (GetFourEyesApproval -> Cosign/Reject ->           *)
 (*    UpdateFourEyesApproval WHERE status = 'pending_second_seal').        *)
-(*  - Distinct-operator enforcement (no self-approval).                    *)
-(*  - Ed25519 / WebAuthn P-256 cryptographic signature validation.         *)
-(*  - TTL expiration and monotonic audit chain recording.                  *)
-(*  - Policy enforcement gate requiring a verified dual-operator seal.     *)
+(*  - Concurrent single-use enforcement consumption (Read -> SQLite CAS    *)
+(*    ConsumeFourEyesApproval WHERE status = 'sealed' AND consumed_at = 0) *)
+(*    guaranteeing NoApprovalReplay across racing operators/requests.      *)
+(*  - Distinct-operator enforcement (no self-approval) & TTL expiry.       *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, Sequences
 
@@ -25,16 +25,16 @@ ASSUME /\ Cardinality(Operators) >= 2
        /\ MaxTime >= TTL
        /\ TTL >= 1
 
-Statuses == {"none", "pending", "sealed", "rejected", "expired"}
+Statuses == {"none", "pending", "sealed", "consumed", "rejected", "expired"}
 
 VARIABLES
     now,            \* Logical UTC clock (0..MaxTime)
     approvals,      \* [Subjects -> approval record]
-    enforced,       \* Subset of Subjects currently in enforce mode
+    enforcedCount,  \* [Subjects -> Nat] count of executions authorized by this seal
     workerState,    \* [Workers -> "idle" | read snapshot record]
     auditLog        \* Sequence of immutable audit events
 
-vars == <<now, approvals, enforced, workerState, auditLog>>
+vars == <<now, approvals, enforcedCount, workerState, auditLog>>
 
 EmptyApproval == [
     status         |-> "none",
@@ -53,13 +53,13 @@ TypeOK ==
            expiresAt      : 0..(MaxTime + TTL),
            verifiedCrypto : BOOLEAN
        ]]
-    /\ enforced \subseteq Subjects
-    /\ auditLog \in Seq([subject : Subjects, op : {"request", "cosign", "reject", "expire", "enforce"}])
+    /\ enforcedCount \in [Subjects -> 0..Cardinality(Workers)]
+    /\ auditLog \in Seq([subject : Subjects, op : {"request", "cosign", "reject", "consume"}])
 
 Init ==
     /\ now = 0
     /\ approvals = [s \in Subjects |-> EmptyApproval]
-    /\ enforced = {}
+    /\ enforcedCount = [s \in Subjects |-> 0]
     /\ workerState = [w \in Workers |-> [phase |-> "idle"]]
     /\ auditLog = <<>>
 
@@ -75,7 +75,7 @@ RequestApproval(op, s) ==
            verifiedCrypto |-> FALSE
        ]]
     /\ auditLog' = Append(auditLog, [subject |-> s, op |-> "request"])
-    /\ UNCHANGED <<now, enforced, workerState>>
+    /\ UNCHANGED <<now, enforcedCount, workerState>>
 
 \* Step 2a (TOCTOU Read Phase): A concurrent handler reads a pending approval from SQLite.
 WorkerRead(w, s, op, action, sigValid) ==
@@ -91,7 +91,7 @@ WorkerRead(w, s, op, action, sigValid) ==
            requester |-> approvals[s].requester,
            expiresAt |-> approvals[s].expiresAt
        ]]
-    /\ UNCHANGED <<now, approvals, enforced, auditLog>>
+    /\ UNCHANGED <<now, approvals, enforcedCount, auditLog>>
 
 \* Step 2b (Atomic CAS Write Phase): Handler validates domain rules & executes SQLite CAS:
 \* UPDATE four_eyes_seals SET status = ... WHERE id = ? AND status = 'pending_second_seal'
@@ -100,37 +100,62 @@ WorkerCommitCosign(w) ==
         s  == st.subject
     IN  /\ st.phase = "loaded"
         /\ st.action = "cosign"
-        \* Domain guards: distinct operator, unexpired, valid crypto signature
         /\ st.actor # st.requester
         /\ now <= st.expiresAt
         /\ st.sigValid = TRUE
-        \* Atomic SQLite CAS guard preventing concurrent terminal overwrite!
         /\ approvals[s].status = "pending"
         /\ approvals' = [approvals EXCEPT ![s].status = "sealed",
                                           ![s].cosigner = st.actor,
                                           ![s].verifiedCrypto = TRUE]
         /\ auditLog' = Append(auditLog, [subject |-> s, op |-> "cosign"])
         /\ workerState' = [workerState EXCEPT ![w] = [phase |-> "idle"]]
-        /\ UNCHANGED <<now, enforced>>
+        /\ UNCHANGED <<now, enforcedCount>>
 
 WorkerCommitReject(w) ==
     LET st == workerState[w]
         s  == st.subject
     IN  /\ st.phase = "loaded"
         /\ st.action = "reject"
-        \* Atomic SQLite CAS guard preventing overwrite of an already-sealed approval!
         /\ approvals[s].status = "pending"
         /\ approvals' = [approvals EXCEPT ![s].status = "rejected",
                                           ![s].cosigner = st.actor]
         /\ auditLog' = Append(auditLog, [subject |-> s, op |-> "reject"])
         /\ workerState' = [workerState EXCEPT ![w] = [phase |-> "idle"]]
-        /\ UNCHANGED <<now, enforced>>
+        /\ UNCHANGED <<now, enforcedCount>>
+
+\* Step 3a (Concurrent Enforcement Read): Two racing handlers observe a sealed approval.
+WorkerReadConsume(w, s) ==
+    /\ workerState[w].phase = "idle"
+    /\ approvals[s].status = "sealed"
+    /\ workerState' = [workerState EXCEPT ![w] = [
+           phase     |-> "consuming",
+           subject   |-> s,
+           expiresAt |-> approvals[s].expiresAt
+       ]]
+    /\ UNCHANGED <<now, approvals, enforcedCount, auditLog>>
+
+\* Step 3b (Atomic Single-Use CAS Consumption):
+\* UPDATE four_eyes_seals SET status = 'consumed', consumed_at = ?
+\* WHERE id = ? AND status = 'sealed' AND consumed_at = 0 AND expires_at > ?
+WorkerCommitConsume(w) ==
+    LET st == workerState[w]
+        s  == st.subject
+    IN  /\ st.phase = "consuming"
+        /\ approvals[s].status = "sealed"
+        /\ approvals[s].verifiedCrypto = TRUE
+        /\ approvals[s].cosigner # approvals[s].requester
+        /\ now <= approvals[s].expiresAt
+        /\ approvals' = [approvals EXCEPT ![s].status = "consumed"]
+        /\ enforcedCount' = [enforcedCount EXCEPT ![s] = @ + 1]
+        /\ auditLog' = Append(auditLog, [subject |-> s, op |-> "consume"])
+        /\ workerState' = [workerState EXCEPT ![w] = [phase |-> "idle"]]
+        /\ UNCHANGED <<now>>
 
 \* Failed validation or CAS conflict cleanly resets the worker without mutating state.
 WorkerAbort(w) ==
-    /\ workerState[w].phase = "loaded"
+    /\ workerState[w].phase \in {"loaded", "consuming"}
     /\ workerState' = [workerState EXCEPT ![w] = [phase |-> "idle"]]
-    /\ UNCHANGED <<now, approvals, enforced, auditLog>>
+    /\ UNCHANGED <<now, approvals, enforcedCount, auditLog>>
 
 \* Clock advances and expires overdue pending approvals.
 Tick ==
@@ -142,17 +167,7 @@ Tick ==
                   IF s \in expiredSet
                   THEN [approvals[s] EXCEPT !.status = "expired"]
                   ELSE approvals[s]]
-           /\ UNCHANGED <<enforced, workerState, auditLog>>
-
-\* Policy enforcement gate: requires a sealed, cryptographically verified dual-operator approval.
-EnforceSubject(s) ==
-    /\ s \notin enforced
-    /\ approvals[s].status = "sealed"
-    /\ approvals[s].verifiedCrypto = TRUE
-    /\ approvals[s].cosigner # approvals[s].requester
-    /\ enforced' = enforced \cup {s}
-    /\ auditLog' = Append(auditLog, [subject |-> s, op |-> "enforce"])
-    /\ UNCHANGED <<now, approvals, workerState>>
+           /\ UNCHANGED <<enforcedCount, workerState, auditLog>>
 
 Stutter == UNCHANGED vars
 
@@ -160,8 +175,9 @@ Next ==
     \/ \E op \in Operators, s \in Subjects : RequestApproval(op, s)
     \/ \E w \in Workers, s \in Subjects, op \in Operators, act \in {"cosign", "reject"}, sv \in BOOLEAN :
            WorkerRead(w, s, op, act, sv)
-    \/ \E w \in Workers : WorkerCommitCosign(w) \/ WorkerCommitReject(w) \/ WorkerAbort(w)
-    \/ \E s \in Subjects : EnforceSubject(s)
+    \/ \E w \in Workers, s \in Subjects : WorkerReadConsume(w, s)
+    \/ \E w \in Workers :
+           WorkerCommitCosign(w) \/ WorkerCommitReject(w) \/ WorkerCommitConsume(w) \/ WorkerAbort(w)
     \/ Tick
     \/ Stutter
 
@@ -171,44 +187,55 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Tick)
 (* SAFETY INVARIANTS (checked across every reachable state by TLC)         *)
 (***************************************************************************)
 
-\* Invariant 1: No sealed approval ever has the same requester and cosigner.
+\* Invariant 1: No sealed or consumed approval ever has the same requester and cosigner.
 NoSelfApproval ==
     \A s \in Subjects :
-        approvals[s].status = "sealed" =>
+        approvals[s].status \in {"sealed", "consumed"} =>
             /\ approvals[s].requester \in Operators
             /\ approvals[s].cosigner \in Operators
             /\ approvals[s].requester # approvals[s].cosigner
 
-\* Invariant 2: Every enforced subject holds a valid, crypto-verified dual-operator seal.
+\* Invariant 2: Every enforcement consumption holds a valid, crypto-verified dual-operator seal.
 EnforceRequiresCryptoDualSeal ==
-    \A s \in enforced :
-        /\ approvals[s].status = "sealed"
-        /\ approvals[s].verifiedCrypto = TRUE
-        /\ approvals[s].requester # approvals[s].cosigner
+    \A s \in Subjects :
+        enforcedCount[s] > 0 =>
+            /\ approvals[s].status = "consumed"
+            /\ approvals[s].verifiedCrypto = TRUE
+            /\ approvals[s].requester # approvals[s].cosigner
 
-\* Invariant 3: No approval is ever sealed after its TTL expiration.
+\* Invariant 3: Single-use seal guarantee — concurrent racers can NEVER replay one seal twice.
+NoApprovalReplay ==
+    \A s \in Subjects : enforcedCount[s] <= 1
+
+\* Invariant 4: Every sealed or consumed approval holds verified cryptographic proof.
 NoExpiredSeal ==
     \A s \in Subjects :
-        approvals[s].status = "sealed" => approvals[s].verifiedCrypto = TRUE
+        approvals[s].status \in {"sealed", "consumed"} => approvals[s].verifiedCrypto = TRUE
 
 (***************************************************************************)
 (* TEMPORAL PROPERTIES (Action & Liveness properties verified by TLC)      *)
 (***************************************************************************)
 
-\* Action Property: Once an approval enters a terminal state (sealed/rejected/expired),
-\* its status, cosigner, and verifiedCrypto flag are permanently immutable!
+\* Action Property: Terminal states (consumed/rejected/expired) are permanently immutable;
+\* a sealed approval may only transition once to consumed with identical operators & crypto proof.
 TerminalImmutability ==
     [][\A s \in Subjects :
-        approvals[s].status \in {"sealed", "rejected", "expired"} =>
-            approvals'[s] = approvals[s]]_vars
+        /\ (approvals[s].status \in {"consumed", "rejected", "expired"} =>
+                approvals'[s] = approvals[s])
+        /\ (approvals[s].status = "sealed" =>
+                (approvals'[s] = approvals[s]
+                 \/ /\ approvals'[s].status = "consumed"
+                    /\ approvals'[s].requester = approvals[s].requester
+                    /\ approvals'[s].cosigner = approvals[s].cosigner
+                    /\ approvals'[s].verifiedCrypto = approvals[s].verifiedCrypto))]_vars
 
 \* Action Property: The audit log is strictly append-only (monotonic length).
 AuditMonotonicity ==
     [][Len(auditLog') >= Len(auditLog)]_vars
 
 \* Liveness Property: Under weak fairness on time progression, every pending approval
-\* eventually reaches a terminal state (sealed, rejected, or expired).
+\* eventually leaves pending (sealed, consumed, rejected, or expired).
 EventuallyResolved ==
     \A s \in Subjects :
-        (approvals[s].status = "pending") ~> (approvals[s].status \in {"sealed", "rejected", "expired"})
+        (approvals[s].status = "pending") ~> (approvals[s].status \in {"sealed", "consumed", "rejected", "expired"})
 =============================================================================

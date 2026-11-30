@@ -94,6 +94,7 @@ describe('the sidebar', () => {
       'Firewall live',
       'Audit log',
       'DFIR sweep',
+      'Governance',
       'Health',
       'Nodes',
       'Settings',
@@ -115,6 +116,7 @@ describe('the sidebar', () => {
       '/protection/egress/live',
       '/audit',
       '/forensics',
+      '/governance',
       '/health',
       '/nodes',
       '/settings',
@@ -135,13 +137,17 @@ describe('the sidebar', () => {
 
   it('shows the badge for waiting cases and no badge for none', async () => {
     await renderAt('/policies', createFixtureClient())
-    const decisions = within(nav()).getAllByRole('link').filter((a) => labelOf(a) === 'Decisions')[0]
+    const decisions = within(nav())
+      .getAllByRole('link')
+      .filter((a) => labelOf(a) === 'Decisions')[0]
     expect(within(decisions!).getByText('2')).toBeInTheDocument()
   })
 
   it.each([undefined, 0])('has no badge when waiting is %s', async (waiting) => {
     await renderAt('/policies', withInstruments(createFixtureClient(), { host: 'lab-vm-01', waiting }))
-    const decisions = within(nav()).getAllByRole('link').filter((a) => labelOf(a) === 'Decisions')[0]
+    const decisions = within(nav())
+      .getAllByRole('link')
+      .filter((a) => labelOf(a) === 'Decisions')[0]
     expect(decisions).toHaveTextContent(/^Decisions$/)
   })
 })

@@ -46,3 +46,17 @@ tar -xzf "$backup_dir/state.tar.gz" -C "$restore_dir"
 Use a disposable, network-isolated Linux environment for the rehearsal. Use the matching application version, an empty local replay file, Docker disabled and a separate loopback port. Keep live agent sockets and external receivers inaccessible. Replaying a restored database can resume queued deliveries or model work. Compare event counts, case IDs, recent audit entries and saved provider settings against the original. Verify that an operator link issued by the old process is refused.
 
 For an actual rollback, stop the newer binary and preserve its data directory separately. Restore the pre-upgrade files and matching binary at the original trusted locations with their owner and modes. Check Health, the last audit entries, the alert outbox and current kernel coverage after startup. Review active workload identities and each enforcement decision separately. A database rollback does not rewind the kernel or recall a delivered webhook. [Workload firewall recovery](workload-egress.md#recover-locally)
+
+## Active-Passive HA Hot Standby Sync
+
+For warm standby failover without external database clustering, an authenticated admin endpoint (`GET /api/v1/admin/ledger-snapshot`) streams an online, integrity-checked (`PRAGMA integrity_check(1)`) SQLite snapshot with `X-Ometsuke-Snapshot-SHA256` and `X-Ometsuke-Signature` (Ed25519) headers.
+
+Run `ometsuke standby-sync` on the standby hub to pull snapshots periodically, verify SHA-256 and SQLite header magic, and atomically swap the local database file:
+
+```sh
+OMETSUKE_STANDBY_TOKEN="<admin-token>" \
+  ometsuke standby-sync \
+    -hub https://primary-hub.internal:7070 \
+    -dest /var/lib/ometsuke-standby/ledger.db \
+    -interval 60s
+```

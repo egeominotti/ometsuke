@@ -73,27 +73,42 @@ func (s *server) authMiddleware(next http.Handler) http.Handler {
 }
 
 func (s *server) GetAuthIdentity(ctx context.Context, _ apitypes.GetAuthIdentityRequestObject) (apitypes.GetAuthIdentityResponseObject, error) {
+	var reqFE *bool
+	if s.requireFourEyes {
+		v := true
+		reqFE = &v
+	}
 	if id, ok := domainauth.FromContext(ctx); ok {
+		var clusters *[]string
+		if len(id.AllowedClusters) > 0 {
+			c := append([]string(nil), id.AllowedClusters...)
+			clusters = &c
+		}
 		return apitypes.GetAuthIdentity200JSONResponse{
-			Subject: id.Subject,
-			Name:    id.Name,
-			Email:   id.Email,
-			Role:    apitypes.AuthRole(id.Role),
-			Source:  apitypes.AuthSource(id.Source),
+			Subject:         id.Subject,
+			Name:            id.Name,
+			Email:           id.Email,
+			Role:            apitypes.AuthRole(id.Role),
+			Source:          apitypes.AuthSource(id.Source),
+			AllowedClusters: clusters,
+			RequireFourEyes: reqFE,
 		}, nil
 	}
 	return apitypes.GetAuthIdentity200JSONResponse{
-		Subject: "",
-		Name:    s.operator,
-		Email:   "",
-		Role:    apitypes.AuthRoleAdmin,
-		Source:  apitypes.AuthSourceLoopback,
+		Subject:         "",
+		Name:            s.operator,
+		Email:           "",
+		Role:            apitypes.AuthRoleAdmin,
+		Source:          apitypes.AuthSourceLoopback,
+		RequireFourEyes: reqFE,
 	}, nil
 }
 
 func requiredPermission(method, path string) domainauth.Permission {
-	// Enrollment token metadata and ephemeral SSH deploy logs are admin-only even on GET.
-	if strings.HasPrefix(path, "/api/v1/nodes/tokens") || strings.HasPrefix(path, "/api/v1/nodes/ssh-deploy") {
+	// Enrollment token metadata, SSH deploy logs, and HA ledger snapshots are admin-only even on GET.
+	if strings.HasPrefix(path, "/api/v1/nodes/tokens") ||
+		strings.HasPrefix(path, "/api/v1/nodes/ssh-deploy") ||
+		strings.HasPrefix(path, "/api/v1/admin/") {
 		return domainauth.PermAdmin
 	}
 	switch method {

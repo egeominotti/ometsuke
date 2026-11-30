@@ -17,7 +17,12 @@ export function CompliancePanel() {
   })
 
   if (q.isLoading) return <StatePanel state="loading">Evaluating NIS2, DORA, EU AI Act, SOC 2 and ISO 27001 controls</StatePanel>
-  if (q.isError) return <StatePanel state="error" onRetry={() => void q.refetch()}>{q.error.message}</StatePanel>
+  if (q.isError)
+    return (
+      <StatePanel state="error" onRetry={() => void q.refetch()}>
+        {q.error.message}
+      </StatePanel>
+    )
   const data = q.data
   if (!data) return null
 
@@ -34,7 +39,12 @@ export function CompliancePanel() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-[8px]">
-          <Select aria-label="Filter regulatory framework" value={framework} onChange={(e) => setFramework(e.currentTarget.value)} className="h-[28px] w-auto">
+          <Select
+            aria-label="Filter regulatory framework"
+            value={framework}
+            onChange={(e) => setFramework(e.currentTarget.value)}
+            className="h-[28px] w-auto"
+          >
             <option value="all">All 5 frameworks</option>
             <option value="nis2">EU NIS2</option>
             <option value="dora">EU DORA</option>
@@ -92,28 +102,72 @@ export function GitOpsWormPanel() {
   const [pack, setPack] = useState('ai-agent-runtime-guard')
   const [cluster, setCluster] = useState('prod-k8s')
   const [namespace, setNamespace] = useState('tetragon')
+  const [pushMsg, setPushMsg] = useState('')
+  const [pushBusy, setPushBusy] = useState(false)
 
   const q = useQuery({
     queryKey: ['governance', 'gitops', pack, cluster, namespace],
     queryFn: () => governanceApi.gitopsExport(pack, cluster, namespace),
     retry: false,
   })
+  const wormQ = useQuery({
+    queryKey: ['governance', 'worm-status'],
+    queryFn: () => governanceApi.wormStatus(),
+    retry: false,
+  })
+
+  async function onPushWorm() {
+    setPushMsg('')
+    setPushBusy(true)
+    try {
+      const res = await governanceApi.wormPush()
+      setPushMsg(`Uploaded ${res.object_key} (${String(res.bytes)} B, ${res.lock_mode}, retain until ${res.retain_until})`)
+      await wormQ.refetch()
+    } catch (ex) {
+      setPushMsg(ex instanceof Error ? ex.message : String(ex))
+    } finally {
+      setPushBusy(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <Panel ticks className="flex flex-wrap items-center justify-between gap-[12px] p-[16px]">
-        <div className="flex flex-col gap-[4px]">
-          <Tag tone="success">Ed25519-Signed WORM Audit Archive</Tag>
-          <p className="m-0 text-caption text-ink-muted">
-            Export an immutable .tar.gz archive containing audit-records.jsonl, chain-proof.json, S3 Object Lock COMPLIANCE manifest and Ed25519 signature.
-          </p>
+      <Panel ticks className="flex flex-col gap-[10px] p-[16px]">
+        <div className="flex flex-wrap items-center justify-between gap-[12px]">
+          <div className="flex flex-col gap-[4px]">
+            <div className="flex flex-wrap items-center gap-[8px]">
+              <Tag tone="success">Ed25519-Signed WORM Audit Archive</Tag>
+              {wormQ.data?.configured ? (
+                <Tag tone="live">{`S3 Object Lock: ${printable(wormQ.data.bucket ?? '')} (${wormQ.data.lock_mode ?? 'COMPLIANCE'})`}</Tag>
+              ) : (
+                <Tag tone="info">S3 Object Lock push not configured</Tag>
+              )}
+            </div>
+            <p className="m-0 text-caption text-ink-muted">
+              Export or push an immutable .tar.gz archive containing audit-records.jsonl, chain-proof.json, S3 Object Lock COMPLIANCE
+              manifest and Ed25519 signature.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-[8px]">
+            {wormQ.data?.configured && (
+              <Button variant="outline" disabled={pushBusy} onClick={() => void onPushWorm()}>
+                {pushBusy ? 'Uploading…' : 'Push WORM to S3 now'}
+              </Button>
+            )}
+            <a
+              href="/api/v1/audit/worm-archive"
+              className="inline-flex h-[32px] items-center bg-accent px-[14px] font-mono text-code-sm font-semibold text-on-accent"
+            >
+              Download signed WORM .tar.gz
+            </a>
+          </div>
         </div>
-        <a
-          href="/api/v1/audit/worm-archive"
-          className="inline-flex h-[32px] items-center bg-accent px-[14px] font-mono text-code-sm font-semibold text-on-accent"
-        >
-          Download signed WORM .tar.gz
-        </a>
+        {wormQ.data?.last_object_key && (
+          <span className="font-mono text-caption text-ink-muted">
+            {`Last S3 Object Lock upload (#${String(wormQ.data.push_count ?? 0)}): ${printable(wormQ.data.last_object_key)} · ETag ${printable(wormQ.data.last_etag ?? '')}`}
+          </span>
+        )}
+        {pushMsg !== '' && <span className="font-mono text-caption text-live">{printable(pushMsg)}</span>}
       </Panel>
 
       <Panel className="flex flex-col gap-[12px] p-[16px]">

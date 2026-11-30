@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -26,6 +25,7 @@ type OIDCConfig struct {
 	ClientSecret   string
 	RedirectURL    string
 	RoleClaim      string
+	ClusterClaim   string
 	AdminGroups    []string
 	OperatorGroups []string
 	DefaultRole    domainauth.Role
@@ -173,12 +173,13 @@ func (o *OIDC) VerifyIDToken(ctx context.Context, rawToken, nonce string) (domai
 	email, _ := claims["email"].(string)
 	exp, _ := numericClaim(claims["exp"])
 	return domainauth.Identity{
-		Subject:   sub,
-		Name:      name,
-		Email:     email,
-		Role:      o.resolveRole(claims),
-		Source:    domainauth.SourceOIDC,
-		ExpiresAt: time.Unix(exp, 0).UTC(),
+		Subject:         sub,
+		Name:            name,
+		Email:           email,
+		Role:            o.resolveRole(claims),
+		Source:          domainauth.SourceOIDC,
+		AllowedClusters: o.resolveClusters(claims),
+		ExpiresAt:       time.Unix(exp, 0).UTC(),
 	}, nil
 }
 
@@ -273,27 +274,4 @@ func (o *OIDC) prunePendingLocked() {
 			delete(o.pending, k)
 		}
 	}
-}
-
-func extractStrings(raw any) []string {
-	switch v := raw.(type) {
-	case string:
-		return []string{v}
-	case []any:
-		out := make([]string, 0, len(v))
-		for _, item := range v {
-			if s, ok := item.(string); ok {
-				out = append(out, s)
-			}
-		}
-		return out
-	default:
-		return nil
-	}
-}
-
-func randomURLToken(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
 }

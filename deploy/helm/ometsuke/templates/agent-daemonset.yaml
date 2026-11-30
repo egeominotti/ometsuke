@@ -26,6 +26,7 @@ spec:
             - "-hub={{ if .Values.hub.tls.enabled }}https{{ else }}http{{ end }}://{{ .Release.Name }}-hub:{{ .Values.hub.service.port }}"
             - "-cluster={{ .Values.clusterName }}"
             - "-heartbeat={{ .Values.agent.heartbeatInterval }}"
+            - "-deadman-timeout={{ .Values.agent.deadmanTimeout }}"
           env:
             - name: OMETSUKE_NODE_ID
               valueFrom:

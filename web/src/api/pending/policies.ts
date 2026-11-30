@@ -110,6 +110,8 @@ export interface EnforceView {
   canEnforce: boolean
   /** Why it may not, when `canEnforce` is false: then it is the page's sentence and nothing is sealed. */
   whyNot?: string
+  /** Whether the hub requires a single-use cosigned Four-Eyes approval ID (-require-four-eyes). */
+  requireFourEyes?: boolean
 }
 
 // Tracing policies and their state in the kernel. Fed by the policies plan.
@@ -125,9 +127,8 @@ export interface PoliciesApi {
   validate(text: string): Promise<PolicyValidation>
   load(text: string, reason: string): Promise<{ name: string }>
   returnToWatching(name: string, reason: string): Promise<void>
-  switchToEnforce(name: string, reason: string, protectionRevision?: string): Promise<void>
+  switchToEnforce(name: string, reason: string, protectionRevision?: string, fourEyesApprovalId?: string): Promise<void>
 }
-
 
 export interface PolicyValidation {
   schemaVersion: string

@@ -113,6 +113,7 @@ components:
         can_watch: {type: boolean}
         can_enforce: {type: boolean}
         why_not: {type: string}
+        require_four_eyes: {type: boolean}
     PolicyConfirm:
       type: object
       additionalProperties: false
@@ -128,6 +129,7 @@ components:
         reason: {type: string}
         confirm: {type: string}
         protection_revision: {type: string, minLength: 1, description: Match a specific pending human review to its current proven load.}
+        four_eyes_approval_id: {type: string, minLength: 1, description: Optional single-use cosigned Four-Eyes seal approval ID (required when -require-four-eyes is active).}
     PolicyText:
       type: object
       additionalProperties: false

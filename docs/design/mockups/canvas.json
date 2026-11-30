@@ -56,9 +56,9 @@
     "ModelProvidersLight.dc.html": {"x": 1520, "y": 3760, "w": 1440, "h": 1000, "title": "Model providers", "page": "light", "expand": "fill", "is_interactive": true},
     "FirstRunLight.dc.html": {"x": 0, "y": 3760, "w": 1440, "h": 1000, "title": "First run", "page": "light", "expand": "fill", "is_interactive": true},
     "Topbar.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 48, "title": "Top bar, dark", "page": "components"},
-    "Sidebar.dc.html": {"x": 0, "y": 168, "w": 232, "h": 952, "title": "Sidebar, dark", "page": "components"},
+    "Sidebar.dc.html": {"x": 0, "y": 168, "w": 232, "h": 984, "title": "Sidebar, dark", "page": "components"},
     "TopbarLight.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 48, "title": "Top bar, light", "page": "components"},
-    "SidebarLight.dc.html": {"x": 1520, "y": 168, "w": 232, "h": 952, "title": "Sidebar, light", "page": "components"}
+    "SidebarLight.dc.html": {"x": 1520, "y": 168, "w": 232, "h": 984, "title": "Sidebar, light", "page": "components"}
   },
   "order": [
     "Main.dc.html", "Events.dc.html", "ProcessTree.dc.html", "Decisions.dc.html",

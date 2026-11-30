@@ -17,6 +17,7 @@ func (s *server) ListNodes(ctx context.Context, _ apitypes.ListNodesRequestObjec
 	if err != nil {
 		return nil, err
 	}
+	nodes = filterNodesByScope(ctx, nodes)
 	out := make([]apitypes.FleetNode, 0, len(nodes))
 	for _, n := range nodes {
 		out = append(out, wireFleetNode(n))
@@ -32,12 +33,20 @@ func (s *server) GetNode(ctx context.Context, req apitypes.GetNodeRequestObject)
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkClusterAccess(ctx, node.Cluster); err != nil {
+		return nil, err
+	}
 	return apitypes.GetNode200JSONResponse(wireFleetNode(node)), nil
 }
 
 func (s *server) ListNodePolicies(ctx context.Context, req apitypes.ListNodePoliciesRequestObject) (apitypes.ListNodePoliciesResponseObject, error) {
 	if s.fleetSvc == nil {
 		return nil, notBuilt()
+	}
+	if req.ID != "all" {
+		if err := s.checkNodeAccess(ctx, domainfleet.NodeID(req.ID)); err != nil {
+			return nil, err
+		}
 	}
 	policies, err := s.fleetSvc.DesiredPolicies(ctx, domainfleet.NodeID(req.ID))
 	if err != nil {
@@ -53,6 +62,13 @@ func (s *server) ListNodePolicies(ctx context.Context, req apitypes.ListNodePoli
 func (s *server) AssignNodePolicy(ctx context.Context, req apitypes.AssignNodePolicyRequestObject) (apitypes.AssignNodePolicyResponseObject, error) {
 	if s.fleetSvc == nil {
 		return nil, notBuilt()
+	}
+	if req.ID == "all" {
+		if len(domainauth.ContextAllowedClusters(ctx)) > 0 {
+			return nil, s.checkClusterAccess(ctx, "*")
+		}
+	} else if err := s.checkNodeAccess(ctx, domainfleet.NodeID(req.ID)); err != nil {
+		return nil, err
 	}
 	b := req.Body
 	if b == nil {

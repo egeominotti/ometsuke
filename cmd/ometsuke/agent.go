@@ -35,6 +35,7 @@ func runAgent(args []string, getenv func(string) string, stderr io.Writer) int {
 	filter := fs.String("tetragon-filter", getenv("OMETSUKE_TETRAGON_FILTER"), "optional Tetragon CEL filter")
 	allowActions := fs.Bool("allow-remote-actions", false, "opt-in: allow hub-sealed kill-process/pause-container/isolate-container RPC actions")
 	interval := fs.Duration("heartbeat", 20*time.Second, "heartbeat interval")
+	deadmanTimeout := fs.Duration("deadman-timeout", 60*time.Second, "auto-rollback grace timeout for newly enforced policies if hub heartbeat fails")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -61,6 +62,7 @@ func runAgent(args []string, getenv func(string) string, stderr io.Writer) int {
 		Filter:             *filter,
 		AllowRemoteActions: *allowActions,
 		Heartbeat:          *interval,
+		DeadManTimeout:     *deadmanTimeout,
 	}, log)
 	if err != nil {
 		fmt.Fprintf(stderr, "ometsuke agent: %v\n", err)

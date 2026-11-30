@@ -18,6 +18,7 @@ export type NavId =
   | 'nodes'
   | 'audit'
   | 'forensics'
+  | 'governance'
   | 'settings'
   | 'model-usage'
 
@@ -72,6 +73,7 @@ export const NAV: NavGroup[] = [
     items: [
       { id: 'audit', label: 'Audit log', to: '/audit' },
       { id: 'forensics', label: 'DFIR sweep', to: '/forensics' },
+      { id: 'governance', label: 'Governance', to: '/governance' },
     ],
   },
   {

@@ -29,6 +29,7 @@ var errReaderUnavailable = errs.Unavailable("The ledger is busy", "A read connec
 // one connection writes, and a pool of read-only connections reads beside
 // it, each read on its own snapshot, so reads never wait for a write.
 type Store struct {
+	path  string
 	db    *sql.DB // the writer
 	reads *sql.DB // the read-only pool
 	wal   *walKeeper
@@ -85,7 +86,7 @@ func Open(path string, log *slog.Logger) (*Store, error) {
 		}
 		return nil, fmt.Errorf("open %s for reading: %w", path, err)
 	}
-	return &Store{db: db, reads: reads, wal: newWALKeeper(db, path, log)}, nil
+	return &Store{path: path, db: db, reads: reads, wal: newWALKeeper(db, path, log)}, nil
 }
 
 // The pragmas of each connection. WAL is a property of the file, set by

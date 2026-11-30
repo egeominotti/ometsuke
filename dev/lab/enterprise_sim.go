@@ -29,12 +29,12 @@ func simulateAll(ctx context.Context) error {
 		return err
 	}
 
-	fmt.Println("1/9  Alert delivery smoke (webhook + email + telegram)...")
+	fmt.Println("1/10 Alert delivery smoke (webhook + email + telegram)...")
 	if err := smoke(ctx); err != nil {
 		return err
 	}
 
-	fmt.Println("2/9  Post-Quantum 3-node fleet + outbound Reverse Live RPC...")
+	fmt.Println("2/10 Post-Quantum 3-node fleet + outbound Reverse Live RPC...")
 	if err := waitForSimNodes(ctx); err != nil {
 		return err
 	}
@@ -48,7 +48,7 @@ func simulateAll(ctx context.Context) error {
 	}
 	fmt.Printf("     ✓ Live PQ Reverse RPC verified on dev-ai-gpu-01 & dev-db-prod-02\n")
 
-	fmt.Println("3/9  AI-Agent Ring 0 Guard discovery...")
+	fmt.Println("3/10 AI-Agent Ring 0 Guard discovery...")
 	var aiRep aiagent.Report
 	if err := exchange(ctx, "GET", localAPI+"/api/v1/ai-agents", nil, &aiRep, ""); err != nil {
 		return err
@@ -59,7 +59,7 @@ func simulateAll(ctx context.Context) error {
 	fmt.Printf("     ✓ Detected %d AI runtimes (%d high-risk: %s score=%d)\n",
 		aiRep.TotalAgents, aiRep.HighRiskAgents, aiRep.Agents[0].Runtime, aiRep.Agents[0].RiskScore)
 
-	fmt.Println("4/9  Cross-Node Lateral Movement correlation...")
+	fmt.Println("4/10 Cross-Node Lateral Movement correlation...")
 	var lat domainfleet.LateralReport
 	if err := exchange(ctx, "GET", localAPI+"/api/v1/nodes/lateral-movement", nil, &lat, ""); err != nil {
 		return err
@@ -70,7 +70,7 @@ func simulateAll(ctx context.Context) error {
 	fmt.Printf("     ✓ Correlated %s -> %s (%s, confidence=%d%%)\n",
 		lat.Edges[0].SourceNode, lat.Edges[0].TargetNode, lat.Edges[0].MITRE, lat.Edges[0].Confidence)
 
-	fmt.Println("5/9  Fleet Canary Policy Rollout (monitor-only + enforce refusal)...")
+	fmt.Println("5/10 Fleet Canary Policy Rollout (monitor-only + enforce refusal)...")
 	if err := exchange(ctx, "POST", localAPI+"/api/v1/nodes/policy-rollout", map[string]any{
 		"cluster": "prod-ai", "mode": "enforce", "pack_id": "ai-agent-runtime-guard", "reason": "must fail",
 	}, nil, tok); err == nil {
@@ -84,7 +84,7 @@ func simulateAll(ctx context.Context) error {
 	}
 	fmt.Printf("     ✓ Enforce blocked (403); staged monitor rollout: assignments=%v\n", roll["assignments"])
 
-	fmt.Println("6/9  Four-Eyes Cryptographic Seal (self-cosign block + Ed25519 cosign)...")
+	fmt.Println("6/10 Four-Eyes Cryptographic Seal (self-cosign block + Ed25519 cosign)...")
 	var created seal.Approval
 	if err := exchange(ctx, "POST", localAPI+"/api/v1/seals/approvals", map[string]any{
 		"kind": "policy-enforce", "subject": "ometsuke-ai-agent-credential-read",
@@ -112,7 +112,7 @@ func simulateAll(ctx context.Context) error {
 	}
 	fmt.Printf("     ✓ Four-Eyes seal %s verified with Ed25519 (alice@acme.io + bob@acme.io)\n", sealed.ID)
 
-	fmt.Println("7/9  Compliance Evidence (NIS2, DORA, EU AI Act, SOC 2, ISO 27001)...")
+	fmt.Println("7/10 Compliance Evidence (NIS2, DORA, EU AI Act, SOC 2, ISO 27001)...")
 	var comp compliance.PostureReport
 	if err := exchange(ctx, "GET", localAPI+"/api/v1/compliance/posture", nil, &comp, ""); err != nil {
 		return err
@@ -122,7 +122,7 @@ func simulateAll(ctx context.Context) error {
 	}
 	fmt.Printf("     ✓ Compliance overall readiness: %d/100 across 5 frameworks\n", comp.OverallScore)
 
-	fmt.Println("8/9  GitOps bundle (ArgoCD/Flux/Kustomize) & WORM .tar.gz archive...")
+	fmt.Println("8/10 GitOps bundle (ArgoCD/Flux/Kustomize) & WORM .tar.gz archive...")
 	var bundle gitops.Bundle
 	if err := exchange(ctx, "GET", localAPI+"/api/v1/gitops/export?pack=ai-agent-runtime-guard&cluster=prod-ai", nil, &bundle, ""); err != nil {
 		return err
@@ -135,11 +135,46 @@ func simulateAll(ctx context.Context) error {
 	}
 	fmt.Printf("     ✓ GitOps bundle (%d files) + WORM archive (.tar.gz) verified\n", len(bundle.Files))
 
-	fmt.Println("9/9  All 28 MCP tools live verification over /mcp...")
+	fmt.Println("9/10 All 28 MCP tools live verification over /mcp...")
 	if err := verifyMCPToolsLive(ctx); err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stdout, "ALL 9 ENTERPRISE SIMULATIONS PASSED IN DOCKER COMPOSE DEV.")
+
+	fmt.Println("10/10 S3 Object Lock COMPLIANCE WORM push, Blast Radius & HA hot snapshot...")
+	if err := verifyWORMPushBlastAndSnapshot(ctx, tok); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stdout, "ALL 10 ENTERPRISE SIMULATIONS PASSED IN DOCKER COMPOSE DEV.")
+	return nil
+}
+
+func verifyWORMPushBlastAndSnapshot(ctx context.Context, tok string) error {
+	var pushRes map[string]any
+	if err := exchange(ctx, "POST", localAPI+"/api/v1/audit/worm-push", map[string]any{}, &pushRes, tok); err != nil {
+		return fmt.Errorf("worm-push failed: %w", err)
+	}
+	if pushRes["lock_mode"] != "COMPLIANCE" || pushRes["etag"] == "" {
+		return fmt.Errorf("unexpected worm-push receipt: %+v", pushRes)
+	}
+	var blast map[string]any
+	if err := exchange(ctx, "GET", localAPI+"/api/v1/policies/ometsuke-ai-agent-credential-read/blast-radius?hours=168", nil, &blast, ""); err != nil {
+		return fmt.Errorf("blast-radius failed: %w", err)
+	}
+	if blast["risk_level"] == nil {
+		return fmt.Errorf("missing risk_level in blast radius: %+v", blast)
+	}
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, localAPI+"/api/v1/admin/ledger-snapshot", nil)
+	resp, err := labHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	snapBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if resp.StatusCode != http.StatusOK || !bytes.HasPrefix(snapBytes, []byte("SQLite format 3\x00")) || resp.Header.Get("X-Ometsuke-Snapshot-SHA256") == "" {
+		return fmt.Errorf("hot ledger snapshot invalid: status=%d bytes=%d", resp.StatusCode, len(snapBytes))
+	}
+	fmt.Printf("     ✓ S3 Object Lock WORM pushed (%v), Blast Radius (%v), HA SQLite snapshot (%d bytes)\n",
+		pushRes["object_key"], blast["risk_level"], len(snapBytes))
 	return nil
 }
 

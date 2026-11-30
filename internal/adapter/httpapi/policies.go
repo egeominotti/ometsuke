@@ -59,13 +59,23 @@ func (s *server) GetEnforcePreview(ctx context.Context, r apitypes.GetEnforcePre
 		if err != nil {
 			return nil, err
 		}
-		return apitypes.GetEnforcePreview200JSONResponse(apitypes.FromPreview(v)), nil
+		out := apitypes.FromPreview(v)
+		if s.requireFourEyes {
+			reqFE := true
+			out.RequireFourEyes = &reqFE
+		}
+		return apitypes.GetEnforcePreview200JSONResponse(out), nil
 	}
 	v, err := s.policies.EnforcePreview(ctx, r.Name)
 	if err != nil {
 		return nil, err
 	}
-	return apitypes.GetEnforcePreview200JSONResponse(apitypes.FromPreview(v)), nil
+	out := apitypes.FromPreview(v)
+	if s.requireFourEyes {
+		reqFE := true
+		out.RequireFourEyes = &reqFE
+	}
+	return apitypes.GetEnforcePreview200JSONResponse(out), nil
 }
 func (s *server) ValidatePolicy(_ context.Context, r apitypes.ValidatePolicyRequestObject) (apitypes.ValidatePolicyResponseObject, error) {
 	if s.policies == nil {
@@ -86,6 +96,9 @@ func (s *server) LoadPolicy(ctx context.Context, r apitypes.LoadPolicyRequestObj
 }
 func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequestObject) (apitypes.EnforcePolicyResponseObject, error) {
 	if err := s.policyArea(r.Name); err != nil {
+		return nil, err
+	}
+	if err := s.enforceFourEyesGate(ctx, "policy-enforce", []string{r.Name}, r.Body.FourEyesApprovalID); err != nil {
 		return nil, err
 	}
 	var err error

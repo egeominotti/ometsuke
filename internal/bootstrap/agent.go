@@ -8,14 +8,13 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/adapter/fleetagent"
 	"github.com/egeominotti/ometsuke/internal/adapter/hostinfo"
-	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	"github.com/egeominotti/ometsuke/internal/adapter/replay"
 	"github.com/egeominotti/ometsuke/internal/adapter/tetragon"
+	appfleet "github.com/egeominotti/ometsuke/internal/app/fleet"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
-	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
 
 // AgentConfig configures the remote fleet node agent (`ometsuke agent`).
@@ -36,6 +35,7 @@ type AgentConfig struct {
 	AllowRemoteActions bool
 	Heartbeat          time.Duration
 	RotateInterval     time.Duration
+	DeadManTimeout     time.Duration
 }
 
 // EnrollAgent runs one-time Post-Quantum enrollment (`ometsuke agent enroll`).
@@ -142,6 +142,7 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 
 	ring := newRecentRing(500)
 	hostKernel := hostinfo.ReadKernelLive().KernelRelease
+	deadman := appfleet.NewDeadManSwitch(cfg.DeadManTimeout, 3)
 
 	sendHeartbeat := func() {
 		var ver string
@@ -158,8 +159,11 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 		}
 		if err := transport.SendHeartbeat(ctx, ver, hostKernel, caps, 0); err != nil {
 			log.Warn("fleet heartbeat failed", "err", err)
+			rollbackDeadManPolicies(ctx, liveAgent, deadman.HeartbeatFailed(time.Now().UTC()), log)
+			return
 		}
-		reconcileFleetPolicies(ctx, transport, liveAgent, log)
+		deadman.HeartbeatOK(time.Now().UTC())
+		reconcileFleetPolicies(ctx, transport, liveAgent, deadman, log)
 	}
 
 	sendForensics := func() {
@@ -246,51 +250,4 @@ func forwardEventStream(ctx context.Context, src port.EventSource, pq *fleetagen
 	}
 	flush()
 	return nil
-}
-
-func reconcileFleetPolicies(ctx context.Context, client agentTransport, live port.Agent, log *slog.Logger) {
-	desired, err := client.FetchDesiredPolicies(ctx)
-	if err != nil {
-		log.Warn("fleet policy fetch failed", "err", err)
-		return
-	}
-	if live == nil || len(desired) == 0 {
-		return
-	}
-	existing, err := live.Policies(ctx)
-	if err != nil {
-		log.Warn("list local tetragon policies failed", "err", err)
-		return
-	}
-	byName := make(map[string]policy.Status, len(existing))
-	for _, st := range existing {
-		byName[st.Name] = st
-	}
-	schema := policyschema.New()
-	for _, p := range desired {
-		cur, loaded := byName[p.Name]
-		if !loaded {
-			// Hard Rule #4: ALWAYS load in monitor mode first regardless of desired mode.
-			watchYAML, err := schema.InWatch(p.YAML)
-			if err != nil {
-				log.Warn("fleet policy failed monitor rewrite", "policy", p.Name, "err", err)
-				continue
-			}
-			if err := live.AddPolicy(ctx, watchYAML); err != nil {
-				log.Warn("fleet policy load failed", "policy", p.Name, "err", err)
-				continue
-			}
-			log.Info("fleet policy loaded in monitor mode", "policy", p.Name)
-			continue
-		}
-		if p.Mode == "enforce" && cur.Mode == policy.Watch && cur.State == policy.Enabled && p.SealedBy != "" {
-			if err := live.SetPolicyMode(ctx, p.Name, policy.Enforce); err != nil {
-				log.Warn("fleet policy enforce transition refused", "policy", p.Name, "err", err)
-			} else {
-				log.Info("fleet policy switched to sealed enforce", "policy", p.Name, "sealed_by", p.SealedBy)
-			}
-		} else if p.Mode == "monitor" && cur.Mode == policy.Enforce {
-			_ = live.SetPolicyMode(ctx, p.Name, policy.Watch)
-		}
-	}
 }

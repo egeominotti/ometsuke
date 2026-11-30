@@ -98,6 +98,10 @@ type Deps struct {
 	SigningSeed []byte
 	// ExposeMetrics enables GET /metrics in Prometheus exposition format on the loopback listener.
 	ExposeMetrics bool
+	// RequireFourEyes requires a single-use cosigned Four-Eyes approval ID for policy enforce and response actions.
+	RequireFourEyes bool
+	// WORMPusher optionally pushes Ed25519-signed WORM audit archives to S3 Object Lock storage.
+	WORMPusher WORMPusher
 	// FleetPQ, FleetBroker, SSHDeploy, AllowSSHDeploy and HubPublicURL power Post-Quantum multi-node management.
 	FleetPQ        *appfleet.HubSecurity
 	FleetBroker    *appfleet.Broker
@@ -134,30 +138,32 @@ type server struct {
 	// token is this run's mutation token, which guarded requires.
 	token string
 	// refusals limits the guard's log lines.
-	refusals       *refusals
-	auth           AuthHandler
-	allowedHosts   []string
-	fleetSvc       *appfleet.Service
-	actions        *actions.Service
-	catalog        Catalog
-	catCache       catalogCache
-	posture        PostureReader
-	allowlist      AllowlistBuilder
-	kernelLive     KernelLiveReader
-	liveSockets    LiveSocketReader
-	memoryScan     MemoryScanner
-	memoryProc     ProcessMemoryReader
-	forensicsSweep ForensicsSweeper
-	enterprise     EnterpriseStore
-	fimReader      FIMReader
-	signingSeed    []byte
-	fleetPQ        *appfleet.HubSecurity
-	fleetBroker    *appfleet.Broker
-	sshDeploy      SSHDeployer
-	allowSSHDeploy bool
-	hubPublicURL   string
-	fleetAudit     func(ctx context.Context, rec audit.Record)
-	operator       string
+	refusals        *refusals
+	auth            AuthHandler
+	allowedHosts    []string
+	fleetSvc        *appfleet.Service
+	actions         *actions.Service
+	catalog         Catalog
+	catCache        catalogCache
+	posture         PostureReader
+	allowlist       AllowlistBuilder
+	kernelLive      KernelLiveReader
+	liveSockets     LiveSocketReader
+	memoryScan      MemoryScanner
+	memoryProc      ProcessMemoryReader
+	forensicsSweep  ForensicsSweeper
+	enterprise      EnterpriseStore
+	fimReader       FIMReader
+	signingSeed     []byte
+	fleetPQ         *appfleet.HubSecurity
+	fleetBroker     *appfleet.Broker
+	sshDeploy       SSHDeployer
+	allowSSHDeploy  bool
+	hubPublicURL    string
+	fleetAudit      func(ctx context.Context, rec audit.Record)
+	operator        string
+	requireFourEyes bool
+	wormPusher      WORMPusher
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)
@@ -174,7 +180,7 @@ func New(d Deps) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, enterprise: d.Enterprise, fimReader: d.FIM, signingSeed: d.SigningSeed, fleetPQ: d.FleetPQ, fleetBroker: d.FleetBroker, sshDeploy: d.SSHDeploy, allowSSHDeploy: d.AllowSSHDeploy, hubPublicURL: d.HubPublicURL, fleetAudit: d.FleetAudit, operator: d.Operator}
+	s := &server{egress: d.Egress, egressSource: d.EgressSource, alerts: d.Alerts, usage: d.Usage, autonomy: d.Autonomy, protection: d.Protection, assistant: d.Assistant, providers: d.Providers, policies: d.Policies, proposals: d.Proposals, desk: d.Desk, graphs: d.Graphs, settings: d.Settings, viewer: d.Viewer, feed: d.Feed, agent: d.Agent, health: d.Health, audit: d.Audit, shutdown: d.Shutdown, log: log, token: d.Token, refusals: newRefusals(time.Now), auth: d.Auth, allowedHosts: d.AllowedHosts, fleetSvc: d.FleetService, actions: d.Actions, catalog: d.Catalog, posture: d.Posture, allowlist: d.Allowlist, kernelLive: d.KernelLive, liveSockets: d.LiveSockets, memoryScan: d.MemoryScan, memoryProc: d.MemoryProc, forensicsSweep: d.ForensicsSweep, enterprise: d.Enterprise, fimReader: d.FIM, signingSeed: d.SigningSeed, fleetPQ: d.FleetPQ, fleetBroker: d.FleetBroker, sshDeploy: d.SSHDeploy, allowSSHDeploy: d.AllowSSHDeploy, hubPublicURL: d.HubPublicURL, fleetAudit: d.FleetAudit, operator: d.Operator, requireFourEyes: d.RequireFourEyes, wormPusher: d.WORMPusher}
 	console := d.Console
 	mux := http.NewServeMux()
 	strict := apitypes.NewStrictHandlerWithOptions(s, []apitypes.StrictMiddlewareFunc{exactBody}, apitypes.StrictHTTPServerOptions{

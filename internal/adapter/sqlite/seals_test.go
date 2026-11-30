@@ -121,3 +121,70 @@ func TestFourEyesApprovalAtomicCASPreventsConcurrentOverwrite(t *testing.T) {
 		t.Fatalf("overwrite of terminal %q = %v, want ErrConflict", final.Status, err)
 	}
 }
+
+func TestFourEyesApprovalSingleUseConsumeCASPreventsReplay(t *testing.T) {
+	store, err := sqlite.Open(filepath.Join(t.TempDir(), "seals-consume.db"), nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer store.Close()
+
+	now := time.Date(2026, 11, 29, 22, 10, 0, 0, time.UTC)
+	req, err := seal.NewApproval(now, seal.CreateRequest{
+		Kind: "policy-enforce", Subject: "ometsuke-ai-agent-credential-read",
+		Reason: "TLA+ NoApprovalReplay test", RequestedBy: "alice@acme.io",
+	})
+	if err != nil {
+		t.Fatalf("NewApproval: %v", err)
+	}
+	if err := store.CreateFourEyesApproval(t.Context(), req); err != nil {
+		t.Fatalf("CreateFourEyesApproval: %v", err)
+	}
+	sealed, err := req.Cosign(now.Add(time.Second), seal.CosignRequest{
+		CosignedBy: "bob@acme.io", Reason: "independent review",
+	})
+	if err != nil {
+		t.Fatalf("Cosign: %v", err)
+	}
+	if err := store.UpdateFourEyesApproval(t.Context(), sealed); err != nil {
+		t.Fatalf("UpdateFourEyesApproval: %v", err)
+	}
+
+	// Wrong subject must fail without consuming the seal.
+	if _, err := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "other-policy", "bob@acme.io", now.Add(2*time.Second)); err == nil {
+		t.Fatal("expected wrong subject consume to fail")
+	}
+
+	// 8 concurrent goroutines race to consume the exact same sealed approval -> ONLY ONE may succeed.
+	const racers = 8
+	errsCh := make(chan error, racers)
+	var wg sync.WaitGroup
+	for range racers {
+		wg.Go(func() {
+			_, cerr := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "ometsuke-ai-agent-credential-read", "carol@acme.io", now.Add(3*time.Second))
+			errsCh <- cerr
+		})
+	}
+	wg.Wait()
+	close(errsCh)
+
+	var okCount, conflictCount int
+	for e := range errsCh {
+		switch {
+		case e == nil:
+			okCount++
+		case errors.Is(e, errs.ErrConflict):
+			conflictCount++
+		default:
+			t.Fatalf("unexpected consume error: %v", e)
+		}
+	}
+	if okCount != 1 || conflictCount != racers-1 {
+		t.Fatalf("concurrent consume CAS: ok=%d conflict=%d, want 1 and %d", okCount, conflictCount, racers-1)
+	}
+
+	got, err := store.GetFourEyesApproval(t.Context(), req.ID)
+	if err != nil || got.Status != seal.StatusConsumed || got.ConsumedBy != "carol@acme.io" || got.ConsumedAt.IsZero() {
+		t.Fatalf("consumed approval state = %+v, err=%v", got, err)
+	}
+}

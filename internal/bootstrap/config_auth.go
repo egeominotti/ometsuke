@@ -22,6 +22,7 @@ type AuthConfig struct {
 	OIDCClientSecret   Secret
 	OIDCRedirectURL    string
 	OIDCRoleClaim      string
+	OIDCClusterClaim   string
 	OIDCAdminGroups    string
 	OIDCOperatorGroups string
 	DefaultRole        domainauth.Role
@@ -44,6 +45,7 @@ func registerAuthFlags(fs *flag.FlagSet) {
 	fs.String("oidc-client-id", "", "OIDC client ID (OMETSUKE_OIDC_CLIENT_ID)")
 	fs.String("oidc-redirect-url", "", "OIDC callback URL (OMETSUKE_OIDC_REDIRECT_URL)")
 	fs.String("oidc-role-claim", "groups", "OIDC claim containing user groups (OMETSUKE_OIDC_ROLE_CLAIM)")
+	fs.String("oidc-cluster-claim", "", "OIDC claim containing allowed tenant clusters; defaults to ometsuke_clusters (OMETSUKE_OIDC_CLUSTER_CLAIM)")
 	fs.String("oidc-admin-groups", "", "comma-separated OIDC groups mapped to admin role (OMETSUKE_OIDC_ADMIN_GROUPS)")
 	fs.String("oidc-operator-groups", "", "comma-separated OIDC groups mapped to operator role (OMETSUKE_OIDC_OPERATOR_GROUPS)")
 	fs.String("auth-default-role", "viewer", "default role for authenticated OIDC users (OMETSUKE_AUTH_DEFAULT_ROLE)")
@@ -69,6 +71,7 @@ func (s sources) resolveAuth(cfg *Config) error {
 	a.OIDCClientID, _ = s.str("oidc-client-id", "OMETSUKE_OIDC_CLIENT_ID", "")
 	a.OIDCRedirectURL, _ = s.str("oidc-redirect-url", "OMETSUKE_OIDC_REDIRECT_URL", "")
 	a.OIDCRoleClaim, _ = s.str("oidc-role-claim", "OMETSUKE_OIDC_ROLE_CLAIM", "")
+	a.OIDCClusterClaim, _ = s.str("oidc-cluster-claim", "OMETSUKE_OIDC_CLUSTER_CLAIM", "")
 	a.OIDCAdminGroups, _ = s.str("oidc-admin-groups", "OMETSUKE_OIDC_ADMIN_GROUPS", "")
 	a.OIDCOperatorGroups, _ = s.str("oidc-operator-groups", "OMETSUKE_OIDC_OPERATOR_GROUPS", "")
 	var err error
@@ -147,6 +150,7 @@ func wireAuth(cfg AuthConfig) (httpapi.AuthHandler, error) {
 			ClientSecret:   cfg.OIDCClientSecret.Reveal(),
 			RedirectURL:    cfg.OIDCRedirectURL,
 			RoleClaim:      cfg.OIDCRoleClaim,
+			ClusterClaim:   cfg.OIDCClusterClaim,
 			AdminGroups:    splitCSV(cfg.OIDCAdminGroups),
 			OperatorGroups: splitCSV(cfg.OIDCOperatorGroups),
 			DefaultRole:    cfg.DefaultRole,
@@ -192,21 +196,28 @@ func parseStaticTokens(raw string) ([]adapterauth.StaticToken, error) {
 		if entry == "" {
 			continue
 		}
-		parts := strings.SplitN(entry, ":", 3)
-		if len(parts) != 3 || parts[0] == "" || parts[2] == "" {
-			return nil, errors.New("OMETSUKE_AUTH_TOKENS entries must have the form token:role:subject")
+		parts := strings.SplitN(entry, ":", 4)
+		if len(parts) < 3 || parts[0] == "" || parts[2] == "" {
+			return nil, errors.New("OMETSUKE_AUTH_TOKENS entries must have the form token:role:subject[:cluster1|cluster2]")
 		}
 		role, err := domainauth.ParseRole(parts[1])
 		if err != nil {
 			return nil, err
 		}
+		var clusters []string
+		if len(parts) == 4 && strings.TrimSpace(parts[3]) != "" {
+			clusters = domainauth.NormalizeClusters(strings.FieldsFunc(parts[3], func(r rune) bool {
+				return r == '|' || r == ';'
+			}))
+		}
 		out = append(out, adapterauth.StaticToken{
 			Token: parts[0],
 			Identity: domainauth.Identity{
-				Subject: parts[2],
-				Name:    parts[2],
-				Role:    role,
-				Source:  domainauth.SourceToken,
+				Subject:         parts[2],
+				Name:            parts[2],
+				Role:            role,
+				Source:          domainauth.SourceToken,
+				AllowedClusters: clusters,
 			},
 		})
 	}

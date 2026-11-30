@@ -20,6 +20,7 @@ const SIDEBAR = [
   'Firewall live',
   'Audit log',
   'DFIR sweep',
+  'Governance',
   'Health',
   'Nodes',
   'Settings',

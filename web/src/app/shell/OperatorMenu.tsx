@@ -37,9 +37,16 @@ export function OperatorMenu() {
         <>
           <div className="flex flex-col gap-[4px] px-[12px] py-[6px]">
             <span className="text-label text-ink-muted uppercase">Signed in ({identity.source})</span>
-            <span className="truncate font-mono text-code-sm text-ink">{printable(identity.email || identity.name || identity.subject)}</span>
-            <div>
+            <span className="truncate font-mono text-code-sm text-ink">
+              {printable(identity.email || identity.name || identity.subject)}
+            </span>
+            <div className="flex flex-wrap gap-[4px]">
               <Tag tone={ROLE_TONE[identity.role]}>{identity.role}</Tag>
+              {identity.allowed_clusters?.map((cl) => (
+                <Tag key={cl} tone="info">
+                  {`cluster:${printable(cl)}`}
+                </Tag>
+              ))}
             </div>
           </div>
           {identity.source === 'oidc' && <MenuLinkItem href="/auth/logout">Sign out</MenuLinkItem>}

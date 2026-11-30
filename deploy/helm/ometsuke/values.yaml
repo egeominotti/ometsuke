@@ -24,15 +24,26 @@ hub:
     oidcClientID: ""
     oidcRedirectURL: ""
     oidcRoleClaim: "groups"
+    oidcClusterClaim: "ometsuke_clusters"
     oidcAdminGroups: "ometsuke-admins"
     oidcOperatorGroups: "ometsuke-operators"
     defaultRole: "viewer"
     allowInsecureHTTP: false
     existingSecret: ""
+  governance:
+    requireFourEyes: false
+  wormS3:
+    endpoint: ""
+    bucket: ""
+    region: "us-east-1"
+    prefix: "ometsuke-worm/"
+    interval: "1h"
+    retentionDays: 365
 
 agent:
   enabled: true
   heartbeatInterval: "30s"
+  deadmanTimeout: "60s"
   tetragonSocketPath: "/var/run/tetragon/tetragon.sock"
   resources:
     requests:
@@ -47,6 +58,8 @@ secrets:
   oidcClientSecret: ""
   sessionSecret: ""
   authTokens: ""
+  wormS3AccessKey: ""
+  wormS3SecretKey: ""
 
 tetragon:
   enabled: true

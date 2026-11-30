@@ -71,6 +71,9 @@ func run(args []string, getenv func(string) string, read bootstrap.FileReader, a
 	if len(args) > 0 && args[0] == "prune-ledger" {
 		return runPruneLedger(args[1:], stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "standby-sync" {
+		return runStandbySync(args[1:], getenv, stdout, stderr)
+	}
 	cfg, err := bootstrap.ParseConfig(args, getenv, read, account)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stderr, err) // the usage

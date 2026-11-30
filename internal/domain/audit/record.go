@@ -97,6 +97,12 @@ const (
 	ActFourEyesCosign Action = "four-eyes-cosign"
 	// ActFourEyesReject: second operator rejected a pending Four-Eyes approval request.
 	ActFourEyesReject Action = "four-eyes-reject"
+	// ActFourEyesConsume: a sealed Four-Eyes approval was atomically consumed for a guarded enforcement/action.
+	ActFourEyesConsume Action = "four-eyes-consume"
+	// ActWORMPush: a signed WORM audit archive was uploaded to S3 Object Lock storage.
+	ActWORMPush Action = "worm-push"
+	// ActDeadManRollback: a fleet agent automatically reverted an enforced policy to monitor mode after hub heartbeat loss.
+	ActDeadManRollback Action = "policy-deadman-rollback"
 )
 
 // The acts a policy-refused record names in its Detail.
@@ -193,12 +199,12 @@ func (r Record) Check() error {
 
 func (a Action) accepts(v Verdict) bool {
 	switch a {
-	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit, ActFleetRevoke, ActFleetToken, ActFleetSSHDeploy, ActFleetRemoteAction, ActFleetRollout, ActFourEyesRequest, ActFourEyesCosign:
+	case ActEgressIntent, ActPolicyLoad, ActPolicyEnforce, ActPolicyWatch, ActProviders, ActAlertSettings, ActAlertEmailResolve, ActProtectionArm, ActProtectionDisarm, ActAutonomyArm, ActAutonomyDisarm, ActAutonomyApprove, ActCaseAction, ActGraphEdit, ActFleetRevoke, ActFleetToken, ActFleetSSHDeploy, ActFleetRemoteAction, ActFleetRollout, ActFourEyesRequest, ActFourEyesCosign, ActFourEyesConsume:
 		return v == Approved
 	case ActCaseSeal, ActFourEyesReject:
 		return v == Approved || v == Rejected
 	case ActEgressResult, ActConnect, ActPolicyRefused, ActPolicyReload, ActPolicyReset, ActCaseOpen, ActProtectionTrigger, ActProtectionPaused, ActProtectionResolved,
-		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal, ActDFIRDrift, ActWatchlistHit, ActFleetEnroll:
+		ActAutonomyObserve, ActAutonomyProve, ActAutonomyAssess, ActAutonomyApply, ActAutonomyEffect, ActAutonomyPause, ActAutonomyRemoved, ActAgentProposal, ActDFIRDrift, ActWatchlistHit, ActFleetEnroll, ActWORMPush, ActDeadManRollback:
 		return v == Machine
 	}
 	return false

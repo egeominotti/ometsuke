@@ -54,7 +54,7 @@ export interface FourEyesApproval {
   node_id?: string
   payload_sha256: string
   reason: string
-  status: 'pending_second_seal' | 'sealed' | 'rejected' | 'expired'
+  status: 'pending_second_seal' | 'sealed' | 'consumed' | 'rejected' | 'expired'
   requested_by: string
   requested_at: string
   expires_at: string
@@ -64,6 +64,8 @@ export interface FourEyesApproval {
   cosign_reason?: string
   signature_alg?: string
   verified_crypto: boolean
+  consumed_by?: string
+  consumed_at?: string
 }
 
 export interface ComplianceFramework {
@@ -119,6 +121,55 @@ export interface RolloutResult {
   assignments: number
 }
 
+export interface WormStatus {
+  configured: boolean
+  endpoint?: string
+  bucket?: string
+  region?: string
+  lock_mode?: string
+  retention_days?: number
+  push_count?: number
+  last_push_at?: string
+  last_object_key?: string
+  last_etag?: string
+  last_error?: string
+}
+
+export interface WormPushResult {
+  pushed_at: string
+  bucket: string
+  object_key: string
+  bytes: number
+  lock_mode: string
+  retention_days: number
+  retain_until: string
+  etag?: string
+}
+
+export interface BlastTarget {
+  binary: string
+  count: number
+  containers?: string[]
+  nodes?: string[]
+  sample_args?: string
+  critical_system: boolean
+}
+
+export interface BlastRadiusReport {
+  policy_name: string
+  window_hours: number
+  evaluated_at: string
+  total_matches: number
+  unique_binaries: number
+  unique_containers: number
+  unique_nodes: number
+  risk_level: 'low' | 'medium' | 'high' | 'critical'
+  verdict: string
+  system_binaries_hit?: string[]
+  top_binaries: BlastTarget[]
+  nodes: string[]
+}
+
 async function reqJSON<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   const method = (init?.method ?? 'GET').toUpperCase()
@@ -142,24 +193,18 @@ async function reqJSON<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const governanceApi = {
-  aiAgents: (node?: string) =>
-    reqJSON<AIAgentReport>(node ? `/api/v1/ai-agents?node=${encodeURIComponent(node)}` : '/api/v1/ai-agents'),
+  aiAgents: (node?: string) => reqJSON<AIAgentReport>(node ? `/api/v1/ai-agents?node=${encodeURIComponent(node)}` : '/api/v1/ai-agents'),
 
   lateralMovement: () => reqJSON<LateralReport>('/api/v1/nodes/lateral-movement'),
 
-  rolloutMonitorPack: (body: {
-    cluster?: string
-    canary_percent: number
-    pack_id: string
-    reason: string
-  }) =>
+  rolloutMonitorPack: (body: { cluster?: string; canary_percent: number; pack_id: string; reason: string }) =>
     reqJSON<RolloutResult>('/api/v1/nodes/policy-rollout', {
       method: 'POST',
       body: JSON.stringify({ ...body, mode: 'monitor' }),
     }),
 
   listFourEyes: (status?: string) =>
-    reqJSON<{ approvals: FourEyesApproval[] }>(
+    reqJSON<{ require_four_eyes?: boolean; approvals: FourEyesApproval[] }>(
       status ? `/api/v1/seals/approvals?status=${encodeURIComponent(status)}` : '/api/v1/seals/approvals',
     ),
 
@@ -192,4 +237,11 @@ export const governanceApi = {
     reqJSON<GitOpsBundle>(
       `/api/v1/gitops/export?pack=${encodeURIComponent(pack)}&cluster=${encodeURIComponent(cluster)}&namespace=${encodeURIComponent(namespace)}`,
     ),
+
+  policyBlastRadius: (name: string, hours = 168) =>
+    reqJSON<BlastRadiusReport>(`/api/v1/policies/${encodeURIComponent(name)}/blast-radius?hours=${String(hours)}`),
+
+  wormStatus: () => reqJSON<WormStatus>('/api/v1/audit/worm-status'),
+
+  wormPush: () => reqJSON<WormPushResult>('/api/v1/audit/worm-push', { method: 'POST', body: '{}' }),
 }

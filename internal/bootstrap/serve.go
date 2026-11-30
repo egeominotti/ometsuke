@@ -213,6 +213,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if err != nil {
 		return fmt.Errorf("configure auth: %w", err)
 	}
+	signSeed := signingSeedOrDefault(cfg.Enterprise.SigningKey, fleetWire.ed25519Seed)
+	wormUp, wormHTTP := wireWORMPusher(cfg.Enterprise)
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
 		return httpapi.New(httpapi.Deps{
 			Egress: egressService, EgressSource: egressSource(cfg), Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
@@ -221,7 +223,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 			Shutdown: shutdown, Log: log, Console: web.Handler(), Token: token,
 			Auth: authn, AllowedHosts: splitCSV(cfg.Auth.AllowedHosts),
 			Fleet: fleetWire.handler, FleetService: fleetWire.svc, FleetPQ: fleetWire.pq, FleetBroker: fleetWire.broker, SSHDeploy: fleetWire.sshDeploy, AllowSSHDeploy: cfg.Enterprise.AllowSSHDeploy, HubPublicURL: cfg.Enterprise.HubPublicURL, FleetAudit: fleetWire.auditFn, Actions: wireActions(cfg, store),
-			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: signingSeedOrDefault(cfg.Enterprise.SigningKey, fleetWire.ed25519Seed), ExposeMetrics: cfg.Enterprise.ExposeMetrics, Operator: cfg.Operator,
+			Catalog: curatedCatalog, Posture: hostinfo.ReadPosture, Allowlist: policyschema.AddBinaryAllowlist, KernelLive: hostinfo.ReadKernelLive, LiveSockets: hostinfo.ReadLiveSockets, MemoryScan: hostinfo.ScanHostMemory, MemoryProc: hostinfo.ReadProcessMemory, ForensicsSweep: hostinfo.RunForensicsSweep, Enterprise: store, FIM: hostinfo.ReadBinaryFIM, SigningSeed: signSeed, ExposeMetrics: cfg.Enterprise.ExposeMetrics, RequireFourEyes: cfg.Enterprise.RequireFourEyes, WORMPusher: wormHTTP, Operator: cfg.Operator,
 		})
 	})
 	operatorURL := fmt.Sprintf("http://%s/#k=%s", ln.Addr(), token)
@@ -251,6 +253,13 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	workers.Go(func() { delegated.Run(workerCtx) })
 	workers.Go(func() { runDFIRScheduler(workerCtx, cfg.Enterprise.DFIRInterval, store, log) })
 	workers.Go(func() { runRetentionLoop(workerCtx, cfg.Enterprise.RetentionDays, store, log) })
+	if wormUp != nil && cfg.Enterprise.WORMS3Interval > 0 {
+		workers.Go(func() {
+			wormUp.RunScheduler(workerCtx, cfg.Enterprise.WORMS3Interval, func(c context.Context) ([]byte, error) {
+				return buildScheduledWORMArchive(c, audit, store, signSeed)
+			}, log)
+		})
+	}
 	workers.Go(func() {
 		if err := decisions.evaluation.Run(workerCtx); err != nil && workerCtx.Err() == nil {
 			log.Error("graph evaluations stopped", "err", err)

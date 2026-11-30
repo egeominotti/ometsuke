@@ -38,6 +38,10 @@ func (s *server) remoteNodeProxy(next http.Handler) http.Handler {
 				writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
 				return
 			}
+			if err := s.checkNodeAccess(r.Context(), nodeID); err != nil {
+				s.writeClusterScopeErr(w, err)
+				return
+			}
 			s.handleRemoteIOCScan(w, r, nodeID)
 			return
 		}
@@ -49,6 +53,10 @@ func (s *server) remoteNodeProxy(next http.Handler) http.Handler {
 		nodeID := domainfleet.NodeID(nodeStr)
 		if err := domainfleet.ValidateNodeID(nodeID); err != nil {
 			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.checkNodeAccess(r.Context(), nodeID); err != nil {
+			s.writeClusterScopeErr(w, err)
 			return
 		}
 		if s.fleetBroker == nil {

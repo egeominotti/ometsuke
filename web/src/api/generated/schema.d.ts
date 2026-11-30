@@ -1200,6 +1200,7 @@ export interface components {
             pid?: number;
             container_id?: string;
             reason: string;
+            four_eyes_approval_id?: string;
         };
         ActionExecuteOutcome: {
             /** Format: date-time */
@@ -1441,6 +1442,8 @@ export interface components {
             email: string;
             role: components["schemas"]["AuthRole"];
             source: components["schemas"]["AuthSource"];
+            allowed_clusters?: string[];
+            require_four_eyes?: boolean;
         };
         AutonomyChange: {
             revision: string;
@@ -2756,6 +2759,7 @@ export interface components {
             can_watch: boolean;
             can_enforce: boolean;
             why_not?: string;
+            require_four_eyes?: boolean;
         };
         PolicyConfirm: {
             reason: string;
@@ -2766,6 +2770,8 @@ export interface components {
             confirm: string;
             /** @description Match a specific pending human review to its current proven load. */
             protection_revision?: string;
+            /** @description Optional single-use cosigned Four-Eyes seal approval ID (required when -require-four-eyes is active). */
+            four_eyes_approval_id?: string;
         };
         PolicyText: {
             text: string;

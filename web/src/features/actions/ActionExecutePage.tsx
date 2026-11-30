@@ -59,7 +59,11 @@ export function ActionExecutePage() {
   const initialCase = params.get('case_id') ?? ''
   const initialPid = params.get('pid') ?? ''
   const initialContainer = params.get('container') ?? ''
-  const backTo = initialCase ? `/decisions/${encodeURIComponent(initialCase)}` : initialContainer ? `/tree/${encodeURIComponent(initialContainer)}` : '/decisions'
+  const backTo = initialCase
+    ? `/decisions/${encodeURIComponent(initialCase)}`
+    : initialContainer
+      ? `/tree/${encodeURIComponent(initialContainer)}`
+      : '/decisions'
   useEscapeTo(backTo)
 
   const [kind, setKind] = useState<ActionKind>(() => parseKind(params.get('kind')))
@@ -67,6 +71,7 @@ export function ActionExecutePage() {
   const [containerId, setContainerId] = useState(initialContainer)
   const [confirmText, setConfirmText] = useState('')
   const [reason, setReason] = useState('')
+  const [fourEyesId, setFourEyesId] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [outcome, setOutcome] = useState<S['ActionExecuteOutcome']>()
@@ -102,6 +107,7 @@ export function ActionExecutePage() {
       reason: reason.trim(),
       ...(initialCase !== '' ? { case_id: initialCase } : {}),
       ...(isPIDAction ? { pid: Number(targetValue) } : { container_id: targetValue }),
+      ...(fourEyesId.trim() !== '' ? { four_eyes_approval_id: fourEyesId.trim() } : {}),
     }
     setBusy(true)
     try {
@@ -115,7 +121,13 @@ export function ActionExecutePage() {
   }
 
   return (
-    <Panel as="section" ticks aria-label="Execute response action" aria-busy={busy ? true : undefined} className="mx-auto flex w-full max-w-[680px] flex-col gap-[16px] p-[24px]">
+    <Panel
+      as="section"
+      ticks
+      aria-label="Execute response action"
+      aria-busy={busy ? true : undefined}
+      className="mx-auto flex w-full max-w-[680px] flex-col gap-[16px] p-[24px]"
+    >
       <div className="flex items-start gap-[16px]">
         <SectionSeal icon="enforce" size={32} />
         <div className="flex grow flex-col gap-[4px]">
@@ -136,11 +148,14 @@ export function ActionExecutePage() {
       )}
 
       <Notice title="Explicit human seal required">
-        Nothing executes automatically. Confirm the exact target below and state why this containment step is warranted; the action and your identity are recorded in the audit log.
+        Nothing executes automatically. Confirm the exact target below and state why this containment step is warranted; the action and your
+        identity are recorded in the audit log.
       </Notice>
 
       {auth.authenticated && !auth.canOperate && (
-        <p className="m-0 text-warning">Executing response actions requires the operator or admin role (current role: {auth.identity.role}).</p>
+        <p className="m-0 text-warning">
+          Executing response actions requires the operator or admin role (current role: {auth.identity.role}).
+        </p>
       )}
       {!auth.authenticated && access.data === false && (
         <p className="m-0 text-ink-muted">To execute a response action, use operator access. {OPEN_THE_LINK}</p>
@@ -186,7 +201,15 @@ export function ActionExecutePage() {
             </Field>
             {isPIDAction ? (
               <Field htmlFor="action-pid" label="Target PID">
-                <TextInput id="action-pid" mono type="number" min={1} value={pid} onChange={(e) => setPid(e.currentTarget.value)} required />
+                <TextInput
+                  id="action-pid"
+                  mono
+                  type="number"
+                  min={1}
+                  value={pid}
+                  onChange={(e) => setPid(e.currentTarget.value)}
+                  required
+                />
               </Field>
             ) : (
               <Field htmlFor="action-container" label="Target container ID">
@@ -199,7 +222,10 @@ export function ActionExecutePage() {
                 />
               </Field>
             )}
-            <Field htmlFor="action-confirm" label={targetValue ? `Type ${printable(targetValue)} to confirm` : 'Type the target to confirm'}>
+            <Field
+              htmlFor="action-confirm"
+              label={targetValue ? `Type ${printable(targetValue)} to confirm` : 'Type the target to confirm'}
+            >
               <TextInput
                 id="action-confirm"
                 ref={confirmRef}
@@ -220,6 +246,19 @@ export function ActionExecutePage() {
                 required
               />
             </Field>
+            {auth.identity.require_four_eyes && (
+              <Field htmlFor="action-four-eyes" label="Four-Eyes cosigned approval ID (required)">
+                <TextInput
+                  id="action-four-eyes"
+                  mono
+                  placeholder="seal-..."
+                  autoComplete="off"
+                  value={fourEyesId}
+                  onChange={(e) => setFourEyesId(e.currentTarget.value)}
+                  required
+                />
+              </Field>
+            )}
           </fieldset>
           {problem && <SealAlert message={problem} />}
           <div className="flex flex-wrap gap-[8px]">

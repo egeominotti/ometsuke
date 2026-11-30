@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"math"
+	"strconv"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/actions"
@@ -34,6 +35,14 @@ func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRe
 	}
 	if b.ContainerID != nil {
 		in.ContainerID = ledger.ContainerID(*b.ContainerID)
+	}
+	target := string(in.ContainerID)
+	if in.PID > 0 {
+		target = strconv.FormatUint(uint64(in.PID), 10)
+	}
+	subjects := []string{string(in.Kind) + ":" + target, target}
+	if err := s.enforceFourEyesGate(ctx, "action-execute", subjects, b.FourEyesApprovalID); err != nil {
+		return nil, err
 	}
 	outcome, err := s.actions.Execute(ctx, in)
 	if err != nil {

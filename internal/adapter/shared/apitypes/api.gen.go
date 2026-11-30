@@ -1408,11 +1408,12 @@ type ActionExecuteOutcome struct {
 
 // ActionExecuteRequest defines model for ActionExecuteRequest.
 type ActionExecuteRequest struct {
-	CaseID      *string    `json:"case_id,omitempty" nonnull:"true"`
-	ContainerID *string    `json:"container_id,omitempty" nonnull:"true"`
-	Kind        ActionKind `json:"kind" nonnull:"true"`
-	PID         *int64     `json:"pid,omitempty" nonnull:"true"`
-	Reason      string     `json:"reason" nonnull:"true"`
+	CaseID             *string    `json:"case_id,omitempty" nonnull:"true"`
+	ContainerID        *string    `json:"container_id,omitempty" nonnull:"true"`
+	FourEyesApprovalID *string    `json:"four_eyes_approval_id,omitempty" nonnull:"true"`
+	Kind               ActionKind `json:"kind" nonnull:"true"`
+	PID                *int64     `json:"pid,omitempty" nonnull:"true"`
+	Reason             string     `json:"reason" nonnull:"true"`
 }
 
 // ActionKind defines model for ActionKind.
@@ -1690,11 +1691,13 @@ type AuditVerdict string
 
 // AuthIdentity defines model for AuthIdentity.
 type AuthIdentity struct {
-	Email   string     `json:"email"`
-	Name    string     `json:"name"`
-	Role    AuthRole   `json:"role"`
-	Source  AuthSource `json:"source"`
-	Subject string     `json:"subject"`
+	AllowedClusters *[]string  `json:"allowed_clusters,omitempty"`
+	Email           string     `json:"email"`
+	Name            string     `json:"name"`
+	RequireFourEyes *bool      `json:"require_four_eyes,omitempty"`
+	Role            AuthRole   `json:"role"`
+	Source          AuthSource `json:"source"`
+	Subject         string     `json:"subject"`
 }
 
 // AuthRole defines model for AuthRole.
@@ -3085,6 +3088,9 @@ type PolicyDraftList struct {
 type PolicyEnforceConfirm struct {
 	Confirm string `json:"confirm"`
 
+	// FourEyesApprovalID Optional single-use cosigned Four-Eyes seal approval ID (required when -require-four-eyes is active).
+	FourEyesApprovalID *string `json:"four_eyes_approval_id,omitempty"`
+
 	// ProtectionRevision Match a specific pending human review to its current proven load.
 	ProtectionRevision *string `json:"protection_revision,omitempty"`
 	Reason             string  `json:"reason"`
@@ -3092,14 +3098,15 @@ type PolicyEnforceConfirm struct {
 
 // PolicyEnforcePreview defines model for PolicyEnforcePreview.
 type PolicyEnforcePreview struct {
-	CanEnforce bool           `json:"can_enforce"`
-	CanWatch   bool           `json:"can_watch"`
-	Effect     string         `json:"effect"`
-	Facts      []PolicyFact   `json:"facts"`
-	Name       string         `json:"name"`
-	SealedAs   string         `json:"sealed_as"`
-	Warning    *PolicyWarning `json:"warning,omitempty"`
-	WhyNot     *string        `json:"why_not,omitempty"`
+	CanEnforce      bool           `json:"can_enforce"`
+	CanWatch        bool           `json:"can_watch"`
+	Effect          string         `json:"effect"`
+	Facts           []PolicyFact   `json:"facts"`
+	Name            string         `json:"name"`
+	RequireFourEyes *bool          `json:"require_four_eyes,omitempty"`
+	SealedAs        string         `json:"sealed_as"`
+	Warning         *PolicyWarning `json:"warning,omitempty"`
+	WhyNot          *string        `json:"why_not,omitempty"`
 }
 
 // PolicyFact defines model for PolicyFact.

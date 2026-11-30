@@ -32,7 +32,7 @@ body{margin:0}
 </sc-for>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","alerts","tree","kernel-live","memory","timeline","decisions","graphs","policies","hardening","firewall","firewall-live","health","nodes","audit","forensics","settings","model-usage"]},"$preview":{"width":232,"height":952}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"overview","options":["overview","events","alerts","tree","kernel-live","memory","timeline","decisions","graphs","policies","hardening","firewall","firewall-live","health","nodes","audit","forensics","governance","settings","model-usage"]},"$preview":{"width":232,"height":984}}'>
 class Component extends DCLogic {
 renderVals() {
 const active = this.props.active ?? 'overview';
@@ -65,7 +65,8 @@ item('firewall-live', 'Firewall live', 'FirewallLive.dc.html')
 ] },
 { mark: 'record', path: 'M5 3h14v18H5zM8 7h8M8 11h8M13 14h4v4h-4z', label: 'Record', items: [
 item('audit', 'Audit log', 'AuditLog.dc.html'),
-item('forensics', 'DFIR sweep', 'Forensics.dc.html')
+item('forensics', 'DFIR sweep', 'Forensics.dc.html'),
+item('governance', 'Governance', 'Governance.dc.html')
 ] },
 { mark: 'settings', path: 'M4 7h9M17 7h3M13 5h4v4h-4zM4 17h3M11 17h9M7 15h4v4H7z', label: 'System', items: [
 item('health', 'Health', 'Health.dc.html'),

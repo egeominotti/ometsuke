@@ -44,6 +44,7 @@ func simulate(parent context.Context) error {
 	if err := startReceivers(ctx, mux, inbox); err != nil {
 		return err
 	}
+	registerS3WORMReceiver(mux)
 	metrics, err := os.ReadFile("metrics.txt")
 	if err != nil {
 		return err

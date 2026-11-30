@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -21,12 +22,76 @@ const (
 
 // Identity represents a verified human or service principal.
 type Identity struct {
-	Subject   string
-	Name      string
-	Email     string
-	Role      Role
-	Source    Source
-	ExpiresAt time.Time
+	Subject         string
+	Name            string
+	Email           string
+	Role            Role
+	Source          Source
+	AllowedClusters []string `json:"allowed_clusters,omitempty"`
+	ExpiresAt       time.Time
+}
+
+// NormalizeClusters cleans a list of tenant cluster scopes. Empty or wildcard ("*")
+// means global access across all clusters (nil slice).
+func NormalizeClusters(clusters []string) []string {
+	var out []string
+	seen := make(map[string]bool, len(clusters))
+	for _, c := range clusters {
+		c = strings.TrimSpace(c)
+		if c == "" {
+			continue
+		}
+		if c == "*" {
+			return nil
+		}
+		key := strings.ToLower(c)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// ClusterScoped reports whether this identity is restricted to a subset of clusters.
+func (id Identity) ClusterScoped() bool {
+	if len(id.AllowedClusters) == 0 {
+		return false
+	}
+	return !slices.Contains(id.AllowedClusters, "*")
+}
+
+// AllowsCluster reports whether this identity may access resources belonging to cluster.
+func (id Identity) AllowsCluster(cluster string) bool {
+	if !id.ClusterScoped() {
+		return true
+	}
+	want := strings.TrimSpace(cluster)
+	if want == "" {
+		return false
+	}
+	return slices.ContainsFunc(id.AllowedClusters, func(c string) bool {
+		return strings.EqualFold(strings.TrimSpace(c), want)
+	})
+}
+
+// ContextAllowsCluster checks cluster authorization for the request context.
+// Loopback / unauthenticated local contexts have global access.
+func ContextAllowsCluster(ctx context.Context, cluster string) bool {
+	id, ok := FromContext(ctx)
+	if !ok {
+		return true
+	}
+	return id.AllowsCluster(cluster)
+}
+
+// ContextAllowedClusters returns the caller's allowed cluster list (nil if global).
+func ContextAllowedClusters(ctx context.Context) []string {
+	id, ok := FromContext(ctx)
+	if !ok || !id.ClusterScoped() {
+		return nil
+	}
+	return slices.Clone(id.AllowedClusters)
 }
 
 // Check validates that an identity is well-formed and not expired at now.

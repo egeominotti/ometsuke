@@ -48,6 +48,10 @@ components:
           type: string
           minLength: 1
           x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        four_eyes_approval_id:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
     ActionExecuteOutcome:
       type: object
       required: [executed_at, kind, target, success, detail]

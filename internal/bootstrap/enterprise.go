@@ -1,7 +1,14 @@
 package bootstrap
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -10,13 +17,94 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/adapter/catalog"
 	"github.com/egeominotti/ometsuke/internal/adapter/hostinfo"
+	"github.com/egeominotti/ometsuke/internal/adapter/httpapi"
+	"github.com/egeominotti/ometsuke/internal/adapter/s3worm"
 	"github.com/egeominotti/ometsuke/internal/adapter/sqlite"
+	"github.com/egeominotti/ometsuke/internal/app"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/gitops"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
+
+type wormPusherAdapter struct {
+	up *s3worm.Uploader
+}
+
+func (a wormPusherAdapter) Configured() bool { return a.up.Configured() }
+func (a wormPusherAdapter) Push(ctx context.Context, archiveBytes []byte, now time.Time) (any, error) {
+	return a.up.Push(ctx, archiveBytes, now)
+}
+func (a wormPusherAdapter) StatusSnapshot() any { return a.up.Status() }
+
+func wireWORMPusher(cfg EnterpriseConfig) (*s3worm.Uploader, httpapi.WORMPusher) {
+	if cfg.WORMS3Endpoint == "" || cfg.WORMS3Bucket == "" {
+		return nil, nil
+	}
+	up := s3worm.New(s3worm.Config{
+		Endpoint:      cfg.WORMS3Endpoint,
+		Bucket:        cfg.WORMS3Bucket,
+		Region:        cfg.WORMS3Region,
+		Prefix:        cfg.WORMS3Prefix,
+		AccessKey:     cfg.WORMS3AccessKey.Reveal(),
+		SecretKey:     cfg.WORMS3SecretKey.Reveal(),
+		RetentionDays: cfg.WORMS3Retention,
+	})
+	return up, wormPusherAdapter{up: up}
+}
+
+func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite.Store, seed []byte) ([]byte, error) {
+	now := time.Now().UTC()
+	var jsonl bytes.Buffer
+	recordCount := 0
+	if aud != nil {
+		if err := aud.Export(ctx, &jsonl); err == nil {
+			recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
+		}
+	}
+	chain, _ := store.VerifyAuditChain(ctx)
+	chainJSON, _ := json.MarshalIndent(chain, "", "  ")
+	jSum := sha256.Sum256(jsonl.Bytes())
+	cSum := sha256.Sum256(chainJSON)
+	manifestJSON, _ := json.MarshalIndent(map[string]any{
+		"schema":              "ometsuke.worm-audit.v1",
+		"generated_at":        now.Format(time.RFC3339),
+		"s3_object_lock_mode": "COMPLIANCE",
+		"record_count":        recordCount,
+		"audit_chain_valid":   chain.Valid,
+		"audit_head_hash":     chain.HeadHash,
+		"files": map[string]string{
+			"audit-records.jsonl": hex.EncodeToString(jSum[:]),
+			"chain-proof.json":    hex.EncodeToString(cSum[:]),
+		},
+	}, "", "  ")
+	var pubHex, sigHex string
+	if len(seed) == ed25519.SeedSize {
+		priv := ed25519.NewKeyFromSeed(seed)
+		pubHex = hex.EncodeToString(priv.Public().(ed25519.PublicKey))
+		sigHex = hex.EncodeToString(ed25519.Sign(priv, manifestJSON))
+	}
+	sigDoc, _ := json.MarshalIndent(map[string]string{"algorithm": "ed25519", "public_key": pubHex, "signature": sigHex}, "", "  ")
+	var out bytes.Buffer
+	gz := gzip.NewWriter(&out)
+	tw := tar.NewWriter(gz)
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{
+		{"audit-records.jsonl", jsonl.Bytes()},
+		{"chain-proof.json", chainJSON},
+		{"worm-manifest.json", manifestJSON},
+		{"manifest.sig.json", sigDoc},
+	} {
+		_ = tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o600, Size: int64(len(f.data)), ModTime: now})
+		_, _ = tw.Write(f.data)
+	}
+	_ = tw.Close()
+	_ = gz.Close()
+	return out.Bytes(), nil
+}
 
 func gitOpsSpecsFromCatalog(cat *catalog.Store) func(packID string) []gitops.PolicySpec {
 	return func(packID string) []gitops.PolicySpec {

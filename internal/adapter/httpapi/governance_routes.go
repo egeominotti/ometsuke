@@ -32,6 +32,10 @@ func (s *server) registerGovernanceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/compliance/export", s.handleComplianceExport)
 	mux.HandleFunc("GET /api/v1/gitops/export", s.handleGitOpsExport)
 	mux.HandleFunc("GET /api/v1/audit/worm-archive", s.handleWORMArchive)
+	mux.HandleFunc("GET /api/v1/audit/worm-status", s.handleWORMStatus)
+	mux.HandleFunc("POST /api/v1/audit/worm-push", s.handleWORMPush)
+	mux.HandleFunc("GET /api/v1/admin/ledger-snapshot", s.handleAdminLedgerSnapshot)
+	mux.HandleFunc("GET /api/v1/policies/{name}/blast-radius", s.handlePolicyBlastRadius)
 }
 
 func (s *server) handleAIAgents(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +45,10 @@ func (s *server) handleAIAgents(w http.ResponseWriter, r *http.Request) {
 	if nodeID != "" {
 		if err := domainfleet.ValidateNodeID(domainfleet.NodeID(nodeID)); err != nil {
 			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.checkNodeAccess(ctx, domainfleet.NodeID(nodeID)); err != nil {
+			s.writeClusterScopeErr(w, err)
 			return
 		}
 		q.Node = nodeID
@@ -65,7 +73,7 @@ func (s *server) handleLateralMovement(w http.ResponseWriter, r *http.Request) {
 	var nodes []domainfleet.Node
 	if s.fleetSvc != nil {
 		if list, err := s.fleetSvc.ListNodes(ctx); err == nil {
-			nodes = list
+			nodes = filterNodesByScope(ctx, list)
 		}
 	}
 	var entries []ledger.Entry
@@ -94,6 +102,24 @@ func (s *server) handleFleetPolicyRollout(w http.ResponseWriter, r *http.Request
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeEnterpriseErr(w, http.StatusBadRequest, "Invalid JSON payload.")
 		return
+	}
+	targetCluster := strings.TrimSpace(body.Cluster)
+	if allowed := domainauth.ContextAllowedClusters(r.Context()); len(allowed) > 0 {
+		if targetCluster != "" {
+			if err := s.checkClusterAccess(r.Context(), targetCluster); err != nil {
+				s.writeClusterScopeErr(w, err)
+				return
+			}
+		} else if len(body.NodeIDs) == 0 {
+			writeEnterpriseErr(w, http.StatusForbidden, "tenant cluster scope requires specifying an allowed cluster or node_ids")
+			return
+		}
+		for _, nid := range body.NodeIDs {
+			if err := s.checkNodeAccess(r.Context(), nid); err != nil {
+				s.writeClusterScopeErr(w, err)
+				return
+			}
+		}
 	}
 	pols, err := s.resolveRolloutPolicies(body.PackID, body.PolicyIDs)
 	if err != nil {

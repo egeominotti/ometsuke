@@ -1,0 +1,78 @@
+package bootstrap
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
+	appfleet "github.com/egeominotti/ometsuke/internal/app/fleet"
+	"github.com/egeominotti/ometsuke/internal/app/port"
+	"github.com/egeominotti/ometsuke/internal/domain/policy"
+)
+
+func reconcileFleetPolicies(ctx context.Context, client agentTransport, live port.Agent, dm *appfleet.DeadManSwitch, log *slog.Logger) {
+	desired, err := client.FetchDesiredPolicies(ctx)
+	if err != nil {
+		log.Warn("fleet policy fetch failed", "err", err)
+		return
+	}
+	if live == nil || len(desired) == 0 {
+		return
+	}
+	existing, err := live.Policies(ctx)
+	if err != nil {
+		log.Warn("list local tetragon policies failed", "err", err)
+		return
+	}
+	byName := make(map[string]policy.Status, len(existing))
+	for _, st := range existing {
+		byName[st.Name] = st
+	}
+	schema := policyschema.New()
+	now := time.Now().UTC()
+	for _, p := range desired {
+		cur, loaded := byName[p.Name]
+		if !loaded {
+			// Hard Rule #4: ALWAYS load in monitor mode first regardless of desired mode.
+			watchYAML, err := schema.InWatch(p.YAML)
+			if err != nil {
+				log.Warn("fleet policy failed monitor rewrite", "policy", p.Name, "err", err)
+				continue
+			}
+			if err := live.AddPolicy(ctx, watchYAML); err != nil {
+				log.Warn("fleet policy load failed", "policy", p.Name, "err", err)
+				continue
+			}
+			log.Info("fleet policy loaded in monitor mode", "policy", p.Name)
+			continue
+		}
+		if p.Mode == "enforce" && cur.Mode == policy.Watch && cur.State == policy.Enabled && p.SealedBy != "" {
+			if err := live.SetPolicyMode(ctx, p.Name, policy.Enforce); err != nil {
+				log.Warn("fleet policy enforce transition refused", "policy", p.Name, "err", err)
+			} else {
+				if dm != nil {
+					dm.Arm(p.Name, now)
+				}
+				log.Info("fleet policy switched to sealed enforce (dead-man switch armed)", "policy", p.Name, "sealed_by", p.SealedBy)
+			}
+		} else if p.Mode == "monitor" && cur.Mode == policy.Enforce {
+			if err := live.SetPolicyMode(ctx, p.Name, policy.Watch); err == nil && dm != nil {
+				dm.Disarm(p.Name)
+			}
+		}
+	}
+}
+
+func rollbackDeadManPolicies(ctx context.Context, live port.Agent, policies []string, log *slog.Logger) {
+	if live == nil || len(policies) == 0 {
+		return
+	}
+	for _, name := range policies {
+		if err := live.SetPolicyMode(ctx, name, policy.Watch); err != nil {
+			log.Error("dead-man switch rollback to monitor failed", "policy", name, "err", err)
+		} else {
+			log.Warn("dead-man switch automatically reverted policy to monitor mode after hub heartbeat loss", "policy", name)
+		}
+	}
+}

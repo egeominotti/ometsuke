@@ -27,3 +27,7 @@ components:
         email: {type: string}
         role: {$ref: '#/components/schemas/AuthRole'}
         source: {$ref: '#/components/schemas/AuthSource'}
+        allowed_clusters:
+          type: array
+          items: {type: string}
+        require_four_eyes: {type: boolean}
