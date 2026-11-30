@@ -13,9 +13,9 @@ export function PublicHero() {
             ometsuke.dev
           </span>
           <span className="hidden text-border-strong sm:inline">/</span>
-          <span className="hidden text-ink-muted sm:inline">FROM 1 LINUX SERVER TO GLOBAL FLEETS</span>
+          <span className="hidden text-ink-muted sm:inline">LINUX SERVERS, ARM64 IOT &amp; AI AGENTS</span>
           <span className="hidden text-border-strong md:inline">/</span>
-          <span className="hidden text-live md:inline">SELF-HOSTED SECURITY</span>
+          <span className="hidden text-live md:inline">HUB OFFLOADING · SELF-HOSTED</span>
         </div>
         <Link to="/access" className="text-warning hover:text-ink">
           PRIVATE DOSSIER ON REQUEST
@@ -36,20 +36,21 @@ export function PublicHero() {
                 />
                 <div className="flex flex-wrap items-center gap-[6px]">
                   <Tag tone="critical">AI Agent Guard</Tag>
-                  <Tag tone="live">1 Server to Global Fleet</Tag>
-                  <Tag tone="success">Self-Hosted</Tag>
-                  <Tag tone="warning">Human Approval</Tag>
+                  <Tag tone="live">Servers &amp; ARM64 IoT</Tag>
+                  <Tag tone="success">Hub Offloading</Tag>
+                  <Tag tone="warning">Zero Auto-Kill</Tag>
                 </div>
               </div>
 
               <h1 className="m-0 font-display text-[36px] font-medium leading-[42px] tracking-[-0.02em] text-ink md:text-[46px] md:leading-[52px] xl:text-[54px] xl:leading-[58px]">
-                Runtime security for Linux servers and AI agents.
+                Runtime security for Linux servers, IoT devices, and AI agents.
               </h1>
 
               <p className="m-0 max-w-[62ch] text-[16px] font-normal leading-[26px] text-ink-muted">
-                Whether you run a single Linux server for a startup or a regulated production fleet, Ometsuke gives
-                your team clear visibility over servers, containers, and autonomous AI tools. Disruptive actions wait
-                for human sign-off so your services stay online and every decision is recorded.
+                Ometsuke watches what actually runs on your Linux machines, from a Raspberry Pi or single startup
+                server to a regulated enterprise fleet. When an attacker or runaway AI agent tries to steal secrets,
+                open a backdoor, or hide in memory, you see live proof immediately and stay in control before anything
+                is frozen.
               </p>
             </div>
 
@@ -61,24 +62,24 @@ export function PublicHero() {
                 Try the live dashboard
               </a>
               <a
-                href="#pilot"
+                href="#scenarios"
                 className="inline-flex h-[42px] items-center border border-border-strong bg-surface px-[16px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
               >
-                Start a 14-day pilot
+                See real scenarios
               </a>
               <a
-                href="#how-it-works"
+                href="#edge-iot"
                 className="inline-flex h-[42px] items-center border border-border-strong bg-surface px-[16px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
               >
-                See how it works
+                Edge &amp; IoT offloading
               </a>
             </div>
 
             <div className="grid grid-cols-2 gap-[10px] border-t border-border pt-[18px] sm:grid-cols-4">
-              <OutcomeTile value="Zero" label="Autonomous kills" tone="success" />
-              <OutcomeTile value="1+" label="Servers supported" tone="live" />
-              <OutcomeTile value="Zero" label="Inbound host ports" tone="warning" />
-              <OutcomeTile value="100%" label="Self-hosted data" tone="live" />
+              <OutcomeTile value="x86 + ARM64" label="Servers &amp; IoT edge" tone="live" />
+              <OutcomeTile value="< 0.3 ms" label="Event query speed" tone="success" />
+              <OutcomeTile value="1.9M+" label="Verified safety states" tone="warning" />
+              <OutcomeTile value="Zero" label="Auto-kills &amp; open ports" tone="success" />
             </div>
           </div>
 
@@ -95,7 +96,9 @@ function OutcomeTile({ value, label, tone }: { value: string; label: string; ton
   const cls = tone === 'live' ? 'text-live' : tone === 'success' ? 'text-success' : 'text-warning'
   return (
     <div className="border border-border bg-surface-sunken px-[12px] py-[10px]">
-      <div className={cx('font-mono text-[20px] font-semibold leading-[24px] tabular', cls)}>{value}</div>
+      <div className={cx('whitespace-nowrap font-mono text-[16px] font-semibold leading-[22px] tabular xl:text-[18px]', cls)}>
+        {value}
+      </div>
       <div className="mt-[2px] text-caption text-ink-muted">{label}</div>
     </div>
   )

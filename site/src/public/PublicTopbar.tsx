@@ -6,9 +6,10 @@ import { useTheme } from '@/theme/ThemeContext'
 import { publicAssetUrl } from './publicAssets'
 
 const NAV_ITEMS = [
-  { to: '/#how-it-works', label: 'How It Works' },
-  { to: '/#capabilities', label: 'Capabilities' },
+  { to: '/#scenarios', label: 'Scenarios' },
+  { to: '/#edge-iot', label: 'Edge & IoT' },
   { to: '/#live-demo', label: 'Live Dashboard' },
+  { to: '/#how-it-works', label: 'How It Works' },
   { to: '/#compliance', label: 'Compliance' },
   { to: '/#pilot', label: 'Plans' },
 ] as const

@@ -34,6 +34,26 @@ const TRACKS: BuyerTrack[] = [
     ],
   },
   {
+    id: 'edge-iot',
+    role: 'Embedded & IoT Edge',
+    focus: 'Raspberry Pi, ARM64 & Field Nodes',
+    headline: 'Protect low-power Linux boards by offloading heavy analysis to your central Hub.',
+    challenge:
+      'Raspberry Pi devices, industrial gateways, and remote Linux appliances lack spare RAM or CPU for heavy security stacks, yet sit outside traditional office firewalls.',
+    approach:
+      'Ometsuke ships a native static ARM64 binary with an outbound-only agent. Trigger evaluation, console UI, audit storage, and alerts run off-device on your central Hub.',
+    metrics: [
+      { value: 'ARM64', label: 'Native Linux build' },
+      { value: 'Hub', label: 'Offloaded analytics' },
+      { value: '0', label: 'Inbound device ports' },
+    ],
+    deliverables: [
+      'Single static Linux ARM64 and x86_64 binary with zero runtime library dependencies',
+      'On-demand remote Kernel Live, Firewall Live, and Memory Forensics over outbound tunnels',
+      'Safe non-destructive freeze so field gateways never get bricked by false alarms',
+    ],
+  },
+  {
     id: 'platform',
     role: 'Platform & DevOps',
     focus: 'Availability and Fleet Safety',
@@ -103,7 +123,7 @@ export function PublicBuyers() {
           </a>
         </div>
 
-        <div className="mb-[16px] grid grid-cols-1 gap-[8px] sm:grid-cols-3" role="tablist" aria-label="Team profiles">
+        <div className="mb-[16px] grid grid-cols-1 gap-[8px] sm:grid-cols-2 xl:grid-cols-4" role="tablist" aria-label="Team profiles">
           {TRACKS.map((track) => {
             const selected = track.id === activeId
             return (

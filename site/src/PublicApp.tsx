@@ -2,13 +2,24 @@ import { useEffect } from 'react'
 import { Link, Route, Routes, useLocation } from 'react-router'
 import { Wordmark } from '@/generated/Wordmark'
 import { AccessGatePage } from '@/public/AccessGatePage'
+import { NotFoundPage } from '@/public/NotFoundPage'
 import { publicAssetUrl } from '@/public/publicAssets'
 import { PublicHomePage } from '@/public/PublicHomePage'
 import { PublicTopbar } from '@/public/PublicTopbar'
 import { ThemeProvider } from '@/theme/ThemeContext'
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'Ometsuke | Linux Security for Servers, IoT, and AI Agents',
+  '/access': 'Technical Dossier Access | Ometsuke',
+}
+
 function PublicShell() {
   const { pathname, hash } = useLocation()
+
+  useEffect(() => {
+    const clean = pathname.replace(/\/+$/, '') || '/'
+    document.title = ROUTE_TITLES[clean] ?? 'Page Not Found | Ometsuke'
+  }, [pathname])
 
   useEffect(() => {
     if (!hash) {
@@ -27,7 +38,7 @@ function PublicShell() {
         <Routes>
           <Route path="/" element={<PublicHomePage />} />
           <Route path="/access" element={<AccessGatePage />} />
-          <Route path="*" element={<AccessGatePage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
 
@@ -49,8 +60,8 @@ function PublicShell() {
             <div className="space-y-[6px]">
               <div className="font-mono text-label uppercase text-ink">Product</div>
               <ul className="m-0 list-none space-y-[5px] p-0">
-                <li><Link to="/#how-it-works">How It Works</Link></li>
-                <li><Link to="/#capabilities">Core Capabilities</Link></li>
+                <li><Link to="/#scenarios">Real-World Scenarios</Link></li>
+                <li><Link to="/#edge-iot">Embedded &amp; IoT Edge</Link></li>
                 <li><Link to="/#live-demo">Live Dashboard Preview</Link></li>
                 <li><Link to="/#compliance">Regulatory Readiness</Link></li>
               </ul>

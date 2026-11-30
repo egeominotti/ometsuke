@@ -3,10 +3,15 @@ import { generateReference } from './gen-api.ts'
 import { generateCatalog } from './gen-catalog.ts'
 import { generateDocs } from './gen-docs.ts'
 import { generateSecurityTxt } from './gen-security-txt.ts'
+import { generateSeoAssets } from './gen-seo.ts'
 import { generateThemeAndBrand } from './gen-theme.ts'
 
+const publicDir = join(import.meta.dirname, '../public')
+const brandDir = join(import.meta.dirname, '../../brand')
+
 generateThemeAndBrand()
-generateSecurityTxt(join(import.meta.dirname, '../public'))
+generateSeoAssets(brandDir, publicDir)
+generateSecurityTxt(publicDir)
 const catalog = generateCatalog()
 const ref = generateReference()
 const docs = await generateDocs()
