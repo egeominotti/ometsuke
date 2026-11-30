@@ -1,98 +1,105 @@
 import { Link } from 'react-router'
 import { Tag } from '@/components/Primitives'
 
-const PLATFORM_KPIS = [
+const MEASURED_KPIS = [
+  {
+    value: '16,244 ev/s',
+    label: 'Sustained event ingest',
+    detail:
+      'Measured on Debian 13 (Linux 6.12) across 300,000 events with 8 concurrent readers, 17.05 ms p99 read, and 22.0 MB peak write-ahead log.',
+  },
+  {
+    value: '0.27 ms',
+    label: 'Deep ledger pagination',
+    detail:
+      'Measured median read of 100 events after skipping 299,000 records on the Linux 6.12 lab host (0.257 ms at newest head).',
+  },
+  {
+    value: '0.12 ms',
+    label: 'Audit log seek under ties',
+    detail:
+      'Measured median read of 128 audit rows across 60,000 records sharing an identical timestamp, avoiding temporary sorts.',
+  },
+  {
+    value: '1,936,802',
+    label: 'Formally verified states',
+    detail:
+      'Exhaustive mathematical verification across 6 core safety specs (dual approval, zero auto-kill, key rotation, audit chain): 0 violations.',
+  },
+  {
+    value: '60 s Deadman',
+    label: 'Fail-safe policy rollback',
+    detail:
+      'Remote fleet agents revert newly enforced rules automatically if Hub heartbeat fails, preventing remote node lockouts.',
+  },
   {
     value: 'x86_64 + ARM64',
-    label: 'Native static binaries',
-    detail: 'Cloud Linux servers, VPS, bare metal, Kubernetes, Raspberry Pi 4/5, and industrial IoT gateways.',
-  },
-  {
-    value: 'Hub Offload',
-    label: 'Low-hardware edge mode',
-    detail: 'Constrained devices run only the outbound agent. Storage, UI, correlation, and audits stay on your Hub.',
-  },
-  {
-    value: '< 0.3 ms',
-    label: 'Ledger query speed',
-    detail: 'Measured median pagination read across 300,000 runtime events on commodity Linux hardware.',
-  },
-  {
-    value: '1.9M+ States',
-    label: 'Formally verified safety',
-    detail: 'Exhaustive mathematical checks across dual approval, zero auto-kill, transport identity, and audit integrity.',
-  },
-  {
-    value: 'Post-Quantum',
-    label: 'Encrypted fleet links',
-    detail: 'Hybrid quantum-resistant transport and signatures with zero inbound ports opened on remote hosts.',
-  },
-  {
-    value: '0 Auto-Kills',
-    label: 'Production safe by design',
-    detail: 'Monitor-first rollout with fail-safe rollback so false alarms never crash servers or field devices.',
+    label: 'Static Hub offloading',
+    detail:
+      'Single static Linux binaries with zero C runtime libraries. Edge agents connect outbound only (0 inbound ports) with no local UI or DB.',
   },
 ] as const
 
 const TARGET_DEVICES = [
-  { name: 'Raspberry Pi 4 / 5', arch: 'ARM64 Linux', mode: 'Edge Agent → Hub' },
-  { name: 'Industrial IoT Gateways', arch: 'ARM64 / x86_64', mode: 'Zero Inbound Ports' },
-  { name: 'AI Agent & GPU Hosts', arch: 'Linux Workstations', mode: 'Kernel + Egress Guard' },
-  { name: 'Cloud & Bare-Metal Fleets', arch: 'VPS / Kubernetes', mode: 'Multi-Node Hub' },
+  { name: 'Linux Servers & VPS', arch: 'x86_64 / ARM64', mode: 'Kernel 4.19+ / 5.10+' },
+  { name: '64-bit ARM Edge & SBCs (e.g. RPi)', arch: 'linux/arm64 static', mode: 'Edge Agent → Hub' },
+  { name: 'AI Agent & Dev Workstations', arch: 'Linux hosts / containers', mode: 'OS Boundary + Egress' },
+  { name: 'Kubernetes & Air-Gapped Fleets', arch: 'x86_64 / ARM64', mode: '0 Inbound Ports' },
 ] as const
 
 export function PublicEdgeAndMetrics() {
   return (
     <section
       id="edge-iot"
-      aria-label="Embedded Linux, IoT hub offloading, and verified platform metrics"
+      aria-label="Embedded Linux, ARM64 hub offloading, and measured lab benchmarks"
       className="w-full scroll-mt-[56px] border-b border-border bg-surface"
     >
       <div className="w-full px-[20px] py-[44px] md:px-[40px] lg:py-[60px] xl:px-[64px]">
         <div className="mb-[24px] flex flex-wrap items-end justify-between gap-[16px]">
           <div className="space-y-[8px]">
             <div className="flex flex-wrap items-center gap-[8px]">
-              <Tag tone="live">Embedded Linux &amp; IoT</Tag>
+              <Tag tone="live">ARM64 Edge &amp; Linux</Tag>
               <Tag tone="success">Central Hub Offloading</Tag>
-              <Tag tone="warning">Verified Metrics</Tag>
+              <Tag tone="warning">Measured Lab Data</Tag>
             </div>
             <h2 className="m-0 font-display text-[28px] font-medium leading-[34px] tracking-[-0.015em] text-ink lg:text-[34px] lg:leading-[40px]">
-              Runs on Raspberry Pi and IoT edge. Heavy work stays on your server.
+              Heavy analysis runs on your Hub, not on constrained Linux edge nodes.
             </h2>
             <p className="m-0 max-w-[82ch] text-[15px] leading-[24px] text-ink-muted">
-              Low-power ARM64 boards and field gateways do not have spare RAM or disk for a full security console.
-              Ometsuke splits the job: the device runs a lean outbound observer while your central Hub handles storage,
-              analysis, alerts, and human approvals.
+              Ometsuke compiles natively for 64-bit Linux on x86_64 and ARM64 (kernel 5.10+ on ARM64, including
+              64-bit Raspberry Pi boards and industrial gateways). Remote nodes run only the outbound agent while your
+              central Hub handles storage, correlation, dashboard rendering, alerts, and human approvals.
             </p>
           </div>
           <Link
             to="/access"
             className="inline-flex h-[36px] items-center border border-border-strong bg-surface-raised px-[16px] text-body-strong text-ink hover:border-live rounded-sm"
           >
-            Request hardware sizing guide
+            Request benchmark dossier
           </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-[20px] lg:grid-cols-12">
-          {/* Left: Edge-to-Hub offloading visual */}
+          {/* Left: Edge-to-Hub offloading */}
           <div className="corner-ticks flex flex-col justify-between border border-border bg-surface-sunken p-[20px] lg:col-span-5">
             <div className="space-y-[14px]">
               <div className="flex flex-wrap items-center justify-between gap-[8px] border-b border-border pb-[10px]">
                 <span className="font-mono text-label uppercase text-live">EDGE OFFLOADING ARCHITECTURE</span>
-                <Tag tone="success">ARM64 + x86_64</Tag>
+                <Tag tone="success">x86_64 + ARM64</Tag>
               </div>
 
               <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2">
                 <div className="border border-border bg-surface p-[14px]">
                   <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warning">
-                    ON CONSTRAINED DEVICE
+                    ON MANAGED EDGE NODE
                   </div>
-                  <div className="mt-[4px] text-subtitle text-ink">Lightweight Edge Agent</div>
+                  <div className="mt-[4px] text-subtitle text-ink">Outbound Agent Mode</div>
                   <ul className="mt-[8px] mb-0 list-none space-y-[5px] p-0 text-caption text-ink-muted">
-                    <li>• Native OS event stream</li>
-                    <li>• Outbound encrypted link only</li>
-                    <li>• No local web UI or heavy DB</li>
-                    <li>• Remote live inspection on demand</li>
+                    <li>• Forwards native OS events outbound</li>
+                    <li>• 0 inbound ports opened on host</li>
+                    <li>• No local web UI or audit DB</li>
+                    <li>• 60 s deadman rollback if link drops</li>
+                    <li>• Remote actions disabled by default</li>
                   </ul>
                 </div>
 
@@ -100,19 +107,20 @@ export function PublicEdgeAndMetrics() {
                   <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-live">
                     OFFLOADED TO CENTRAL HUB
                   </div>
-                  <div className="mt-[4px] text-subtitle text-ink">Heavy Security Engine</div>
+                  <div className="mt-[4px] text-subtitle text-ink">Control Plane &amp; Storage</div>
                   <ul className="mt-[8px] mb-0 list-none space-y-[5px] p-0 text-caption text-ink-muted">
-                    <li>• Trigger evaluation &amp; scoring</li>
-                    <li>• Tamper-evident audit archive</li>
-                    <li>• Live console, Slack &amp; SIEM alerts</li>
-                    <li>• Dual approval &amp; compliance export</li>
+                    <li>• Event ledger &amp; rule evaluation</li>
+                    <li>• Hash-chained audit log &amp; exports</li>
+                    <li>• Web console, Slack, SIEM &amp; PagerDuty</li>
+                    <li>• Single or dual human approvals</li>
+                    <li>• On-demand live remote inspection</li>
                   </ul>
                 </div>
               </div>
 
               <div className="border border-border bg-surface p-[12px]">
                 <div className="mb-[8px] font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
-                  SUPPORTED TARGET ENVIRONMENTS
+                  SUPPORTED 64-BIT LINUX TARGETS
                 </div>
                 <div className="divide-y divide-border">
                   {TARGET_DEVICES.map((d) => (
@@ -129,22 +137,28 @@ export function PublicEdgeAndMetrics() {
             </div>
 
             <div className="mt-[14px] flex flex-wrap items-center justify-between gap-[8px] border-t border-border pt-[12px] font-mono text-[11px] text-ink-muted">
-              <span>Zero external cloud dependencies</span>
-              <span className="text-success">Works in air-gapped networks</span>
+              <span>Not for bare-metal microcontrollers (requires 64-bit Linux)</span>
+              <span className="text-success">Air-gap compatible</span>
             </div>
           </div>
 
-          {/* Right: 6 Verified Platform KPIs */}
-          <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:col-span-7 xl:grid-cols-3">
-            {PLATFORM_KPIS.map((kpi) => (
-              <div key={kpi.label} className="flex flex-col justify-between border border-border bg-surface-sunken p-[18px]">
-                <div>
-                  <div className="font-mono text-[22px] font-semibold leading-[26px] tabular text-live">{kpi.value}</div>
-                  <div className="mt-[6px] text-subtitle text-ink">{kpi.label}</div>
-                  <p className="mt-[6px] mb-0 text-caption leading-[19px] text-ink-muted">{kpi.detail}</p>
+          {/* Right: 6 Real Measured KPIs */}
+          <div className="flex flex-col justify-between gap-[12px] lg:col-span-7">
+            <div className="grid flex-1 grid-cols-1 gap-[12px] sm:grid-cols-2 xl:grid-cols-3">
+              {MEASURED_KPIS.map((kpi) => (
+                <div key={kpi.label} className="flex flex-col justify-between border border-border bg-surface-sunken p-[18px]">
+                  <div>
+                    <div className="font-mono text-[22px] font-semibold leading-[26px] tabular text-live">{kpi.value}</div>
+                    <div className="mt-[6px] text-subtitle text-ink">{kpi.label}</div>
+                    <p className="mt-[6px] mb-0 text-caption leading-[19px] text-ink-muted">{kpi.detail}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div className="border border-border bg-surface-sunken px-[14px] py-[10px] font-mono text-[11px] text-ink-muted">
+              Measured data: throughput and latency come from our Debian 13 (Linux 6.12) lab benchmarks; state count
+              comes from exhaustive formal model checking. Reproducible benchmark scripts are included in the dossier.
+            </div>
           </div>
         </div>
       </div>

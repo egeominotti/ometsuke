@@ -30,29 +30,29 @@ const SCENARIOS: Scenario[] = [
     withOmetsuke:
       'Kernel Live traces the exact command chain back to the agent, Firewall Live flags the unknown destination in real time, and an engineer freezes the process with one click while the server stays online.',
     kpis: [
-      { value: '0', label: 'Secrets leaked' },
-      { value: '0 min', label: 'Server downtime' },
-      { value: '1 click', label: 'Human freeze decision' },
+      { value: 'OS layer', label: 'Process lineage traced' },
+      { value: 'Monitor first', label: 'No surprise auto-kill' },
+      { value: 'Human gate', label: 'Explicit freeze sign-off' },
     ],
     consoleTab: 'kernel',
     cta: 'See Kernel Live in action',
   },
   {
     id: 'edge-iot',
-    label: 'Hacked Raspberry Pi / IoT',
-    env: 'ARM64 Embedded Gateway',
+    label: 'Compromised ARM64 Edge Node',
+    env: '64-bit ARM Linux Gateway / SBC',
     tone: 'live',
-    headline: 'A field Raspberry Pi or industrial gateway gets compromised remotely.',
+    headline: 'A remote 64-bit ARM edge gateway or Linux board gets compromised.',
     incident:
-      'An attacker exploits an exposed service on a low-power ARM64 edge node and launches a hidden reverse shell from temporary storage.',
+      'An attacker exploits an exposed service on a remote ARM64 Linux gateway (such as a 64-bit Raspberry Pi or industrial box) and launches a reverse shell from temporary storage.',
     withoutOmetsuke:
-      'Heavy enterprise security agents cannot run on constrained hardware, leaving remote IoT and embedded Linux gateways blind and unmanaged.',
+      'Running a full security console and database locally overloads low-power boards, so field Linux devices often run with zero runtime visibility.',
     withOmetsuke:
-      'The lightweight ARM64 agent runs locally with zero inbound ports and offloads heavy analysis to your central Hub. Operators spot the shell immediately and pause the rogue process without bricking the device.',
+      'The static linux/arm64 agent streams telemetry outbound to your central Hub with zero inbound ports and no local database. If Hub contact drops during enforcement, the 60-second deadman timer rolls policies back automatically.',
     kpis: [
-      { value: 'ARM64', label: 'Native edge support' },
-      { value: 'Offloaded', label: 'Analysis on central Hub' },
-      { value: '0', label: 'Inbound ports opened' },
+      { value: 'linux/arm64', label: 'Static binary, zero C deps' },
+      { value: '60 s deadman', label: 'Auto-rollback on link loss' },
+      { value: '0 ports', label: 'Outbound-only PQ tunnel' },
     ],
     consoleTab: 'fleet',
     cta: 'Inspect edge node in Fleet view',
@@ -64,15 +64,15 @@ const SCENARIOS: Scenario[] = [
     tone: 'warning',
     headline: 'Malicious code runs purely in RAM and erases itself from disk.',
     incident:
-      'An intruder abuses a vulnerable package to inject an executable payload straight into process memory and immediately deletes the file on disk.',
+      'An intruder abuses a vulnerable package to execute a payload in process memory and immediately deletes the binary on disk.',
     withoutOmetsuke:
-      'File scanners see nothing suspicious on disk. If an automated tool kills or reboots the host, volatile forensic evidence disappears forever.',
+      'Disk-only scanners see nothing suspicious. If an automated tool kills or reboots the host, volatile forensic evidence is lost.',
     withOmetsuke:
-      'Memory Forensics surfaces writable and executable memory regions in read-only mode, captures volatile proof safely, and lets your team contain the threat without breaking live customer traffic.',
+      'Memory Forensics surfaces writable and executable memory regions in read-only mode so your team inspects live evidence safely, with remote kill disabled by default unless explicitly opted in and approved.',
     kpis: [
-      { value: 'Read-only', label: 'Memory inspection' },
-      { value: '100%', label: 'Volatile proof preserved' },
-      { value: 'Online', label: 'Customer API unaffected' },
+      { value: 'Read-only', label: 'Non-destructive RAM scan' },
+      { value: 'Opt-in only', label: 'Remote kill off by default' },
+      { value: 'Audit logged', label: 'Evidence preserved before action' },
     ],
     consoleTab: 'memory',
     cta: 'Try Memory Forensics view',
@@ -82,17 +82,17 @@ const SCENARIOS: Scenario[] = [
     label: 'Silent Data Exfiltration',
     env: 'Regulated Production Fleet',
     tone: 'success',
-    headline: 'A background service quietly streams customer data out over HTTPS.',
+    headline: 'A background service quietly streams data out over HTTPS.',
     incident:
-      'A compromised worker process opens an encrypted outbound connection on port 443 to an unfamiliar foreign endpoint and begins exporting records.',
+      'A compromised worker process opens an encrypted outbound connection on port 443 to an unfamiliar endpoint and starts transferring records.',
     withoutOmetsuke:
-      'Traditional network firewalls only see allowed outbound port 443 traffic and cannot tell which workload opened the connection or why.',
+      'Traditional port firewalls only see allowed outbound port 443 traffic and cannot attribute the flow to the exact process behind it.',
     withOmetsuke:
-      'Firewall Live maps every outbound flow directly to the workload behind it, previews blocking impact before enforcing, and saves dual human sign-off for NIS2, DORA, and ISO 27001 audits.',
+      'Firewall Live maps outbound flows to the originating workload, previews impact before enforcing, and records dual human sign-off in a hash-chained archive for NIS2, DORA, and ISO 27001 audits.',
     kpis: [
-      { value: 'Per-app', label: 'Outbound egress map' },
-      { value: 'Previewed', label: 'Impact before blocking' },
-      { value: 'Signed', label: 'Audit record archived' },
+      { value: 'Per-workload', label: 'Process-attributed egress' },
+      { value: 'Previewed', label: 'Impact check before enforce' },
+      { value: 'Hash-chained', label: 'Tamper-evident audit record' },
     ],
     consoleTab: 'firewall',
     cta: 'Open Firewall Live view',

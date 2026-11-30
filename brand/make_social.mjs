@@ -144,7 +144,7 @@ function buildOgHtml() {
         </div>
       </div>
       <div class="footer-line">
-        <span>&lt; 0.3 ms Query · 1.9M+ Verified States · Self-Hosted</span>
+        <span>16,244 ev/s · 0.27 ms Read · 1,936,802 States</span>
         <span class="domain">ometsuke.dev</span>
       </div>
     </div>

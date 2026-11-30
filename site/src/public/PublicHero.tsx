@@ -76,9 +76,9 @@ export function PublicHero() {
             </div>
 
             <div className="grid grid-cols-2 gap-[10px] border-t border-border pt-[18px] sm:grid-cols-4">
-              <OutcomeTile value="x86 + ARM64" label="Servers &amp; IoT edge" tone="live" />
-              <OutcomeTile value="< 0.3 ms" label="Event query speed" tone="success" />
-              <OutcomeTile value="1.9M+" label="Verified safety states" tone="warning" />
+              <OutcomeTile value="16,244 ev/s" label="Measured ingest rate" tone="live" />
+              <OutcomeTile value="0.27 ms" label="Deep ledger read" tone="success" />
+              <OutcomeTile value="1,936,802" label="Verified safety states" tone="warning" />
               <OutcomeTile value="Zero" label="Auto-kills &amp; open ports" tone="success" />
             </div>
           </div>
