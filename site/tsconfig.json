@@ -13,7 +13,8 @@
     "isolatedModules": true,
     "types": ["vite/client", "bun"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@app-entry": ["./src/PublicApp.tsx"]
     }
   },
   "include": ["src", "scripts", "vite.config.ts"]

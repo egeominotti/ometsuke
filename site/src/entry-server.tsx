@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router'
-import { App } from './App'
+import { App } from '@app-entry'
 
 export function render(url: string, basename: string): string {
   const cleanBase = basename.replace(/\/$/, '') || '/'

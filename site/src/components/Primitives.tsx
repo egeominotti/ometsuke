@@ -1,5 +1,5 @@
 import { useState, type HTMLAttributes, type ReactNode } from 'react'
-import { assetUrl } from '@/data/content'
+import { assetUrl } from '@/data/assetUrl'
 import { DecisionIcon, EnforceIcon, RecordIcon, SettingsIcon, WatchIcon } from '@/generated/icons'
 import { useTheme } from '@/theme/ThemeContext'
 import type { SectionIconKey } from '../../scripts/manifest.ts'

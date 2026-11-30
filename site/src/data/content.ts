@@ -22,12 +22,7 @@ export const ALL_ENDPOINTS: ApiEndpoint[] = refRaw.api.endpoints as ApiEndpoint[
 export const MCP_PREFACE: string = refRaw.mcp.preface
 export const ALL_MCP_TOOLS: McpToolItem[] = refRaw.mcp.tools as McpToolItem[]
 
-export function assetUrl(relPath: string): string {
-  const base = import.meta.env.BASE_URL || '/'
-  const cleanBase = base.endsWith('/') ? base : `${base}/`
-  const cleanRel = relPath.replace(/^\/+/, '')
-  return `${cleanBase}${cleanRel}`
-}
+export { assetUrl } from './assetUrl'
 
 export const UNIFIED_SEARCH: SearchRecord[] = [
   ...(searchDocsRaw as SearchRecord[]),

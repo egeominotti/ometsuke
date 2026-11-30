@@ -8,25 +8,10 @@ const ssrDir = join(siteDir, 'dist-ssr')
 
 const rawBase = process.env.VITE_BASE_PATH || '/'
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
+const siteOrigin = (process.env.SITE_ORIGIN || 'https://ometsuke.dev').replace(/\/$/, '')
+const unlockDocs = process.env.VITE_UNLOCK_DOCS === '1'
 
 const template = readFileSync(join(distDir, 'index.html'), 'utf8')
-const catalog = JSON.parse(readFileSync(join(siteDir, 'src/generated/catalog.json'), 'utf8')) as {
-  policies: unknown[]
-  packs: unknown[]
-  graphs: unknown[]
-}
-const reference = JSON.parse(readFileSync(join(siteDir, 'src/generated/reference.json'), 'utf8')) as {
-  api: { endpoints: unknown[] }
-  mcp: { tools: { mode: string }[] }
-}
-const policyCount = catalog.policies.length
-const packCount = catalog.packs.length
-const graphCount = catalog.graphs.length
-const endpointCount = reference.api.endpoints.length
-const mcpTotal = reference.mcp.tools.length
-const mcpReadOnly = reference.mcp.tools.filter((t) => t.mode === 'read-only').length
-const mcpProposal = reference.mcp.tools.filter((t) => t.mode === 'proposal').length
-
 const serverEntry = (await import(join(ssrDir, 'entry-server.js'))) as {
   render: (url: string, basename: string) => string
 }
@@ -37,46 +22,81 @@ interface RouteMeta {
   description: string
 }
 
-const routes: RouteMeta[] = [
-  {
-    route: '/',
-    title: 'Ometsuke — Ring 0 eBPF Security & Post-Quantum Fleet Control Plane',
-    description: `Open enterprise console, Post-Quantum fleet control plane, Four-Eyes seals, and 6 TLA+ formal proofs for Cilium Tetragon — ${policyCount} policies, ${packCount} packs, ${graphCount} CEL graphs, ${endpointCount} HTTP endpoints, and ${mcpTotal} MCP tools.`,
-  },
-  {
-    route: '/playground',
-    title: 'Interactive Console Sandbox — Ometsuke',
-    description:
-      'Use Ometsuke interactively in the browser: Post-Quantum 3D Isometric Fleet Map, AI prompt-injection simulation, Ring 0 Kernel Live, and Human Seal audit chain.',
-  },
-  {
-    route: '/reference/policies',
-    title: `TracingPolicy Catalog (${policyCount}) — Ometsuke`,
-    description: `Browse all ${policyCount} monitor-first Tetragon TracingPolicies and ${packCount} starter packs with raw validated YAML.`,
-  },
-  {
-    route: '/reference/graphs',
-    title: `CEL Decision Graphs (${graphCount}) — Ometsuke`,
-    description: `Inspect all ${graphCount} versioned YAML decision graphs, bounded CEL expressions, and calibrated judge thresholds.`,
-  },
-  {
-    route: '/reference/api',
-    title: `HTTP API Reference (${endpointCount}) — Ometsuke`,
-    description: `OpenAPI 3.1 HTTP reference (${endpointCount} endpoints) generated directly from api/openapi.yaml.`,
-  },
-  {
-    route: '/reference/mcp',
-    title: `MCP Agent Tools (${mcpTotal}) — Ometsuke`,
-    description: `${mcpReadOnly} strictly read-only MCP inspection, fleet and DFIR tools plus ${mcpProposal} audited non-enforcing proposal tools.`,
-  },
-  ...DOCS_MANIFEST.map((d) => ({
-    route: `/docs/${d.slug}`,
-    title: `${d.title} — Ometsuke Docs`,
-    description: d.summary,
-  })),
-]
+function buildRoutes(): RouteMeta[] {
+  if (!unlockDocs) {
+    return [
+      {
+        route: '/',
+        title: 'Ometsuke | Kernel Security for Linux Fleets and AI Agents',
+        description:
+          'Self-hosted Linux kernel runtime security, post-quantum fleet transport, and dual human approval for autonomous AI agents and regulated infrastructure.',
+      },
+      {
+        route: '/access',
+        title: 'Technical Dossier Access | Ometsuke',
+        description:
+          'Request controlled access to Ometsuke technical documentation, formal verification artifacts, and staging evaluation packages.',
+      },
+    ]
+  }
 
-const siteOrigin = (process.env.SITE_ORIGIN || 'https://ometsuke.dev').replace(/\/$/, '')
+  const catalog = JSON.parse(readFileSync(join(siteDir, 'src/generated/catalog.json'), 'utf8')) as {
+    policies: unknown[]
+    packs: unknown[]
+    graphs: unknown[]
+  }
+  const reference = JSON.parse(readFileSync(join(siteDir, 'src/generated/reference.json'), 'utf8')) as {
+    api: { endpoints: unknown[] }
+    mcp: { tools: { mode: string }[] }
+  }
+  const policyCount = catalog.policies.length
+  const packCount = catalog.packs.length
+  const graphCount = catalog.graphs.length
+  const endpointCount = reference.api.endpoints.length
+  const mcpTotal = reference.mcp.tools.length
+  const mcpReadOnly = reference.mcp.tools.filter((t) => t.mode === 'read-only').length
+  const mcpProposal = reference.mcp.tools.filter((t) => t.mode === 'proposal').length
+
+  return [
+    {
+      route: '/',
+      title: 'Ometsuke | Technical Documentation and Console',
+      description: `Ometsuke technical portal with ${policyCount} policies, ${packCount} packs, ${graphCount} graphs, ${endpointCount} HTTP endpoints, and ${mcpTotal} MCP tools.`,
+    },
+    {
+      route: '/playground',
+      title: 'Interactive Console Sandbox | Ometsuke',
+      description: 'Interactive fleet and governance sandbox.',
+    },
+    {
+      route: '/reference/policies',
+      title: `TracingPolicy Catalog (${policyCount}) | Ometsuke`,
+      description: `Browse ${policyCount} monitor-first policies and ${packCount} starter packs.`,
+    },
+    {
+      route: '/reference/graphs',
+      title: `CEL Decision Graphs (${graphCount}) | Ometsuke`,
+      description: `Inspect ${graphCount} versioned YAML decision graphs.`,
+    },
+    {
+      route: '/reference/api',
+      title: `HTTP API Reference (${endpointCount}) | Ometsuke`,
+      description: `OpenAPI 3.1 reference (${endpointCount} endpoints).`,
+    },
+    {
+      route: '/reference/mcp',
+      title: `MCP Agent Tools (${mcpTotal}) | Ometsuke`,
+      description: `${mcpReadOnly} read-only tools plus ${mcpProposal} proposal tools.`,
+    },
+    ...DOCS_MANIFEST.map((d) => ({
+      route: `/docs/${d.slug}`,
+      title: `${d.title} | Ometsuke Docs`,
+      description: d.summary,
+    })),
+  ]
+}
+
+const routes = buildRoutes()
 
 function escapeHtml(s: string): string {
   return s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -85,7 +105,7 @@ function escapeHtml(s: string): string {
 for (const item of routes) {
   const appHtml = serverEntry.render(item.route, base)
   const canonicalUrl = `${siteOrigin}${base}${item.route === '/' ? '' : item.route.replace(/^\//, '')}`
-  let page = template
+  const page = template
     .replace('<div id="root"><!--app-html--></div>', `<div id="root" data-prerender-route="${escapeHtml(item.route)}">${appHtml}</div>`)
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(item.title)}</title>`)
     .replace(
@@ -120,7 +140,11 @@ for (const item of routes) {
   }
 }
 
-// SPA fallback, GitHub Pages Jekyll bypass, robots.txt, and sitemap.xml.
+// Keep internal console screenshots out of the public build unless explicitly unlocked.
+if (!unlockDocs) {
+  rmSync(join(distDir, 'screenshots'), { recursive: true, force: true })
+}
+
 copyFileSync(join(distDir, 'index.html'), join(distDir, '404.html'))
 writeFileSync(join(distDir, '.nojekyll'), '')
 
@@ -137,4 +161,6 @@ writeFileSync(
 )
 
 rmSync(ssrDir, { recursive: true, force: true })
-console.log(`Pre-rendered ${routes.length} static routes into site/dist (origin=${siteOrigin}, base=${base}).`)
+console.log(
+  `Pre-rendered ${routes.length} static routes into site/dist (mode=${unlockDocs ? 'unlocked' : 'public-locked'}, origin=${siteOrigin}, base=${base}).`,
+)

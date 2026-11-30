@@ -20,9 +20,42 @@
   }
 }
 
+@keyframes om-flow-forward {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes om-scan-sweep {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
 .om-spine-flow {
   stroke-dasharray: 4 3;
   animation: om-spine-dash 2.4s linear infinite;
+}
+
+.om-flow-live {
+  stroke-dasharray: 6 4;
+  animation: om-flow-forward 2.1s linear infinite;
+}
+
+.om-flow-alert {
+  stroke-dasharray: 5 3;
+  animation: om-flow-forward 1.15s linear infinite;
+}
+
+.om-scan-flag {
+  animation: om-scan-sweep 1.8s ease-in-out infinite;
 }
 
 .om-live-dot {
@@ -93,6 +126,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .om-spine-flow,
+  .om-flow-live,
+  .om-flow-alert,
+  .om-scan-flag,
   .om-live-dot {
     animation: none !important;
   }
