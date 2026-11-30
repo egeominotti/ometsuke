@@ -40,7 +40,7 @@ export function generateThemeAndBrand(): void {
   copyFileSync(join(root, 'brand/ometsuke-icon.svg'), join(publicDir, 'ometsuke-icon.svg'))
   writeFileSync(
     join(publicDir, 'theme-init.js'),
-    `(function(){try{var t=localStorage.getItem('ometsuke.docs.theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches){document.documentElement.dataset.theme='light'}}catch(e){}})();\n`,
+    `(function(){try{var t=localStorage.getItem('ometsuke.docs.theme');document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();\n`,
   )
 
   const shotOut = join(publicDir, 'screenshots')

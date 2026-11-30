@@ -11,14 +11,14 @@ interface ThemeCtx {
 }
 
 const Context = createContext<ThemeCtx>({
-  theme: 'dark',
+  theme: 'light',
   toggle: () => {},
   setTheme: () => {},
 })
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  // Always start on 'dark' to match pre-rendered static HTML on hydration, then sync saved theme.
-  const [theme, setThemeState] = useState<Theme>('dark')
+  // Always start on 'light' to match pre-rendered static HTML on hydration, then sync saved theme.
+  const [theme, setThemeState] = useState<Theme>('light')
 
   useEffect(() => {
     const initial = document.documentElement.dataset.theme
