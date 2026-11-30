@@ -1,6 +1,7 @@
 package action_test
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 	"time"
@@ -34,5 +35,25 @@ func TestActionCheckRejectsPIDOverflowAndUntrimmedContainer(t *testing.T) {
 	}
 	if err := (action.Request{Kind: action.KindPauseContainer, ContainerID: ledger.ContainerID("abcdef123456"), Seal: sl}).Check(); err != nil {
 		t.Fatalf("valid container ID rejected: %v", err)
+	}
+
+	raw, err := json.Marshal(action.Outcome{
+		ExecutedAt: time.Unix(1700000000, 0).UTC(),
+		Kind:       action.KindFreezeProcess,
+		Target:     "pid:4242",
+		Success:    true,
+		Detail:     "ok",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"executed_at", "kind", "target", "success", "detail"} {
+		if _, ok := got[key]; !ok {
+			t.Fatalf("Outcome JSON missing snake_case key %q: %s", key, raw)
+		}
 	}
 }

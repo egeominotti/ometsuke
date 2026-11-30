@@ -36,11 +36,11 @@ type Request struct {
 
 // Outcome records the result of executing a sealed action.
 type Outcome struct {
-	ExecutedAt time.Time
-	Kind       Kind
-	Target     string
-	Success    bool
-	Detail     string
+	ExecutedAt time.Time `json:"executed_at"`
+	Kind       Kind      `json:"kind"`
+	Target     string    `json:"target"`
+	Success    bool      `json:"success"`
+	Detail     string    `json:"detail"`
 }
 
 // Check verifies that the request carries an approved human seal and a valid target.

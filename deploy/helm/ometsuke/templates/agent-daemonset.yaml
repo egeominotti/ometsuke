@@ -18,7 +18,14 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.agent.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        supplementalGroups: [0]
         seccompProfile:
           type: RuntimeDefault
       containers:
