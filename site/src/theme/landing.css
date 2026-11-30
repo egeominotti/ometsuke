@@ -1,0 +1,102 @@
+/* Bespoke architectural motion and landing surface accents for ometsuke.dev.
+   Strictly flat-ink: no neon glow, no rounded SaaS blobs, dark + light tokenized. */
+
+@keyframes om-spine-dash {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes om-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.om-spine-flow {
+  stroke-dasharray: 4 3;
+  animation: om-spine-dash 2.4s linear infinite;
+}
+
+.om-live-dot {
+  animation: om-pulse-dot 2.2s ease-in-out infinite;
+}
+
+.om-hero-band {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.om-iso-layer {
+  cursor: pointer;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.om-iso-layer:focus-visible {
+  outline: none;
+}
+
+.om-iso-layer[data-active='true'] {
+  transform: translateY(-2px);
+}
+
+.om-iso-layer[data-dimmed='true'] {
+  opacity: 0.78;
+}
+
+.om-bar-track {
+  height: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.om-bar-fill {
+  height: 100%;
+  background: var(--live);
+  transition: width 220ms ease;
+}
+
+.om-bar-fill--success {
+  background: var(--success);
+}
+
+.om-bar-fill--warning {
+  background: var(--warning);
+}
+
+.om-seal-stamp {
+  border: 2px solid var(--accent);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.om-seal-stamp--sealed {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.om-seal-stamp--rejected {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-spine-flow,
+  .om-live-dot {
+    animation: none !important;
+  }
+  .om-iso-layer[data-active='true'] {
+    transform: none;
+  }
+}

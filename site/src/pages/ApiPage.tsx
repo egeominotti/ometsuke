@@ -3,8 +3,7 @@ import { useSearchParams } from 'react-router'
 import { cx, Panel, SectionSeal, Tag, type TagTone } from '@/components/Primitives'
 import { ApiTrustBanner, EndpointTryPanel } from '@/components/reference/ApiRequestSandbox'
 import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
-import { ALL_ENDPOINTS, API_VERSION, REPO_URL } from '@/data/content'
-import { OpenIcon } from '@/generated/icons'
+import { ALL_ENDPOINTS, API_VERSION } from '@/data/content'
 
 const METHOD_TONE: Record<string, TagTone> = {
   GET: 'live',
@@ -81,15 +80,9 @@ export function ApiPage() {
             >
               {showWalkthrough ? 'Hide 3D Walkthrough' : '3D PQ RPC Simulator'}
             </button>
-            <a
-              href={`${REPO_URL}/blob/main/api/openapi.yaml`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-[32px] items-center gap-[6px] border border-border-strong px-[12px] text-label uppercase text-ink hover:bg-surface-raised rounded-sm"
-            >
-              <span>api/openapi.yaml</span>
-              <OpenIcon size={12} />
-            </a>
+            <span className="inline-flex h-[32px] items-center border border-border bg-surface-sunken px-[10px] font-mono text-code-sm text-ink-muted">
+              OpenAPI 3.1 · v{API_VERSION}
+            </span>
           </div>
         </div>
       </Panel>

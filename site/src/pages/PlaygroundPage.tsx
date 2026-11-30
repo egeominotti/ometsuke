@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { InteractiveConsole } from '@/components/sandbox/InteractiveConsole'
 import { ALL_SCENARIOS, ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
+import { ALL_DOCS, ALL_MCP_TOOLS } from '@/data/content'
 import { Panel, SectionSeal, Tag } from '@/components/Primitives'
 
 export function PlaygroundPage() {
@@ -15,15 +16,16 @@ export function PlaygroundPage() {
                 <Tag tone="live">Interactive Console</Tag>
                 <Tag tone="success">Isometric 3D Fleet</Tag>
                 <Tag tone="warning">{ALL_SCENARIOS.length} Visual Simulators</Tag>
-                <Tag tone="info">All 34 Guides &amp; 4 Reference Sandboxes</Tag>
+                <Tag tone="info">All {ALL_DOCS.length} Guides &amp; 4 Reference Sandboxes</Tag>
               </div>
               <h1 className="m-0 font-display text-[28px] font-medium leading-[34px] text-ink">
                 Ometsuke Live Console &amp; Isometric Scenario Lab
               </h1>
               <p className="m-0 max-w-[78ch] text-body text-ink-muted">
                 Walk through {ALL_SCENARIOS.length} step-by-step 3D isometric architecture scenarios covering AI prompt
-                injection, Post-Quantum Reverse RPC, Fileless DFIR, 23 MCP tools, cgroup v2 Egress Firewall, and CEL
-                Alert pipelines — then drive the full interactive console sandbox directly in your browser.
+                injection, Post-Quantum Reverse RPC, Fileless DFIR, {ALL_MCP_TOOLS.length} MCP tools, cgroup v2 Egress
+                Firewall, and CEL Alert pipelines — then drive the full interactive console sandbox directly in your
+                browser.
               </p>
             </div>
           </div>

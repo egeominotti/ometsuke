@@ -3,52 +3,55 @@ import { ALL_MCP_TOOLS } from '@/data/content'
 import { DecisionIcon, HealthIcon, RecordIcon, WatchIcon } from '@/generated/icons'
 import { Panel, Tag } from '@/components/Primitives'
 
-const AI_SURFACES = [
-  {
-    icon: DecisionIcon,
-    tag: 'port.Judge · Pinned',
-    tone: 'live' as const,
-    title: 'Calibrated Probability Judges',
-    body: 'Decision graphs route ambiguous kernel sequences to pinned probability judges (jev or Liquid AI) and compare their score against explicit low / high / cut thresholds before opening a case.',
-    specs: ['jev & Liquid AI', 'Thresholds 0.15 / 0.85 / 0.90', 'UTC spend cap'],
-    to: '/docs/decision-graph',
-    cta: 'Decision graphs',
-  },
-  {
-    icon: RecordIcon,
-    tag: '5 Protocols · Local or Cloud',
-    tone: 'info' as const,
-    title: 'Evidence-Cited LLM Explanations & Q&A',
-    body: 'Ask questions on any waiting case, threat signal, or console screen using Anthropic, OpenAI Chat, OpenAI Responses, Google Gemini, or local Ollama. Answers cite only numbered ledger entries from a bounded, redacted evidence packet.',
-    specs: ['Anthropic · OpenAI · Gemini · Ollama', 'Contextual PageHelp', 'Prompt-injection screening'],
-    to: '/docs/language-models',
-    cta: 'Model configuration',
-  },
-  {
-    icon: WatchIcon,
-    tag: 'Streamable HTTP · stdio',
-    tone: 'success' as const,
-    title: 'MCP Server for Autonomous AI Agents',
-    body: 'Connect Claude, Cursor, Codex, or custom SOC agents over loopback /mcp or ometsuke mcp-stdio. Agents inspect live kernel topology, process VMAs, DFIR drift, Binary FIM, and audit hash chains without ever touching the mutation token.',
-    specs: ['21 read-only fleet & DFIR tools', '2 audited proposal tools', 'Untrusted-data preface'],
-    to: '/reference/mcp',
-    cta: 'Explore MCP tools',
-  },
-  {
-    icon: HealthIcon,
-    tag: 'Hard Safety Boundary',
-    tone: 'warning' as const,
-    title: 'Bounded, Audited, Zero Auto-Enforce',
-    body: 'Models never receive raw secrets, never write unvalidated YAML into the kernel, and have no code path to kill a process or flip a policy to enforce. Every proposal stays Unproven until a human operator inspects and seals it.',
-    specs: ['Zero enforcement tools', 'Redacted evidence packets', 'Per-call cost & audit trail'],
-    to: '/docs/autonomous-protection',
-    cta: 'AI safety boundary',
-  },
-] as const
+function buildAiSurfaces(readOnly: number, proposal: number) {
+  return [
+    {
+      icon: DecisionIcon,
+      tag: 'port.Judge · Pinned',
+      tone: 'live' as const,
+      title: 'Calibrated Probability Judges',
+      body: 'Decision graphs route ambiguous kernel sequences to pinned probability judges (jev or Liquid AI) and compare their score against explicit low / high / cut thresholds before opening a case.',
+      specs: ['jev & Liquid AI', 'Thresholds 0.15 / 0.85 / 0.90', 'UTC spend cap'],
+      to: '/docs/decision-graph',
+      cta: 'Decision graphs',
+    },
+    {
+      icon: RecordIcon,
+      tag: '5 Protocols · Local or Cloud',
+      tone: 'info' as const,
+      title: 'Evidence-Cited LLM Explanations & Q&A',
+      body: 'Ask questions on any waiting case, threat signal, or console screen using Anthropic, OpenAI Chat, OpenAI Responses, Google Gemini, or local Ollama. Answers cite only numbered ledger entries from a bounded, redacted evidence packet.',
+      specs: ['Anthropic · OpenAI · Gemini · Ollama', 'Contextual PageHelp', 'Prompt-injection screening'],
+      to: '/docs/language-models',
+      cta: 'Model configuration',
+    },
+    {
+      icon: WatchIcon,
+      tag: 'Streamable HTTP · stdio',
+      tone: 'success' as const,
+      title: 'MCP Server for Autonomous AI Agents',
+      body: 'Connect Claude, Cursor, Codex, or custom SOC agents over loopback /mcp or ometsuke mcp-stdio. Agents inspect live kernel topology, process VMAs, DFIR drift, Binary FIM, and audit hash chains without ever touching the mutation token.',
+      specs: [`${readOnly} read-only fleet & DFIR tools`, `${proposal} audited proposal tools`, 'Untrusted-data preface'],
+      to: '/reference/mcp',
+      cta: 'Explore MCP tools',
+    },
+    {
+      icon: HealthIcon,
+      tag: 'Hard Safety Boundary',
+      tone: 'warning' as const,
+      title: 'Bounded, Audited, Zero Auto-Enforce',
+      body: 'Models never receive raw secrets, never write unvalidated YAML into the kernel, and have no code path to kill a process or flip a policy to enforce. Every proposal stays Unproven until a human operator inspects and seals it.',
+      specs: ['Zero enforcement tools', 'Redacted evidence packets', 'Per-call cost & audit trail'],
+      to: '/docs/autonomous-protection',
+      cta: 'AI safety boundary',
+    },
+  ] as const
+}
 
 export function HomeAiSection() {
   const readOnly = ALL_MCP_TOOLS.filter((t) => t.mode === 'read-only').length
   const proposal = ALL_MCP_TOOLS.filter((t) => t.mode === 'proposal').length
+  const aiSurfaces = buildAiSurfaces(readOnly, proposal)
 
   return (
     <Panel ticks className="p-[20px] lg:p-[24px]">
@@ -80,7 +83,7 @@ export function HomeAiSection() {
       </div>
 
       <div className="grid grid-cols-1 gap-[12px] md:grid-cols-2">
-        {AI_SURFACES.map((item) => {
+        {aiSurfaces.map((item) => {
           const Icon = item.icon
           return (
             <div

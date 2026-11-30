@@ -6,7 +6,6 @@ import { buildNavSections, DOCS_MANIFEST, type SectionIconKey } from './manifest
 
 const root = join(import.meta.dirname, '../..')
 const genDir = join(import.meta.dirname, '../src/generated')
-const REPO_BLOB = 'https://github.com/egeominotti/ometsuke/blob/main'
 
 export interface TocHeading {
   id: string
@@ -96,7 +95,11 @@ function buildSourceLookup(): Map<string, string> {
   return m
 }
 
-function resolveDocHref(href: string, currentSource: string, lookup: Map<string, string>): { url: string; external: boolean } {
+function resolveDocHref(
+  href: string,
+  currentSource: string,
+  lookup: Map<string, string>,
+): { url: string; external: boolean; staticRef?: boolean } {
   if (!href || href.startsWith('#')) return { url: href, external: false }
   if (/^https?:\/\//i.test(href) || href.startsWith('mailto:')) return { url: href, external: true }
 
@@ -116,7 +119,7 @@ function resolveDocHref(href: string, currentSource: string, lookup: Map<string,
     const gid = posix.basename(resolved, '.yaml')
     return { url: `/reference/graphs?id=${encodeURIComponent(gid)}`, external: false }
   }
-  return { url: `${REPO_BLOB}/${resolved}${hash}`, external: true }
+  return { url: resolved, external: false, staticRef: true }
 }
 
 function decodeEntities(s: string): string {
@@ -194,7 +197,10 @@ function renderDocMarkdown(
       },
       link({ href, title, tokens }: Tokens.Link): string {
         const text = this.parser.parseInline(tokens)
-        const { url, external } = resolveDocHref(href, sourcePath, lookup)
+        const { url, external, staticRef } = resolveDocHref(href, sourcePath, lookup)
+        if (staticRef) {
+          return text
+        }
         const titleAttr = title ? ` title="${escapeAttr(title)}"` : ''
         if (external) {
           return `<a href="${escapeAttr(url)}"${titleAttr} target="_blank" rel="noopener noreferrer" class="om-ext-link">${text}</a>`

@@ -9,31 +9,37 @@ export const QUICKSTART_TABS = [
 curl -fsSL 'https://hub.example.internal:7070/api/v1/fleet/install.sh?token=omk_enr_...&cluster=prod-eu' | sudo sh`,
   },
   {
+    id: 'compose-lab',
+    label: 'Compose Lab (9-Stage)',
+    note: 'Boots an isolated local enterprise simulation with 3 live Post-Quantum fleet agents, synthetic Tetragon events, 3 local alert receivers, and full 9-stage verification.',
+    code: `# Inside the Ometsuke workspace (Docker Compose):
+./dev/ctl up && ./dev/ctl simulate-all`,
+  },
+  {
     id: 'replay',
     label: 'Replay (macOS/Linux)',
-    note: 'Runs the embedded console against recorded Tetragon events on macOS or Linux. No root required.',
-    code: `git clone https://github.com/egeominotti/ometsuke.git
-cd ometsuke
-go run ./cmd/ometsuke -replay testdata/recordings/lab-docker-exec.jsonl -mcp`,
+    note: 'Runs the embedded console against recorded Tetragon events on macOS or Linux. No root or Linux kernel required.',
+    code: `# Run locally with recorded Ring 0 telemetry:
+ometsuke -replay testdata/recordings/lab-docker-exec.jsonl -mcp`,
   },
   {
     id: 'linux',
     label: 'Linux + Tetragon',
-    note: 'Connects to Tetragon over its Unix gRPC socket and opens a loopback-only desk with a per-run mutation token.',
+    note: 'Connects to Tetragon over its Unix gRPC socket and opens a loopback-only desk with a per-run mutation token and optional Four-Eyes enforcement gate.',
     code: `ometsuke \\
   -tetragon unix:///var/run/tetragon/tetragon.sock \\
   -listen 127.0.0.1:7070 \\
   -data /var/lib/ometsuke \\
+  -require-four-eyes \\
   -mcp`,
   },
   {
-    id: 'systemd',
-    label: 'Systemd + DFIR',
-    note: 'Runs as a dedicated non-root user with read-only /proc inspection capabilities for cross-UID VMA and FD forensics.',
-    code: `sudo install -m 0644 deploy/systemd/ometsuke.service /etc/systemd/system/
-sudo install -Dm 0644 deploy/systemd/ometsuke-forensics.conf \\
-  /etc/systemd/system/ometsuke.service.d/forensics.conf
-sudo systemctl daemon-reload && sudo systemctl enable --now ometsuke`,
+    id: 'airgap',
+    label: 'Air-Gap & Systemd',
+    note: 'Builds a self-contained zero-internet Linux tarball (static Go binary, 116 policies, 18 graphs, Helm chart, systemd units, SHA256SUMS.txt) and verifies Helm flags.',
+    code: `./scripts/build-airgap-bundle.sh amd64
+./scripts/verify-helm.sh
+./specs/tla/verify.sh`,
   },
 ] as const
 
@@ -57,8 +63,8 @@ export const PIPELINE_STAGES = [
   },
   {
     step: '02 · LEDGER',
-    title: 'SQLite WAL + SSE',
-    body: 'Bounded local ledger stores process lineage, container context, and audit trail, streaming live updates over SSE.',
+    title: 'SQLite WAL + SHA-256',
+    body: 'Tamper-evident hash-chained SQLite WAL stores process lineage, container context, and streams updates over SSE.',
     tone: 'info' as const,
   },
   {
@@ -69,39 +75,42 @@ export const PIPELINE_STAGES = [
   },
   {
     step: '04 · SEAL',
-    title: 'Human approval only',
-    body: 'Operators review evidence, export STIX/SARIF/Markdown, and seal every enforce transition with proof of load.',
+    title: 'Four-Eyes human gate',
+    body: 'Operators inspect Blast Radius Preview, cosign WebCrypto P-256 / Ed25519 seals, and export WORM / STIX evidence.',
     tone: 'success' as const,
   },
 ] as const
 
-export const PILLARS = [
-  {
-    to: '/docs/forensics',
-    icon: RecordIcon,
-    tag: 'DFIR · Read-Only',
-    title: 'Kernel, Memory & Host Forensics',
-    text: 'Inspect Ring 3 to Ring 0 eBPF bridges, process VMA maps for RWX/memfd injection, hidden PIDs, persistence vectors, IOC matches, and STIX 2.1 / SARIF reports without touching /proc/<pid>/mem.',
-  },
-  {
-    to: '/docs/decision-graph',
-    icon: DecisionIcon,
-    tag: 'CEL · Calibrated Judge',
-    title: 'Versioned Decision Graphs',
-    text: 'Route runtime events through bounded CEL predicates and pinned probability judges (jev or Liquid AI). Every step records its evidence and threshold; no model can execute an enforcement action.',
-  },
-  {
-    to: '/docs/workload-egress',
-    icon: EnforceIcon,
-    tag: 'Monitor-First · Human Seal',
-    title: 'Sealed Policies & Egress Firewall',
-    text: 'Start every policy in monitor mode, prove kernel attachment on real probes, and require an explicit human seal and proof of current managed load before switching any policy to enforce.',
-  },
-  {
-    to: '/reference/mcp',
-    icon: WatchIcon,
-    tag: '23 Tools · Untrusted Framing',
-    title: 'Agent-Ready Read-Only MCP',
-    text: 'Expose 21 read-only telemetry, fleet and DFIR tools plus 2 audited non-enforcing proposal tools over loopback HTTP or stdio bridge, wrapped with strict untrusted-data boundaries.',
-  },
-] as const
+export function buildPillars(mcpReadOnly: number, mcpProposal: number) {
+  const mcpTotal = mcpReadOnly + mcpProposal
+  return [
+    {
+      to: '/docs/forensics',
+      icon: RecordIcon,
+      tag: 'DFIR · Read-Only',
+      title: 'Kernel, Memory & Host Forensics',
+      text: 'Inspect Ring 3 to Ring 0 eBPF bridges, process VMA maps for RWX/memfd injection, hidden PIDs, persistence vectors, IOC matches, and STIX 2.1 / SARIF reports without touching /proc/<pid>/mem.',
+    },
+    {
+      to: '/docs/decision-graph',
+      icon: DecisionIcon,
+      tag: 'CEL · Calibrated Judge',
+      title: 'Versioned Decision Graphs',
+      text: 'Route runtime events through bounded CEL predicates and pinned probability judges (jev or Liquid AI). Every step records its evidence and threshold; no model can execute an enforcement action.',
+    },
+    {
+      to: '/docs/enterprise-governance',
+      icon: EnforceIcon,
+      tag: 'Four-Eyes · Dead-Man Switch',
+      title: 'Sealed Policies & Egress Firewall',
+      text: 'Start every policy in monitor mode, preview 168h blast radius, require optional two-person cryptographic cosign before enforce or SIGSTOP freeze, and auto-revert on hub heartbeat loss.',
+    },
+    {
+      to: '/reference/mcp',
+      icon: WatchIcon,
+      tag: `${mcpTotal} Tools · Untrusted Framing`,
+      title: 'Agent-Ready Read-Only MCP',
+      text: `Expose ${mcpReadOnly} read-only telemetry, fleet and DFIR tools plus ${mcpProposal} audited non-enforcing proposal tools over loopback HTTP or stdio bridge, wrapped with strict untrusted-data boundaries.`,
+    },
+  ] as const
+}

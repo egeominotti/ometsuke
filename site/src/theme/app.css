@@ -9,3 +9,4 @@
 @import './base.css' layer(base);
 @import './prose.css' layer(components);
 @import './blocks.css' layer(components);
+@import './landing.css' layer(components);

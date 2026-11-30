@@ -10,6 +10,23 @@ const rawBase = process.env.VITE_BASE_PATH || '/'
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
 
 const template = readFileSync(join(distDir, 'index.html'), 'utf8')
+const catalog = JSON.parse(readFileSync(join(siteDir, 'src/generated/catalog.json'), 'utf8')) as {
+  policies: unknown[]
+  packs: unknown[]
+  graphs: unknown[]
+}
+const reference = JSON.parse(readFileSync(join(siteDir, 'src/generated/reference.json'), 'utf8')) as {
+  api: { endpoints: unknown[] }
+  mcp: { tools: { mode: string }[] }
+}
+const policyCount = catalog.policies.length
+const packCount = catalog.packs.length
+const graphCount = catalog.graphs.length
+const endpointCount = reference.api.endpoints.length
+const mcpTotal = reference.mcp.tools.length
+const mcpReadOnly = reference.mcp.tools.filter((t) => t.mode === 'read-only').length
+const mcpProposal = reference.mcp.tools.filter((t) => t.mode === 'proposal').length
+
 const serverEntry = (await import(join(ssrDir, 'entry-server.js'))) as {
   render: (url: string, basename: string) => string
 }
@@ -23,35 +40,34 @@ interface RouteMeta {
 const routes: RouteMeta[] = [
   {
     route: '/',
-    title: 'Ometsuke — eBPF Runtime Security Documentation',
-    description:
-      'Open web console, CEL decision engine, Post-Quantum multi-node fleet hub, and read-only DFIR workbench for Cilium Tetragon with 108 policies, 17 decision graphs, OpenAPI HTTP reference, and 23 MCP tools.',
+    title: 'Ometsuke — Ring 0 eBPF Security & Post-Quantum Fleet Control Plane',
+    description: `Open enterprise console, Post-Quantum fleet control plane, Four-Eyes seals, and 6 TLA+ formal proofs for Cilium Tetragon — ${policyCount} policies, ${packCount} packs, ${graphCount} CEL graphs, ${endpointCount} HTTP endpoints, and ${mcpTotal} MCP tools.`,
   },
   {
     route: '/playground',
-    title: 'Interactive Console Sandbox — Ometsuke Docs',
+    title: 'Interactive Console Sandbox — Ometsuke',
     description:
       'Use Ometsuke interactively in the browser: Post-Quantum 3D Isometric Fleet Map, AI prompt-injection simulation, Ring 0 Kernel Live, and Human Seal audit chain.',
   },
   {
     route: '/reference/policies',
-    title: 'TracingPolicy Catalog (108) — Ometsuke Docs',
-    description: 'Browse all 108 monitor-first Tetragon TracingPolicies and 6 starter packs with raw validated YAML.',
+    title: `TracingPolicy Catalog (${policyCount}) — Ometsuke`,
+    description: `Browse all ${policyCount} monitor-first Tetragon TracingPolicies and ${packCount} starter packs with raw validated YAML.`,
   },
   {
     route: '/reference/graphs',
-    title: 'CEL Decision Graphs (17) — Ometsuke Docs',
-    description: 'Inspect versioned YAML decision graphs, bounded CEL expressions, and judge thresholds.',
+    title: `CEL Decision Graphs (${graphCount}) — Ometsuke`,
+    description: `Inspect all ${graphCount} versioned YAML decision graphs, bounded CEL expressions, and calibrated judge thresholds.`,
   },
   {
     route: '/reference/api',
-    title: 'HTTP API Reference — Ometsuke Docs',
-    description: 'OpenAPI 3.1 HTTP reference generated directly from api/openapi.yaml.',
+    title: `HTTP API Reference (${endpointCount}) — Ometsuke`,
+    description: `OpenAPI 3.1 HTTP reference (${endpointCount} endpoints) generated directly from api/openapi.yaml.`,
   },
   {
     route: '/reference/mcp',
-    title: 'MCP Agent Tools (23) — Ometsuke Docs',
-    description: '21 strictly read-only MCP inspection, fleet and DFIR tools plus 2 audited non-enforcing proposal tools.',
+    title: `MCP Agent Tools (${mcpTotal}) — Ometsuke`,
+    description: `${mcpReadOnly} strictly read-only MCP inspection, fleet and DFIR tools plus ${mcpProposal} audited non-enforcing proposal tools.`,
   },
   ...DOCS_MANIFEST.map((d) => ({
     route: `/docs/${d.slug}`,
@@ -60,12 +76,15 @@ const routes: RouteMeta[] = [
   })),
 ]
 
+const siteOrigin = (process.env.SITE_ORIGIN || 'https://ometsuke.dev').replace(/\/$/, '')
+
 function escapeHtml(s: string): string {
   return s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
 for (const item of routes) {
   const appHtml = serverEntry.render(item.route, base)
+  const canonicalUrl = `${siteOrigin}${base}${item.route === '/' ? '' : item.route.replace(/^\//, '')}`
   let page = template
     .replace('<div id="root"><!--app-html--></div>', `<div id="root" data-prerender-route="${escapeHtml(item.route)}">${appHtml}</div>`)
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(item.title)}</title>`)
@@ -81,7 +100,16 @@ for (const item of routes) {
       /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
       `<meta property="og:description" content="${escapeHtml(item.description)}" />`,
     )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`,
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/>/,
+      `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`,
+    )
     .replace('href="./favicon.svg"', `href="${base}favicon.svg"`)
+    .replace('src="./theme-init.js"', `src="${base}theme-init.js"`)
 
   if (item.route === '/') {
     writeFileSync(join(distDir, 'index.html'), page)
@@ -92,18 +120,21 @@ for (const item of routes) {
   }
 }
 
-// GitHub Pages SPA fallback & Jekyll bypass + sitemap.
+// SPA fallback, GitHub Pages Jekyll bypass, robots.txt, and sitemap.xml.
 copyFileSync(join(distDir, 'index.html'), join(distDir, '404.html'))
 writeFileSync(join(distDir, '.nojekyll'), '')
 
-const siteOrigin = (process.env.SITE_ORIGIN || 'https://egeominotti.github.io').replace(/\/$/, '')
 const urls = routes
-  .map((r) => `  <url><loc>${siteOrigin}${base}${r.route === '/' ? '' : r.route.replace(/^\//, '') + '/'}</loc></url>`)
+  .map((r) => `  <url><loc>${siteOrigin}${base}${r.route === '/' ? '' : r.route.replace(/^\//, '')}</loc></url>`)
   .join('\n')
 writeFileSync(
   join(distDir, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
 )
+writeFileSync(
+  join(distDir, 'robots.txt'),
+  `User-agent: *\nAllow: /\n\nSitemap: ${siteOrigin}${base}sitemap.xml\n`,
+)
 
 rmSync(ssrDir, { recursive: true, force: true })
-console.log(`Pre-rendered ${routes.length} static GitHub Pages routes into site/dist (base=${base}).`)
+console.log(`Pre-rendered ${routes.length} static routes into site/dist (origin=${siteOrigin}, base=${base}).`)

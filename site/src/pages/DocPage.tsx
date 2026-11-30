@@ -3,8 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { DocGuideLab } from '@/components/DocGuideLab'
 import { DocProse } from '@/components/DocProse'
 import { cx, Panel, SectionSeal, Tag } from '@/components/Primitives'
-import { ALL_DOCS, DOC_BY_SLUG, REPO_URL } from '@/data/content'
-import { OpenIcon } from '@/generated/icons'
+import { ALL_DOCS, DOC_BY_SLUG } from '@/data/content'
 
 export function DocPage() {
   const params = useParams()
@@ -81,15 +80,7 @@ export function DocPage() {
                 <span>·</span>
                 <span className="font-mono text-code-sm">{doc.readMinutes} min read</span>
                 <span>·</span>
-                <a
-                  href={`${REPO_URL}/blob/main/${doc.source}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-[4px] font-mono text-code-sm text-link"
-                >
-                  <span>{doc.source}</span>
-                  <OpenIcon size={11} />
-                </a>
+                <span className="font-mono text-code-sm text-ink-muted">{doc.source}</span>
               </div>
               <h1 className="mt-[4px] mb-[6px] font-display text-[28px] font-medium leading-[34px] text-ink">
                 {doc.title}

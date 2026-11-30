@@ -3,8 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { CopyButton, cx, Panel, SectionSeal, Tag } from '@/components/Primitives'
 import { InteractiveGraphLab } from '@/components/reference/InteractiveGraphLab'
 import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
-import { ALL_GRAPHS, REPO_URL } from '@/data/content'
-import { OpenIcon } from '@/generated/icons'
+import { ALL_GRAPHS } from '@/data/content'
 
 export function GraphsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -26,7 +25,7 @@ export function GraphsPage() {
   )
 
   useEffect(() => {
-    document.title = 'CEL Decision Graphs (17) — Ometsuke Docs'
+    document.title = `CEL Decision Graphs (${ALL_GRAPHS.length}) — Ometsuke`
   }, [])
 
   return (
@@ -129,15 +128,6 @@ export function GraphsPage() {
                 </div>
                 <div className="flex items-center gap-[8px]">
                   <CopyButton text={selected.yaml} label="Copy YAML" />
-                  <a
-                    href={`${REPO_URL}/blob/main/${selected.embedded ? `graphs/${selected.id}.yaml` : `graphs/catalog/${selected.id}.yaml`}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-[4px] border border-border-strong px-[10px] py-[3px] text-label uppercase text-ink hover:bg-surface-raised rounded-sm"
-                  >
-                    <span>Source</span>
-                    <OpenIcon size={11} />
-                  </a>
                 </div>
               </div>
 

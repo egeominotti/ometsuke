@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
-import { ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, API_VERSION, assetUrl, REPO_URL } from '@/data/content'
-import { OpenIcon, SearchIcon } from '@/generated/icons'
+import { ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, API_VERSION, assetUrl } from '@/data/content'
+import { SearchIcon } from '@/generated/icons'
 import { Wordmark } from '@/generated/Wordmark'
 import { useTheme } from '@/theme/ThemeContext'
 import { cx } from './Primitives'
@@ -93,15 +93,12 @@ export function Topbar({ onOpenSearch, onToggleMenu, menuOpen }: TopbarProps) {
           {theme === 'dark' ? 'Light' : 'Dark'}
         </button>
 
-        <a
-          href={REPO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hidden h-[28px] items-center gap-[5px] border border-border-strong px-[10px] text-label uppercase tracking-[0.06em] text-ink hover:bg-surface-raised rounded-sm sm:inline-flex"
+        <Link
+          to="/#enterprise-pilot"
+          className="hidden h-[28px] items-center bg-accent px-[10px] text-label uppercase tracking-[0.06em] text-on-accent hover:opacity-90 rounded-sm sm:inline-flex"
         >
-          <span>GitHub</span>
-          <OpenIcon size={12} />
-        </a>
+          Start Pilot
+        </Link>
       </div>
     </header>
   )

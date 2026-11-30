@@ -3,8 +3,7 @@ import { useSearchParams } from 'react-router'
 import { CopyButton, cx, Panel, PolicyBlock, SectionSeal, Tag } from '@/components/Primitives'
 import { IsometricPolicyLab } from '@/components/reference/IsometricPolicyLab'
 import { ScenarioSimulator } from '@/components/simulator/ScenarioSimulator'
-import { ALL_POLICIES, REPO_URL, STARTER_PACKS } from '@/data/content'
-import { OpenIcon } from '@/generated/icons'
+import { ALL_POLICIES, STARTER_PACKS } from '@/data/content'
 
 export function PoliciesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -39,7 +38,7 @@ export function PoliciesPage() {
   )
 
   useEffect(() => {
-    document.title = 'TracingPolicy Catalog (108) — Ometsuke Docs'
+    document.title = `TracingPolicy Catalog (${ALL_POLICIES.length}) — Ometsuke`
   }, [])
 
   return (
@@ -203,15 +202,6 @@ export function PoliciesPage() {
                 </div>
                 <div className="flex items-center gap-[8px]">
                   <CopyButton text={selected.yaml} label="Copy YAML" />
-                  <a
-                    href={`${REPO_URL}/blob/main/policies/${selected.id}.yaml`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-[4px] border border-border-strong px-[10px] py-[3px] text-label uppercase text-ink hover:bg-surface-raised rounded-sm"
-                  >
-                    <span>Source</span>
-                    <OpenIcon size={11} />
-                  </a>
                 </div>
               </div>
 

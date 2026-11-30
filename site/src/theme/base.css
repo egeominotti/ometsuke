@@ -38,6 +38,7 @@ select {
 
 button {
   cursor: pointer;
+  background: transparent;
 }
 
 :focus-visible {

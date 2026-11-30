@@ -3,30 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ometsuke — eBPF Runtime Security Documentation</title>
+    <title>Ometsuke — Ring 0 eBPF Security &amp; Post-Quantum Fleet Control Plane</title>
     <meta
       name="description"
-      content="Technical documentation, architecture, 108 TracingPolicies, 16 CEL decision graphs, OpenAPI HTTP reference and 19 MCP tools for Ometsuke, an open web console for Cilium Tetragon."
+      content="Open enterprise web console and Post-Quantum fleet control plane for Cilium Tetragon: 116 monitor-first TracingPolicies, 18 CEL decision graphs, 28 MCP tools, Four-Eyes seals, and 6 TLC-verified TLA+ proofs."
     />
-    <meta property="og:title" content="Ometsuke — eBPF Runtime Security Documentation" />
+    <meta property="og:title" content="Ometsuke — Ring 0 eBPF Security &amp; Post-Quantum Fleet Control Plane" />
     <meta
       property="og:description"
-      content="An open console for Tetragon. See what the kernel saw, what was decided about it, and why — with zero automatic enforcement."
+      content="See what the Linux kernel saw, prove safety invariants with TLC 2.19, and govern AI agents and Post-Quantum fleets behind one unbypassable boundary: an explicit human seal."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ometsuke.dev/" />
+    <link rel="canonical" href="https://ometsuke.dev/" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script>
-      ;(function () {
-        try {
-          var t = localStorage.getItem('ometsuke.docs.theme')
-          if (t === 'light' || t === 'dark') {
-            document.documentElement.dataset.theme = t
-          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-            document.documentElement.dataset.theme = 'light'
-          }
-        } catch (e) {}
-      })()
-    </script>
+    <script src="./theme-init.js"></script>
   </head>
   <body class="bg-bg dot-grid text-ink font-sans antialiased">
     <div id="root"><!--app-html--></div>

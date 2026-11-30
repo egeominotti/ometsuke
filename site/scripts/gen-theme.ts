@@ -33,11 +33,15 @@ export function generateThemeAndBrand(): void {
   const wordmark = wordmarkComponent(readFileSync(join(root, 'brand/ometsuke-wordmark.svg'), 'utf8'))
   writeFileSync(join(genDir, 'Wordmark.tsx'), wordmark.source)
 
-  // Copy brand marks and real console screenshots into site/public/.
+  // Copy brand marks, CSP-clean theme bootstrap script, and real console screenshots into site/public/.
   mkdirSync(publicDir, { recursive: true })
   copyFileSync(join(root, 'brand/ometsuke-mark.svg'), join(publicDir, 'favicon.svg'))
   copyFileSync(join(root, 'brand/ometsuke-mark.svg'), join(publicDir, 'ometsuke-mark.svg'))
   copyFileSync(join(root, 'brand/ometsuke-icon.svg'), join(publicDir, 'ometsuke-icon.svg'))
+  writeFileSync(
+    join(publicDir, 'theme-init.js'),
+    `(function(){try{var t=localStorage.getItem('ometsuke.docs.theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches){document.documentElement.dataset.theme='light'}}catch(e){}})();\n`,
+  )
 
   const shotOut = join(publicDir, 'screenshots')
   rmSync(shotOut, { recursive: true, force: true })
