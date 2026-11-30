@@ -15,6 +15,9 @@ import (
 )
 
 func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRequestObject) (apitypes.ExecuteActionResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub actions; use /api/v1/nodes/{id}/actions"); err != nil {
+		return nil, err
+	}
 	if s.actions == nil {
 		return nil, notBuilt()
 	}

@@ -66,6 +66,9 @@ func (s *server) handleAuditVerify(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "GET required")
 		return
 	}
+	if !s.requireGlobalScope(w, r, "tenant cluster scope forbids inspecting the global audit chain") {
+		return
+	}
 	if s.enterprise == nil {
 		writeEnterpriseJSON(w, http.StatusOK, audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash, Reason: "Audit store unavailable."})
 		return

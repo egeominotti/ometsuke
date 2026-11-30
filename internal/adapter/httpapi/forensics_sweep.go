@@ -13,6 +13,9 @@ import (
 type ForensicsSweeper func(observedPIDs []uint32) forensics.RawHostSweep
 
 func (s *server) GetForensicsSweep(ctx context.Context, _ apitypes.GetForensicsSweepRequestObject) (apitypes.GetForensicsSweepResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for forensics sweep"); err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
 	page, err := s.viewer.Entries(ctx, ledger.Query{Limit: 300})
 	if err != nil {

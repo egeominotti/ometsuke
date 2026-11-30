@@ -40,3 +40,49 @@ func TestBuildSnapshotCorrelatesFlowsVerdictsAndListeners(t *testing.T) {
 		t.Fatalf("unexpected flow: %+v", snap.Flows)
 	}
 }
+
+func TestBuildSnapshotWorkloadCountersSurviveSliceReallocation(t *testing.T) {
+	now := time.Date(2026, 11, 29, 15, 0, 0, 0, time.UTC)
+	gates := []firewallmap.WorkloadGate{
+		{Key: "host:node-0", Name: "node-0", Kind: "host", Mode: "enforce"},
+	}
+	var entries []ledger.Entry
+	// Emit flows for 12 distinct workloads + multiple flows on pre-existing gate "node-0"
+	// so snap.Workloads reallocates its backing array mid-loop.
+	for i := range 12 {
+		node := "node-" + string(rune('a'+i))
+		if i == 0 || i == 11 {
+			node = "node-0"
+		}
+		e, err := ledger.NewEntry(ledger.EntryFields{
+			At:     now.Add(time.Duration(i) * time.Second),
+			Node:   node,
+			Kind:   ledger.KindKprobe,
+			Hook:   "tcp_connect",
+			Policy: "ometsuke-cloud-metadata-access",
+			Args:   []string{"tcp 10.0.0.5:4200" + string(rune('0'+(i%10))) + " -> 169.254.169.254:80"},
+			Process: ledger.ProcessRef{
+				ExecID: ledger.ExecID("exec-" + string(rune('a'+i))),
+				PID:    uint32(1000 + i),
+				Binary: "/usr/bin/curl-" + string(rune('a'+i)),
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, e)
+	}
+	snap := firewallmap.BuildSnapshot(now, "hub", true, nil, gates, entries, nil)
+	var found bool
+	for _, w := range snap.Workloads {
+		if w.Name == "node-0" {
+			found = true
+			if w.Flows != 2 || w.Flagged != 2 {
+				t.Fatalf("node-0 workload counters lost after slice reallocation: flows=%d flagged=%d, want 2/2", w.Flows, w.Flagged)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("pre-existing workload gate node-0 missing")
+	}
+}

@@ -1,8 +1,12 @@
 package httpapi
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -35,12 +39,116 @@ type HotSnapshotFileStore interface {
 	CreateHotSnapshotFile(ctx context.Context) (path string, sha256Hex string, size int64, cleanup func(), err error)
 }
 
-func (s *server) handleWORMStatus(w http.ResponseWriter, _ *http.Request) {
+func (s *server) handleWORMStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.requireGlobalScope(w, r, "tenant cluster scope forbids inspecting global WORM status") {
+		return
+	}
 	if s.wormPusher == nil {
 		writeEnterpriseJSON(w, http.StatusOK, map[string]any{"configured": false})
 		return
 	}
 	writeEnterpriseJSON(w, http.StatusOK, s.wormPusher.StatusSnapshot())
+}
+
+func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (archive []byte, pubHex, sigHex string, err error) {
+	var jsonl bytes.Buffer
+	recordCount := 0
+	if s.audit != nil {
+		if err := s.audit.Export(ctx, &jsonl); err != nil {
+			return nil, "", "", fmt.Errorf("export audit records: %w", err)
+		}
+		recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
+	}
+	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
+	if s.enterprise != nil {
+		c, err := s.enterprise.VerifyAuditChain(ctx)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("verify audit chain: %w", err)
+		}
+		if !c.Valid {
+			return nil, "", "", fmt.Errorf("audit chain verification failed: %s", c.Reason)
+		}
+		chain = c
+	}
+	lockMode := "COMPLIANCE"
+	retentionDays := 365
+	if s.wormPusher != nil {
+		m, ret := wormPushAuditMeta(s.wormPusher.StatusSnapshot())
+		if m != "" && m != "unknown" {
+			lockMode = m
+		}
+		if ret > 0 {
+			retentionDays = ret
+		}
+	}
+	chainJSON, err := json.MarshalIndent(chain, "", "  ")
+	if err != nil {
+		return nil, "", "", fmt.Errorf("marshal chain proof: %w", err)
+	}
+	manifestJSON, err := json.MarshalIndent(map[string]any{
+		"schema":              "ometsuke.worm-audit.v1",
+		"generated_at":        now.Format(time.RFC3339),
+		"s3_object_lock_mode": lockMode,
+		"retention_days":      retentionDays,
+		"record_count":        recordCount,
+		"audit_chain_valid":   chain.Valid,
+		"audit_head_hash":     chain.HeadHash,
+		"files": map[string]string{
+			"audit-records.jsonl": sha256Hex(jsonl.Bytes()),
+			"chain-proof.json":    sha256Hex(chainJSON),
+		},
+	}, "", "  ")
+	if err != nil {
+		return nil, "", "", fmt.Errorf("marshal worm manifest: %w", err)
+	}
+	pubHex, sigHex = s.signArtifact(manifestJSON)
+	sigDoc, err := json.MarshalIndent(map[string]string{
+		"algorithm": "ed25519", "public_key": pubHex, "signature": sigHex,
+	}, "", "  ")
+	if err != nil {
+		return nil, "", "", fmt.Errorf("marshal manifest signature: %w", err)
+	}
+	var out bytes.Buffer
+	gz := gzip.NewWriter(&out)
+	tw := tar.NewWriter(gz)
+	entries := [4]struct {
+		name string
+		data []byte
+	}{
+		{"audit-records.jsonl", jsonl.Bytes()}, {"chain-proof.json", chainJSON},
+		{"worm-manifest.json", manifestJSON}, {"manifest.sig.json", sigDoc},
+	}
+	for _, f := range entries {
+		if err := addTarFile(tw, f.name, f.data, now); err != nil {
+			return nil, "", "", fmt.Errorf("write %s: %w", f.name, err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return nil, "", "", fmt.Errorf("close worm tar: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		return nil, "", "", fmt.Errorf("close worm gzip: %w", err)
+	}
+	return out.Bytes(), pubHex, sigHex, nil
+}
+
+func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
+	if !s.requireGlobalScope(w, r, "tenant cluster scope forbids exporting global WORM audit archives") {
+		return
+	}
+	now := time.Now().UTC()
+	archive, _, sigHex, err := s.buildWORMArchiveBytes(r.Context(), now)
+	if err != nil {
+		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if sigHex != "" {
+		w.Header().Set("X-Ometsuke-Signature", "ed25519:"+sigHex)
+	}
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="ometsuke-worm-audit-%s.tar.gz"`, now.Format("20060102-150405")))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(archive)
 }
 
 func (s *server) handleWORMPush(w http.ResponseWriter, r *http.Request) {
@@ -157,4 +265,17 @@ func wormPushAuditMeta(res any) (mode string, retentionDays int) {
 		meta.LockMode = "unknown"
 	}
 	return meta.LockMode, meta.RetentionDays
+}
+
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+func addTarFile(tw *tar.Writer, name string, data []byte, mod time.Time) error {
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(data)), ModTime: mod}); err != nil {
+		return err
+	}
+	_, err := tw.Write(data)
+	return err
 }

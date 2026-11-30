@@ -11,7 +11,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 )
 
-// ReadLiveSockets reads listening and established sockets from Linux /proc/net/{tcp,tcp6,udp}.
+// ReadLiveSockets reads listening and established sockets from Linux /proc/net/{tcp,tcp6,udp,udp6}.
 func ReadLiveSockets() ([]firewallmap.SocketInfo, bool) {
 	return ReadLiveSocketsFrom("/proc")
 }
@@ -27,6 +27,7 @@ func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 		{"net/tcp", "tcp", false},
 		{"net/tcp6", "tcp6", true},
 		{"net/udp", "udp", false},
+		{"net/udp6", "udp6", true},
 	} {
 		raw, err := os.ReadFile(filepath.Join(procRoot, src.rel))
 		if err != nil {

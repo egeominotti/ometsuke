@@ -151,7 +151,7 @@ func (s *scopedAuditStore) UpdateNodeTLSKex(context.Context, domainfleet.NodeID,
 	return nil
 }
 
-func (s *scopedAuditStore) RotateNodeCred(context.Context, domainfleet.NodeID, string, pqc.PublicIdentity, time.Time) error {
+func (s *scopedAuditStore) RotateNodeCred(context.Context, domainfleet.NodeID, string, string, pqc.PublicIdentity, time.Time) error {
 	return nil
 }
 

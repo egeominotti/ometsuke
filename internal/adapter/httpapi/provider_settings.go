@@ -20,7 +20,10 @@ func providerView(v settings.ProviderView) apitypes.ProviderConfiguration {
 	}
 }
 
-func (s *server) GetProviderConfiguration(_ context.Context, _ apitypes.GetProviderConfigurationRequestObject) (apitypes.GetProviderConfigurationResponseObject, error) {
+func (s *server) GetProviderConfiguration(ctx context.Context, _ apitypes.GetProviderConfigurationRequestObject) (apitypes.GetProviderConfigurationResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global provider settings"); err != nil {
+		return nil, err
+	}
 	if s.providers == nil {
 		return nil, notBuilt()
 	}
@@ -28,6 +31,9 @@ func (s *server) GetProviderConfiguration(_ context.Context, _ apitypes.GetProvi
 }
 
 func (s *server) UpdateProviderConfiguration(ctx context.Context, q apitypes.UpdateProviderConfigurationRequestObject) (apitypes.UpdateProviderConfigurationResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids updating global provider settings"); err != nil {
+		return nil, err
+	}
 	if s.providers == nil {
 		return nil, notBuilt()
 	}

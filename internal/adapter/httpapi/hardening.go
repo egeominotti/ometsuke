@@ -17,7 +17,10 @@ type PostureReader func() hardening.Report
 // AllowlistBuilder prepends a fail-closed matchBinaries In + NoPost selector to a policy YAML.
 type AllowlistBuilder func(policyYAML, binary string) (yamlText, note string, err error)
 
-func (s *server) GetKernelPosture(_ context.Context, _ apitypes.GetKernelPostureRequestObject) (apitypes.GetKernelPostureResponseObject, error) {
+func (s *server) GetKernelPosture(ctx context.Context, _ apitypes.GetKernelPostureRequestObject) (apitypes.GetKernelPostureResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for kernel posture"); err != nil {
+		return nil, err
+	}
 	if s.posture == nil {
 		return nil, notBuilt()
 	}
@@ -55,6 +58,9 @@ func (s *server) ListCatalogPacks(_ context.Context, _ apitypes.ListCatalogPacks
 }
 
 func (s *server) LoadPolicyPack(ctx context.Context, r apitypes.LoadPolicyPackRequestObject) (apitypes.LoadPolicyPackResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids loading policies on the local hub"); err != nil {
+		return nil, err
+	}
 	if s.catalog == nil || s.policies == nil {
 		return nil, notBuilt()
 	}

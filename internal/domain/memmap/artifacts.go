@@ -67,6 +67,7 @@ func AnalyzeProcessArtifacts(raw RawProcess) ([]OpenFD, []Finding, int, string) 
 
 	hasPTY := false
 	hasSocket := false
+	memfdCount := 0
 	sensCount := 0
 	delCount := 0
 	for _, rawFD := range raw.OpenFDs {
@@ -77,6 +78,20 @@ func AnalyzeProcessArtifacts(raw RawProcess) ([]OpenFD, []Finding, int, string) 
 			hasPTY = true
 		case "socket":
 			hasSocket = true
+		case "memfd":
+			memfdCount++
+			if memfdCount <= 2 {
+				score += 30
+				top = maxSeverity(top, "high")
+				findings = append(findings, Finding{
+					Code:     "MEMFD_OPEN_FD",
+					Severity: "high",
+					Title:    "Anonymous in-memory file descriptor (memfd) open",
+					Detail:   fmt.Sprintf("FD %d holds open handle to %s (common in fileless ELF staging).", fd.FD, fd.Target),
+					MITRE:    "T1620",
+					Pathname: fd.Target,
+				})
+			}
 		case "sensitive":
 			sensCount++
 			if sensCount <= 2 {

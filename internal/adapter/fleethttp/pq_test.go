@@ -119,12 +119,12 @@ func (m *memFleetPQStore) LookupActiveCredByTokenHash(_ context.Context, h strin
 func (m *memFleetPQStore) UpdateNodeTLSKex(_ context.Context, _ domainfleet.NodeID, _ string) error {
 	return nil
 }
-func (m *memFleetPQStore) RotateNodeCred(_ context.Context, id domainfleet.NodeID, h string, pub pqc.PublicIdentity, now time.Time) error {
+func (m *memFleetPQStore) RotateNodeCred(_ context.Context, id domainfleet.NodeID, expectedHash, h string, pub pqc.PublicIdentity, now time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.creds[id]
-	if !ok {
-		return errs.ErrNotFound
+	if !ok || c.TokenHash != expectedHash {
+		return errs.ErrConflict
 	}
 	c.TokenHash = h
 	c.Public = pub

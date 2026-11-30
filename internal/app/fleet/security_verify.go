@@ -55,7 +55,7 @@ func (s *HubSecurity) RotateNode(ctx context.Context, cred domainfleet.NodeCrede
 	if err != nil {
 		return EnrollResponse{}, err
 	}
-	if err := s.store.RotateNodeCred(ctx, cred.NodeID, pqc.SHA3Hex(newToken), in.NewPublic, s.now().UTC()); err != nil {
+	if err := s.store.RotateNodeCred(ctx, cred.NodeID, cred.TokenHash, pqc.SHA3Hex(newToken), in.NewPublic, s.now().UTC()); err != nil {
 		return EnrollResponse{}, err
 	}
 	secretJSON, err := json.Marshal(EnrolledCredentials{

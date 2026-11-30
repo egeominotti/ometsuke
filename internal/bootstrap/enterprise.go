@@ -80,7 +80,7 @@ func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite
 	}
 	jSum := sha256.Sum256(jsonl.Bytes())
 	cSum := sha256.Sum256(chainJSON)
-	manifestJSON, _ := json.MarshalIndent(map[string]any{
+	manifestJSON, err := json.MarshalIndent(map[string]any{
 		"schema":              "ometsuke.worm-audit.v1",
 		"generated_at":        now.Format(time.RFC3339),
 		"s3_object_lock_mode": "COMPLIANCE",
@@ -92,13 +92,16 @@ func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite
 			"chain-proof.json":    hex.EncodeToString(cSum[:]),
 		},
 	}, "", "  ")
-	var pubHex, sigHex string
-	if len(seed) == ed25519.SeedSize {
-		priv := ed25519.NewKeyFromSeed(seed)
-		pubHex = hex.EncodeToString(priv.Public().(ed25519.PublicKey))
-		sigHex = hex.EncodeToString(ed25519.Sign(priv, manifestJSON))
+	if err != nil {
+		return nil, fmt.Errorf("marshal worm manifest: %w", err)
 	}
-	sigDoc, _ := json.MarshalIndent(map[string]string{"algorithm": "ed25519", "public_key": pubHex, "signature": sigHex}, "", "  ")
+	priv := ed25519.NewKeyFromSeed(seed)
+	pubHex := hex.EncodeToString(priv.Public().(ed25519.PublicKey))
+	sigHex := hex.EncodeToString(ed25519.Sign(priv, manifestJSON))
+	sigDoc, err := json.MarshalIndent(map[string]string{"algorithm": "ed25519", "public_key": pubHex, "signature": sigHex}, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshal worm signature: %w", err)
+	}
 	var out bytes.Buffer
 	gz := gzip.NewWriter(&out)
 	tw := tar.NewWriter(gz)
@@ -111,27 +114,41 @@ func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite
 		{"worm-manifest.json", manifestJSON},
 		{"manifest.sig.json", sigDoc},
 	} {
-		_ = tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o600, Size: int64(len(f.data)), ModTime: now})
-		_, _ = tw.Write(f.data)
+		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o600, Size: int64(len(f.data)), ModTime: now}); err != nil {
+			return nil, fmt.Errorf("write worm header %s: %w", f.name, err)
+		}
+		if _, err := tw.Write(f.data); err != nil {
+			return nil, fmt.Errorf("write worm file %s: %w", f.name, err)
+		}
 	}
-	_ = tw.Close()
-	_ = gz.Close()
+	if err := tw.Close(); err != nil {
+		return nil, fmt.Errorf("close worm tar: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		return nil, fmt.Errorf("close worm gzip: %w", err)
+	}
 	return out.Bytes(), nil
 }
 
 func gitOpsSpecsFromCatalog(cat *catalog.Store) func(packID string) []gitops.PolicySpec {
 	return func(packID string) []gitops.PolicySpec {
 		want := make(map[string]bool)
+		found := false
 		for _, pk := range cat.Packs() {
 			if pk.ID == packID {
+				found = true
 				for _, id := range pk.PolicyIDs {
 					want[id] = true
 				}
+				break
 			}
+		}
+		if !found {
+			return nil
 		}
 		var specs []gitops.PolicySpec
 		for _, p := range cat.Policies() {
-			if len(want) == 0 || want[p.ID] {
+			if want[p.ID] {
 				specs = append(specs, gitops.PolicySpec{ID: p.ID, Name: p.Name, YAML: p.YAML})
 			}
 		}

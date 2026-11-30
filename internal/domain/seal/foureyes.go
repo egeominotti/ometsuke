@@ -98,8 +98,7 @@ func NewApproval(now time.Time, req CreateRequest) (Approval, error) {
 	_, _ = rand.Read(rawID[:])
 	id := "seal-" + hex.EncodeToString(rawID[:])
 
-	payloadSum := sha256.Sum256([]byte(kind + "\x00" + subject + "\x00" + strings.TrimSpace(req.NodeID) + "\x00" + req.Payload))
-	payloadHex := hex.EncodeToString(payloadSum[:])
+	payloadHex := ComputePayloadSHA256(kind, subject, req.NodeID, req.Payload)
 	challenge := DeriveChallenge(id, payloadHex, exp)
 
 	return Approval{
@@ -115,6 +114,22 @@ func NewApproval(now time.Time, req CreateRequest) (Approval, error) {
 		ExpiresAt:     exp,
 		ChallengeHex:  challenge,
 	}, nil
+}
+
+// ComputePayloadSHA256 returns the canonical SHA-256 hex digest bound to a Four-Eyes approval.
+func ComputePayloadSHA256(kind, subject, nodeID, payload string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(kind) + "\x00" + strings.TrimSpace(subject) + "\x00" + strings.TrimSpace(nodeID) + "\x00" + payload))
+	return hex.EncodeToString(sum[:])
+}
+
+// MatchesPayload reports whether payload matches the digest sealed when this approval was created.
+// Approvals created with an empty payload do not pin a body; approvals with a non-empty payload
+// require an exact SHA-256 match so callers cannot substitute YAML or arguments after cosigning.
+func (a Approval) MatchesPayload(payload string) bool {
+	if a.PayloadSHA256 == "" || a.PayloadSHA256 == ComputePayloadSHA256(a.Kind, a.Subject, a.NodeID, "") {
+		return true
+	}
+	return a.PayloadSHA256 == ComputePayloadSHA256(a.Kind, a.Subject, a.NodeID, payload)
 }
 
 // DeriveChallenge produces the deterministic hex challenge signed by the cosigning operator.

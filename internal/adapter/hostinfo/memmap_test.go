@@ -25,7 +25,8 @@ func TestScanHostMemoryFromSyntheticProc(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(udir, "maps"), []byte(
 		"550000000000-550000080000 r-xp 00000000 08:01 1234 /usr/bin/python3\n"+
 			"7f1000000000-7f1000004000 rwxp 00000000 00:00 0\n"+
-			"7f1000100000-7f1000110000 r-xp 00000000 00:01 99 /memfd:payload (deleted)\n",
+			"7f1000100000-7f1000110000 r-xp 00000000 00:01 99 /memfd:payload (deleted)\n"+
+			"00400000-00401000 r-xp 00000000 08:01 1234 00 (deleted)\n",
 	), 0o600)
 
 	procs, live := hostinfo.ScanHostMemoryFrom(root)
@@ -33,13 +34,16 @@ func TestScanHostMemoryFromSyntheticProc(t *testing.T) {
 		t.Fatalf("live=%v len=%d, want true, 1", live, len(procs))
 	}
 	p := procs[0]
-	if p.PID != 1337 || !p.MapsReadable || len(p.Regions) != 3 {
+	if p.PID != 1337 || !p.MapsReadable || len(p.Regions) != 4 {
 		t.Fatalf("unexpected process: %+v", p)
 	}
 	if p.Totals.PssKB != 6100 || p.Totals.PrivateDirtyKB != 5800 || p.Totals.SeccompMode != 2 || !p.Totals.NoNewPrivs {
-		t.Fatalf("unexpected totals: %+v", p.Totals)
+		t.Fatalf("unexpected totals: %+v", p)
 	}
 	if p.Regions[2].Pathname != "/memfd:payload (deleted)" {
 		t.Fatalf("memfd pathname = %q, want /memfd:payload (deleted)", p.Regions[2].Pathname)
+	}
+	if p.Regions[3].Pathname != "00 (deleted)" {
+		t.Fatalf("ambiguous pathname sliced wrong column: got %q, want %q", p.Regions[3].Pathname, "00 (deleted)")
 	}
 }

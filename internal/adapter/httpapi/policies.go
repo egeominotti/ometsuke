@@ -20,6 +20,9 @@ func (s *server) policyArea(name string) error {
 	return nil
 }
 func (s *server) ListPolicies(ctx context.Context, _ apitypes.ListPoliciesRequestObject) (apitypes.ListPoliciesResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for policy listing"); err != nil {
+		return nil, err
+	}
 	if s.policies == nil {
 		return nil, notBuilt()
 	}
@@ -30,6 +33,9 @@ func (s *server) ListPolicies(ctx context.Context, _ apitypes.ListPoliciesReques
 	return apitypes.ListPolicies200JSONResponse(apitypes.FromPolicies(v)), nil
 }
 func (s *server) GetPoliciesOverview(ctx context.Context, _ apitypes.GetPoliciesOverviewRequestObject) (apitypes.GetPoliciesOverviewResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub policy overview"); err != nil {
+		return nil, err
+	}
 	if s.policies == nil {
 		return nil, notBuilt()
 	}
@@ -40,6 +46,9 @@ func (s *server) GetPoliciesOverview(ctx context.Context, _ apitypes.GetPolicies
 	return apitypes.GetPoliciesOverview200JSONResponse(apitypes.FromPoliciesOverview(v)), nil
 }
 func (s *server) GetPolicy(ctx context.Context, r apitypes.GetPolicyRequestObject) (apitypes.GetPolicyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub policy inspection"); err != nil {
+		return nil, err
+	}
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}
@@ -50,6 +59,9 @@ func (s *server) GetPolicy(ctx context.Context, r apitypes.GetPolicyRequestObjec
 	return apitypes.GetPolicy200JSONResponse(apitypes.FromPolicy(v)), nil
 }
 func (s *server) GetEnforcePreview(ctx context.Context, r apitypes.GetEnforcePreviewRequestObject) (apitypes.GetEnforcePreviewResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub policy preview"); err != nil {
+		return nil, err
+	}
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}
@@ -87,6 +99,9 @@ func (s *server) ValidatePolicy(_ context.Context, r apitypes.ValidatePolicyRequ
 	return apitypes.ValidatePolicy200JSONResponse(apitypes.FromPolicyValidation(name, ps, s.policies.Operator())), nil
 }
 func (s *server) LoadPolicy(ctx context.Context, r apitypes.LoadPolicyRequestObject) (apitypes.LoadPolicyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids loading policies on the local hub"); err != nil {
+		return nil, err
+	}
 	if s.policies == nil {
 		return nil, notBuilt()
 	}
@@ -97,6 +112,9 @@ func (s *server) LoadPolicy(ctx context.Context, r apitypes.LoadPolicyRequestObj
 	return apitypes.LoadPolicy200JSONResponse{Name: name}, nil
 }
 func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequestObject) (apitypes.EnforcePolicyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids enforcing policies on the local hub"); err != nil {
+		return nil, err
+	}
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}
@@ -127,6 +145,9 @@ func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequ
 	return apitypes.EnforcePolicy204Response{}, nil
 }
 func (s *server) WatchPolicy(ctx context.Context, r apitypes.WatchPolicyRequestObject) (apitypes.WatchPolicyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids changing policies on the local hub"); err != nil {
+		return nil, err
+	}
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}

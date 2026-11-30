@@ -37,4 +37,15 @@ func TestReadLiveSocketsFromParsesListenAndEstablished(t *testing.T) {
 	if socks[2].State != "ESTABLISHED" || socks[2].RemoteAddr != "1.1.1.1" || socks[2].RemotePort != 443 {
 		t.Fatalf("unexpected established flow: %+v", socks[2])
 	}
+
+	udp6 := `  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 00000000000000000000000000000000:0035 00000000000000000000000000000000:0000 07 00000000:00000000 00:00000000 00000000     0        0 200
+`
+	if err := os.WriteFile(filepath.Join(root, "net/udp6"), []byte(udp6), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	socks, live = hostinfo.ReadLiveSocketsFrom(root)
+	if !live || len(socks) != 4 || socks[3].Protocol != "udp6" || socks[3].LocalPort != 53 || socks[3].State != "LISTEN" {
+		t.Fatalf("udp6 socket not parsed: %+v", socks)
+	}
 }

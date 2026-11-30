@@ -13,6 +13,9 @@ import (
 type KernelLiveReader func() kernelmap.Snapshot
 
 func (s *server) GetKernelLive(ctx context.Context, _ apitypes.GetKernelLiveRequestObject) (apitypes.GetKernelLiveResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for kernel live inspection"); err != nil {
+		return nil, err
+	}
 	snap := kernelmap.Snapshot{
 		CapturedAt:  time.Now().UTC(),
 		KernelNodes: []kernelmap.ProcessNode{},

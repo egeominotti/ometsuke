@@ -55,11 +55,15 @@ func (c *PQClient) Rotate(ctx context.Context) error {
 	hubPub := c.hubPub
 	c.mu.Unlock()
 	if c.credPath != "" {
-		if existing, _, lerr := LoadCredentials(c.credPath); lerr == nil {
-			existing.NodeToken = opened.NodeToken
-			existing.AgentSeeds = seeds
-			existing.HubPublic = hubPub
-			_ = SaveCredentials(c.credPath, existing)
+		existing, _, lerr := LoadCredentials(c.credPath)
+		if lerr != nil {
+			return fmt.Errorf("reload credentials after rotate: %w", lerr)
+		}
+		existing.NodeToken = opened.NodeToken
+		existing.AgentSeeds = seeds
+		existing.HubPublic = hubPub
+		if serr := SaveCredentials(c.credPath, existing); serr != nil {
+			return fmt.Errorf("persist rotated credentials: %w", serr)
 		}
 	}
 	return nil

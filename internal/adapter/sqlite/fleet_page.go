@@ -20,13 +20,25 @@ func (s *Store) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now
 	}
 	staleCutoff := now.UTC().Add(-domainfleet.StaleAfter).UnixNano()
 
-	summary, err := s.fleetSummary(ctx, staleCutoff)
+	summary, err := s.fleetSummary(ctx, staleCutoff, q.AllowedClusters)
 	if err != nil {
 		return domainfleet.NodePage{}, err
 	}
 
 	var where []string
 	var args []any
+	if len(q.AllowedClusters) > 0 {
+		ph := make([]string, 0, len(q.AllowedClusters))
+		for _, ac := range q.AllowedClusters {
+			if c := strings.TrimSpace(ac); c != "" {
+				ph = append(ph, "?")
+				args = append(args, c)
+			}
+		}
+		if len(ph) > 0 {
+			where = append(where, "n.cluster IN ("+strings.Join(ph, ",")+")")
+		}
+	}
 	if needle := strings.TrimSpace(q.Q); needle != "" {
 		like := "%" + strings.ToLower(needle) + "%"
 		where = append(where, "(LOWER(n.id) LIKE ? OR LOWER(n.hostname) LIKE ? OR LOWER(n.cluster) LIKE ? OR LOWER(n.kernel_version) LIKE ?)")
@@ -102,8 +114,27 @@ func (s *Store) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now
 	return domainfleet.NodePage{Nodes: nodes, NextCursor: nextCursor, Summary: summary}, nil
 }
 
-func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64) (domainfleet.FleetSummary, error) {
+func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64, allowedClusters []string) (domainfleet.FleetSummary, error) {
 	var sum domainfleet.FleetSummary
+	args := []any{staleCutoff, staleCutoff, staleCutoff}
+	whereClause := ""
+	clusterWhere := "WHERE cluster != ''"
+	var clusterArgs []any
+	if len(allowedClusters) > 0 {
+		ph := make([]string, 0, len(allowedClusters))
+		for _, ac := range allowedClusters {
+			if c := strings.TrimSpace(ac); c != "" {
+				ph = append(ph, "?")
+				args = append(args, c)
+				clusterArgs = append(clusterArgs, c)
+			}
+		}
+		if len(ph) > 0 {
+			inExpr := strings.Join(ph, ",")
+			whereClause = " WHERE n.cluster IN (" + inExpr + ")"
+			clusterWhere = "WHERE cluster != '' AND cluster IN (" + inExpr + ")"
+		}
+	}
 	err := s.reads.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*),
@@ -112,12 +143,11 @@ func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64) (domainflee
 			COALESCE(SUM(CASE WHEN n.last_seen_ns < ? THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN c.crypto_suite LIKE '%mldsa65%' THEN 1 ELSE 0 END), 0)
 		FROM fleet_nodes n
-		LEFT JOIN fleet_node_credentials c ON c.node_id = n.id AND c.revoked_at IS NULL
-	`, staleCutoff, staleCutoff, staleCutoff).Scan(&sum.Total, &sum.Online, &sum.Degraded, &sum.Offline, &sum.PQHybrid)
+		LEFT JOIN fleet_node_credentials c ON c.node_id = n.id AND c.revoked_at IS NULL`+whereClause, args...).Scan(&sum.Total, &sum.Online, &sum.Degraded, &sum.Offline, &sum.PQHybrid)
 	if err != nil && err != sql.ErrNoRows {
 		return sum, err
 	}
-	rows, err := s.reads.QueryContext(ctx, `SELECT DISTINCT cluster FROM fleet_nodes WHERE cluster != '' ORDER BY cluster ASC LIMIT 500`)
+	rows, err := s.reads.QueryContext(ctx, `SELECT DISTINCT cluster FROM fleet_nodes `+clusterWhere+` ORDER BY cluster ASC LIMIT 500`, clusterArgs...)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {

@@ -96,41 +96,52 @@ func (s *server) filterNodesPageByScope(ctx context.Context, page domainfleet.No
 		return page
 	}
 	filtered := filterNodesByScope(ctx, page.Nodes)
+	summaryScoped := len(filtered) == len(page.Nodes)
+	if summaryScoped {
+		for _, c := range page.Summary.Clusters {
+			if !id.AllowsCluster(c) {
+				summaryScoped = false
+				break
+			}
+		}
+	}
 	page.Nodes = filtered
-	if page.NextCursor != "" {
-		if len(filtered) == 0 {
-			page.NextCursor = ""
-		} else {
-			page.NextCursor = string(filtered[len(filtered)-1].ID)
+	if !summaryScoped {
+		if page.NextCursor != "" {
+			if len(filtered) == 0 {
+				page.NextCursor = ""
+			} else {
+				page.NextCursor = string(filtered[len(filtered)-1].ID)
+			}
 		}
+		page.Summary = domainfleet.FleetSummary{Total: len(filtered)}
+		clusters := make(map[string]bool)
+		for _, n := range filtered {
+			if n.Cluster != "" {
+				clusters[n.Cluster] = true
+			}
+			if n.TunnelLive {
+				page.Summary.TunnelLive++
+			}
+			if strings.Contains(n.CryptoSuite, "mldsa65") {
+				page.Summary.PQHybrid++
+			}
+			switch n.Status {
+			case domainfleet.StatusOnline:
+				page.Summary.Online++
+			case domainfleet.StatusDegraded:
+				page.Summary.Degraded++
+			default:
+				page.Summary.Offline++
+			}
+		}
+		clusterList := make([]string, 0, len(clusters))
+		for c := range clusters {
+			clusterList = append(clusterList, c)
+		}
+		slices.Sort(clusterList)
+		page.Summary.Clusters = clusterList
 	}
-	page.Summary = domainfleet.FleetSummary{Total: len(filtered)}
-	clusters := make(map[string]bool)
-	for _, n := range filtered {
-		if n.Cluster != "" {
-			clusters[n.Cluster] = true
-		}
-		if n.TunnelLive {
-			page.Summary.TunnelLive++
-		}
-		if strings.Contains(n.CryptoSuite, "mldsa65") {
-			page.Summary.PQHybrid++
-		}
-		switch n.Status {
-		case domainfleet.StatusOnline:
-			page.Summary.Online++
-		case domainfleet.StatusDegraded:
-			page.Summary.Degraded++
-		default:
-			page.Summary.Offline++
-		}
-	}
-	clusterList := make([]string, 0, len(clusters))
-	for c := range clusters {
-		clusterList = append(clusterList, c)
-	}
-	slices.Sort(clusterList)
-	page.Summary.Clusters = clusterList
 	return page
 }
 
@@ -177,6 +188,13 @@ func (s *server) requireGlobalScope(w http.ResponseWriter, r *http.Request, msg 
 		return false
 	}
 	return true
+}
+
+func (s *server) requireGlobalCtx(ctx context.Context, msg string) error {
+	if id, ok := domainauth.FromContext(ctx); ok && id.ClusterScoped() {
+		return fmt.Errorf("%w: %s", errs.ErrSealRequired, msg)
+	}
+	return nil
 }
 
 // requireScopedNode validates an optional ?node= query parameter and enforces

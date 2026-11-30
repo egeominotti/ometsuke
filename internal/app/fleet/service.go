@@ -141,15 +141,34 @@ func (s *Service) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, t
 		if err != nil {
 			return domainfleet.NodePage{}, err
 		}
+		if len(q.AllowedClusters) > 0 {
+			allowed := make(map[string]bool, len(q.AllowedClusters))
+			for _, c := range q.AllowedClusters {
+				allowed[c] = true
+			}
+			filtered := make([]domainfleet.Node, 0, len(list))
+			for _, n := range list {
+				if allowed[n.Cluster] {
+					filtered = append(filtered, n)
+				}
+			}
+			list = filtered
+		}
 		page.Nodes = list
 		page.Summary.Total = len(list)
 	}
+	liveOnPage := 0
 	for i := range page.Nodes {
 		if tunnels[page.Nodes[i].ID] {
 			page.Nodes[i].TunnelLive = true
+			liveOnPage++
 		}
 	}
-	page.Summary.TunnelLive = len(tunnels)
+	if len(q.AllowedClusters) > 0 {
+		page.Summary.TunnelLive = liveOnPage
+	} else {
+		page.Summary.TunnelLive = len(tunnels)
+	}
 	return page, nil
 }
 

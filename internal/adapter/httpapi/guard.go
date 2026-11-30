@@ -81,7 +81,9 @@ func (s *server) guarded(next http.Handler) http.Handler {
 			s.refuse(w, r, http.StatusBadRequest, apitypes.ProblemCodeInvalid, "Invalid request", "The body could not be read.")
 			return
 		}
-		r = r.WithContext(withBody(r.Context(), body))
+		ctx := withBody(r.Context(), body)
+		ctx = withFourEyesHeader(ctx, r.Header.Get(FourEyesHeader))
+		r = r.WithContext(ctx)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		next.ServeHTTP(w, r)
 	})

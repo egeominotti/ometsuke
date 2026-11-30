@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"iter"
 	"time"
@@ -30,6 +31,9 @@ func (l auditLog) Append(ctx context.Context, r audit.Record) (audit.Record, err
 	prev := audit.GenesisHash
 	var lastHash string
 	err := l.tx.QueryRowContext(ctx, `SELECT row_hash FROM audit ORDER BY id DESC LIMIT 1`).Scan(&lastHash)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return audit.Record{}, fmt.Errorf("read latest audit hash: %w", err)
+	}
 	if err == nil && lastHash != "" {
 		prev = lastHash
 	}

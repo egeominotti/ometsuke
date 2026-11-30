@@ -97,9 +97,11 @@ After=network-online.target tetragon.service
 [Service]
 User=ometsuke
 EnvironmentFile=/etc/ometsuke/agent.env
-ExecStart=/usr/local/bin/ometsuke agent -hub ${HUB_URL} -node-id ${NODE_ID}
+ExecStart=/usr/local/bin/ometsuke agent -hub ${HUB_URL} -node-id ${NODE_ID} -tetragon unix:///var/run/tetragon/tetragon.sock
 Restart=on-failure
 RestartSec=5s
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 
 [Install]
 WantedBy=multi-user.target
@@ -110,14 +112,20 @@ EOF
     return
   fi
 
-  cat >/etc/systemd/system/ometsuke.service <<'EOF'
+  local exec_cmd="/usr/local/bin/ometsuke -data /var/lib/ometsuke -operator-link file"
+  local after_units="network-online.target"
+  if [[ "$MODE" != "hub" ]]; then
+    exec_cmd="${exec_cmd} -tetragon unix:///var/run/tetragon/tetragon.sock"
+    after_units="${after_units} tetragon.service"
+  fi
+  cat >/etc/systemd/system/ometsuke.service <<EOF
 [Unit]
 Description=Ometsuke Runtime Security Console
-After=network-online.target tetragon.service
+After=${after_units}
 
 [Service]
 User=ometsuke
-ExecStart=/usr/local/bin/ometsuke -data /var/lib/ometsuke -tetragon unix:///var/run/tetragon/tetragon.sock -operator-link file
+ExecStart=${exec_cmd}
 Restart=on-failure
 RestartSec=5s
 

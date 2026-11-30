@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -76,15 +77,26 @@ func (t tools) governanceTools() {
 		host, _ := os.Hostname()
 		in := compliance.EvidenceInput{
 			HostName:        host,
-			AuditChainValid: true,
+			AuditChainValid: t.AuditVerify == nil,
 			DFIRClean:       true,
 			ZeroAutoEnforce: true,
 			HardeningScore:  75,
 		}
 		if t.AuditVerify != nil {
-			if c, err := t.AuditVerify(ctx); err == nil {
+			c, err := t.AuditVerify(ctx)
+			if err != nil {
+				in.AuditChainValid = false
+			} else {
 				in.AuditChainValid = c.Valid
 				in.AuditRows = c.TotalRows
+			}
+		}
+		if t.LatestSweep != nil {
+			latest, err := t.LatestSweep(ctx)
+			if err != nil {
+				in.DFIRClean = false
+			} else if latest != nil {
+				in.DFIRClean = latest.RiskScore < 50
 			}
 		}
 		if t.Policies != nil {
@@ -93,7 +105,7 @@ func (t tools) governanceTools() {
 			}
 		}
 		if t.Posture != nil {
-			if p := t.Posture(); p.Score > 0 {
+			if p := t.Posture(); len(p.Checks) > 0 {
 				in.HardeningScore = p.Score
 			}
 		}
@@ -105,11 +117,13 @@ func (t tools) governanceTools() {
 		if t.FleetNodes != nil {
 			if page, err := t.FleetNodes(ctx, domainfleet.NodeQuery{Limit: 200}); err == nil {
 				in.FleetNodesTotal = max(len(page.Nodes), page.Summary.Total)
+				pagePQ := 0
 				for _, n := range page.Nodes {
 					if strings.Contains(n.CryptoSuite, "mldsa65") || n.TunnelLive {
-						in.FleetNodesPQ++
+						pagePQ++
 					}
 				}
+				in.FleetNodesPQ = max(pagePQ, page.Summary.PQHybrid)
 			}
 		}
 		if t.Viewer != nil {
@@ -129,6 +143,9 @@ func (t tools) governanceTools() {
 			packID = "ai-agent-runtime-guard"
 		}
 		specs := t.GitOpsSpecs(packID)
+		if len(specs) == 0 {
+			return nil, fmt.Errorf("unknown policy pack %q", packID)
+		}
 		return gitops.BuildBundle(time.Now().UTC(), gitops.Request{
 			Cluster:   args.Cluster,
 			Namespace: args.Namespace,

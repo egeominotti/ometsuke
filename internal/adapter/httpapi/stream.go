@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 )
 
 // pingInterval is how often the stream sends a comment, so clients and
@@ -47,9 +48,20 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 		return
 	}
+	nodeFilter := strings.TrimSpace(r.URL.Query().Get("node"))
+	if nodeFilter != "" {
+		if err := domainfleet.ValidateNodeID(domainfleet.NodeID(nodeFilter)); err != nil {
+			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.checkNodeAccess(r.Context(), domainfleet.NodeID(nodeFilter)); err != nil {
+			s.writeClusterScopeErr(w, err)
+			return
+		}
+	}
+	allowedNodes, scoped := s.allowedNodeSet(r.Context())
 	sub := s.feed.Subscribe()
 	defer sub.Close()
-	nodeFilter := strings.TrimSpace(r.URL.Query().Get("node"))
 
 	rc := http.NewResponseController(w)
 	sw := streamWriter{w: w, rc: rc, canDeadline: true}
@@ -86,6 +98,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if nodeFilter != "" && e.Node != nodeFilter {
+				continue
+			}
+			if scoped && !allowedNodes[strings.TrimSpace(e.Node)] {
 				continue
 			}
 			buf.Reset()

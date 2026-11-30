@@ -18,6 +18,9 @@ import (
 )
 
 func (s *server) ScanForensicsIOCs(ctx context.Context, req apitypes.ScanForensicsIOCsRequestObject) (apitypes.ScanForensicsIOCsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for IOC scan"); err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
 	host, _ := os.Hostname()
 	includeBuiltin := true

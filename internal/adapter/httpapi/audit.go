@@ -16,6 +16,9 @@ const exportWriteWait = 30 * time.Second
 
 // ListAudit answers listAudit: the newest audits.MaxRows rows.
 func (s *server) ListAudit(ctx context.Context, _ apitypes.ListAuditRequestObject) (apitypes.ListAuditResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading the global audit log"); err != nil {
+		return nil, err
+	}
 	if s.audit == nil {
 		return nil, notBuilt()
 	}
@@ -28,6 +31,9 @@ func (s *server) ListAudit(ctx context.Context, _ apitypes.ListAuditRequestObjec
 
 // ExportAudit answers exportAudit by streaming the log as it is read.
 func (s *server) ExportAudit(ctx context.Context, _ apitypes.ExportAuditRequestObject) (apitypes.ExportAuditResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids exporting the global audit log"); err != nil {
+		return nil, err
+	}
 	if s.audit == nil {
 		return nil, notBuilt()
 	}

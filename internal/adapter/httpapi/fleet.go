@@ -90,7 +90,7 @@ func (s *server) AssignNodePolicy(ctx context.Context, req apitypes.AssignNodePo
 		return nil, err
 	}
 	if b.Mode == apitypes.FleetPolicyModeEnforce {
-		if err := s.enforceFourEyesGate(ctx, "policy-enforce", string(p.NodeID), []string{b.Name}, b.FourEyesApprovalID); err != nil {
+		if err := s.enforceFourEyesGateWithPayload(ctx, "policy-enforce", string(p.NodeID), []string{b.Name}, b.FourEyesApprovalID, b.Yaml); err != nil {
 			return nil, err
 		}
 	}

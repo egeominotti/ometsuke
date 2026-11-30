@@ -21,6 +21,7 @@ type Broker struct {
 	mu      sync.RWMutex
 	nodes   map[domainfleet.NodeID]*nodeChannel
 	pending map[string]pendingCall
+	revoked map[domainfleet.NodeID]bool
 }
 
 type pendingCall struct {
@@ -51,6 +52,7 @@ func NewBroker(callTimeout time.Duration) *Broker {
 		callTimeout: callTimeout,
 		nodes:       make(map[domainfleet.NodeID]*nodeChannel, 64),
 		pending:     make(map[string]pendingCall, 64),
+		revoked:     make(map[domainfleet.NodeID]bool, 16),
 	}
 }
 
@@ -59,6 +61,10 @@ func NewBroker(callTimeout time.Duration) *Broker {
 func (b *Broker) Poll(ctx context.Context, nodeID domainfleet.NodeID) (*domainfleet.RPCRequest, error) {
 	now := time.Now().UTC()
 	b.mu.Lock()
+	if b.revoked[nodeID] {
+		b.mu.Unlock()
+		return nil, errs.Invalid("Tunnel closed", "Node tunnel was revoked.")
+	}
 	ch, ok := b.nodes[nodeID]
 	if !ok {
 		ch = &nodeChannel{queue: make(chan domainfleet.RPCRequest, 32), cancel: make(chan struct{})}
@@ -170,9 +176,11 @@ func (b *Broker) DeliverReply(reply domainfleet.RPCReply) bool {
 	}
 }
 
-// CloseNode immediately terminates all active pollers and in-flight calls for nodeID.
+// CloseNode immediately terminates all active pollers and in-flight calls for nodeID
+// and marks nodeID revoked so racing pre-auth polls cannot recreate a live tunnel.
 func (b *Broker) CloseNode(nodeID domainfleet.NodeID) {
 	b.mu.Lock()
+	b.revoked[nodeID] = true
 	ch, ok := b.nodes[nodeID]
 	if ok {
 		delete(b.nodes, nodeID)
@@ -181,6 +189,13 @@ func (b *Broker) CloseNode(nodeID domainfleet.NodeID) {
 	if ok {
 		ch.close()
 	}
+}
+
+// AllowNode clears a previous revocation tombstone when a freshly enrolled nodeID is registered.
+func (b *Broker) AllowNode(nodeID domainfleet.NodeID) {
+	b.mu.Lock()
+	delete(b.revoked, nodeID)
+	b.mu.Unlock()
 }
 
 // OnlineTunnels returns a snapshot set of node IDs currently holding a live poll tunnel.

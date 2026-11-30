@@ -24,7 +24,7 @@ type PQStore interface {
 	LookupActiveCredByNode(ctx context.Context, nodeID domainfleet.NodeID) (domainfleet.NodeCredential, bool, error)
 	LookupActiveCredByTokenHash(ctx context.Context, tokenHash string) (domainfleet.NodeCredential, bool, error)
 	UpdateNodeTLSKex(ctx context.Context, nodeID domainfleet.NodeID, tlsKex string) error
-	RotateNodeCred(ctx context.Context, nodeID domainfleet.NodeID, newTokenHash string, newPub pqc.PublicIdentity, now time.Time) error
+	RotateNodeCred(ctx context.Context, nodeID domainfleet.NodeID, expectedTokenHash, newTokenHash string, newPub pqc.PublicIdentity, now time.Time) error
 	RevokeAndDeleteNode(ctx context.Context, nodeID domainfleet.NodeID, now time.Time) error
 }
 

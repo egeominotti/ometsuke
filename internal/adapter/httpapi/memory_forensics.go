@@ -19,6 +19,9 @@ type MemoryScanner func() ([]memmap.RawProcess, bool)
 type ProcessMemoryReader func(pid uint32) (memmap.RawProcess, bool)
 
 func (s *server) GetMemoryProcesses(ctx context.Context, _ apitypes.GetMemoryProcessesRequestObject) (apitypes.GetMemoryProcessesResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for memory process inspection"); err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
 	host, _ := os.Hostname()
 	var procs []memmap.RawProcess
@@ -81,6 +84,9 @@ func memoryOverviewToAPI(ov memmap.HostOverview) apitypes.GetMemoryProcesses200J
 }
 
 func (s *server) GetProcessMemory(ctx context.Context, req apitypes.GetProcessMemoryRequestObject) (apitypes.GetProcessMemoryResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for process memory inspection"); err != nil {
+		return nil, err
+	}
 	if req.PID <= 0 || req.PID > 0x7fffffff {
 		return nil, errs.Invalid("Invalid PID", "PID must be a positive Linux process identifier.")
 	}

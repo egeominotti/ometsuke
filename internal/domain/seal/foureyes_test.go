@@ -172,3 +172,41 @@ func TestFourEyesRejectsNonP256CurveExpiredRejectAndNodeMismatch(t *testing.T) {
 		t.Fatalf("matching node scope rejected: %v", err)
 	}
 }
+
+func TestFourEyesMatchesPayloadPreventsSubstitution(t *testing.T) {
+	now := time.Date(2026, 11, 29, 22, 0, 0, 0, time.UTC)
+	pinned, err := seal.NewApproval(now, seal.CreateRequest{
+		Kind:        "policy-enforce",
+		Subject:     "cred-guard",
+		NodeID:      "eu-node-01",
+		Payload:     "apiVersion: cilium.io/v1alpha1\nmode: monitor\n",
+		Reason:      "reviewed exact YAML",
+		RequestedBy: "alice@acme.io",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pinned.MatchesPayload("apiVersion: cilium.io/v1alpha1\nmode: monitor\n") {
+		t.Fatal("exact payload should match")
+	}
+	if pinned.MatchesPayload("apiVersion: cilium.io/v1alpha1\naction: Sigkill\n") {
+		t.Fatal("substituted payload MUST be rejected")
+	}
+	if pinned.MatchesPayload("") {
+		t.Fatal("empty payload MUST NOT match a payload-pinned approval")
+	}
+
+	unpinned, err := seal.NewApproval(now, seal.CreateRequest{
+		Kind:        "policy-enforce",
+		Subject:     "cred-guard",
+		NodeID:      "eu-node-01",
+		Reason:      "subject-only approval",
+		RequestedBy: "alice@acme.io",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !unpinned.MatchesPayload("any yaml") {
+		t.Fatal("unpinned approval created with empty payload should remain compatible")
+	}
+}

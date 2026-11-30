@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
@@ -99,6 +100,9 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	var caseData any
 	if rawCID := r.URL.Query().Get("case_id"); rawCID != "" && s.desk != nil {
+		if !s.requireGlobalScope(w, r, "tenant cluster scope forbids attaching global cases to evidence bundles") {
+			return
+		}
 		if cid, err := strconv.Atoi(rawCID); err == nil && cid > 0 {
 			if c, cerr := s.desk.Case(ctx, cid); cerr == nil {
 				caseData = c
@@ -109,7 +113,15 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 	if rawPID := r.URL.Query().Get("pid"); rawPID != "" {
 		if pid64, err := strconv.ParseUint(rawPID, 10, 32); err == nil && pid64 > 0 {
 			pid := uint32(pid64)
-			if nodeID == "" && s.memoryProc != nil {
+			if nodeID != "" && s.fleetBroker != nil {
+				params, _ := json.Marshal(map[string]uint32{"pid": pid})
+				if prep, perr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCMemoryProcess, params); perr == nil && prep.Status < 400 {
+					var rep memmap.ProcessReport
+					if json.Unmarshal(prep.Payload, &rep) == nil && rep.PID > 0 {
+						procRep = &rep
+					}
+				}
+			} else if nodeID == "" && s.memoryProc != nil {
 				if raw, ok := s.memoryProc(pid); ok {
 					rep := memmap.AnalyzeProcess(now, host, true, raw, "", entries)
 					procRep = &rep
@@ -139,7 +151,7 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	filename := fmt.Sprintf("ometsuke-evidence-%s-%s.tar.gz", host, now.Format("20060102T150405Z"))
+	filename := fmt.Sprintf("ometsuke-evidence-%s-%s.tar.gz", safeFilenamePart(host), now.Format("20060102T150405Z"))
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("X-Ometsuke-Bundle-SHA256", out.BundleSHA256)
@@ -149,4 +161,27 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(out.Archive)
+}
+
+func safeFilenamePart(raw string) string {
+	var b strings.Builder
+	b.Grow(min(len(raw), 64))
+	for _, r := range raw {
+		if b.Len() >= 64 {
+			break
+		}
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(b.String(), ".-")
+	for strings.Contains(out, "..") {
+		out = strings.ReplaceAll(out, "..", "-")
+	}
+	if out == "" {
+		return "host"
+	}
+	return out
 }

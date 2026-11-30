@@ -7,8 +7,10 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
@@ -22,6 +24,8 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/settings"
 	"github.com/egeominotti/ometsuke/internal/app/spend"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -211,9 +215,21 @@ func (s *server) ListEntries(ctx context.Context, req apitypes.ListEntriesReques
 	if err != nil {
 		return nil, err
 	}
+	allowed, scoped := s.allowedNodeSet(ctx)
+	if scoped && strings.TrimSpace(q.Node) != "" {
+		if err := s.checkNodeAccess(ctx, domainfleet.NodeID(strings.TrimSpace(q.Node))); err != nil {
+			return nil, err
+		}
+	}
 	page, err := s.viewer.Entries(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	if scoped {
+		page.Entries = filterEntriesByAllowedNodes(page.Entries, allowed)
+		if len(page.Entries) == 0 {
+			page.Next = nil
+		}
 	}
 	return apitypes.ListEntries200JSONResponse(apitypes.FromPage(page)), nil
 }
@@ -224,11 +240,17 @@ func (s *server) GetEntry(ctx context.Context, req apitypes.GetEntryRequestObjec
 	if err != nil {
 		return nil, err
 	}
+	if allowed, scoped := s.allowedNodeSet(ctx); scoped && !allowed[strings.TrimSpace(d.Entry.Node)] {
+		return nil, fmt.Errorf("%w: tenant cluster scope forbids access to entry %s", errs.ErrSealRequired, req.ID)
+	}
 	return apitypes.GetEntry200JSONResponse(apitypes.FromDetail(d)), nil
 }
 
 // GetContainerTree answers getContainerTree.
 func (s *server) GetContainerTree(ctx context.Context, req apitypes.GetContainerTreeRequestObject) (apitypes.GetContainerTreeResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids unscoped container tree lookups"); err != nil {
+		return nil, err
+	}
 	tree, err := s.viewer.Tree(ctx, ledger.ContainerID(req.ID))
 	if err != nil {
 		return nil, err

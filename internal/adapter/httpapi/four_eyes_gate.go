@@ -12,6 +12,28 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/seal"
 )
 
+// FourEyesHeader optionally carries a cosigned Four-Eyes approval ID for
+// OpenAPI endpoints whose request body predates the Four-Eyes schema field.
+const FourEyesHeader = "X-Ometsuke-Four-Eyes-Approval"
+
+type fourEyesHeaderKey struct{}
+
+func withFourEyesHeader(ctx context.Context, id string) context.Context {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, fourEyesHeaderKey{}, id)
+}
+
+func fourEyesHeaderFromCtx(ctx context.Context) *string {
+	id, ok := ctx.Value(fourEyesHeaderKey{}).(string)
+	if !ok || strings.TrimSpace(id) == "" {
+		return nil
+	}
+	return &id
+}
+
 // FourEyesConsumer atomically consumes one cosigned Four-Eyes approval (single-use CAS).
 type FourEyesConsumer interface {
 	ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, nodeID, actor string, now time.Time) (seal.Approval, error)
@@ -29,6 +51,12 @@ func (s *server) fourEyesConsumer() (FourEyesConsumer, bool) {
 // approval when -require-four-eyes is enabled OR when the caller explicitly attaches
 // a four_eyes_approval_id to an enforcement/containment request.
 func (s *server) enforceFourEyesGate(ctx context.Context, kind, nodeID string, subjects []string, approvalID *string) error {
+	return s.enforceFourEyesGateWithPayload(ctx, kind, nodeID, subjects, approvalID, "")
+}
+
+// enforceFourEyesGateWithPayload additionally verifies that a payload-bound approval
+// matches payload's SHA-256 digest before atomically consuming the single-use seal.
+func (s *server) enforceFourEyesGateWithPayload(ctx context.Context, kind, nodeID string, subjects []string, approvalID *string, payload string) error {
 	id := ""
 	if approvalID != nil {
 		id = strings.TrimSpace(*approvalID)
@@ -47,6 +75,13 @@ func (s *server) enforceFourEyesGate(ctx context.Context, kind, nodeID string, s
 	consumer, ok := s.fourEyesConsumer()
 	if !ok {
 		return notBuilt()
+	}
+	if st, ok := s.fourEyesStore(); ok {
+		existing, err := st.GetFourEyesApproval(ctx, id)
+		if err == nil && !existing.MatchesPayload(payload) {
+			return errs.Invalid("Four-Eyes payload mismatch",
+				fmt.Sprintf("Submitted payload does not match the SHA-256 digest sealed in approval %s.", id))
+		}
 	}
 	actor := domainauth.OperatorName(ctx, s.operator)
 	now := time.Now().UTC()

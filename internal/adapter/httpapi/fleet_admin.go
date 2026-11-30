@@ -48,11 +48,12 @@ func (s *server) handleNodesPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	q := domainfleet.NodeQuery{
-		Q:       r.URL.Query().Get("q"),
-		Cluster: cluster,
-		Status:  r.URL.Query().Get("status"),
-		Cursor:  r.URL.Query().Get("cursor"),
-		Limit:   limit,
+		Q:               r.URL.Query().Get("q"),
+		Cluster:         cluster,
+		AllowedClusters: domainauth.ContextAllowedClusters(r.Context()),
+		Status:          r.URL.Query().Get("status"),
+		Cursor:          r.URL.Query().Get("cursor"),
+		Limit:           limit,
 	}
 	var tunnels map[domainfleet.NodeID]bool
 	if s.fleetBroker != nil {
@@ -115,6 +116,15 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	hubURL := strings.TrimRight(strings.TrimSpace(body.HubURL), "/")
+	if hubURL != "" {
+		u, uerr := url.Parse(hubURL)
+		const badShell = "'\"`$;|&\r\n\t <>()*?[]\\"
+		if uerr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(hubURL, badShell) {
+			writeEnterpriseErr(w, http.StatusBadRequest, "hub_url must be a valid http:// or https:// URL without shell metacharacters")
+			return
+		}
+	}
 	ttl := time.Duration(body.TTLHours) * time.Hour
 	if ttl <= 0 {
 		ttl = 24 * time.Hour
@@ -132,7 +142,6 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	hubURL := strings.TrimRight(strings.TrimSpace(body.HubURL), "/")
 	if hubURL == "" {
 		hubURL = strings.TrimRight(s.hubPublicURL, "/")
 	}

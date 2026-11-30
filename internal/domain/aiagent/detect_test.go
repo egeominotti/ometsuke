@@ -80,3 +80,46 @@ func TestDetectClassifiesAgentsAndRollsUpChildShellSignals(t *testing.T) {
 		t.Fatalf("second agent = %+v, want low-risk Ollama", report.Agents[1])
 	}
 }
+
+func TestDetectAvoidsSubstringFalsePositivesAndRollsUpGrandchildren(t *testing.T) {
+	now := time.Date(2026, 11, 29, 21, 0, 0, 0, time.UTC)
+	benign1, _ := ledger.NewEntry(ledger.EntryFields{
+		At: now, Node: "db-01", Kind: ledger.KindExec,
+		Process: ledger.ProcessRef{ExecID: "b1", PID: 100, Binary: "/usr/bin/setgid", Args: "postgis --sql_cursor=1"},
+	})
+	benign2, _ := ledger.NewEntry(ledger.EntryFields{
+		At: now, Node: "app-01", Kind: ledger.KindExec,
+		Process: ledger.ProcessRef{ExecID: "b2", PID: 101, Binary: "/usr/bin/node", Args: "node mongoose-migrate.js"},
+	})
+	claude, _ := ledger.NewEntry(ledger.EntryFields{
+		At: now.Add(-10 * time.Second), Node: "ai-01", Kind: ledger.KindExec,
+		Process: ledger.ProcessRef{ExecID: "e-claude", PID: 200, Binary: "/usr/local/bin/claude", Args: "claude"},
+	})
+	shellChild, _ := ledger.NewEntry(ledger.EntryFields{
+		At: now.Add(-8 * time.Second), Node: "ai-01", Kind: ledger.KindExec,
+		Process: ledger.ProcessRef{ExecID: "e-sh", Parent: "e-claude", PID: 201, Binary: "/bin/sh", Args: "-c curl"},
+	})
+	curlGrandchild, _ := ledger.NewEntry(ledger.EntryFields{
+		At: now.Add(-5 * time.Second), Node: "ai-01", Kind: ledger.KindKprobe, Hook: "tcp_connect",
+		Args:    []string{"169.254.169.254"},
+		Process: ledger.ProcessRef{ExecID: "e-curl", Parent: "e-sh", PID: 202, Binary: "/usr/bin/curl", Args: "curl http://169.254.169.254/latest/meta-data/"},
+	})
+
+	rep := aiagent.Detect(now, []ledger.Entry{benign1, benign2, curlGrandchild, shellChild, claude})
+	if rep.TotalAgents != 1 {
+		t.Fatalf("TotalAgents = %d, want 1 (false positives leaked: %+v)", rep.TotalAgents, rep.Agents)
+	}
+	got := rep.Agents[0]
+	if got.Runtime != "Claude Code" {
+		t.Fatalf("Runtime = %q, want Claude Code", got.Runtime)
+	}
+	hasIMDS := false
+	for _, s := range got.Signals {
+		if s == "cloud-imds-ssrf" {
+			hasIMDS = true
+		}
+	}
+	if !hasIMDS {
+		t.Fatalf("grandchild IMDS SSRF signal did not roll up onto Claude Code: signals=%v", got.Signals)
+	}
+}

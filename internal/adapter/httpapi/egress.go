@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/egresscontrol"
@@ -33,6 +34,9 @@ func (s *server) GetEgress(ctx context.Context, r apitypes.GetEgressRequestObjec
 }
 
 func (s *server) ChangeEgress(ctx context.Context, r apitypes.ChangeEgressRequestObject) (apitypes.ChangeEgressResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub egress changes"); err != nil {
+		return nil, err
+	}
 	if s.egress == nil {
 		return nil, notBuilt()
 	}
@@ -47,6 +51,14 @@ func (s *server) ChangeEgress(ctx context.Context, r apitypes.ChangeEgressReques
 		}
 		for _, rule := range *b.Rules {
 			q.Rules = append(q.Rules, egress.Rule{Address: rule.Address, Port: rule.Port, ExpiresAt: rule.ExpiresAt})
+		}
+	}
+	if q.Action == "trial" || q.Action == "confirm" {
+		if strings.TrimSpace(b.Key) == "" || strings.TrimSpace(b.Generation) == "" || strings.TrimSpace(b.Revision) == "" || strings.TrimSpace(b.OperationID) == "" || strings.TrimSpace(b.Reason) == "" {
+			return nil, errs.Invalid("Incomplete egress review", "Supply the workload, generation, revision, operation ID and written reason.")
+		}
+		if err := s.enforceFourEyesGate(ctx, "policy-enforce", "", []string{b.Key, "egress:" + b.Key}, fourEyesHeaderFromCtx(ctx)); err != nil {
+			return nil, err
 		}
 	}
 	v, err := s.egress.Change(ctx, q)

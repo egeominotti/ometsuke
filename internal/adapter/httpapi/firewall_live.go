@@ -14,6 +14,9 @@ import (
 type LiveSocketReader func() ([]firewallmap.SocketInfo, bool)
 
 func (s *server) GetFirewallLive(ctx context.Context, _ apitypes.GetFirewallLiveRequestObject) (apitypes.GetFirewallLiveResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope requires specifying an allowed ?node=<id> for firewall live inspection"); err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
 	host, _ := os.Hostname()
 	var sockets []firewallmap.SocketInfo

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -22,6 +23,17 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	if responseStarted(w) {
 		s.log.DebugContext(r.Context(), "response cut short",
 			"method", r.Method, "path", r.URL.Path, "err", err)
+		return
+	}
+	if errors.Is(err, errs.ErrSealRequired) && strings.Contains(err.Error(), "tenant cluster scope") {
+		code := apitypes.ProblemCodeForbiddenToken
+		detail := err.Error()
+		s.writeProblem(w, r, apitypes.Problem{
+			Status: http.StatusForbidden,
+			Code:   &code,
+			Title:  "Forbidden by tenant cluster scope",
+			Detail: &detail,
+		})
 		return
 	}
 	status, p := apitypes.ProblemFor(err)

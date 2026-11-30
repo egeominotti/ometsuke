@@ -107,6 +107,9 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusForbidden, "heartbeat node_id mismatch")
 			return
 		}
+		if h.rejectLegacyForPQNode(w, r, authNode, hb.NodeID) {
+			return
+		}
 		node, err := h.svc.RecordHeartbeat(r.Context(), hb)
 		if err != nil {
 			writeDomainError(w, err)
@@ -129,6 +132,9 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		if authNode != "" && batch.NodeID != authNode {
 			writeJSONError(w, http.StatusForbidden, "ingest node_id mismatch")
+			return
+		}
+		if h.rejectLegacyForPQNode(w, r, authNode, batch.NodeID) {
 			return
 		}
 		if len(batch.Entries) > maxEntriesPerIngest {

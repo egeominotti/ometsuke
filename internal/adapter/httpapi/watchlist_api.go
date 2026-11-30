@@ -16,6 +16,9 @@ import (
 )
 
 func (s *server) handleWatchlist(w http.ResponseWriter, r *http.Request) {
+	if !s.requireGlobalScope(w, r, "tenant cluster scope forbids accessing the global IOC watchlist") {
+		return
+	}
 	if s.enterprise == nil {
 		writeEnterpriseErr(w, http.StatusServiceUnavailable, "watchlist store not configured")
 		return
@@ -76,6 +79,9 @@ func (s *server) handleWatchlist(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleWatchlistItem(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "DELETE required")
+		return
+	}
+	if !s.requireGlobalScope(w, r, "tenant cluster scope forbids modifying the global IOC watchlist") {
 		return
 	}
 	if s.enterprise == nil {
@@ -172,7 +178,13 @@ func (s *server) handleFleetNodesIOCHunt(w http.ResponseWriter, r *http.Request)
 	results := make([]nodeHit, 0, len(nodes))
 	total := 0
 	for _, n := range nodes {
-		scan := forensics.RunIOCScan(now, n.Hostname, q, nil, memmap.HostOverview{}, firewallmap.Snapshot{}, n.Sweep, nil)
+		var nodeEntries []ledger.Entry
+		if s.viewer != nil {
+			if page, perr := s.viewer.Entries(r.Context(), ledger.Query{Node: n.NodeID, Limit: ledger.MaxLimit}); perr == nil {
+				nodeEntries = page.Entries
+			}
+		}
+		scan := forensics.RunIOCScan(now, n.Hostname, q, nodeEntries, memmap.HostOverview{}, firewallmap.Snapshot{}, n.Sweep, nil)
 		total += scan.TotalMatches
 		results = append(results, nodeHit{
 			NodeID: n.NodeID, Hostname: n.Hostname, RiskScore: n.DFIRRiskScore,

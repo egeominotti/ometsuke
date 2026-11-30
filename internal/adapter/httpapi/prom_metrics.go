@@ -14,6 +14,9 @@ func (s *server) handlePromMetrics(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !s.requireGlobalScope(w, r, "tenant cluster scope forbids scraping global Prometheus metrics") {
+		return
+	}
 	ctx := r.Context()
 	var (
 		hasWaiting, hasLost, hasPolicies, hasPosture           bool

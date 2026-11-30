@@ -206,10 +206,9 @@ func parseProcMaps(raw string) []memmap.Region {
 		inode, _ := strconv.ParseUint(fields[4], 10, 64)
 		var pathname string
 		if len(fields) >= 6 {
-			// Preserve spaces in pathnames such as "/memfd:payload (deleted)".
-			if idx := strings.Index(line, fields[5]); idx >= 0 {
-				pathname = strings.TrimSpace(line[idx:])
-			}
+			// Slice strictly after the 5th field (inode) so pathnames containing spaces
+			// or tokens matching earlier hex columns are preserved verbatim.
+			pathname = sliceAfterNthField(line, 5)
 		}
 		regions = append(regions, memmap.Region{
 			Start:      startHex,
@@ -226,6 +225,19 @@ func parseProcMaps(raw string) []memmap.Region {
 		})
 	}
 	return regions
+}
+
+func sliceAfterNthField(s string, n int) string {
+	i := 0
+	for range n {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		for i < len(s) && s[i] != ' ' && s[i] != '\t' {
+			i++
+		}
+	}
+	return strings.TrimSpace(s[i:])
 }
 
 func parseKBField(val string) int64 {

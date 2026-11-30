@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/memmap"
 )
@@ -16,6 +17,10 @@ import (
 type ForensicsStore interface {
 	UpsertFleetForensics(ctx context.Context, f forensics.FleetNodeForensics) error
 	ListFleetForensics(ctx context.Context) ([]forensics.FleetNodeForensics, error)
+}
+
+type nodeSnapshotHistoryStore interface {
+	SaveDFIRSnapshotForNode(ctx context.Context, nodeID string, rep forensics.HostSweepReport) (forensics.SnapshotMeta, error)
 }
 
 // SetForensicsStore enables fleet-wide DFIR posture reporting and cross-node IOC hunting.
@@ -45,9 +50,15 @@ func (h *Handler) serveAgentForensics(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusForbidden, "forensics node_id mismatch")
 		return
 	}
+	if h.rejectLegacyForPQNode(w, r, authNode, domainfleet.NodeID(payload.NodeID)) {
+		return
+	}
 	if err := h.forensics.UpsertFleetForensics(r.Context(), payload); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if hist, ok := h.forensics.(nodeSnapshotHistoryStore); ok && payload.NodeID != "" && !payload.Sweep.CapturedAt.IsZero() {
+		_, _ = hist.SaveDFIRSnapshotForNode(r.Context(), payload.NodeID, payload.Sweep)
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"status": "accepted", "node_id": payload.NodeID})
 }

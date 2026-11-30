@@ -10,6 +10,9 @@ description: Open web console, CEL decision engine and DFIR workbench for Cilium
 homepage: https://github.com/egeominotti/ometsuke
 license: Apache-2.0
 
+scripts:
+  preinstall: deploy/packaging/preinstall.sh
+
 contents:
   - src: ${BIN_PATH:-dist/ometsuke}
     dst: /usr/local/bin/ometsuke

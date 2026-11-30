@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 // VerifyAudit opens the ledger database in dataDir and cryptographically verifies its audit hash chain.
 func VerifyAudit(ctx context.Context, dataDir string) (audit.ChainReport, error) {
 	path := filepath.Join(dataDir, ledgerName)
+	if _, err := os.Stat(path); err != nil {
+		return audit.ChainReport{}, fmt.Errorf("ledger database not found at %s: %w", path, err)
+	}
 	store, err := sqlite.Open(path, nil)
 	if err != nil {
 		return audit.ChainReport{}, fmt.Errorf("open ledger %s: %w", path, err)
@@ -27,6 +31,9 @@ func PruneLedger(ctx context.Context, dataDir string, olderThan time.Duration, a
 		return sqlite.PruneResult{}, fmt.Errorf("older-than duration must be positive")
 	}
 	path := filepath.Join(dataDir, ledgerName)
+	if _, err := os.Stat(path); err != nil {
+		return sqlite.PruneResult{}, fmt.Errorf("ledger database not found at %s: %w", path, err)
+	}
 	store, err := sqlite.Open(path, nil)
 	if err != nil {
 		return sqlite.PruneResult{}, fmt.Errorf("open ledger %s: %w", path, err)

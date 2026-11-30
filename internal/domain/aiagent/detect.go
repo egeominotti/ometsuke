@@ -77,11 +77,16 @@ func Detect(now time.Time, entries []ledger.Entry) Report {
 	}
 	found := make(map[string]*acc)
 
-	// Index parent ExecIDs that are recognized as AI agents so child-shell signals roll up.
+	// Index ExecID -> parent ExecID and recognized AI agent ExecIDs so multi-hop
+	// descendant calls (agent -> /bin/sh -> curl) roll up onto the parent agent.
 	agentByExec := make(map[ledger.ExecID]string)
+	parentByExec := make(map[ledger.ExecID]ledger.ExecID, len(entries))
 
 	// Pass 1: discover all AI agents regardless of chronological (DESC/ASC) entry order.
 	for _, e := range entries {
+		if e.Process.ExecID != "" && e.Process.Parent != "" && e.Process.Parent != e.Process.ExecID {
+			parentByExec[e.Process.ExecID] = e.Process.Parent
+		}
 		bin := sanitize(e.Process.Binary)
 		args := sanitize(e.Process.Args)
 		sig, matched := matchSignature(bin, args)
@@ -113,11 +118,20 @@ func Detect(now time.Time, entries []ledger.Entry) Report {
 		}
 	}
 
-	// Pass 2: roll up both direct agent events and child-process events onto their parent agent.
+	// Pass 2: roll up direct agent events and descendant tool events (up to 8 ancestor hops).
 	for _, e := range entries {
 		key := agentByExec[e.Process.ExecID]
-		if key == "" {
-			key = agentByExec[e.Process.Parent]
+		cur := e.Process.Parent
+		for hops := 0; key == "" && cur != "" && hops < 8; hops++ {
+			if k := agentByExec[cur]; k != "" {
+				key = k
+				break
+			}
+			next := parentByExec[cur]
+			if next == cur {
+				break
+			}
+			cur = next
 		}
 		if key == "" {
 			continue
@@ -164,23 +178,6 @@ var signalWeights = map[string]int{
 	"child-shell-or-net-tool":   20,
 	"outbound-tcp-egress":       15,
 	"gpu-or-model-weight-touch": 20,
-}
-
-func matchSignature(bin, args string) (signature, bool) {
-	base := strings.ToLower(path.Base(bin))
-	lowBin := strings.ToLower(bin)
-	lowArgs := ""
-	if args != "" {
-		lowArgs = strings.ToLower(args)
-	}
-	for _, sig := range signatures {
-		for _, tok := range sig.tokens {
-			if base == tok || strings.Contains(lowBin, tok) || (lowArgs != "" && strings.Contains(lowArgs, tok)) {
-				return sig, true
-			}
-		}
-	}
-	return signature{}, false
 }
 
 func lowerArgs(extra []string, procArgs string) string {

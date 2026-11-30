@@ -40,7 +40,7 @@ const ENGAGEMENTS = [
     meta: 'Custom Fleet SLA',
     summary: 'Dedicated engineering support, offline signed delivery, and dual-approval governance for regulated fleets.',
     points: [
-      'Signed offline packages for air-gapped and sovereign Linux fleets',
+      'SHA-256 verified offline bundles for air-gapped and sovereign Linux fleets',
       'Custom runtime rule engineering and auditor support sessions',
       'Dedicated response SLA and security advisory channel',
     ],

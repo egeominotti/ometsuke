@@ -70,6 +70,9 @@ func (s *server) ValidateGraph(ctx context.Context, q apitypes.ValidateGraphRequ
 }
 
 func (s *server) SaveGraph(ctx context.Context, q apitypes.SaveGraphRequestObject) (apitypes.SaveGraphResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids saving global decision graphs"); err != nil {
+		return nil, err
+	}
 	if s.graphs == nil {
 		return nil, notBuilt()
 	}

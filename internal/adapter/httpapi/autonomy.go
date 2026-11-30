@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/policies"
@@ -26,6 +27,9 @@ func (s *server) GetAutonomy(ctx context.Context, _ apitypes.GetAutonomyRequestO
 	return apitypes.GetAutonomy200JSONResponse{AutonomyStateJSONResponse: autonomyWire(v)}, nil
 }
 func (s *server) ChangeAutonomy(ctx context.Context, r apitypes.ChangeAutonomyRequestObject) (apitypes.ChangeAutonomyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub autonomy changes"); err != nil {
+		return nil, err
+	}
 	if s.autonomy == nil {
 		return nil, notBuilt()
 	}
@@ -39,6 +43,21 @@ func (s *server) ChangeAutonomy(ctx context.Context, r apitypes.ChangeAutonomyRe
 	}
 	if q.ConfirmTarget != nil {
 		change.ConfirmTarget = *q.ConfirmTarget
+	}
+	if change.Action == "approve" {
+		if strings.TrimSpace(change.Scope) == "" || change.Scope != change.ConfirmScope {
+			return nil, errs.Invalid("The directory confirmation does not match", "Type the exact canonical temporary directory.")
+		}
+		if strings.TrimSpace(change.Reason) == "" {
+			return nil, errs.Invalid("Reason required", "State why autonomy enforcement is approved.")
+		}
+		subjects := []string{strings.TrimSpace(change.Scope), "autonomy:" + strings.TrimSpace(change.Scope)}
+		if t := strings.TrimSpace(change.Target); t != "" {
+			subjects = append([]string{t, t + ":" + strings.TrimSpace(change.Scope)}, subjects...)
+		}
+		if err := s.enforceFourEyesGate(ctx, "policy-enforce", "", subjects, fourEyesHeaderFromCtx(ctx)); err != nil {
+			return nil, err
+		}
 	}
 	v, err := s.autonomy.Change(ctx, change)
 	if err != nil {

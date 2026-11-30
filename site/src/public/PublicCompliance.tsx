@@ -64,11 +64,11 @@ const FRAMEWORKS: Framework[] = [
     name: 'ISO 27001',
     scope: 'Technical Security Controls and Logging',
     summary:
-      'Runs fully self-hosted with signed offline packages, strong cryptographic log integrity, and zero mandatory external cloud dependencies.',
+      'Runs fully self-hosted with SHA-256 verified offline bundles, attested releases, cryptographic log integrity, and zero mandatory external cloud dependencies.',
     pillars: [
       { area: 'Protected Logging', detail: 'Tamper-evident audit chains ready for write-once archival storage.' },
       { area: 'Sovereign Hosting', detail: 'Full control over telemetry residency in private or air-gapped networks.' },
-      { area: 'Strong Cryptography', detail: 'Hybrid post-quantum key exchange and hardware-ready operator signatures.' },
+      { area: 'Strong Cryptography', detail: 'Hybrid post-quantum key exchange and API-verifiable cryptographic operator signatures.' },
     ],
   },
 ]
@@ -77,7 +77,7 @@ const GUARANTEES = [
   { title: 'Self-Hosted Sovereignty', body: 'All telemetry and audit logs stay inside your own network boundary.' },
   { title: 'Pre-Enforcement Preview', body: 'Assess workload impact before switching any policy out of monitor mode.' },
   { title: 'Automatic Fail-Safe', body: 'Remote hosts revert to safe observation mode if control heartbeats stop.' },
-  { title: 'Air-Gapped Delivery', body: 'Signed offline deployment packages built for restricted environments.' },
+  { title: 'Air-Gapped Delivery', body: 'SHA-256 verified offline deployment bundles built for restricted environments.' },
 ] as const
 
 export function PublicCompliance() {

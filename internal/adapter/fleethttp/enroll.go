@@ -68,10 +68,27 @@ func (h *Handler) serveRotate(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := h.pq.RotateNode(r.Context(), cred, in)
 	if err != nil {
+		if errors.Is(err, errs.ErrConflict) {
+			writeJSONError(w, http.StatusConflict, "concurrent key rotation conflict; retry with active credentials")
+			return
+		}
 		writeDomainError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// rejectLegacyForPQNode prevents a holder of the legacy shared node token from
+// impersonating a node that is already enrolled with Post-Quantum credentials.
+func (h *Handler) rejectLegacyForPQNode(w http.ResponseWriter, r *http.Request, authNode, targetNode domainfleet.NodeID) bool {
+	if authNode != "" || h.pq == nil || targetNode == "" {
+		return false
+	}
+	if _, active, err := h.pq.LookupNodeCred(r.Context(), targetNode); err == nil && active {
+		writeJSONError(w, http.StatusUnauthorized, "node requires Post-Quantum signed envelope authentication")
+		return true
+	}
+	return false
 }
 
 // verifyPQRequest authenticates a Post-Quantum composite SignedEnvelope + per-node bearer token.

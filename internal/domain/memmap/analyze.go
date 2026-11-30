@@ -1,8 +1,10 @@
 package memmap
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -67,6 +69,11 @@ func AnalyzeProcess(now time.Time, host string, live bool, raw RawProcess, conta
 	slices.SortStableFunc(regions, func(a, b Region) int {
 		if d := severityRank(b.Severity) - severityRank(a.Severity); d != 0 {
 			return d
+		}
+		au, aErr := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(a.Start), "0x"), 16, 64)
+		bu, bErr := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(b.Start), "0x"), 16, 64)
+		if aErr == nil && bErr == nil {
+			return cmp.Compare(au, bu)
 		}
 		return strings.Compare(a.Start, b.Start)
 	})

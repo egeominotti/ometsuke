@@ -24,7 +24,7 @@ func TestRunForensicsSweepFromSyntheticRoot(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(root, "tmp"), 0o755)
 	suidPath := filepath.Join(root, "tmp/rootme")
 	_ = os.WriteFile(suidPath, []byte("#!/bin/sh\n"), 0o755)
-	_ = os.Chmod(suidPath, 0o755|os.ModeSetuid)
+	_ = os.Chmod(suidPath, 0o755|os.ModeSetuid|os.ModeSetgid)
 
 	raw := hostinfo.RunForensicsSweepFrom(root, proc, []uint32{1})
 	if !raw.Live || raw.TaintMask != 4096 {
@@ -33,7 +33,7 @@ func TestRunForensicsSweepFromSyntheticRoot(t *testing.T) {
 	if len(raw.Persistence) < 2 {
 		t.Fatalf("persistence count = %d, want >= 2", len(raw.Persistence))
 	}
-	if len(raw.SUIDBinaries) != 1 || raw.SUIDBinaries[0].Path != "/tmp/rootme" {
-		t.Fatalf("unexpected SUID scan: %+v", raw.SUIDBinaries)
+	if len(raw.SUIDBinaries) != 1 || raw.SUIDBinaries[0].Path != "/tmp/rootme" || raw.SUIDBinaries[0].Mode != "6755" {
+		t.Fatalf("unexpected SUID+SGID scan: %+v", raw.SUIDBinaries)
 	}
 }

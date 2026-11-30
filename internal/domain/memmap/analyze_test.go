@@ -87,3 +87,37 @@ func TestBuildHostOverviewRanksFlaggedFirst(t *testing.T) {
 		t.Fatalf("top ranked PID = %d, want 200", ov.Processes[0].PID)
 	}
 }
+
+func TestAnalyzeProcessScoresOpenMemfdFDAndSortsVMAsNumerically(t *testing.T) {
+	now := time.Date(2026, 11, 29, 15, 0, 0, 0, time.UTC)
+	raw := memmap.RawProcess{
+		PID:          5555,
+		PPID:         1,
+		Name:         "stager",
+		Binary:       "/usr/bin/python3",
+		MapsReadable: true,
+		Regions: []memmap.Region{
+			{Start: "55a000000000", End: "55a000010000", SizeKB: 64, Perms: "r--p", Readable: true, Pathname: "/usr/bin/python3"},
+			{Start: "7f000000", End: "7f010000", SizeKB: 64, Perms: "r--p", Readable: true, Pathname: "/usr/lib/libfoo.so"},
+		},
+		OpenFDs: []memmap.OpenFD{
+			{FD: 7, Target: "/memfd:payload (deleted)"},
+		},
+	}
+	rep := memmap.AnalyzeProcess(now, "lab", true, raw, "", nil)
+	if rep.AnomalyScore < 30 || rep.TopSeverity != "high" {
+		t.Fatalf("open memfd FD was not scored: score=%d sev=%q", rep.AnomalyScore, rep.TopSeverity)
+	}
+	hasMemfd := false
+	for _, f := range rep.Findings {
+		if f.Code == "MEMFD_OPEN_FD" {
+			hasMemfd = true
+		}
+	}
+	if !hasMemfd {
+		t.Fatalf("expected MEMFD_OPEN_FD finding, got %+v", rep.Findings)
+	}
+	if len(rep.Regions) != 2 || rep.Regions[0].Start != "7f000000" {
+		t.Fatalf("regions not sorted numerically by hex address: %+v", rep.Regions)
+	}
+}

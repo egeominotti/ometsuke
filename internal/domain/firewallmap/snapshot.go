@@ -91,9 +91,9 @@ func BuildSnapshot(now time.Time, host string, live bool, sockets []SocketInfo, 
 		Listeners:  []SocketInfo{},
 	}
 
-	byWorkload := make(map[string]*WorkloadGate, len(snap.Workloads))
+	byWorkload := make(map[string]int, len(snap.Workloads))
 	for i := range snap.Workloads {
-		byWorkload[snap.Workloads[i].Name] = &snap.Workloads[i]
+		byWorkload[snap.Workloads[i].Name] = i
 	}
 
 	listeningPorts := make(map[int]bool)
@@ -228,17 +228,18 @@ func BuildSnapshot(now time.Time, host string, live bool, sockets []SocketInfo, 
 		case VerdictBlocked:
 			snap.BlockedFlows++
 		}
-		wg, ok := byWorkload[f.Workload]
+		idx, ok := byWorkload[f.Workload]
 		if !ok {
+			idx = len(snap.Workloads)
 			snap.Workloads = append(snap.Workloads, WorkloadGate{
 				Key:  f.WorkloadKind + ":" + f.Workload,
 				Name: f.Workload,
 				Kind: f.WorkloadKind,
 				Mode: "observe",
 			})
-			wg = &snap.Workloads[len(snap.Workloads)-1]
-			byWorkload[f.Workload] = wg
+			byWorkload[f.Workload] = idx
 		}
+		wg := &snap.Workloads[idx]
 		wg.Flows += f.Hits
 		if f.Verdict == VerdictFlagged {
 			wg.Flagged += f.Hits
@@ -248,6 +249,7 @@ func BuildSnapshot(now time.Time, host string, live bool, sockets []SocketInfo, 
 		}
 	}
 
+	snap.TotalFlows = len(flowMap)
 	slices.SortFunc(snap.Flows, func(a, b FlowEdge) int {
 		if d := verdictRank(b.Verdict) - verdictRank(a.Verdict); d != 0 {
 			return d
@@ -269,6 +271,5 @@ func BuildSnapshot(now time.Time, host string, live bool, sockets []SocketInfo, 
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
-	snap.TotalFlows = len(snap.Flows)
 	return snap
 }

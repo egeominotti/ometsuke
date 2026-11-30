@@ -16,6 +16,9 @@ func protectionWire(v policies.ProtectionView) apitypes.ProtectionStateJSONRespo
 	return out
 }
 func (s *server) GetProtection(ctx context.Context, _ apitypes.GetProtectionRequestObject) (apitypes.GetProtectionResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub protection inspection"); err != nil {
+		return nil, err
+	}
 	if s.protection == nil {
 		return nil, notBuilt()
 	}
@@ -26,6 +29,9 @@ func (s *server) GetProtection(ctx context.Context, _ apitypes.GetProtectionRequ
 	return apitypes.GetProtection200JSONResponse{ProtectionStateJSONResponse: protectionWire(v)}, nil
 }
 func (s *server) ChangeProtection(ctx context.Context, q apitypes.ChangeProtectionRequestObject) (apitypes.ChangeProtectionResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids local hub protection changes"); err != nil {
+		return nil, err
+	}
 	if s.protection == nil {
 		return nil, notBuilt()
 	}

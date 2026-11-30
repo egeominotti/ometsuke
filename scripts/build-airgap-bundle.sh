@@ -51,7 +51,7 @@ Type=simple
 User=ometsuke
 Group=ometsuke
 EnvironmentFile=-/etc/ometsuke/hub.env
-ExecStart=/usr/local/bin/ometsuke -data=/var/lib/ometsuke -require-four-eyes=true
+ExecStart=/usr/local/bin/ometsuke -data=/var/lib/ometsuke -operator-link=file -require-four-eyes=true
 Restart=on-failure
 RestartSec=5s
 NoNewPrivileges=true
@@ -73,14 +73,19 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-EnvironmentFile=/etc/ometsuke/agent.env
+User=ometsuke-agent
+Group=ometsuke-agent
+EnvironmentFile=-/etc/ometsuke/agent.env
 ExecStart=/usr/local/bin/ometsuke agent -credentials=/var/lib/ometsuke-agent/credentials.json -tetragon=unix:///var/run/tetragon/tetragon.sock -deadman-timeout=60s
 Restart=always
 RestartSec=5s
 NoNewPrivileges=true
 ProtectSystem=strict
+ProtectHome=true
 ReadWritePaths=/var/lib/ometsuke-agent
 PrivateTmp=true
+AmbientCapabilities=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 
 [Install]
 WantedBy=multi-user.target
@@ -92,13 +97,22 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 echo "==> Verifying offline bundle SHA-256 checksums..."
 (cd "$HERE" && sha256sum -c SHA256SUMS.txt >/dev/null)
+echo "==> Provisioning dedicated service users..."
+id -u ometsuke >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ometsuke --shell /usr/sbin/nologin ometsuke
+id -u ometsuke-agent >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ometsuke-agent --shell /usr/sbin/nologin ometsuke-agent
 echo "==> Installing ometsuke binary, curated policies, and systemd units..."
 install -m 0755 "$HERE/bin/ometsuke" /usr/local/bin/ometsuke
-install -d -m 0750 /etc/ometsuke /var/lib/ometsuke /var/lib/ometsuke-agent /usr/share/ometsuke
+install -d -m 0750 -o root -g ometsuke /etc/ometsuke
+install -d -m 0700 -o ometsuke -g ometsuke /var/lib/ometsuke
+install -d -m 0700 -o ometsuke-agent -g ometsuke-agent /var/lib/ometsuke-agent
+install -d -m 0755 /usr/share/ometsuke
 cp -R "$HERE/policies" /usr/share/ometsuke/
 cp -R "$HERE/graphs" /usr/share/ometsuke/
 install -m 0644 "$HERE/systemd/ometsuke-hub.service" /etc/systemd/system/ometsuke-hub.service
 install -m 0644 "$HERE/systemd/ometsuke-agent.service" /etc/systemd/system/ometsuke-agent.service
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl daemon-reload
+fi
 echo "Air-gap installation complete. Configure /etc/ometsuke/{hub,agent}.env and enable systemd units."
 EOF
 chmod 0755 "$BUNDLE_ROOT/install-airgap.sh"

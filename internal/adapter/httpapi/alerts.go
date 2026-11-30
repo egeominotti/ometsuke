@@ -11,6 +11,9 @@ import (
 )
 
 func (s *server) GetAlerts(ctx context.Context, _ apitypes.GetAlertsRequestObject) (apitypes.GetAlertsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global alert channels"); err != nil {
+		return nil, err
+	}
 	if s.alerts == nil {
 		return nil, notBuilt()
 	}
@@ -90,6 +93,9 @@ func (s *server) ListUncertainEmails(ctx context.Context, req apitypes.ListUncer
 }
 
 func (s *server) UpdateAlertSettings(ctx context.Context, req apitypes.UpdateAlertSettingsRequestObject) (apitypes.UpdateAlertSettingsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids changing global alert settings"); err != nil {
+		return nil, err
+	}
 	if req.Body == nil {
 		return nil, errs.Invalid(invalidTitle, "Provide the webhook settings.")
 	}
@@ -108,6 +114,9 @@ func alertSettings(s alerts.Settings) apitypes.AlertSettings {
 }
 
 func (s *server) UpdateAlertChannel(ctx context.Context, req apitypes.UpdateAlertChannelRequestObject) (apitypes.UpdateAlertChannelResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids changing global alert channels"); err != nil {
+		return nil, err
+	}
 	if s.alerts == nil {
 		return nil, notBuilt()
 	}

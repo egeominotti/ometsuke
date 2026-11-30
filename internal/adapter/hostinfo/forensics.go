@@ -227,12 +227,14 @@ func scanSUIDBinaries(rootFS string) []forensics.SUIDBinary {
 			if info.Mode()&(os.ModeSetuid|os.ModeSetgid) == 0 {
 				continue
 			}
-			perm := fmt.Sprintf("%04o", info.Mode().Perm())
+			special := 0
 			if info.Mode()&os.ModeSetuid != 0 {
-				perm = "4" + perm[1:]
-			} else {
-				perm = "2" + perm[1:]
+				special += 4
 			}
+			if info.Mode()&os.ModeSetgid != 0 {
+				special += 2
+			}
+			perm := fmt.Sprintf("%d%03o", special, info.Mode().Perm())
 			out = append(out, forensics.SUIDBinary{
 				Path:      "/" + rel + "/" + e.Name(),
 				Mode:      perm,

@@ -8,8 +8,31 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/policyschema"
 	appfleet "github.com/egeominotti/ometsuke/internal/app/fleet"
 	"github.com/egeominotti/ometsuke/internal/app/port"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
+
+// resolveDesiredPrecedence deduplicates global (node_id=="") and node-specific
+// policy rows by Name so a node-specific assignment always overrides a global
+// default instead of flapping enforce/monitor across heartbeats.
+func resolveDesiredPrecedence(desired []domainfleet.DesiredPolicy) []domainfleet.DesiredPolicy {
+	idxByName := make(map[string]int, len(desired))
+	out := make([]domainfleet.DesiredPolicy, 0, len(desired))
+	for _, p := range desired {
+		if idx, exists := idxByName[p.Name]; exists {
+			prev := out[idx]
+			prevNode := prev.NodeID != ""
+			curNode := p.NodeID != ""
+			if (curNode && !prevNode) || (curNode == prevNode && p.Revision > prev.Revision) {
+				out[idx] = p
+			}
+			continue
+		}
+		idxByName[p.Name] = len(out)
+		out = append(out, p)
+	}
+	return out
+}
 
 func reconcileFleetPolicies(ctx context.Context, client agentTransport, live port.Agent, dm *appfleet.DeadManSwitch, log *slog.Logger) {
 	desired, err := client.FetchDesiredPolicies(ctx)
@@ -20,6 +43,7 @@ func reconcileFleetPolicies(ctx context.Context, client agentTransport, live por
 	if live == nil || len(desired) == 0 {
 		return
 	}
+	desired = resolveDesiredPrecedence(desired)
 	existing, err := live.Policies(ctx)
 	if err != nil {
 		log.Warn("list local tetragon policies failed", "err", err)

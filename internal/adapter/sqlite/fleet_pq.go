@@ -188,22 +188,24 @@ func (s *Store) UpdateNodeTLSKex(ctx context.Context, nodeID domainfleet.NodeID,
 	return err
 }
 
-// RotateNodeCred replaces the active bearer hash and PQ public keys for nodeID without downtime.
-func (s *Store) RotateNodeCred(ctx context.Context, nodeID domainfleet.NodeID, newTokenHash string, newPub pqc.PublicIdentity, now time.Time) error {
+// RotateNodeCred atomically replaces the active bearer hash and PQ public keys
+// for nodeID using a Compare-And-Swap on expectedTokenHash so concurrent stale
+// rotation attempts fail with errs.ErrConflict (preserving PQKeyRotation.tla).
+func (s *Store) RotateNodeCred(ctx context.Context, nodeID domainfleet.NodeID, expectedTokenHash, newTokenHash string, newPub pqc.PublicIdentity, now time.Time) error {
 	if err := newPub.Check(); err != nil {
 		return err
 	}
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE fleet_node_credentials
 		SET token_hash = ?, pub_ed25519 = ?, pub_mldsa65 = ?, pub_hpke = ?, rotated_at = ?
-		WHERE node_id = ? AND revoked_at IS NULL
-	`, newTokenHash, newPub.Ed25519, newPub.MLDSA65, newPub.HPKE, now.UTC().UnixNano(), string(nodeID))
+		WHERE node_id = ? AND token_hash = ? AND revoked_at IS NULL
+	`, newTokenHash, newPub.Ed25519, newPub.MLDSA65, newPub.HPKE, now.UTC().UnixNano(), string(nodeID), expectedTokenHash)
 	if err != nil {
 		return err
 	}
 	n, _ := res.RowsAffected()
 	if n == 0 {
-		return errs.ErrNotFound
+		return errs.ErrConflict
 	}
 	s.wal.committed()
 	return nil

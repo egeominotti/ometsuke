@@ -64,11 +64,12 @@ func (c NodeCredential) Check() error {
 
 // NodeQuery filters and paginates unlimited fleet nodes server-side.
 type NodeQuery struct {
-	Q       string
-	Cluster string
-	Status  string // "", "online", "degraded", "offline"
-	Cursor  string // last NodeID seen (lexicographic keyset pagination)
-	Limit   int
+	Q               string
+	Cluster         string
+	AllowedClusters []string
+	Status          string // "", "online", "degraded", "offline"
+	Cursor          string // last NodeID seen (lexicographic keyset pagination)
+	Limit           int
 }
 
 // FleetSummary carries aggregate counts across the entire fleet regardless of pagination.

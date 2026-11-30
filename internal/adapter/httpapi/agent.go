@@ -23,6 +23,9 @@ func (s *server) GetAgent(context.Context, apitypes.GetAgentRequestObject) (apit
 // ConnectAgent answers connectAgent; the errors of Connect go to
 // writeError: 400, 409, or 502 with what is wrong.
 func (s *server) ConnectAgent(ctx context.Context, req apitypes.ConnectAgentRequestObject) (apitypes.ConnectAgentResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids changing the local hub Tetragon socket"); err != nil {
+		return nil, err
+	}
 	if s.agent == nil {
 		return nil, notBuilt()
 	}

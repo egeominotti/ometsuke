@@ -87,11 +87,16 @@ func TestFleetPQEnrollmentCollisionRevocationAndReEnroll(t *testing.T) {
 		t.Fatalf("add ledger entry: %v", err)
 	}
 
-	// Rotate credentials cleanly.
+	// Rotate credentials cleanly with CAS on previous token_hash.
 	idRot, _ := pqc.GenerateIdentity()
 	rotHash := pqc.SHA3Hex("omk_node_secret_rot")
-	if err := st.RotateNodeCred(ctx, "srv-01", rotHash, idRot.Public(), now.Add(time.Minute)); err != nil {
+	if err := st.RotateNodeCred(ctx, "srv-01", cred1.TokenHash, rotHash, idRot.Public(), now.Add(time.Minute)); err != nil {
 		t.Fatalf("RotateNodeCred: %v", err)
+	}
+	// Stale token_hash MUST fail with ErrConflict (prevents concurrent rotation hijack).
+	idStale, _ := pqc.GenerateIdentity()
+	if err := st.RotateNodeCred(ctx, "srv-01", cred1.TokenHash, pqc.SHA3Hex("omk_node_hijack"), idStale.Public(), now.Add(time.Minute)); !errors.Is(err, errs.ErrConflict) {
+		t.Fatalf("expected ErrConflict on stale rotation token_hash, got %v", err)
 	}
 	gotCred, ok, err := st.LookupActiveCredByNode(ctx, "srv-01")
 	if err != nil || !ok || gotCred.TokenHash != rotHash || gotCred.Public != idRot.Public() {
@@ -215,5 +220,25 @@ func TestFleetPQInfinitePaginationClusterPoliciesAndNodeSnapshots(t *testing.T) 
 	n1, err := st.LatestDFIRSnapshotForNode(ctx, "node-001")
 	if err != nil || n1 == nil || n1.RiskScore != 10 {
 		t.Fatalf("LatestDFIRSnapshotForNode(node-001) = %+v, %v", n1, err)
+	}
+
+	// Tenant AllowedClusters MUST filter BEFORE LIMIT so small pages return in-scope nodes and scoped summary.
+	scopedPage, err := st.QueryNodesPage(ctx, domainfleet.NodeQuery{
+		AllowedClusters: []string{"staging-us"},
+		Limit:           5,
+	}, now)
+	if err != nil {
+		t.Fatalf("scoped QueryNodesPage: %v", err)
+	}
+	if len(scopedPage.Nodes) != 5 {
+		t.Fatalf("scoped page nodes = %d, want 5 (filtered before LIMIT)", len(scopedPage.Nodes))
+	}
+	if scopedPage.Summary.Total != 40 || len(scopedPage.Summary.Clusters) != 1 || scopedPage.Summary.Clusters[0] != "staging-us" {
+		t.Fatalf("scoped summary leaked foreign clusters: %+v", scopedPage.Summary)
+	}
+	for _, n := range scopedPage.Nodes {
+		if n.Cluster != "staging-us" {
+			t.Fatalf("scoped page returned foreign node %s (%s)", n.ID, n.Cluster)
+		}
 	}
 }

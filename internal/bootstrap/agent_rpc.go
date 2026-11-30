@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/response"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/action"
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
@@ -90,7 +92,11 @@ func runAgentRPCLoop(ctx context.Context, client *fleetagent.PQClient, live port
 	}
 }
 
-func handleAgentRPC(ctx context.Context, req domainfleet.RPCRequest, live port.Agent, ring *recentRing, exec *response.Executor, cfg AgentConfig) domainfleet.RPCReply {
+type actionExecutor interface {
+	Execute(ctx context.Context, req action.Request) (action.Outcome, error)
+}
+
+func handleAgentRPC(ctx context.Context, req domainfleet.RPCRequest, live port.Agent, ring *recentRing, exec actionExecutor, cfg AgentConfig) domainfleet.RPCReply {
 	entries := ring.snapshot()
 	names := map[ledger.ContainerID]string{}
 	now := time.Now().UTC()
@@ -165,11 +171,12 @@ func handleAgentRPC(ctx context.Context, req domainfleet.RPCRequest, live port.A
 		if err := json.Unmarshal(req.Params, &act); err != nil {
 			return domainfleet.RPCReply{RequestID: req.ID, Status: http.StatusBadRequest, Error: "invalid action payload"}
 		}
-		if act.SealedBy == "" || act.Reason == "" {
-			return domainfleet.RPCReply{RequestID: req.ID, Status: http.StatusBadRequest, Error: "operator seal and reason required"}
+		opSeal, err := audit.NewSeal(audit.Operator(strings.TrimSpace(act.SealedBy)), now, audit.Approved, act.Reason, "")
+		if err != nil {
+			return domainfleet.RPCReply{RequestID: req.ID, Status: http.StatusBadRequest, Error: err.Error()}
 		}
 		res, err := exec.Execute(ctx, action.Request{
-			Kind: action.Kind(act.Kind), PID: act.PID, ContainerID: ledger.ContainerID(act.ContainerID),
+			Kind: action.Kind(act.Kind), PID: act.PID, ContainerID: ledger.ContainerID(act.ContainerID), Seal: opSeal,
 		})
 		if err != nil {
 			return domainfleet.RPCReply{RequestID: req.ID, Status: http.StatusBadRequest, Error: err.Error()}
