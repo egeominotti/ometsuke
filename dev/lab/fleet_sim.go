@@ -41,14 +41,10 @@ func runFleetSimulator(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	enrollToken, err := mintDevEnrollmentToken(ctx, token)
-	if err != nil {
-		return fmt.Errorf("mint dev PQ enrollment token: %w", err)
-	}
 
 	var clients []*fleetagent.PQClient
 	for _, spec := range devFleetNodes {
-		c, err := enrollOrLoadSimNode(ctx, spec, enrollToken)
+		c, err := enrollOrLoadSimNode(ctx, spec, token)
 		if err != nil {
 			return fmt.Errorf("enroll %s: %w", spec.id, err)
 		}
@@ -92,14 +88,14 @@ func waitForOperatorToken(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("timed out waiting for console operator token")
 }
 
-func mintDevEnrollmentToken(ctx context.Context, opToken string) (string, error) {
+func mintDevEnrollmentToken(ctx context.Context, opToken, cluster, label string) (string, error) {
 	var resp struct {
 		Token string `json:"token"`
 	}
 	body := map[string]any{
-		"label":               "compose-dev-fleet-sim",
-		"cluster":             "prod-ai",
-		"max_uses":            0,
+		"label":               "compose-dev-" + label,
+		"cluster":             cluster,
+		"max_uses":            1,
 		"ttl_hours":           168,
 		"insecure_allow_http": true,
 	}
@@ -109,7 +105,7 @@ func mintDevEnrollmentToken(ctx context.Context, opToken string) (string, error)
 	return resp.Token, nil
 }
 
-func enrollOrLoadSimNode(ctx context.Context, spec simNodeSpec, enrollToken string) (*fleetagent.PQClient, error) {
+func enrollOrLoadSimNode(ctx context.Context, spec simNodeSpec, opToken string) (*fleetagent.PQClient, error) {
 	credPath := filepath.Join("/tmp", fmt.Sprintf("pq-sim-%s.json", spec.id))
 	if cf, id, err := fleetagent.LoadCredentials(credPath); err == nil {
 		return fleetagent.NewPQClient(fleetagent.PQClientConfig{
@@ -117,6 +113,10 @@ func enrollOrLoadSimNode(ctx context.Context, spec simNodeSpec, enrollToken stri
 			Labels: cf.Labels, Token: cf.NodeToken, Identity: id, HubPub: cf.HubPublic,
 			CredentialsPath: credPath, InsecureAllowHTTP: true,
 		})
+	}
+	enrollToken, err := mintDevEnrollmentToken(ctx, opToken, spec.cluster, string(spec.id))
+	if err != nil {
+		return nil, fmt.Errorf("mint PQ enrollment token: %w", err)
 	}
 	cf, err := fleetagent.Enroll(ctx, fleetagent.EnrollConfig{
 		HubURL:            localAPI,

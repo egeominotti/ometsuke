@@ -114,6 +114,15 @@ func (s *server) handleFleetNodesForensics(w http.ResponseWriter, r *http.Reques
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if allowed, scoped := s.allowedNodeSet(r.Context()); scoped {
+		filtered := make([]forensics.FleetNodeForensics, 0, len(list))
+		for _, item := range list {
+			if allowed[item.NodeID] {
+				filtered = append(filtered, item)
+			}
+		}
+		list = filtered
+	}
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"nodes": list, "count": len(list)})
 }
 
@@ -130,6 +139,15 @@ func (s *server) handleFleetNodesIOCHunt(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if allowed, scoped := s.allowedNodeSet(r.Context()); scoped {
+		filtered := make([]forensics.FleetNodeForensics, 0, len(nodes))
+		for _, n := range nodes {
+			if allowed[n.NodeID] {
+				filtered = append(filtered, n)
+			}
+		}
+		nodes = filtered
 	}
 	ips := r.URL.Query().Get("ips")
 	pats := r.URL.Query().Get("patterns")

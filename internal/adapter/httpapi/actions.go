@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/app/actions"
@@ -20,6 +22,11 @@ func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRe
 	if b == nil {
 		return nil, errs.Invalid(invalidTitle, "Provide the response action and reason.")
 	}
+	hasPID := b.PID != nil && *b.PID > 0
+	hasContainer := b.ContainerID != nil && strings.TrimSpace(*b.ContainerID) != ""
+	if hasPID && hasContainer {
+		return nil, errs.Invalid(invalidTitle, "Specify either pid or container_id, not both.")
+	}
 	in := actions.Input{
 		Kind:   action.Kind(b.Kind),
 		Reason: b.Reason,
@@ -34,14 +41,28 @@ func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRe
 		in.PID = uint32(*b.PID)
 	}
 	if b.ContainerID != nil {
-		in.ContainerID = ledger.ContainerID(*b.ContainerID)
+		in.ContainerID = ledger.ContainerID(strings.TrimSpace(*b.ContainerID))
 	}
-	target := string(in.ContainerID)
-	if in.PID > 0 {
+	var target string
+	switch in.Kind {
+	case action.KindKillProcess, action.KindFreezeProcess:
+		if in.PID <= 1 {
+			return nil, errs.Invalid("Invalid PID", "Refusing to signal PID 0 or 1.")
+		}
 		target = strconv.FormatUint(uint64(in.PID), 10)
+	case action.KindPauseContainer, action.KindIsolateContainer:
+		target = string(in.ContainerID)
+		if target == "" {
+			return nil, errs.Invalid("Invalid container ID", "Container actions require a container ID.")
+		}
+	default:
+		return nil, errs.Invalid("Unknown action kind", "Action kind is not supported.")
 	}
-	subjects := []string{string(in.Kind) + ":" + target, target}
-	if err := s.enforceFourEyesGate(ctx, "action-execute", subjects, b.FourEyesApprovalID); err != nil {
+	if strings.TrimSpace(in.Reason) == "" {
+		return nil, fmt.Errorf("%w: response action requires a written reason", errs.ErrSealRequired)
+	}
+	subjects := []string{string(in.Kind) + ":" + target}
+	if err := s.enforceFourEyesGate(ctx, "action-execute", "", subjects, b.FourEyesApprovalID); err != nil {
 		return nil, err
 	}
 	outcome, err := s.actions.Execute(ctx, in)

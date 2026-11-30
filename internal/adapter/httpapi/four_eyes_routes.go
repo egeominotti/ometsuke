@@ -13,6 +13,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
+	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/seal"
 )
 
@@ -32,6 +33,27 @@ func (s *server) fourEyesStore() (FourEyesStore, bool) {
 	return st, ok
 }
 
+// resolveFourEyesActor binds authenticated requests strictly to the verified identity,
+// ignoring untrusted body.Actor so one user cannot spoof a second operator to self-approve.
+// In unauthenticated local loopback mode, body.Actor falls back to the configured operator.
+func (s *server) resolveFourEyesActor(ctx context.Context, bodyActor string) string {
+	if id, ok := domainauth.FromContext(ctx); ok {
+		return firstNonEmpty(id.AuditName(), id.Subject)
+	}
+	return firstNonEmpty(strings.TrimSpace(bodyActor), s.operator)
+}
+
+func (s *server) checkFourEyesScope(ctx context.Context, nodeID string) error {
+	nid := strings.TrimSpace(nodeID)
+	if nid == "" {
+		if len(domainauth.ContextAllowedClusters(ctx)) > 0 {
+			return fmt.Errorf("%w: tenant cluster scope forbids global Four-Eyes approvals", errs.ErrSealRequired)
+		}
+		return nil
+	}
+	return s.checkNodeAccess(ctx, domainfleet.NodeID(nid))
+}
+
 func (s *server) handleListFourEyes(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.fourEyesStore()
 	if !ok {
@@ -45,6 +67,15 @@ func (s *server) handleListFourEyes(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if len(domainauth.ContextAllowedClusters(r.Context())) > 0 {
+		filtered := make([]seal.Approval, 0, len(list))
+		for _, a := range list {
+			if s.checkFourEyesScope(r.Context(), a.NodeID) == nil {
+				filtered = append(filtered, a)
+			}
+		}
+		list = filtered
 	}
 	now := time.Now().UTC()
 	for i := range list {
@@ -78,7 +109,11 @@ func (s *server) handleCreateFourEyes(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, "Invalid JSON payload.")
 		return
 	}
-	actor := firstNonEmpty(strings.TrimSpace(body.Actor), domainauth.OperatorName(r.Context(), s.operator))
+	if err := s.checkFourEyesScope(r.Context(), body.NodeID); err != nil {
+		s.writeClusterScopeErr(w, err)
+		return
+	}
+	actor := s.resolveFourEyesActor(r.Context(), body.Actor)
 	ttl := time.Duration(body.TTLMinutes) * time.Minute
 	a, err := seal.NewApproval(time.Now().UTC(), seal.CreateRequest{
 		Kind: body.Kind, Subject: body.Subject, NodeID: body.NodeID,
@@ -112,6 +147,10 @@ func (s *server) handleCosignFourEyes(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, code, err.Error())
 		return
 	}
+	if err := s.checkFourEyesScope(r.Context(), existing.NodeID); err != nil {
+		s.writeClusterScopeErr(w, err)
+		return
+	}
 	var body struct {
 		Actor        string `json:"actor"`
 		Reason       string `json:"reason"`
@@ -123,7 +162,7 @@ func (s *server) handleCosignFourEyes(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, "Invalid JSON payload.")
 		return
 	}
-	actor := firstNonEmpty(strings.TrimSpace(body.Actor), domainauth.OperatorName(r.Context(), s.operator))
+	actor := s.resolveFourEyesActor(r.Context(), body.Actor)
 	updated, err := existing.Cosign(time.Now().UTC(), seal.CosignRequest{
 		CosignedBy: actor, Reason: body.Reason,
 		SignatureAlg: body.SignatureAlg, PublicKeyHex: body.PublicKeyHex, SignatureHex: body.SignatureHex,
@@ -153,7 +192,15 @@ func (s *server) handleRejectFourEyes(w http.ResponseWriter, r *http.Request) {
 	}
 	existing, err := st.GetFourEyesApproval(r.Context(), strings.TrimSpace(r.PathValue("id")))
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusNotFound, err.Error())
+		code := http.StatusInternalServerError
+		if errors.Is(err, errs.ErrNotFound) {
+			code = http.StatusNotFound
+		}
+		writeEnterpriseErr(w, code, err.Error())
+		return
+	}
+	if err := s.checkFourEyesScope(r.Context(), existing.NodeID); err != nil {
+		s.writeClusterScopeErr(w, err)
 		return
 	}
 	var body struct {
@@ -164,7 +211,7 @@ func (s *server) handleRejectFourEyes(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, "Invalid JSON payload.")
 		return
 	}
-	actor := firstNonEmpty(strings.TrimSpace(body.Actor), domainauth.OperatorName(r.Context(), s.operator))
+	actor := s.resolveFourEyesActor(r.Context(), body.Actor)
 	updated, err := existing.Reject(time.Now().UTC(), actor, body.Reason)
 	if err != nil {
 		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())

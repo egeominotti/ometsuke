@@ -28,8 +28,12 @@ func (s *server) handlePolicyBlastRadius(w http.ResponseWriter, r *http.Request)
 			Limit:  ledger.MaxLimit,
 			Policy: name,
 		}); err == nil {
-			obs = make([]policy.BlastObservation, 0, len(page.Entries))
-			for _, e := range page.Entries {
+			entries := page.Entries
+			if allowed, scoped := s.allowedNodeSet(r.Context()); scoped {
+				entries = filterEntriesByAllowedNodes(entries, allowed)
+			}
+			obs = make([]policy.BlastObservation, 0, len(entries))
+			for _, e := range entries {
 				obs = append(obs, policy.BlastObservation{
 					At:        e.At,
 					Policy:    e.Policy,

@@ -188,25 +188,31 @@ func (s *server) handleGitOpsExport(w http.ResponseWriter, r *http.Request) {
 	writeEnterpriseJSON(w, http.StatusOK, bundle)
 }
 
-func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (archive []byte, pubHex, sigHex string) {
+func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (archive []byte, pubHex, sigHex string, err error) {
 	var jsonl bytes.Buffer
 	recordCount := 0
 	if s.audit != nil {
-		if err := s.audit.Export(ctx, &jsonl); err == nil {
-			recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
+		if err := s.audit.Export(ctx, &jsonl); err != nil {
+			return nil, "", "", fmt.Errorf("export audit records: %w", err)
 		}
+		recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
 	}
 	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
 	if s.enterprise != nil {
-		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
-			chain = c
+		c, err := s.enterprise.VerifyAuditChain(ctx)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("verify audit chain: %w", err)
 		}
+		if !c.Valid {
+			return nil, "", "", fmt.Errorf("audit chain verification failed: %s", c.Reason)
+		}
+		chain = c
 	}
-	chainJSON, _ := json.MarshalIndent(chain, "", "  ")
-
-	jsonlSum := sha256Hex(jsonl.Bytes())
-	chainSum := sha256Hex(chainJSON)
-	manifestObj := map[string]any{
+	chainJSON, err := json.MarshalIndent(chain, "", "  ")
+	if err != nil {
+		return nil, "", "", fmt.Errorf("marshal chain proof: %w", err)
+	}
+	manifestJSON, err := json.MarshalIndent(map[string]any{
 		"schema":              "ometsuke.worm-audit.v1",
 		"generated_at":        now.Format(time.RFC3339),
 		"s3_object_lock_mode": "COMPLIANCE",
@@ -215,33 +221,51 @@ func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (arch
 		"audit_chain_valid":   chain.Valid,
 		"audit_head_hash":     chain.HeadHash,
 		"files": map[string]string{
-			"audit-records.jsonl": jsonlSum,
-			"chain-proof.json":    chainSum,
+			"audit-records.jsonl": sha256Hex(jsonl.Bytes()),
+			"chain-proof.json":    sha256Hex(chainJSON),
 		},
-	}
-	manifestJSON, _ := json.MarshalIndent(manifestObj, "", "  ")
-	pubHex, sigHex = s.signArtifact(manifestJSON)
-	sigDoc, _ := json.MarshalIndent(map[string]string{
-		"algorithm":  "ed25519",
-		"public_key": pubHex,
-		"signature":  sigHex,
 	}, "", "  ")
-
+	if err != nil {
+		return nil, "", "", fmt.Errorf("marshal worm manifest: %w", err)
+	}
+	pubHex, sigHex = s.signArtifact(manifestJSON)
+	sigDoc, err := json.MarshalIndent(map[string]string{
+		"algorithm": "ed25519", "public_key": pubHex, "signature": sigHex,
+	}, "", "  ")
+	if err != nil {
+		return nil, "", "", fmt.Errorf("marshal manifest signature: %w", err)
+	}
 	var out bytes.Buffer
 	gz := gzip.NewWriter(&out)
 	tw := tar.NewWriter(gz)
-	addTarFile(tw, "audit-records.jsonl", jsonl.Bytes(), now)
-	addTarFile(tw, "chain-proof.json", chainJSON, now)
-	addTarFile(tw, "worm-manifest.json", manifestJSON, now)
-	addTarFile(tw, "manifest.sig.json", sigDoc, now)
-	_ = tw.Close()
-	_ = gz.Close()
-	return out.Bytes(), pubHex, sigHex
+	entries := [4]struct {
+		name string
+		data []byte
+	}{
+		{"audit-records.jsonl", jsonl.Bytes()}, {"chain-proof.json", chainJSON},
+		{"worm-manifest.json", manifestJSON}, {"manifest.sig.json", sigDoc},
+	}
+	for _, f := range entries {
+		if err := addTarFile(tw, f.name, f.data, now); err != nil {
+			return nil, "", "", fmt.Errorf("write %s: %w", f.name, err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return nil, "", "", fmt.Errorf("close worm tar: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		return nil, "", "", fmt.Errorf("close worm gzip: %w", err)
+	}
+	return out.Bytes(), pubHex, sigHex, nil
 }
 
 func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
-	archive, _, sigHex := s.buildWORMArchiveBytes(r.Context(), now)
+	archive, _, sigHex, err := s.buildWORMArchiveBytes(r.Context(), now)
+	if err != nil {
+		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if sigHex != "" {
 		w.Header().Set("X-Ometsuke-Signature", "ed25519:"+sigHex)
 	}
@@ -257,8 +281,7 @@ func (s *server) signArtifact(data []byte) (pubHex, sigHex string) {
 	}
 	priv := ed25519.NewKeyFromSeed(s.signingSeed)
 	pub := priv.Public().(ed25519.PublicKey)
-	sig := ed25519.Sign(priv, data)
-	return hex.EncodeToString(pub), hex.EncodeToString(sig)
+	return hex.EncodeToString(pub), hex.EncodeToString(ed25519.Sign(priv, data))
 }
 
 func sha256Hex(b []byte) string {
@@ -266,12 +289,10 @@ func sha256Hex(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func addTarFile(tw *tar.Writer, name string, data []byte, mod time.Time) {
-	_ = tw.WriteHeader(&tar.Header{
-		Name:    name,
-		Mode:    0o600,
-		Size:    int64(len(data)),
-		ModTime: mod,
-	})
-	_, _ = tw.Write(data)
+func addTarFile(tw *tar.Writer, name string, data []byte, mod time.Time) error {
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(data)), ModTime: mod}); err != nil {
+		return err
+	}
+	_, err := tw.Write(data)
+	return err
 }

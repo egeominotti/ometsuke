@@ -11,9 +11,16 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+)
+
+var (
+	bucketRe = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+	regionRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 )
 
 // PutSignInput holds parameters for signing an S3 Object Lock PUT request.
@@ -39,22 +46,28 @@ type SignedPut struct {
 // SignPutObject builds an AWS Signature Version 4 signed PUT request with
 // S3 Object Lock headers and Content-MD5 required for immutable COMPLIANCE retention.
 func SignPutObject(in PutSignInput) (SignedPut, error) {
-	ep := strings.TrimRight(strings.TrimSpace(in.Endpoint), "/")
-	bucket := strings.Trim(strings.TrimSpace(in.Bucket), "/")
-	key := strings.TrimLeft(strings.TrimSpace(in.ObjectKey), "/")
-	if ep == "" || bucket == "" || key == "" {
-		return SignedPut{}, fmt.Errorf("worm s3 endpoint, bucket and object key are required")
+	u, err := validateEndpoint(in.Endpoint)
+	if err != nil {
+		return SignedPut{}, err
 	}
-	if strings.TrimSpace(in.AccessKey) == "" || strings.TrimSpace(in.SecretKey) == "" {
+	bucket, err := validateBucket(in.Bucket)
+	if err != nil {
+		return SignedPut{}, err
+	}
+	key, err := validateObjectKey(in.ObjectKey)
+	if err != nil {
+		return SignedPut{}, err
+	}
+	region, err := validateRegion(in.Region)
+	if err != nil {
+		return SignedPut{}, err
+	}
+	accessKey, err := validateAccessKey(in.AccessKey)
+	if err != nil {
+		return SignedPut{}, err
+	}
+	if strings.TrimSpace(in.SecretKey) == "" {
 		return SignedPut{}, fmt.Errorf("worm s3 access key and secret key are required")
-	}
-	u, err := url.Parse(ep)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return SignedPut{}, fmt.Errorf("invalid worm s3 endpoint %q", in.Endpoint)
-	}
-	region := strings.TrimSpace(in.Region)
-	if region == "" {
-		region = "us-east-1"
 	}
 	mode := strings.ToUpper(strings.TrimSpace(in.LockMode))
 	if mode == "" {
@@ -136,7 +149,7 @@ func SignPutObject(in PutSignInput) (SignedPut, error) {
 	signature := hex.EncodeToString(hmacSHA256(kSigning, stringToSign))
 
 	authHeader := fmt.Sprintf("AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
-		in.AccessKey, scope, signedHeaders, signature)
+		accessKey, scope, signedHeaders, signature)
 
 	outHeaders := map[string]string{
 		"Authorization":                       authHeader,
@@ -150,6 +163,87 @@ func SignPutObject(in PutSignInput) (SignedPut, error) {
 	return SignedPut{URL: targetURL, Headers: outHeaders}, nil
 }
 
+func validateEndpoint(raw string) (*url.URL, error) {
+	ep := strings.TrimSpace(raw)
+	if ep == "" {
+		return nil, fmt.Errorf("worm s3 endpoint, bucket and object key are required")
+	}
+	u, err := url.Parse(ep)
+	if err != nil || u.Host == "" || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Opaque != "" {
+		return nil, fmt.Errorf("invalid worm s3 endpoint")
+	}
+	if u.User != nil {
+		return nil, fmt.Errorf("worm s3 endpoint must not contain userinfo")
+	}
+	if u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(ep, "#") {
+		return nil, fmt.Errorf("worm s3 endpoint must not contain query or fragment")
+	}
+	for seg := range strings.SplitSeq(u.Path, "/") {
+		if seg == ".." {
+			return nil, fmt.Errorf("worm s3 endpoint path must not contain traversal segments")
+		}
+	}
+	return u, nil
+}
+
+func validateBucket(raw string) (string, error) {
+	bucket := strings.TrimSpace(raw)
+	if bucket == "" {
+		return "", fmt.Errorf("worm s3 endpoint, bucket and object key are required")
+	}
+	if !bucketRe.MatchString(bucket) || strings.Contains(bucket, "..") {
+		return "", fmt.Errorf("invalid worm s3 bucket %q", bucket)
+	}
+	return bucket, nil
+}
+
+func validateObjectKey(raw string) (string, error) {
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f || r == '?' || r == '#' {
+			return "", fmt.Errorf("invalid worm s3 object key")
+		}
+	}
+	key := strings.TrimLeft(strings.TrimSpace(raw), "/")
+	if key == "" {
+		return "", fmt.Errorf("worm s3 endpoint, bucket and object key are required")
+	}
+	for seg := range strings.SplitSeq(key, "/") {
+		if seg == ".." || seg == "." {
+			return "", fmt.Errorf("worm s3 object key must not contain traversal segments")
+		}
+	}
+	return key, nil
+}
+
+func validateRegion(raw string) (string, error) {
+	region := strings.TrimSpace(raw)
+	if region == "" {
+		return "us-east-1", nil
+	}
+	if !regionRe.MatchString(region) {
+		return "", fmt.Errorf("invalid worm s3 region %q", region)
+	}
+	return region, nil
+}
+
+func validateAccessKey(raw string) (string, error) {
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f {
+			return "", fmt.Errorf("invalid worm s3 access key")
+		}
+	}
+	ak := strings.TrimSpace(raw)
+	if ak == "" {
+		return "", fmt.Errorf("worm s3 access key and secret key are required")
+	}
+	for _, r := range ak {
+		if unicode.IsSpace(r) || r == ',' || r == '/' {
+			return "", fmt.Errorf("invalid worm s3 access key")
+		}
+	}
+	return ak, nil
+}
+
 func hmacSHA256(key []byte, msg string) []byte {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte(msg))
@@ -157,9 +251,25 @@ func hmacSHA256(key []byte, msg string) []byte {
 }
 
 func encodeS3Path(p string) string {
-	segs := strings.Split(p, "/")
-	for i, s := range segs {
-		segs[i] = url.PathEscape(s)
+	const upperHex = "0123456789ABCDEF"
+	var b strings.Builder
+	b.Grow(len(p))
+	for i := range len(p) {
+		c := p[i]
+		if isSigV4Unreserved(c) || c == '/' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('%')
+		b.WriteByte(upperHex[c>>4])
+		b.WriteByte(upperHex[c&0x0F])
 	}
-	return strings.Join(segs, "/")
+	return b.String()
+}
+
+func isSigV4Unreserved(c byte) bool {
+	return (c >= 'A' && c <= 'Z') ||
+		(c >= 'a' && c <= 'z') ||
+		(c >= '0' && c <= '9') ||
+		c == '-' || c == '_' || c == '.' || c == '~'
 }

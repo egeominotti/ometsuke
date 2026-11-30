@@ -14,7 +14,7 @@ import (
 
 // FourEyesConsumer atomically consumes one cosigned Four-Eyes approval (single-use CAS).
 type FourEyesConsumer interface {
-	ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, actor string, now time.Time) (seal.Approval, error)
+	ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, nodeID, actor string, now time.Time) (seal.Approval, error)
 }
 
 func (s *server) fourEyesConsumer() (FourEyesConsumer, bool) {
@@ -28,7 +28,7 @@ func (s *server) fourEyesConsumer() (FourEyesConsumer, bool) {
 // enforceFourEyesGate checks and atomically consumes a single-use cosigned Four-Eyes
 // approval when -require-four-eyes is enabled OR when the caller explicitly attaches
 // a four_eyes_approval_id to an enforcement/containment request.
-func (s *server) enforceFourEyesGate(ctx context.Context, kind string, subjects []string, approvalID *string) error {
+func (s *server) enforceFourEyesGate(ctx context.Context, kind, nodeID string, subjects []string, approvalID *string) error {
 	id := ""
 	if approvalID != nil {
 		id = strings.TrimSpace(*approvalID)
@@ -56,10 +56,10 @@ func (s *server) enforceFourEyesGate(ctx context.Context, kind string, subjects 
 		if subj == "" {
 			continue
 		}
-		consumed, err := consumer.ConsumeFourEyesApproval(ctx, id, kind, subj, actor, now)
+		consumed, err := consumer.ConsumeFourEyesApproval(ctx, id, kind, subj, nodeID, actor, now)
 		if err == nil {
 			s.recordGovernanceAudit(ctx, actor, audit.Approved, audit.ActFourEyesConsume, consumed.Subject,
-				fmt.Sprintf("%s kind=%s req=%s cosign=%s crypto=%v", consumed.ID, consumed.Kind, consumed.RequestedBy, consumed.CosignedBy, consumed.VerifiedCrypto),
+				fmt.Sprintf("%s kind=%s node=%s req=%s cosign=%s crypto=%v", consumed.ID, consumed.Kind, consumed.NodeID, consumed.RequestedBy, consumed.CosignedBy, consumed.VerifiedCrypto),
 				"Atomically consumed single-use Four-Eyes approval")
 			return nil
 		}

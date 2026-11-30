@@ -205,10 +205,16 @@ func parseStaticTokens(raw string) ([]adapterauth.StaticToken, error) {
 			return nil, err
 		}
 		var clusters []string
-		if len(parts) == 4 && strings.TrimSpace(parts[3]) != "" {
-			clusters = domainauth.NormalizeClusters(strings.FieldsFunc(parts[3], func(r rune) bool {
-				return r == '|' || r == ';'
-			}))
+		if len(parts) == 4 {
+			rawClusters := strings.TrimSpace(parts[3])
+			if rawClusters != "*" {
+				clusters = domainauth.NormalizeClusters(strings.FieldsFunc(rawClusters, func(r rune) bool {
+					return r == '|' || r == ';'
+				}))
+				if len(clusters) == 0 {
+					return nil, fmt.Errorf("OMETSUKE_AUTH_TOKENS entry for %q has empty cluster scope; omit the trailing ':' or specify '*' for global access", parts[2])
+				}
+			}
 		}
 		out = append(out, adapterauth.StaticToken{
 			Token: parts[0],

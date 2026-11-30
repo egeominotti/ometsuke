@@ -48,23 +48,32 @@ func reconcileFleetPolicies(ctx context.Context, client agentTransport, live por
 			continue
 		}
 		if p.Mode == "enforce" && cur.Mode == policy.Watch && cur.State == policy.Enabled && p.SealedBy != "" {
+			if dm != nil && dm.IsTripped(p.Name, p.Revision) {
+				log.Warn("dead-man switch tripped this policy revision; refusing automatic re-enforce until a new human-sealed revision is published",
+					"policy", p.Name, "revision", p.Revision)
+				continue
+			}
 			if err := live.SetPolicyMode(ctx, p.Name, policy.Enforce); err != nil {
 				log.Warn("fleet policy enforce transition refused", "policy", p.Name, "err", err)
 			} else {
 				if dm != nil {
-					dm.Arm(p.Name, now)
+					dm.Arm(p.Name, p.Revision, now)
 				}
-				log.Info("fleet policy switched to sealed enforce (dead-man switch armed)", "policy", p.Name, "sealed_by", p.SealedBy)
+				log.Info("fleet policy switched to sealed enforce (dead-man switch armed)", "policy", p.Name, "revision", p.Revision, "sealed_by", p.SealedBy)
 			}
-		} else if p.Mode == "monitor" && cur.Mode == policy.Enforce {
-			if err := live.SetPolicyMode(ctx, p.Name, policy.Watch); err == nil && dm != nil {
+		} else if p.Mode == "monitor" {
+			if cur.Mode == policy.Enforce {
+				if err := live.SetPolicyMode(ctx, p.Name, policy.Watch); err == nil && dm != nil {
+					dm.Disarm(p.Name)
+				}
+			} else if dm != nil {
 				dm.Disarm(p.Name)
 			}
 		}
 	}
 }
 
-func rollbackDeadManPolicies(ctx context.Context, live port.Agent, policies []string, log *slog.Logger) {
+func rollbackDeadManPolicies(ctx context.Context, live port.Agent, dm *appfleet.DeadManSwitch, policies []string, log *slog.Logger) {
 	if live == nil || len(policies) == 0 {
 		return
 	}
@@ -72,6 +81,9 @@ func rollbackDeadManPolicies(ctx context.Context, live port.Agent, policies []st
 		if err := live.SetPolicyMode(ctx, name, policy.Watch); err != nil {
 			log.Error("dead-man switch rollback to monitor failed", "policy", name, "err", err)
 		} else {
+			if dm != nil {
+				dm.MarkRolledBack(name)
+			}
 			log.Warn("dead-man switch automatically reverted policy to monitor mode after hub heartbeat loss", "policy", name)
 		}
 	}

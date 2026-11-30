@@ -43,10 +43,12 @@ func (s *server) ListNodePolicies(ctx context.Context, req apitypes.ListNodePoli
 	if s.fleetSvc == nil {
 		return nil, notBuilt()
 	}
-	if req.ID != "all" {
-		if err := s.checkNodeAccess(ctx, domainfleet.NodeID(req.ID)); err != nil {
-			return nil, err
+	if req.ID == "all" {
+		if len(domainauth.ContextAllowedClusters(ctx)) > 0 {
+			return nil, s.checkClusterAccess(ctx, "*")
 		}
+	} else if err := s.checkNodeAccess(ctx, domainfleet.NodeID(req.ID)); err != nil {
+		return nil, err
 	}
 	policies, err := s.fleetSvc.DesiredPolicies(ctx, domainfleet.NodeID(req.ID))
 	if err != nil {
@@ -83,6 +85,14 @@ func (s *server) AssignNodePolicy(ctx context.Context, req apitypes.AssignNodePo
 	}
 	if req.ID != "all" {
 		p.NodeID = domainfleet.NodeID(req.ID)
+	}
+	if err := p.Check(); err != nil {
+		return nil, err
+	}
+	if b.Mode == apitypes.FleetPolicyModeEnforce {
+		if err := s.enforceFourEyesGate(ctx, "policy-enforce", string(p.NodeID), []string{b.Name}, b.FourEyesApprovalID); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.fleetSvc.AssignPolicy(ctx, p); err != nil {
 		return nil, err

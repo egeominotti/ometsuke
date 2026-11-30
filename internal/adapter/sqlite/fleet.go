@@ -27,7 +27,7 @@ func (s *Store) UpsertNode(ctx context.Context, node domainfleet.Node) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			hostname = excluded.hostname,
-			cluster = excluded.cluster,
+			cluster = CASE WHEN fleet_nodes.cluster != '' THEN fleet_nodes.cluster ELSE excluded.cluster END,
 			labels_json = excluded.labels_json,
 			tetragon_version = excluded.tetragon_version,
 			kernel_version = excluded.kernel_version,

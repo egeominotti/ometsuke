@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -86,17 +87,21 @@ func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit 
 }
 
 // UpdateFourEyesApproval atomically persists a cosigned or rejected Four-Eyes transition
-// only while the stored row is still pending_second_seal (preventing TOCTOU overwrites
-// proven by specs/tla/FourEyesSeal.tla).
+// only while the stored row is still pending_second_seal and unexpired (preventing TOCTOU
+// overwrites and post-expiry cosigns proven by specs/tla/FourEyesSeal.tla).
 func (s *Store) UpdateFourEyesApproval(ctx context.Context, a seal.Approval) error {
+	cosignedNS := timeToUnixNano(a.CosignedAt)
+	if cosignedNS == 0 {
+		cosignedNS = time.Now().UTC().UnixNano()
+	}
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE four_eyes_seals
 		SET status = ?, cosigned_by = ?, cosigned_at = ?, cosign_reason = ?,
 		    signature_alg = ?, public_key_hex = ?, signature_hex = ?, verified_crypto = ?
-		WHERE id = ? AND status = ?`,
+		WHERE id = ? AND status = ? AND expires_at >= ?`,
 		string(a.Status), a.CosignedBy, timeToUnixNano(a.CosignedAt), a.CosignReason,
 		a.SignatureAlg, a.PublicKeyHex, a.SignatureHex, boolInt(a.VerifiedCrypto),
-		a.ID, string(seal.StatusPending),
+		a.ID, string(seal.StatusPending), cosignedNS,
 	)
 	if err != nil {
 		return err
@@ -113,12 +118,15 @@ func (s *Store) UpdateFourEyesApproval(ctx context.Context, a seal.Approval) err
 }
 
 // ConsumeFourEyesApproval atomically marks one sealed, unexpired approval as consumed
-// for an exact (kind, subject) enforcement or containment action. Concurrent callers
+// for an exact (kind, subject, node_id) enforcement or containment action. Concurrent callers
 // racing with the same approval ID are serialized by the SQLite CAS guard (proven by
 // NoApprovalReplay in specs/tla/FourEyesSeal.tla).
-func (s *Store) ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, actor string, now time.Time) (seal.Approval, error) {
+func (s *Store) ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, nodeID, actor string, now time.Time) (seal.Approval, error) {
 	nowUTC := now.UTC()
 	nowNS := nowUTC.UnixNano()
+	kind = strings.TrimSpace(kind)
+	subject = strings.TrimSpace(subject)
+	nodeID = strings.TrimSpace(nodeID)
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE four_eyes_seals
 		SET status = ?, consumed_at = ?, consumed_by = ?
@@ -127,11 +135,12 @@ func (s *Store) ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, 
 		  AND consumed_at = 0
 		  AND LOWER(kind) = LOWER(?)
 		  AND subject = ?
+		  AND node_id = ?
 		  AND expires_at > ?
 		  AND LOWER(TRIM(requested_by)) != LOWER(TRIM(cosigned_by))
 		  AND TRIM(cosigned_by) != ''`,
 		string(seal.StatusConsumed), nowNS, actor,
-		id, string(seal.StatusSealed), kind, subject, nowNS,
+		id, string(seal.StatusSealed), kind, subject, nodeID, nowNS,
 	)
 	if err != nil {
 		return seal.Approval{}, err
@@ -142,7 +151,7 @@ func (s *Store) ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, 
 		if gerr != nil {
 			return seal.Approval{}, gerr
 		}
-		if verr := cur.ValidateForExecution(nowUTC, kind, subject); verr != nil {
+		if verr := cur.ValidateForExecution(nowUTC, kind, subject, nodeID); verr != nil {
 			return seal.Approval{}, verr
 		}
 		return seal.Approval{}, errs.ErrConflict

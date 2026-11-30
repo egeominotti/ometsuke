@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Prevent macOS BSD cp/tar from emitting AppleDouble (._*) files or xattr metadata.
+export COPYFILE_DISABLE=1
+export COPY_EXTENDED_ATTRIBUTES_DISABLE=1
+
 # Builds a self-contained, zero-internet air-gapped Linux deployment bundle
 # containing: static CGO_ENABLED=0 binary, all 116 curated TracingPolicies,
 # all 18 CEL decision graphs, Helm chart, hardened systemd units, offline
@@ -99,6 +103,9 @@ echo "Air-gap installation complete. Configure /etc/ometsuke/{hub,agent}.env and
 EOF
 chmod 0755 "$BUNDLE_ROOT/install-airgap.sh"
 
+# Strip macOS AppleDouble (._*) and Finder (.DS_Store) files before checksumming.
+find "$BUNDLE_ROOT" -type f \( -name '._*' -o -name '.DS_Store' \) -delete
+
 echo "==> Computing SHA256SUMS.txt"
 (
   cd "$BUNDLE_ROOT"
@@ -110,5 +117,11 @@ echo "==> Computing SHA256SUMS.txt"
 )
 
 TARBALL="$OUT_DIR/${BUNDLE_NAME}.tar.gz"
-tar -C "$STAGE" -czf "$TARBALL" "$BUNDLE_NAME"
+TAR_FLAGS=()
+for flag in --no-xattrs --no-mac-metadata; do
+  if tar "$flag" -cf /dev/null -C "$BUNDLE_ROOT" SHA256SUMS.txt >/dev/null 2>&1; then
+    TAR_FLAGS+=("$flag")
+  fi
+done
+tar ${TAR_FLAGS[@]+"${TAR_FLAGS[@]}"} -C "$STAGE" -czf "$TARBALL" "$BUNDLE_NAME"
 echo "Built air-gap offline bundle: $TARBALL ($(wc -c <"$TARBALL" | tr -d ' ') bytes)"

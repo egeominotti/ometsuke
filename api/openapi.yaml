@@ -2082,6 +2082,10 @@ components:
           type: string
           minLength: 1
           x-oapi-codegen-extra-tags: {nonnull: 'true'}
+        four_eyes_approval_id:
+          type: string
+          minLength: 1
+          x-oapi-codegen-extra-tags: {nonnull: 'true'}
     ForensicsIOCMatch:
       type: object
       required: [rule_id, indicator, kind, source, severity, mitre, title, subject, evidence, observed_at]

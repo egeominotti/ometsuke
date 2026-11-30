@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,5 +62,83 @@ func TestUploaderPushesSignedComplianceArchive(t *testing.T) {
 	st := up.Status()
 	if !st.Configured || st.PushCount != 1 || st.LastETag != "deadbeef1234" {
 		t.Fatalf("unexpected status: %+v", st)
+	}
+}
+
+func TestUploaderDoesNotFollow307Redirect(t *testing.T) {
+	var targetHits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/replayed-put", http.StatusTemporaryRedirect)
+	}))
+	defer redirector.Close()
+
+	up := s3worm.New(s3worm.Config{
+		Endpoint:      redirector.URL,
+		Bucket:        "audit-worm",
+		Region:        "eu-west-1",
+		AccessKey:     "test-ak",
+		SecretKey:     "test-sk-super-secret",
+		RetentionDays: 365,
+	})
+	_, err := up.Push(t.Context(), []byte("signed-payload"), time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC))
+	if err == nil {
+		t.Fatal("expected error when S3 endpoint returns 307 redirect, got nil")
+	}
+	if !strings.Contains(err.Error(), "HTTP 307") {
+		t.Fatalf("expected HTTP 307 error, got %v", err)
+	}
+	if got := targetHits.Load(); got != 0 {
+		t.Fatalf("redirect target was hit %d times, want 0", got)
+	}
+	if st := up.Status(); st.PushCount != 0 || st.LastError == "" {
+		t.Fatalf("unexpected status after refused redirect: %+v", st)
+	}
+}
+
+func TestUploaderStatusSanitizesEndpointAndTruncatesError(t *testing.T) {
+	longBody := "<Error><Message>" + strings.Repeat("SECRET_UPSTREAM_BODY_", 25) + "</Message></Error>"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = io.WriteString(w, longBody)
+	}))
+	defer srv.Close()
+
+	up := s3worm.New(s3worm.Config{
+		Endpoint:  srv.URL,
+		Bucket:    "audit-worm",
+		Region:    "eu-west-1",
+		AccessKey: "test-ak",
+		SecretKey: "test-sk-super-secret",
+	})
+	if _, err := up.Push(t.Context(), []byte("payload"), time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)); err == nil {
+		t.Fatal("expected HTTP 502 error")
+	}
+	st := up.Status()
+	if len([]rune(st.LastError)) > 160 {
+		t.Fatalf("LastError length = %d, want <= 160: %q", len([]rune(st.LastError)), st.LastError)
+	}
+	if !strings.HasSuffix(st.LastError, "...") {
+		t.Fatalf("expected truncated LastError ending with ..., got %q", st.LastError)
+	}
+
+	dirty := s3worm.New(s3worm.Config{
+		Endpoint:  "https://ak:supersecret@s3.eu-central-1.amazonaws.com/custom?token=leak#frag",
+		Bucket:    "audit-worm",
+		Region:    "eu-central-1",
+		AccessKey: "test-ak",
+		SecretKey: "test-sk-super-secret",
+	})
+	dirtyStatus := dirty.Status()
+	if dirtyStatus.Endpoint != "https://s3.eu-central-1.amazonaws.com/custom" {
+		t.Fatalf("sanitized Endpoint = %q", dirtyStatus.Endpoint)
+	}
+	if strings.Contains(dirtyStatus.Endpoint, "supersecret") || strings.Contains(dirtyStatus.Endpoint, "leak") {
+		t.Fatalf("Endpoint leaked secret/query: %q", dirtyStatus.Endpoint)
 	}
 }

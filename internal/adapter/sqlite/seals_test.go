@@ -151,7 +151,7 @@ func TestFourEyesApprovalSingleUseConsumeCASPreventsReplay(t *testing.T) {
 	}
 
 	// Wrong subject must fail without consuming the seal.
-	if _, err := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "other-policy", "bob@acme.io", now.Add(2*time.Second)); err == nil {
+	if _, err := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "other-policy", "", "bob@acme.io", now.Add(2*time.Second)); err == nil {
 		t.Fatal("expected wrong subject consume to fail")
 	}
 
@@ -161,7 +161,7 @@ func TestFourEyesApprovalSingleUseConsumeCASPreventsReplay(t *testing.T) {
 	var wg sync.WaitGroup
 	for range racers {
 		wg.Go(func() {
-			_, cerr := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "ometsuke-ai-agent-credential-read", "carol@acme.io", now.Add(3*time.Second))
+			_, cerr := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "ometsuke-ai-agent-credential-read", "", "carol@acme.io", now.Add(3*time.Second))
 			errsCh <- cerr
 		})
 	}
@@ -186,5 +186,56 @@ func TestFourEyesApprovalSingleUseConsumeCASPreventsReplay(t *testing.T) {
 	got, err := store.GetFourEyesApproval(t.Context(), req.ID)
 	if err != nil || got.Status != seal.StatusConsumed || got.ConsumedBy != "carol@acme.io" || got.ConsumedAt.IsZero() {
 		t.Fatalf("consumed approval state = %+v, err=%v", got, err)
+	}
+}
+
+func TestFourEyesApprovalNodeScopeAndExpirySQLiteCAS(t *testing.T) {
+	store, err := sqlite.Open(filepath.Join(t.TempDir(), "seals-scope.db"), nil)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer store.Close()
+
+	now := time.Date(2026, 11, 29, 22, 10, 0, 0, time.UTC)
+	req, err := seal.NewApproval(now, seal.CreateRequest{
+		Kind: "policy-enforce", Subject: "cred-guard", NodeID: "ai-gpu-01",
+		Reason: "node scoped enforce", RequestedBy: "alice@acme.io",
+	})
+	if err != nil {
+		t.Fatalf("NewApproval: %v", err)
+	}
+	if err := store.CreateFourEyesApproval(t.Context(), req); err != nil {
+		t.Fatalf("CreateFourEyesApproval: %v", err)
+	}
+
+	// SQLite CAS must refuse updating past expires_at even if domain check is bypassed.
+	expiredWrite := req
+	expiredWrite.Status = seal.StatusSealed
+	expiredWrite.CosignedBy = "bob@acme.io"
+	expiredWrite.CosignedAt = req.ExpiresAt.Add(time.Second)
+	expiredWrite.CosignReason = "late race"
+	if err := store.UpdateFourEyesApproval(t.Context(), expiredWrite); !errors.Is(err, errs.ErrConflict) {
+		t.Fatalf("expired UpdateFourEyesApproval = %v, want ErrConflict", err)
+	}
+
+	sealed, err := req.Cosign(now.Add(time.Second), seal.CosignRequest{
+		CosignedBy: "bob@acme.io", Reason: "approved",
+	})
+	if err != nil {
+		t.Fatalf("Cosign: %v", err)
+	}
+	if err := store.UpdateFourEyesApproval(t.Context(), sealed); err != nil {
+		t.Fatalf("UpdateFourEyesApproval: %v", err)
+	}
+
+	// H2: Node-scoped seal MUST be rejected on local hub ("") and other nodes without consuming it.
+	if _, err := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "cred-guard", "", "carol@acme.io", now.Add(2*time.Second)); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("local hub consume of node-scoped seal = %v, want ErrInvalid", err)
+	}
+	if _, err := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "cred-guard", "other-node", "carol@acme.io", now.Add(2*time.Second)); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("wrong node consume = %v, want ErrInvalid", err)
+	}
+	if _, err := store.ConsumeFourEyesApproval(t.Context(), req.ID, "policy-enforce", "cred-guard", "ai-gpu-01", "carol@acme.io", now.Add(3*time.Second)); err != nil {
+		t.Fatalf("matching node consume failed: %v", err)
 	}
 }

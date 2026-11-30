@@ -1877,6 +1877,7 @@ export interface components {
             yaml: string;
             mode: components["schemas"]["FleetPolicyMode"];
             reason: string;
+            four_eyes_approval_id?: string;
         };
         ForensicsIOCMatch: {
             rule_id: string;

@@ -76,6 +76,7 @@ func (s *server) handleListTokens(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	list = filterTokensByScope(r.Context(), list)
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{
 		"tokens":             list,
 		"hub_public_url":     s.hubPublicURL,
@@ -103,6 +104,17 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, "invalid json body")
 		return
 	}
+	cluster := strings.TrimSpace(body.Cluster)
+	if id, ok := domainauth.FromContext(r.Context()); ok && id.ClusterScoped() {
+		if cluster == "" {
+			writeEnterpriseErr(w, http.StatusForbidden, "tenant cluster scope requires specifying an allowed cluster for enrollment tokens")
+			return
+		}
+		if err := s.checkClusterAccess(r.Context(), cluster); err != nil {
+			s.writeClusterScopeErr(w, err)
+			return
+		}
+	}
 	ttl := time.Duration(body.TTLHours) * time.Hour
 	if ttl <= 0 {
 		ttl = 24 * time.Hour
@@ -110,7 +122,7 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 	op := domainauth.OperatorName(r.Context(), s.operator)
 	rawTok, meta, err := s.fleetPQ.CreateEnrollmentToken(r.Context(), appfleet.CreateTokenInput{
 		Label:     body.Label,
-		Cluster:   body.Cluster,
+		Cluster:   cluster,
 		Labels:    body.Labels,
 		MaxUses:   body.MaxUses,
 		TTL:       ttl,
@@ -132,8 +144,8 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		hubURL = scheme + "://" + r.Host
 	}
 	installURL := hubURL + "/api/v1/fleet/install.sh?token=" + url.QueryEscape(rawTok)
-	if body.Cluster != "" {
-		installURL += "&cluster=" + url.QueryEscape(body.Cluster)
+	if cluster != "" {
+		installURL += "&cluster=" + url.QueryEscape(cluster)
 	}
 	extra := ""
 	if body.AllowRemoteActions {
@@ -163,6 +175,9 @@ func (s *server) handleRevokeToken(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		writeEnterpriseErr(w, http.StatusBadRequest, "invalid token id")
+		return
+	}
+	if !s.verifyTokenRevokeScope(w, r, id) {
 		return
 	}
 	if err := s.fleetPQ.RevokeEnrollmentToken(r.Context(), id); err != nil {
@@ -199,88 +214,4 @@ func (s *server) handleDeleteNode(w http.ResponseWriter, r *http.Request) {
 	op := domainauth.OperatorName(r.Context(), s.operator)
 	s.recordFleetAudit(r.Context(), op, audit.ActFleetRevoke, string(nodeID), "revoked credentials and closed tunnel", "Revoked managed fleet node")
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"revoked": true, "node_id": nodeID})
-}
-
-func (s *server) handleStartSSHDeploy(w http.ResponseWriter, r *http.Request) {
-	if s.sshDeploy == nil {
-		writeEnterpriseErr(w, http.StatusServiceUnavailable, "SSH deploy runner unavailable")
-		return
-	}
-	if !s.sshAllowed(r) {
-		writeEnterpriseErr(w, http.StatusForbidden, "SSH deploy is disabled on non-loopback hubs unless -allow-ssh-deploy is enabled")
-		return
-	}
-	var body struct {
-		Targets    []string `json:"targets"`
-		JumpHost   string   `json:"jump_host"`
-		PrivateKey string   `json:"private_key"`
-		InstallURL string   `json:"install_url"`
-		ExtraArgs  string   `json:"extra_args"`
-		Reason     string   `json:"reason"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeEnterpriseErr(w, http.StatusBadRequest, "invalid json body")
-		return
-	}
-	if strings.TrimSpace(body.Reason) == "" {
-		writeEnterpriseErr(w, http.StatusBadRequest, "operator seal reason is required for SSH deployment")
-		return
-	}
-	op := domainauth.OperatorName(r.Context(), s.operator)
-	job, err := s.sshDeploy.StartJob(context.WithoutCancel(r.Context()), body.Targets, body.JumpHost, body.PrivateKey, body.InstallURL, body.ExtraArgs, op, body.Reason)
-	if err != nil {
-		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	s.recordFleetAudit(r.Context(), op, audit.ActFleetSSHDeploy, strconv.Itoa(len(body.Targets))+" host(s)", strings.Join(body.Targets, ","), body.Reason)
-	writeEnterpriseJSON(w, http.StatusAccepted, job)
-}
-
-func (s *server) handleGetSSHDeploy(w http.ResponseWriter, r *http.Request) {
-	if s.sshDeploy == nil {
-		writeEnterpriseErr(w, http.StatusServiceUnavailable, "SSH deploy runner unavailable")
-		return
-	}
-	job, ok := s.sshDeploy.GetJob(r.URL.Query().Get("job_id"))
-	if !ok {
-		writeEnterpriseErr(w, http.StatusNotFound, "ssh deploy job not found")
-		return
-	}
-	writeEnterpriseJSON(w, http.StatusOK, job)
-}
-
-func (s *server) handleRemoteNodeAction(w http.ResponseWriter, r *http.Request) {
-	if s.fleetBroker == nil {
-		writeEnterpriseErr(w, http.StatusServiceUnavailable, "reverse rpc broker unavailable")
-		return
-	}
-	nodeID := domainfleet.NodeID(r.PathValue("id"))
-	if err := s.checkNodeAccess(r.Context(), nodeID); err != nil {
-		s.writeClusterScopeErr(w, err)
-		return
-	}
-	var body domainfleet.RemoteActionRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeEnterpriseErr(w, http.StatusBadRequest, "invalid json body")
-		return
-	}
-	if strings.TrimSpace(body.Reason) == "" {
-		writeEnterpriseErr(w, http.StatusBadRequest, "operator seal reason is required")
-		return
-	}
-	body.SealedBy = domainauth.OperatorName(r.Context(), s.operator)
-	raw, _ := json.Marshal(body)
-	rep, err := s.fleetBroker.Call(r.Context(), nodeID, domainfleet.RPCExecuteAction, raw)
-	if err != nil {
-		writeEnterpriseErr(w, http.StatusServiceUnavailable, err.Error())
-		return
-	}
-	if rep.Status >= 400 {
-		writeEnterpriseErr(w, rep.Status, rep.Error)
-		return
-	}
-	s.recordFleetAudit(r.Context(), body.SealedBy, audit.ActFleetRemoteAction, string(nodeID), body.Kind, body.Reason)
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(rep.Payload)
 }

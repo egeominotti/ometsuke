@@ -5,6 +5,7 @@ package seal
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -166,8 +167,12 @@ func (a Approval) Cosign(now time.Time, req CosignRequest) (Approval, error) {
 
 // Reject marks a pending Four-Eyes approval as rejected by an operator.
 func (a Approval) Reject(now time.Time, actor, reason string) (Approval, error) {
+	nowUTC := now.UTC()
 	if a.Status != StatusPending {
 		return Approval{}, errs.Invalid("Approval not pending", fmt.Sprintf("Approval %s is already %s.", a.ID, a.Status))
+	}
+	if nowUTC.After(a.ExpiresAt) {
+		return Approval{}, errs.Invalid("Approval expired", "Expired Four-Eyes requests cannot be rejected.")
 	}
 	actor = strings.TrimSpace(actor)
 	reason = strings.TrimSpace(reason)
@@ -177,7 +182,7 @@ func (a Approval) Reject(now time.Time, actor, reason string) (Approval, error) 
 	out := a
 	out.Status = StatusRejected
 	out.CosignedBy = actor
-	out.CosignedAt = now.UTC()
+	out.CosignedAt = nowUTC
 	out.CosignReason = reason
 	return out, nil
 }
@@ -191,8 +196,8 @@ func (a Approval) EffectiveStatus(now time.Time) Status {
 }
 
 // ValidateForExecution verifies that an approval is dual-sealed, unexpired, unconsumed,
-// and bound to the exact requested action kind and subject before single-use consumption.
-func (a Approval) ValidateForExecution(now time.Time, kind, subject string) error {
+// and bound to the exact requested action kind, subject, and node scope before single-use consumption.
+func (a Approval) ValidateForExecution(now time.Time, kind, subject, nodeID string) error {
 	if a.Status == StatusConsumed || !a.ConsumedAt.IsZero() {
 		return fmt.Errorf("%w: Four-Eyes approval %s was already consumed", errs.ErrConflict, a.ID)
 	}
@@ -205,8 +210,10 @@ func (a Approval) ValidateForExecution(now time.Time, kind, subject string) erro
 	if strings.TrimSpace(a.RequestedBy) == "" || strings.TrimSpace(a.CosignedBy) == "" || strings.EqualFold(strings.TrimSpace(a.RequestedBy), strings.TrimSpace(a.CosignedBy)) {
 		return fmt.Errorf("%w: Four-Eyes approval %s lacks two distinct operators", errs.ErrSealRequired, a.ID)
 	}
-	if !strings.EqualFold(strings.TrimSpace(a.Kind), strings.TrimSpace(kind)) || strings.TrimSpace(a.Subject) != strings.TrimSpace(subject) {
-		return errs.Invalid("Four-Eyes approval mismatch", fmt.Sprintf("Approval %s is bound to %s/%s, not %s/%s.", a.ID, a.Kind, a.Subject, kind, subject))
+	if !strings.EqualFold(strings.TrimSpace(a.Kind), strings.TrimSpace(kind)) ||
+		strings.TrimSpace(a.Subject) != strings.TrimSpace(subject) ||
+		strings.TrimSpace(a.NodeID) != strings.TrimSpace(nodeID) {
+		return errs.Invalid("Four-Eyes approval mismatch", fmt.Sprintf("Approval %s is bound to %s/%s (node=%q), not %s/%s (node=%q).", a.ID, a.Kind, a.Subject, a.NodeID, kind, subject, nodeID))
 	}
 	return nil
 }
@@ -242,6 +249,9 @@ func verifyCosignSignature(alg, pubHex, sigHex, challengeHex string) error {
 		ecPub, ok := parsed.(*ecdsa.PublicKey)
 		if !ok {
 			return errs.Invalid("Invalid ECDSA public key", "Public key is not an ECDSA key.")
+		}
+		if ecPub.Curve != elliptic.P256() {
+			return errs.Invalid("Invalid ECDSA curve", "Public key must use the P-256 (secp256r1) curve.")
 		}
 		digest := sha256.Sum256(challengeBytes)
 		if !ecdsa.VerifyASN1(ecPub, digest[:], sigBytes) {

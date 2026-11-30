@@ -159,7 +159,7 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 		}
 		if err := transport.SendHeartbeat(ctx, ver, hostKernel, caps, 0); err != nil {
 			log.Warn("fleet heartbeat failed", "err", err)
-			rollbackDeadManPolicies(ctx, liveAgent, deadman.HeartbeatFailed(time.Now().UTC()), log)
+			rollbackDeadManPolicies(ctx, liveAgent, deadman, deadman.HeartbeatFailed(time.Now().UTC()), log)
 			return
 		}
 		deadman.HeartbeatOK(time.Now().UTC())

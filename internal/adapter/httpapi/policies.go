@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
@@ -98,14 +100,23 @@ func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequ
 	if err := s.policyArea(r.Name); err != nil {
 		return nil, err
 	}
-	if err := s.enforceFourEyesGate(ctx, "policy-enforce", []string{r.Name}, r.Body.FourEyesApprovalID); err != nil {
+	if r.Body == nil {
+		return nil, errs.Invalid(invalidTitle, "Provide confirmation and a written reason.")
+	}
+	if r.Body.Confirm != r.Name {
+		return nil, errs.Invalid("Confirmation mismatch", "Type the exact policy name to confirm enforcement.")
+	}
+	if strings.TrimSpace(r.Body.Reason) == "" {
+		return nil, fmt.Errorf("%w: enforcing a policy requires a written reason", errs.ErrSealRequired)
+	}
+	if r.Body.ProtectionRevision != nil && s.protection == nil {
+		return nil, notBuilt()
+	}
+	if err := s.enforceFourEyesGate(ctx, "policy-enforce", "", []string{r.Name}, r.Body.FourEyesApprovalID); err != nil {
 		return nil, err
 	}
 	var err error
 	if revision := r.Body.ProtectionRevision; revision != nil {
-		if s.protection == nil {
-			return nil, notBuilt()
-		}
 		err = s.protection.EnforceReview(ctx, r.Name, r.Body.Reason, r.Body.Confirm, *revision)
 	} else {
 		err = s.policies.Enforce(ctx, r.Name, r.Body.Reason, r.Body.Confirm)

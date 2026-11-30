@@ -9,12 +9,19 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/worm"
 )
+
+const maxStatusErrorLen = 160
+
+func noRedirects(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
+}
 
 // Config defines the S3 Object Lock destination. Credentials are never exposed in Status.
 type Config struct {
@@ -81,7 +88,8 @@ func New(cfg Config) *Uploader {
 	if !strings.HasSuffix(cfg.Prefix, "/") {
 		cfg.Prefix += "/"
 	}
-	if strings.TrimSpace(cfg.LockMode) == "" {
+	cfg.LockMode = strings.ToUpper(strings.TrimSpace(cfg.LockMode))
+	if cfg.LockMode == "" {
 		cfg.LockMode = "COMPLIANCE"
 	}
 	if cfg.RetentionDays <= 0 {
@@ -89,7 +97,14 @@ func New(cfg Config) *Uploader {
 	}
 	client := cfg.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		client = &http.Client{
+			Timeout:       30 * time.Second,
+			CheckRedirect: noRedirects,
+		}
+	} else if client.CheckRedirect == nil {
+		cloned := *client
+		cloned.CheckRedirect = noRedirects
+		client = &cloned
 	}
 	return &Uploader{cfg: cfg, client: client}
 }
@@ -148,7 +163,12 @@ func (u *Uploader) Push(ctx context.Context, archiveBytes []byte, now time.Time)
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		err = fmt.Errorf("s3 worm put returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		snippet := truncateError(string(body))
+		if snippet != "" {
+			err = fmt.Errorf("s3 worm put returned HTTP %d: %s", resp.StatusCode, snippet)
+		} else {
+			err = fmt.Errorf("s3 worm put returned HTTP %d", resp.StatusCode)
+		}
 		u.recordErr(err)
 		return PushResult{}, err
 	}
@@ -181,7 +201,7 @@ func (u *Uploader) Status() StatusSnapshot {
 	defer u.mu.Unlock()
 	return StatusSnapshot{
 		Configured:    true,
-		Endpoint:      u.cfg.Endpoint,
+		Endpoint:      sanitizeEndpoint(u.cfg.Endpoint),
 		Bucket:        u.cfg.Bucket,
 		Region:        u.cfg.Region,
 		Prefix:        u.cfg.Prefix,
@@ -191,7 +211,7 @@ func (u *Uploader) Status() StatusSnapshot {
 		LastPushAt:    u.lastPushAt,
 		LastObjectKey: u.lastKey,
 		LastETag:      u.lastETag,
-		LastError:     u.lastErr,
+		LastError:     truncateError(u.lastErr),
 	}
 }
 
@@ -231,6 +251,33 @@ func (u *Uploader) RunScheduler(ctx context.Context, interval time.Duration, bui
 
 func (u *Uploader) recordErr(err error) {
 	u.mu.Lock()
-	u.lastErr = err.Error()
+	u.lastErr = truncateError(err.Error())
 	u.mu.Unlock()
+}
+
+func sanitizeEndpoint(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host + u.Path
+}
+
+func truncateError(msg string) string {
+	clean := strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, msg)
+	clean = strings.Join(strings.Fields(clean), " ")
+	runes := []rune(clean)
+	if len(runes) <= maxStatusErrorLen {
+		return clean
+	}
+	return string(runes[:maxStatusErrorLen-3]) + "..."
 }

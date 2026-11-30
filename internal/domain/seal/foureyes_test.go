@@ -110,3 +110,65 @@ func TestFourEyesVerifiesWebAuthnP256Signature(t *testing.T) {
 		t.Fatalf("P-256 cosign failed: sealed=%+v err=%v", sealed, err)
 	}
 }
+
+func TestFourEyesRejectsNonP256CurveExpiredRejectAndNodeMismatch(t *testing.T) {
+	now := time.Date(2026, 11, 29, 22, 0, 0, 0, time.UTC)
+	req, err := seal.NewApproval(now, seal.CreateRequest{
+		Kind:        "policy-enforce",
+		Subject:     "cred-guard",
+		NodeID:      "ai-gpu-01",
+		Reason:      "node-scoped enforce",
+		RequestedBy: "alice@acme.io",
+	})
+	if err != nil {
+		t.Fatalf("NewApproval: %v", err)
+	}
+
+	// M2: Non-P-256 ECDSA curves (e.g. P-384) MUST be rejected under ecdsa-p256-sha256.
+	priv384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub384DER, err := x509.MarshalPKIXPublicKey(&priv384.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	challenge, _ := hex.DecodeString(req.ChallengeHex)
+	digest := sha256.Sum256(challenge)
+	sig384, err := ecdsa.SignASN1(rand.Reader, priv384, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := req.Cosign(now.Add(time.Minute), seal.CosignRequest{
+		CosignedBy:   "bob@acme.io",
+		Reason:       "wrong curve",
+		SignatureAlg: "ecdsa-p256-sha256",
+		PublicKeyHex: hex.EncodeToString(pub384DER),
+		SignatureHex: hex.EncodeToString(sig384),
+	}); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("P-384 cosign err = %v, want ErrInvalid", err)
+	}
+
+	// L1: Rejecting an expired pending approval MUST fail.
+	if _, err := req.Reject(req.ExpiresAt.Add(time.Second), "carol@acme.io", "too late"); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("expired reject err = %v, want ErrInvalid", err)
+	}
+
+	// H2: ValidateForExecution MUST enforce exact NodeID binding.
+	sealed, err := req.Cosign(now.Add(time.Minute), seal.CosignRequest{
+		CosignedBy: "bob@acme.io",
+		Reason:     "verified node scope",
+	})
+	if err != nil {
+		t.Fatalf("Cosign: %v", err)
+	}
+	if err := sealed.ValidateForExecution(now.Add(2*time.Minute), "policy-enforce", "cred-guard", ""); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("node-scoped seal accepted on local hub: err = %v, want ErrInvalid", err)
+	}
+	if err := sealed.ValidateForExecution(now.Add(2*time.Minute), "policy-enforce", "cred-guard", "other-node"); !errors.Is(err, errs.ErrInvalid) {
+		t.Fatalf("node-scoped seal accepted on wrong node: err = %v, want ErrInvalid", err)
+	}
+	if err := sealed.ValidateForExecution(now.Add(2*time.Minute), "policy-enforce", "cred-guard", "ai-gpu-01"); err != nil {
+		t.Fatalf("matching node scope rejected: %v", err)
+	}
+}

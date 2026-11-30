@@ -43,9 +43,10 @@ type RPCReply struct {
 
 // RemoteActionRequest carries a human-sealed action dispatched to an opt-in node agent.
 type RemoteActionRequest struct {
-	Kind        string `json:"kind"` // kill-process, pause-container, isolate-container
-	PID         uint32 `json:"pid,omitempty"`
-	ContainerID string `json:"container_id,omitempty"`
-	SealedBy    string `json:"sealed_by"`
-	Reason      string `json:"reason"`
+	Kind               string `json:"kind"` // kill-process, freeze-process, pause-container, isolate-container
+	PID                uint32 `json:"pid,omitempty"`
+	ContainerID        string `json:"container_id,omitempty"`
+	SealedBy           string `json:"sealed_by"`
+	Reason             string `json:"reason"`
+	FourEyesApprovalID string `json:"four_eyes_approval_id,omitempty"`
 }

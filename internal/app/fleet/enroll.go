@@ -190,8 +190,11 @@ func (s *HubSecurity) EnrollNode(ctx context.Context, in EnrollInput) (EnrollRes
 	}
 	now := s.now().UTC()
 	cluster := strings.TrimSpace(in.Cluster)
-	if cluster == "" {
-		cluster = tok.Cluster
+	if tokCluster := strings.TrimSpace(tok.Cluster); tokCluster != "" {
+		if cluster != "" && !strings.EqualFold(cluster, tokCluster) {
+			return EnrollResponse{}, errs.Invalid("Cluster mismatch", fmt.Sprintf("Enrollment token is bound to cluster %q and cannot enroll into %q.", tokCluster, cluster))
+		}
+		cluster = tokCluster
 	}
 	labels := in.Labels
 	if len(labels) == 0 {

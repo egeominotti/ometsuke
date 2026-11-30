@@ -2310,10 +2310,11 @@ type FleetNodeStatus string
 
 // FleetPolicyAssignRequest defines model for FleetPolicyAssignRequest.
 type FleetPolicyAssignRequest struct {
-	Mode   FleetPolicyMode `json:"mode" nonnull:"true"`
-	Name   string          `json:"name" nonnull:"true"`
-	Reason string          `json:"reason" nonnull:"true"`
-	Yaml   string          `json:"yaml" nonnull:"true"`
+	FourEyesApprovalID *string         `json:"four_eyes_approval_id,omitempty" nonnull:"true"`
+	Mode               FleetPolicyMode `json:"mode" nonnull:"true"`
+	Name               string          `json:"name" nonnull:"true"`
+	Reason             string          `json:"reason" nonnull:"true"`
+	Yaml               string          `json:"yaml" nonnull:"true"`
 }
 
 // FleetPolicyList defines model for FleetPolicyList.

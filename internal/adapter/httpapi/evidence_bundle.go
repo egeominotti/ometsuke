@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
@@ -24,9 +23,12 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	nodeID, ok := s.requireScopedNode(w, r, "evidence bundles")
+	if !ok {
+		return
+	}
 	now := time.Now().UTC()
 	host, _ := os.Hostname()
-	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
 	var (
 		entries []ledger.Entry
 		names   map[ledger.ContainerID]string
@@ -37,10 +39,6 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 		err     error
 	)
 	if nodeID != "" {
-		if err := domainfleet.ValidateNodeID(domainfleet.NodeID(nodeID)); err != nil {
-			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
 		if s.fleetBroker == nil {
 			writeEnterpriseErr(w, http.StatusServiceUnavailable, "remote fleet RPC broker unavailable")
 			return
@@ -111,7 +109,7 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 	if rawPID := r.URL.Query().Get("pid"); rawPID != "" {
 		if pid64, err := strconv.ParseUint(rawPID, 10, 32); err == nil && pid64 > 0 {
 			pid := uint32(pid64)
-			if s.memoryProc != nil {
+			if nodeID == "" && s.memoryProc != nil {
 				if raw, ok := s.memoryProc(pid); ok {
 					rep := memmap.AnalyzeProcess(now, host, true, raw, "", entries)
 					procRep = &rep

@@ -59,6 +59,9 @@ func (s *server) handleAIAgents(w http.ResponseWriter, r *http.Request) {
 			entries = page.Entries
 		}
 	}
+	if allowed, scoped := s.allowedNodeSet(ctx); scoped {
+		entries = filterEntriesByAllowedNodes(entries, allowed)
+	}
 	writeEnterpriseJSON(w, http.StatusOK, aiagent.Detect(time.Now().UTC(), entries))
 }
 
@@ -81,6 +84,9 @@ func (s *server) handleLateralMovement(w http.ResponseWriter, r *http.Request) {
 		if page, err := s.viewer.Entries(ctx, ledger.Query{Limit: ledger.MaxLimit}); err == nil {
 			entries = page.Entries
 		}
+	}
+	if allowed, scoped := s.allowedNodeSet(ctx); scoped {
+		entries = filterEntriesByAllowedNodes(entries, allowed)
 	}
 	writeEnterpriseJSON(w, http.StatusOK, domainfleet.CorrelateLateralMovement(time.Now().UTC(), nodes, entries, window))
 }

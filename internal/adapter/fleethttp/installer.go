@@ -46,9 +46,14 @@ func (h *Handler) serveInstallScript(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "invalid hub URL or token characters")
 		return
 	}
-	cluster := tok.Cluster
-	if qCluster := strings.TrimSpace(r.URL.Query().Get("cluster")); qCluster != "" && !strings.ContainsAny(qCluster, forbiddenShellChars) {
-		cluster = qCluster
+	cluster := strings.TrimSpace(tok.Cluster)
+	if cluster == "" {
+		if qCluster := strings.TrimSpace(r.URL.Query().Get("cluster")); qCluster != "" && !strings.ContainsAny(qCluster, forbiddenShellChars) {
+			cluster = qCluster
+		}
+	} else if strings.ContainsAny(cluster, forbiddenShellChars) {
+		writeJSONError(w, http.StatusBadRequest, "invalid cluster characters")
+		return
 	}
 
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")

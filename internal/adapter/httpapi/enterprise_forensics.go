@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
@@ -83,11 +83,14 @@ func (s *server) handleForensicsHistory(w http.ResponseWriter, r *http.Request) 
 		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "GET required")
 		return
 	}
+	nodeID, ok := s.requireScopedNode(w, r, "forensics history")
+	if !ok {
+		return
+	}
 	if s.enterprise == nil {
 		writeEnterpriseJSON(w, http.StatusOK, map[string]any{"dfir": []any{}, "hardening": []any{}})
 		return
 	}
-	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
 	var (
 		dfirList []forensics.SnapshotMeta
 		hardList []forensics.HardeningSnapshotMeta
@@ -98,6 +101,9 @@ func (s *server) handleForensicsHistory(w http.ResponseWriter, r *http.Request) 
 		if err == nil {
 			hardList, err = ns.ListHardeningSnapshotsForNode(r.Context(), nodeID, 50)
 		}
+	} else if id, ok := domainauth.FromContext(r.Context()); ok && id.ClusterScoped() {
+		writeEnterpriseJSON(w, http.StatusOK, map[string]any{"dfir": []any{}, "hardening": []any{}})
+		return
 	} else {
 		dfirList, err = s.enterprise.ListDFIRSnapshots(r.Context(), 50)
 		if err == nil {
@@ -111,68 +117,12 @@ func (s *server) handleForensicsHistory(w http.ResponseWriter, r *http.Request) 
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"dfir": dfirList, "hardening": hardList})
 }
 
-func (s *server) handleForensicsDiff(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "GET required")
-		return
-	}
-	ctx := r.Context()
-	now := time.Now().UTC()
-	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
-	var curr forensics.HostSweepReport
-	if nodeID != "" {
-		if s.fleetBroker == nil {
-			writeEnterpriseErr(w, http.StatusServiceUnavailable, "remote fleet RPC broker unavailable")
-			return
-		}
-		rep, err := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCForensicsSweep, nil)
-		if err != nil {
-			writeEnterpriseErr(w, http.StatusServiceUnavailable, err.Error())
-			return
-		}
-		if rep.Status >= 400 {
-			writeEnterpriseErr(w, rep.Status, rep.Error)
-			return
-		}
-		if err := json.Unmarshal(rep.Payload, &curr); err != nil {
-			writeEnterpriseErr(w, http.StatusBadGateway, "invalid remote dfir sweep payload")
-			return
-		}
-	} else {
-		entries, _, err := s.memoryLedgerContext(ctx)
-		if err != nil {
-			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		curr = s.captureSweepReport(ctx, now, entries)
-	}
-	var prev *forensics.HostSweepReport
-	if s.enterprise != nil {
-		if fromStr := r.URL.Query().Get("from"); fromStr != "" {
-			if id, err := strconv.ParseInt(fromStr, 10, 64); err == nil && id > 0 {
-				if loaded, ok, lerr := s.enterprise.LoadDFIRSnapshot(ctx, id); lerr == nil && ok {
-					prev = &loaded
-				}
-			}
-		} else if ns, ok := s.enterprise.(NodeSnapshotStore); ok {
-			prev, _ = ns.LatestDFIRSnapshotForNode(ctx, nodeID)
-		} else {
-			prev, _ = s.enterprise.LatestDFIRSnapshot(ctx)
-		}
-		if toStr := r.URL.Query().Get("to"); toStr != "" {
-			if id, err := strconv.ParseInt(toStr, 10, 64); err == nil && id > 0 {
-				if loaded, ok, lerr := s.enterprise.LoadDFIRSnapshot(ctx, id); lerr == nil && ok {
-					curr = loaded
-				}
-			}
-		}
-	}
-	writeEnterpriseJSON(w, http.StatusOK, forensics.DiffSweeps(prev, curr))
-}
-
 func (s *server) handleForensicsSnapshot(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "POST required")
+		return
+	}
+	if !s.requireGlobalScope(w, r, "tenant cluster scope cannot trigger local hub snapshots") {
 		return
 	}
 	if s.enterprise == nil {
@@ -211,6 +161,9 @@ func (s *server) handleForensicsFIM(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "GET required")
 		return
 	}
+	if !s.requireGlobalScope(w, r, "tenant cluster scope requires specifying an allowed ?node=<id> for FIM inspection") {
+		return
+	}
 	host, _ := os.Hostname()
 	if s.fimReader == nil {
 		writeEnterpriseJSON(w, http.StatusOK, forensics.BuildFIMReport(time.Now().UTC(), host, false, nil, nil))
@@ -224,15 +177,29 @@ func (s *server) handleForensicsDNS(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusMethodNotAllowed, "GET required")
 		return
 	}
+	nodeFilter := strings.TrimSpace(r.URL.Query().Get("node"))
+	if nodeFilter != "" {
+		if err := domainfleet.ValidateNodeID(domainfleet.NodeID(nodeFilter)); err != nil {
+			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := s.checkNodeAccess(r.Context(), domainfleet.NodeID(nodeFilter)); err != nil {
+			s.writeClusterScopeErr(w, err)
+			return
+		}
+	}
+	allowedNodes, scoped := s.allowedNodeSet(r.Context())
 	entries, _, err := s.memoryLedgerContext(r.Context())
 	if err != nil {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	nodeFilter := strings.TrimSpace(r.URL.Query().Get("node"))
 	agg := map[string]*firewallmap.DNSObservation{}
 	for _, e := range entries {
 		if nodeFilter != "" && e.Node != nodeFilter {
+			continue
+		}
+		if scoped && !allowedNodes[strings.TrimSpace(e.Node)] {
 			continue
 		}
 		blob := e.Process.Args + " " + strings.Join(e.Args, " ")

@@ -163,7 +163,18 @@ func verifyWORMPushBlastAndSnapshot(ctx context.Context, tok string) error {
 	if blast["risk_level"] == nil {
 		return fmt.Errorf("missing risk_level in blast radius: %+v", blast)
 	}
+	// Unauthenticated loopback request to /admin/ledger-snapshot MUST be refused 403!
+	noTokReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, localAPI+"/api/v1/admin/ledger-snapshot", nil)
+	noTokResp, err := labHTTP.Do(noTokReq)
+	if err != nil {
+		return err
+	}
+	noTokResp.Body.Close()
+	if noTokResp.StatusCode != http.StatusForbidden {
+		return fmt.Errorf("expected 403 for unauthenticated loopback ledger-snapshot, got %d", noTokResp.StatusCode)
+	}
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, localAPI+"/api/v1/admin/ledger-snapshot", nil)
+	req.Header.Set("Ometsuke-Token", tok)
 	resp, err := labHTTP.Do(req)
 	if err != nil {
 		return err

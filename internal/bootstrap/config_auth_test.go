@@ -38,4 +38,30 @@ func TestParseStaticTokens(t *testing.T) {
 	if _, err := parseStaticTokens("tok:root:bob"); err == nil || !strings.Contains(err.Error(), "Unknown role") {
 		t.Fatalf("expected unknown role error, got %v", err)
 	}
+
+	// Valid cluster-scoped and explicit wildcard 4-part tokens.
+	scoped, err := parseStaticTokens("tok3:admin:eu-ops:prod-eu|staging-eu, tok4:admin:global:*")
+	if err != nil {
+		t.Fatalf("unexpected error for valid 4-part tokens: %v", err)
+	}
+	if len(scoped) != 2 || len(scoped[0].Identity.AllowedClusters) != 2 || !scoped[0].Identity.ClusterScoped() {
+		t.Fatalf("unexpected scoped token: %+v", scoped[0].Identity)
+	}
+	if scoped[1].Identity.ClusterScoped() || len(scoped[1].Identity.AllowedClusters) != 0 {
+		t.Fatalf("expected explicit wildcard '*' to be global, got %+v", scoped[1].Identity)
+	}
+
+	// Empty or delimiter-only cluster specifications MUST fail closed instead of opening global access.
+	for _, bad := range []string{
+		"tok:admin:alice:",
+		"tok:admin:alice:   ",
+		"tok:admin:alice:|",
+		"tok:admin:alice:;;",
+		"tok:admin:alice: | ; ",
+		"tok:admin:alice:prod-eu|*",
+	} {
+		if _, err := parseStaticTokens(bad); err == nil {
+			t.Fatalf("expected error for malformed cluster scope %q, got nil", bad)
+		}
+	}
 }

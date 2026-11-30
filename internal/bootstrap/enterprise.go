@@ -55,16 +55,29 @@ func wireWORMPusher(cfg EnterpriseConfig) (*s3worm.Uploader, httpapi.WORMPusher)
 }
 
 func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite.Store, seed []byte) ([]byte, error) {
+	if len(seed) != ed25519.SeedSize {
+		return nil, fmt.Errorf("ed25519 signing seed required for scheduled WORM archive")
+	}
 	now := time.Now().UTC()
 	var jsonl bytes.Buffer
 	recordCount := 0
 	if aud != nil {
-		if err := aud.Export(ctx, &jsonl); err == nil {
-			recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
+		if err := aud.Export(ctx, &jsonl); err != nil {
+			return nil, fmt.Errorf("export audit for WORM archive: %w", err)
 		}
+		recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
 	}
-	chain, _ := store.VerifyAuditChain(ctx)
-	chainJSON, _ := json.MarshalIndent(chain, "", "  ")
+	chain, err := store.VerifyAuditChain(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("verify audit chain for WORM archive: %w", err)
+	}
+	if !chain.Valid {
+		return nil, fmt.Errorf("refusing to certify tampered audit chain in WORM archive")
+	}
+	chainJSON, err := json.MarshalIndent(chain, "", "  ")
+	if err != nil {
+		return nil, err
+	}
 	jSum := sha256.Sum256(jsonl.Bytes())
 	cSum := sha256.Sum256(chainJSON)
 	manifestJSON, _ := json.MarshalIndent(map[string]any{
