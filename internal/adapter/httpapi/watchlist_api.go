@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -158,8 +159,10 @@ func (s *server) handleFleetNodesIOCHunt(w http.ResponseWriter, r *http.Request)
 	ips := r.URL.Query().Get("ips")
 	pats := r.URL.Query().Get("patterns")
 	ports := r.URL.Query().Get("ports")
+	hashes := r.URL.Query().Get("hashes")
 	q := forensics.IOCQuery{
 		IPs:            splitCSV(&ips),
+		Hashes:         splitCSV(&hashes),
 		Patterns:       splitCSV(&pats),
 		Ports:          splitCSVInts(&ports),
 		IncludeBuiltin: r.URL.Query().Get("builtin") != "false",
@@ -197,9 +200,10 @@ func (s *server) handleFleetNodesIOCHunt(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *server) captureSweepReport(ctx context.Context, now time.Time, entries []ledger.Entry) forensics.HostSweepReport {
+	localHost, _ := os.Hostname()
 	pids := make([]uint32, 0, len(entries))
 	for _, e := range entries {
-		if e.Process.PID > 0 {
+		if e.Process.PID > 0 && (e.Node == "" || e.Node == localHost) {
 			pids = append(pids, e.Process.PID)
 		}
 	}

@@ -17,7 +17,9 @@ export interface IOCQueryInput {
 }
 
 export interface ForensicsIOCHunterProps {
+  initial: IOCQueryInput
   result: IOCScanResult | undefined
+  error?: string
   isFetching: boolean
   onRunHunt: (q: IOCQueryInput) => void
 }
@@ -30,12 +32,12 @@ function sevTone(sev: string): { tone: 'danger' | 'warning' | 'live' | 'info'; f
 }
 
 /** Multi-pillar IOC threat-hunting workbench sweeping ledger, memory, network and persistence. */
-export function ForensicsIOCHunter({ result, isFetching, onRunHunt }: ForensicsIOCHunterProps) {
-  const [ips, setIps] = useState('')
-  const [ports, setPorts] = useState('')
-  const [hashes, setHashes] = useState('')
-  const [patterns, setPatterns] = useState('')
-  const [builtin, setBuiltin] = useState(true)
+export function ForensicsIOCHunter({ initial, result, error, isFetching, onRunHunt }: ForensicsIOCHunterProps) {
+  const [ips, setIps] = useState(initial.ips)
+  const [ports, setPorts] = useState(initial.ports)
+  const [hashes, setHashes] = useState(initial.hashes)
+  const [patterns, setPatterns] = useState(initial.patterns)
+  const [builtin, setBuiltin] = useState(initial.builtin)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -106,6 +108,13 @@ export function ForensicsIOCHunter({ result, isFetching, onRunHunt }: ForensicsI
         </form>
       </Panel>
 
+      {error && (
+        <Panel className="border-danger p-[14px]">
+          <p role="alert" className="m-0 text-caption text-danger">
+            {error}
+          </p>
+        </Panel>
+      )}
       {result !== undefined && (
         <Panel as="section" scroll label="IOC hunt matches">
           <div className="flex flex-wrap items-center justify-between gap-[8px] border-b border-border bg-surface-sunken px-[14px] py-[8px] font-mono text-code-sm text-ink-muted">

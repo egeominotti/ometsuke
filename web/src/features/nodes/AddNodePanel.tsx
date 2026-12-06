@@ -8,6 +8,7 @@ import { Button } from '@/components/Button'
 import { Field, Select, TextInput } from '@/components/Field'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
+import { useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 import { SSHDeployForm } from './SSHDeployForm'
@@ -29,10 +30,14 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
   const [ttlHours, setTtlHours] = useState('24')
   const [hubUrl, setHubUrl] = useState('')
   const [allowActions, setAllowActions] = useState(false)
+  const [insecureHttp, setInsecureHttp] = useState(false)
   const [created, setCreated] = useState<CreateTokenResponse | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const copyCmd = useCopy()
+  const copyUrl = useCopy()
+  const copyTok = useCopy()
 
   const tokensQuery = useQuery({
     queryKey: ['fleet', 'tokens'],
@@ -45,7 +50,6 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
     if (!canAdmin || busy) return
     setBusy(true)
     setError('')
-    setCopied(false)
     try {
       const res = await fleetAdminApi.createToken({
         label: label.trim() || 'fleet-enrollment',
@@ -54,6 +58,7 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
         ttl_hours: Number.parseInt(ttlHours, 10) || 24,
         hub_url: hubUrl.trim() || undefined,
         allow_remote_actions: allowActions,
+        insecure_allow_http: insecureHttp || undefined,
       })
       setCreated(res)
       void cache.invalidateQueries({ queryKey: ['fleet', 'tokens'] })
@@ -68,23 +73,15 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
     setError('')
     try {
       await fleetAdminApi.revokeToken(id)
+      setConfirmRevokeId(null)
       void cache.invalidateQueries({ queryKey: ['fleet', 'tokens'] })
     } catch (failure) {
       setError(messageOf(failure))
     }
   }
 
-  async function copyCommand() {
-    if (!created) return
-    try {
-      await navigator.clipboard.writeText(created.install_command)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
-
   const tokens = tokensQuery.data?.tokens ?? []
+  const sshAllowed = tokensQuery.data?.ssh_deploy_allowed ?? true
 
   return (
     <Panel as="section" ticks aria-label="Add remote node" className="flex flex-col gap-[14px] p-[20px]">
@@ -110,9 +107,15 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
         <Button variant={tab === 'install' ? 'primary' : 'outline'} size={28} onClick={() => setTab('install')}>
           1-click install command
         </Button>
-        <Button variant={tab === 'ssh' ? 'primary' : 'outline'} size={28} onClick={() => setTab('ssh')}>
+        <Button
+          variant={tab === 'ssh' ? 'primary' : 'outline'}
+          size={28}
+          disabled={!sshAllowed}
+          onClick={() => setTab('ssh')}
+        >
           Ephemeral SSH push
         </Button>
+        {!sshAllowed && <span className="text-caption text-ink-muted">SSH push disabled on hub (-allow-ssh-deploy=false).</span>}
       </div>
 
       {!canAdmin && (
@@ -156,10 +159,14 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
                   <option value="720">30 days</option>
                 </Select>
               </Field>
-              <div className="flex items-end pb-[6px]">
+              <div className="flex flex-col justify-end gap-[6px] pb-[4px]">
                 <label className="flex cursor-pointer items-center gap-[8px] text-caption text-ink">
                   <input type="checkbox" checked={allowActions} onChange={(e) => setAllowActions(e.currentTarget.checked)} />
                   Allow sealed remote actions (opt-in)
+                </label>
+                <label className="flex cursor-pointer items-center gap-[8px] text-caption text-ink-muted">
+                  <input type="checkbox" checked={insecureHttp} onChange={(e) => setInsecureHttp(e.currentTarget.checked)} />
+                  Allow insecure HTTP hub (lab only)
                 </label>
               </div>
             </fieldset>
@@ -172,9 +179,17 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
             <div className="flex flex-col gap-[8px] border border-live bg-surface-sunken p-[12px]">
               <div className="flex flex-wrap items-center justify-between gap-[8px]">
                 <span className="text-label uppercase text-live">Run on any Linux host (Debian, Ubuntu, RHEL, Rocky)</span>
-                <Button variant="outline" size={28} onClick={() => void copyCommand()}>
-                  {copied ? 'Copied' : 'Copy command'}
-                </Button>
+                <div className="flex flex-wrap gap-[6px]">
+                  <Button variant="outline" size={28} onClick={() => copyCmd.copy(created.install_command)}>
+                    {copyCmd.said || 'Copy command'}
+                  </Button>
+                  <Button variant="outline" size={28} onClick={() => copyUrl.copy(created.install_url)}>
+                    {copyUrl.said || 'Copy install URL'}
+                  </Button>
+                  <Button variant="outline" size={28} onClick={() => copyTok.copy(created.token)}>
+                    {copyTok.said || 'Copy raw token'}
+                  </Button>
+                </div>
               </div>
               <code className="overflow-x-auto font-mono text-code-sm text-ink">{created.install_command}</code>
               <span className="text-caption text-ink-muted">
@@ -182,6 +197,13 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
                 non-disruptive setfacl access to Tetragon without restarting running workloads.
               </span>
             </div>
+          )}
+
+          {tokensQuery.isPending && <span className="text-caption text-ink-muted">Loading enrollment tokens…</span>}
+          {tokensQuery.isError && (
+            <span role="alert" className="text-caption text-danger">
+              {`Failed to load enrollment tokens: ${messageOf(tokensQuery.error)}`}
+            </span>
           )}
 
           {tokens.length > 0 && (
@@ -208,8 +230,17 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
                       <td className="px-[10px] py-[6px]">
                         {tok.revoked_at ? (
                           <Tag tone="danger">revoked</Tag>
+                        ) : confirmRevokeId === tok.id ? (
+                          <div className="flex items-center gap-[6px]">
+                            <Button variant="primary" size={28} disabled={!canAdmin} onClick={() => void revokeToken(tok.id)}>
+                              Confirm
+                            </Button>
+                            <Button variant="outline" size={28} onClick={() => setConfirmRevokeId(null)}>
+                              Cancel
+                            </Button>
+                          </div>
                         ) : (
-                          <Button variant="outline" size={28} disabled={!canAdmin} onClick={() => void revokeToken(tok.id)}>
+                          <Button variant="outline" size={28} disabled={!canAdmin} onClick={() => setConfirmRevokeId(tok.id)}>
                             Revoke
                           </Button>
                         )}

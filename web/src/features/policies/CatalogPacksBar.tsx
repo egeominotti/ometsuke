@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 
 import type { components } from '@/api/generated/schema'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
+import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { usePending } from '@/api/hooks/usePending'
 import { Button } from '@/components/Button'
@@ -25,6 +27,9 @@ export interface CatalogPacksBarProps {
 export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps) {
   const client = useClient()
   const qc = useQueryClient()
+  const access = useOperatorAccess()
+  const auth = useAuthIdentity()
+  const canOperate = access.data === true && auth.canOperate
   const packs = usePending(['catalog', 'packs'], (c) => c.catalog.packs())
   const [selected, setSelected] = useState<Pack | undefined>(undefined)
   const [reason, setReason] = useState('')
@@ -34,8 +39,9 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
 
   if (packs.status !== 'ready' || packs.data.length === 0) return null
 
-  async function submitPack() {
-    if (!selected) return
+  async function submitPack(event: FormEvent) {
+    event.preventDefault()
+    if (!selected || !canOperate || busy) return
     const why = reason.trim()
     if (why === '') {
       setError('Enter a reason for the human audit seal before loading this pack.')
@@ -65,7 +71,7 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
       <div className="flex flex-wrap items-baseline justify-between gap-[12px]">
         <h2 className="m-0 text-subtitle">Starter policy packs</h2>
         <span className="text-caption text-ink-muted">
-          Load a curated 6-policy watch baseline under one human seal. Already-active policies are skipped.
+          Load a curated monitor-first baseline pack under one human seal. Already-active policies are skipped.
         </span>
       </div>
       <div className="grid grid-cols-1 gap-[10px] md:grid-cols-2 xl:grid-cols-3">
@@ -116,21 +122,25 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
             </div>
             <span className="font-mono text-code-sm text-ink-muted">{selected.policy_ids.join(', ')}</span>
           </div>
-          <div className="flex flex-wrap items-end gap-[10px]">
+          {!canOperate && (
+            <p className="m-0 text-caption text-ink-muted">Loading starter policy packs requires operator or admin access.</p>
+          )}
+          <form onSubmit={(e) => void submitPack(e)} className="flex flex-wrap items-end gap-[10px]">
             <label className="flex min-w-[260px] flex-1 flex-col gap-[4px] text-caption text-ink-muted">
               <span>Seal reason (recorded in the audit log)</span>
               <input
                 type="text"
                 value={reason}
+                disabled={!canOperate || busy}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g. Deploy baseline watch pack on production node"
                 className="h-[34px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink focus:border-focus focus:outline-none"
               />
             </label>
-            <Button variant="outline" disabled={busy} onClick={() => void submitPack()}>
-              {busy ? 'Loading pack...' : 'Seal and load pack in watch mode'}
+            <Button type="submit" variant="primary" disabled={!canOperate || busy}>
+              {busy ? 'Loading pack…' : 'Seal and load pack in watch mode'}
             </Button>
-          </div>
+          </form>
           {error !== '' && (
             <p role="alert" className="m-0 text-caption text-danger">
               {error}

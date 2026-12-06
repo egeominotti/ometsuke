@@ -1,4 +1,6 @@
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
+import { ButtonLink } from '@/components/Button'
 import { DefinitionList } from '@/components/DefinitionList'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -20,6 +22,7 @@ export interface FirewallFlowInspectorProps {
 
 /** Sticky corner-ticked inspector for a selected live firewall flow edge. */
 export function FirewallFlowInspector({ flow, workloads }: FirewallFlowInspectorProps) {
+  const activeNode = useActiveNode()
   if (flow === undefined) {
     return (
       <Panel as="aside" aria-label="Selected firewall flow inspector" className="p-[20px]">
@@ -48,6 +51,7 @@ export function FirewallFlowInspector({ flow, workloads }: FirewallFlowInspector
   ]
 
   const egressHref = gate ? `/protection/egress?target=${encodeURIComponent(gate.key)}` : '/protection/egress'
+  const nodeQs = activeNode ? `&node=${encodeURIComponent(activeNode)}` : ''
 
   return (
     <Panel
@@ -86,10 +90,20 @@ export function FirewallFlowInspector({ flow, workloads }: FirewallFlowInspector
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-[12px] border-t border-border pt-[12px]">
+      <div className="flex flex-wrap items-center gap-[10px] border-t border-border pt-[12px]">
         <AppLink href={egressHref} className="text-caption font-semibold">
           Configure egress allowlist
         </AppLink>
+        {flow.pid >= 2 && (
+          <>
+            <AppLink href={`/memory/${String(flow.pid)}`} className="text-caption">
+              Memory forensics
+            </AppLink>
+            <ButtonLink variant="outline" size={28} href={`/actions/execute?kind=freeze-process&pid=${String(flow.pid)}${nodeQs}`}>
+              Freeze PID
+            </ButtonLink>
+          </>
+        )}
         {flow.container_id !== '' && (
           <AppLink href={`/tree/${encodeURIComponent(flow.container_id)}`} className="text-caption">
             Open process tree

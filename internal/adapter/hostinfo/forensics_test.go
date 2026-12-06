@@ -37,3 +37,22 @@ func TestRunForensicsSweepFromSyntheticRoot(t *testing.T) {
 		t.Fatalf("unexpected SUID+SGID scan: %+v", raw.SUIDBinaries)
 	}
 }
+
+func TestRunForensicsSweepIgnoresNonLeaderThreads(t *testing.T) {
+	root := t.TempDir()
+	proc := filepath.Join(root, "proc")
+	_ = os.MkdirAll(filepath.Join(proc, "sys/kernel"), 0o755)
+	_ = os.WriteFile(filepath.Join(proc, "sys/kernel/tainted"), []byte("0\n"), 0o600)
+	_ = os.MkdirAll(filepath.Join(proc, "100"), 0o755)
+	_ = os.WriteFile(filepath.Join(proc, "100/stat"), []byte("100 (worker) S 1 100 100 0\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(proc, "100/status"), []byte("Name:\tworker\nTgid:\t100\nPid:\t100\n"), 0o600)
+	// Simulate a Linux TID directory that stat() can reach, with Tgid != Pid.
+	_ = os.MkdirAll(filepath.Join(proc, "101"), 0o755)
+	_ = os.WriteFile(filepath.Join(proc, "101/stat"), []byte("101 (worker-t1) S 1 100 100 0\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(proc, "101/status"), []byte("Name:\tworker-t1\nTgid:\t100\nPid:\t101\n"), 0o600)
+
+	raw := hostinfo.RunForensicsSweepFrom(root, proc, []uint32{100, 101})
+	if len(raw.DirectProbePIDs) != 0 {
+		t.Fatalf("non-leader thread must not be reported as hidden PID: %+v", raw.DirectProbePIDs)
+	}
+}

@@ -41,14 +41,14 @@ describe('Curated policy, hardening, graph and timeline workbenches', () => {
   it('renders live kernel-space and user-space process topology on /kernel-live', async () => {
     await renderAt('/kernel-live', createFixtureClient())
     expect(await screen.findByRole('heading', { name: 'Kernel live' })).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: /Real-time relationship diagram/ })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: /Real-time relationship diagram/ })).toBeInTheDocument()
     expect(screen.getByText(/3 kernel threads \(Ring 0\), 3 user processes \(Ring 3/)).toBeInTheDocument()
   })
 
   it('renders live firewall SVG topology, verdict gates and host listeners on /protection/egress/live', async () => {
     await renderAt('/protection/egress/live', createFixtureClient())
     expect(await screen.findByRole('heading', { name: 'Firewall live' })).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: /Real-time firewall flow diagram/ })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: /Real-time firewall flow diagram/ })).toBeInTheDocument()
     expect(screen.getByText(/5 active flow\(s\).*1 blocked/)).toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: /Inspecting flow to 169\.254\.169\.254:80/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Listening ports \(4\)/ }))
@@ -59,7 +59,7 @@ describe('Curated policy, hardening, graph and timeline workbenches', () => {
   it('renders live per-process memory forensics VMA map and RWX/memfd findings on /memory', async () => {
     await renderAt('/memory', createFixtureClient())
     expect(await screen.findByRole('heading', { name: 'Memory forensics' })).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: /Virtual memory layout and RAM composition/ })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: /Virtual memory layout and RAM composition/ })).toBeInTheDocument()
     expect(screen.getByText('Fileless memfd executable region')).toBeInTheDocument()
     expect(screen.getByText('T1620')).toBeInTheDocument()
     expect(screen.getByText('W^X violated')).toBeInTheDocument()
@@ -71,7 +71,7 @@ describe('Curated policy, hardening, graph and timeline workbenches', () => {
   it('renders host-wide DFIR sweep radar, persistence, SUID and IOC hunter on /forensics', async () => {
     await renderAt('/forensics', createFixtureClient())
     expect(await screen.findByRole('heading', { name: 'DFIR sweep' })).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: /Host DFIR integrity radar/ })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: /Host DFIR integrity radar/ })).toBeInTheDocument()
     expect(screen.getByText('/etc/ld.so.preload')).toBeInTheDocument()
     expect(screen.getByText('/tmp/rootme')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'STIX 2.1' })).toBeInTheDocument()

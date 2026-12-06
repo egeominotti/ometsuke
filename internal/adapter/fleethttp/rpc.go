@@ -40,6 +40,12 @@ func (h *Handler) serveRPCPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	env, err := h.pq.SealRPCRequest(r.Context(), *req)
 	if err != nil {
+		h.broker.DeliverReply(domainfleet.RPCReply{
+			RequestID: req.ID,
+			NodeID:    cred.NodeID,
+			Status:    http.StatusInternalServerError,
+			Error:     "failed to seal rpc request",
+		})
 		writeJSONError(w, http.StatusInternalServerError, "failed to seal rpc request")
 		return
 	}

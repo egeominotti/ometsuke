@@ -2524,7 +2524,10 @@ type GraphRecordedRoute struct {
 
 // GraphReplay defines model for GraphReplay.
 type GraphReplay struct {
-	Closed int    `json:"closed"`
+	Closed int `json:"closed"`
+
+	// Freeze Routes proposing forensic process freeze (SIGSTOP).
+	Freeze *int   `json:"freeze,omitempty"`
 	Graph  string `json:"graph"`
 
 	// Isolate Routes proposing container isolation.

@@ -61,6 +61,7 @@ function EditorWorkspace({
   const [validating, setValidating] = useState(false)
   const [reason, setReason] = useState('')
   const reasonField = useRef<HTMLTextAreaElement>(null)
+  const dirty = yaml !== initial.yaml
   const seal = useSeal<'reason'>({
     invalidate: [
       ['pending', 'graphs'],
@@ -128,7 +129,25 @@ function EditorWorkspace({
         <Button variant="outline" aria-disabled={validating ? true : undefined} onClick={() => void validateText(yaml)}>
           {validating ? 'Validating…' : 'Validate & preview'}
         </Button>
+        {dirty && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setYaml(initial.yaml)
+              setPreview(initial.topology)
+              setValidation(undefined)
+              setValError('')
+            }}
+          >
+            Revert changes
+          </Button>
+        )}
       </Panel>
+      {dirty && (
+        <span role="status" className="font-mono text-caption text-warning">
+          Unsaved edits in YAML editor — validate and seal to persist, or revert to restore saved revision.
+        </span>
+      )}
 
       {valError && (
         <Notice title="Validation failed" role="alert">
@@ -213,6 +232,12 @@ export function GraphEditorPage() {
         </Notice>
       )}
       {graphName === '' && graphsView.status === 'loading' && <StatePanel state="loading">Reading loaded graphs</StatePanel>}
+      {graphName === '' && graphsView.status === 'unavailable' && <StatePanel state="empty">{graphsView.why.text}</StatePanel>}
+      {graphName === '' && graphsView.status === 'error' && (
+        <StatePanel state="error" onRetry={() => graphsView.retry()}>
+          {graphsView.message}
+        </StatePanel>
+      )}
       {graphName === '' && graphsView.status === 'ready' && <StatePanel state="empty">No decision graph is loaded.</StatePanel>}
       {graphName !== '' && source.status === 'loading' && <StatePanel state="loading">Reading graph source</StatePanel>}
       {graphName !== '' && source.status === 'error' && (

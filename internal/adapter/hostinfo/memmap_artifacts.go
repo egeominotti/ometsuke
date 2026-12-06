@@ -42,7 +42,7 @@ func hashProcExe(exePath string) string {
 		return ""
 	}
 	resolved, _ := os.Readlink(exePath)
-	cacheKey := resolved + "|" + strconv.FormatInt(info.Size(), 10) + "|" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
+	cacheKey := fileIdentity(info) + "|" + resolved + "|" + strconv.FormatInt(info.Size(), 10) + "|" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
 	if resolved != "" {
 		exeHashMu.Lock()
 		if cached, ok := exeHashCache[cacheKey]; ok {

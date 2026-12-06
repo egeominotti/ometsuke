@@ -38,10 +38,16 @@ func (s *Service) brief(ctx context.Context, id int) (caseBrief, error) {
 		}
 		for _, entry := range c.Evidence {
 			e, err := r.Entries().Get(ctx, entry)
+			if errors.Is(err, errs.ErrNotFound) {
+				continue
+			}
 			if err != nil {
 				return err
 			}
 			entries = append(entries, e)
+		}
+		if len(entries) == 0 && len(c.Evidence) > 0 {
+			return errs.Conflict("Case evidence was pruned", "All ledger entries referenced by this case have been pruned by retention.")
 		}
 		return nil
 	})

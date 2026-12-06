@@ -117,7 +117,7 @@ func (s *Store) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now
 }
 
 func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64, allowedClusters []string) (domainfleet.FleetSummary, error) {
-	var sum domainfleet.FleetSummary
+	sum := domainfleet.FleetSummary{Clusters: []string{}}
 	args := []any{staleCutoff, staleCutoff, staleCutoff}
 	whereClause := ""
 	clusterWhere := "WHERE cluster != ''"
@@ -150,14 +150,18 @@ func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64, allowedClus
 		return sum, err
 	}
 	rows, err := s.reads.QueryContext(ctx, `SELECT DISTINCT cluster FROM fleet_nodes `+clusterWhere+` ORDER BY cluster ASC LIMIT 500`, clusterArgs...)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var c string
-			if rows.Scan(&c) == nil && c != "" {
-				sum.Clusters = append(sum.Clusters, c)
-			}
+	if err != nil {
+		return sum, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err == nil && c != "" {
+			sum.Clusters = append(sum.Clusters, c)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return sum, err
 	}
 	slices.Sort(sum.Clusters)
 	return sum, nil

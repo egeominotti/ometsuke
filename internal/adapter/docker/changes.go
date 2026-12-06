@@ -47,6 +47,9 @@ func (d *Directory) AddedFiles(ctx context.Context, id ledger.ContainerID) ([]st
 	d.mu.Unlock()
 
 	paths, known := d.fetchChanges(ctx, id)
+	if ctx.Err() != nil {
+		return nil, false, nil
+	}
 
 	d.mu.Lock()
 	if d.changes == nil || len(d.changes) >= maxChangesCache {

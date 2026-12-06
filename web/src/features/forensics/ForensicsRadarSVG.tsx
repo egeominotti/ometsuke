@@ -81,7 +81,7 @@ export function ForensicsRadarSVG({ sweep, onSelectPillar }: ForensicsRadarSVGPr
       <svg
         viewBox={`0 0 ${String(width)} ${String(height)}`}
         className="block h-auto min-w-[860px] w-full"
-        role="img"
+        role="group"
         aria-label={`Host DFIR integrity radar for ${printable(sweep.hostname || 'host')}: risk score ${String(sweep.risk_score)} of 100`}
       >
         <rect x={10} y={8} width={1020} height={182} className="fill-surface stroke-border" strokeWidth={1} />
@@ -100,7 +100,19 @@ export function ForensicsRadarSVG({ sweep, onSelectPillar }: ForensicsRadarSVGPr
           const x = startX + idx * (cardW + gap)
           const t = toneBar(p.tone)
           return (
-            <g key={`${p.title}-${String(idx)}`} onClick={() => onSelectPillar(p.id)} className="cursor-pointer">
+            <g
+              key={`${p.title}-${String(idx)}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelectPillar(p.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onSelectPillar(p.id)
+                }
+              }}
+              className="cursor-pointer focus:outline-none"
+            >
               <rect x={x} y={54} width={cardW} height={92} className={`fill-bg ${t.stroke}`} strokeWidth={p.tone === 'danger' ? 1.5 : 1} />
               <rect x={x} y={54} width={cardW} height={4} className={t.fill} />
               <polygon

@@ -7,9 +7,11 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
@@ -63,15 +65,23 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 		if sweep.Hostname != "" {
 			host = sweep.Hostname
 		}
-		if mrep, merr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCMemoryProcesses, nil); merr == nil && mrep.Status < 400 {
-			_ = json.Unmarshal(mrep.Payload, &memOv)
-		}
-		if frep, ferr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCFirewallLive, nil); ferr == nil && frep.Status < 400 {
-			_ = json.Unmarshal(frep.Payload, &fwSnap)
-		}
-		if prep, perr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCHardeningPosture, nil); perr == nil && prep.Status < 400 {
-			_ = json.Unmarshal(prep.Payload, &post)
-		}
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			if mrep, merr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCMemoryProcesses, nil); merr == nil && mrep.Status < 400 {
+				_ = json.Unmarshal(mrep.Payload, &memOv)
+			}
+		})
+		wg.Go(func() {
+			if frep, ferr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCFirewallLive, nil); ferr == nil && frep.Status < 400 {
+				_ = json.Unmarshal(frep.Payload, &fwSnap)
+			}
+		})
+		wg.Go(func() {
+			if prep, perr := s.fleetBroker.Call(ctx, domainfleet.NodeID(nodeID), domainfleet.RPCHardeningPosture, nil); perr == nil && prep.Status < 400 {
+				_ = json.Unmarshal(prep.Payload, &post)
+			}
+		})
+		wg.Wait()
 	} else {
 		entries, names, err = s.memoryLedgerContext(ctx)
 		if err != nil {
@@ -93,7 +103,8 @@ func (s *server) handleEvidenceBundle(w http.ResponseWriter, r *http.Request) {
 	}
 	ioc := forensics.RunIOCScan(now, host, q, entries, memOv, fwSnap, sweep, nil)
 	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
-	if s.enterprise != nil {
+	caller, hasAuth := domainauth.FromContext(ctx)
+	if s.enterprise != nil && (!hasAuth || !caller.ClusterScoped()) {
 		if c, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
 			chain = c
 		}

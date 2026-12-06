@@ -158,5 +158,5 @@ export function downloadProcessForensics(report: ProcessMemoryReport, format: 'j
   a.href = url
   a.download = `ometsuke-forensics-pid-${String(report.pid)}.${ext}`
   a.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

@@ -161,6 +161,9 @@ func (h *Handler) serveAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		nodeID := domainfleet.NodeID(r.URL.Query().Get("node_id"))
+		if h.rejectLegacyForPQNode(w, r, "", nodeID) {
+			return
+		}
 		policies, err := h.svc.DesiredPolicies(r.Context(), nodeID)
 		if err != nil {
 			writeDomainError(w, err)

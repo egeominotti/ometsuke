@@ -3,6 +3,7 @@ import { ProblemError } from '@/api/client'
 import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Field, TextArea, TextInput } from '@/components/Field'
 import { StatePanel } from '@/components/StatePanel'
@@ -53,7 +54,7 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
       setFourEyesId('')
     } catch (cause) {
       setFailure(printable(cause instanceof ProblemError && cause.problem.detail ? cause.problem.detail : messageOf(cause)))
-      setExpired(true)
+      if (cause instanceof ProblemError && cause.problem.status === 409) setExpired(true)
       if (cause instanceof ProblemError && cause.problem.status === 403) void access.refetch()
     } finally {
       locked.current = false
@@ -68,6 +69,7 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
       setBase(await reload())
       setTyped('')
       setReason('')
+      setFourEyesId('')
       setExpired(false)
       setFailure('')
     } catch (error) {
@@ -130,6 +132,10 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
                 disabled={busy || stale}
                 onChange={(e) => setFourEyesId(e.target.value)}
               />
+              <span className="font-mono text-caption text-ink-muted">
+                {`Required subject: kind=policy-enforce · subject=${printable(path)} — `}
+                <AppLink href="/governance?tab=four-eyes">Open Four-Eyes console</AppLink>
+              </span>
             </Field>
           )}
           {!connected && (

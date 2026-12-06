@@ -23,16 +23,16 @@ type IOCQuery struct {
 
 // IOCMatch describes a single confirmed indicator match across ledger, memory, network or disk artifacts.
 type IOCMatch struct {
-	RuleID     string
-	Indicator  string
-	Kind       string // ip, port, sha256, pattern, builtin
-	Source     string // ledger, memory, network, persistence, suid
-	Severity   string
-	MITRE      string
-	Title      string
-	Subject    string
-	Evidence   string
-	ObservedAt time.Time
+	RuleID     string    `json:"rule_id"`
+	Indicator  string    `json:"indicator"`
+	Kind       string    `json:"kind"`   // ip, port, sha256, pattern, builtin
+	Source     string    `json:"source"` // ledger, memory, network, persistence, suid
+	Severity   string    `json:"severity"`
+	MITRE      string    `json:"mitre"`
+	Title      string    `json:"title"`
+	Subject    string    `json:"subject"`
+	Evidence   string    `json:"evidence"`
+	ObservedAt time.Time `json:"observed_at"`
 }
 
 // IOCScanResult summarizes a multi-pillar threat-hunting sweep.

@@ -7,16 +7,35 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/kernelmap"
 )
 
-const pfKthread uint64 = 0x00200000
+const (
+	pfKthread      uint64 = 0x00200000
+	kernelCacheTTL        = 1 * time.Second
+)
 
-// ReadKernelLive reads live Linux kernel threads, user-space processes and loaded modules from /proc.
+var (
+	kernelCacheMu   sync.Mutex
+	kernelCacheAt   time.Time
+	kernelCacheSnap kernelmap.Snapshot
+)
+
+// ReadKernelLive reads live Linux kernel threads, user-space processes and loaded modules from /proc,
+// coalescing rapid polls with a short 1-second TTL cache.
 func ReadKernelLive() kernelmap.Snapshot {
-	return ReadKernelLiveFrom("/proc")
+	kernelCacheMu.Lock()
+	defer kernelCacheMu.Unlock()
+	if !kernelCacheAt.IsZero() && time.Since(kernelCacheAt) < kernelCacheTTL {
+		return kernelCacheSnap
+	}
+	snap := ReadKernelLiveFrom("/proc")
+	kernelCacheSnap = snap
+	kernelCacheAt = time.Now()
+	return snap
 }
 
 // ReadKernelLiveFrom reads a kernelmap.Snapshot from procRoot (injectable for deterministic tests).
@@ -199,7 +218,7 @@ func readProcContainer(path string) string {
 		return ""
 	}
 	for line := range strings.SplitSeq(string(b), "\n") {
-		for _, marker := range []string{"docker-", "cri-containerd-", "docker/", "containerd/"} {
+		for _, marker := range []string{"docker-", "cri-containerd-", "crio-", "docker/", "containerd/", "crio/"} {
 			if _, after, ok := strings.Cut(line, marker); ok {
 				rest := after
 				if dot := strings.IndexAny(rest, "./\n"); dot > 0 {

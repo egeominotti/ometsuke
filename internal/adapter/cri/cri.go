@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
 // DefaultSockets lists standard Linux CRI runtime Unix socket paths in priority order.
@@ -69,32 +71,42 @@ func New(sock string) *Runtime {
 	}
 }
 
-// PauseContainer freezes/stops one CRI container strictly under an already-verified human seal.
+// PauseContainer pauses one CRI container strictly under an already-verified human seal.
 func (r *Runtime) PauseContainer(ctx context.Context, containerID string) error {
 	if r == nil || r.Socket == "" {
-		return fmt.Errorf("CRI runtime socket not configured")
+		return errs.NotConfigured("CRI runtime not configured", "CRI runtime socket is not configured.")
 	}
 	if !validContainerID(containerID) {
-		return fmt.Errorf("invalid CRI container id %q", containerID)
+		return errs.Invalid("Invalid container ID", fmt.Sprintf("Invalid CRI container ID %q.", containerID))
 	}
-	endpoint := "unix://" + r.Socket
-	// Prefer ctr task pause on containerd (non-destructive freeze); fall back to crictl stop.
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+	}
+	// Prefer non-destructive ctr task pause on containerd; never silently escalate a ctr error to destructive stop.
 	if r.Kind == "containerd" {
 		if ctr, err := exec.LookPath("ctr"); err == nil {
 			out, err := r.runCmd(ctx, ctr, "--address", r.Socket, "-n", "k8s.io", "tasks", "pause", containerID)
 			if err == nil {
 				return nil
 			}
-			_ = out
+			msg := strings.TrimSpace(string(out))
+			if strings.Contains(strings.ToLower(msg), "not found") {
+				return errs.NotFound("Container not found", fmt.Sprintf("containerd task %s not found: %s", containerID, msg))
+			}
+			return errs.Unavailable("CRI pause failed", fmt.Sprintf("ctr tasks pause %s failed: %v (%s)", containerID, err, msg))
 		}
+		return errs.Unavailable("CRI pause tool missing", fmt.Sprintf("containerd socket %s detected but ctr is not installed (refusing destructive stop for pause-container).", r.Socket))
 	}
 	crictl, err := exec.LookPath("crictl")
 	if err != nil {
-		return fmt.Errorf("CRI socket %s detected (%s) but neither ctr nor crictl is installed", r.Socket, r.Kind)
+		return errs.Unavailable("CRI CLI missing", fmt.Sprintf("CRI socket %s detected (%s) but crictl is not installed.", r.Socket, r.Kind))
 	}
+	endpoint := "unix://" + r.Socket
 	out, err := r.runCmd(ctx, crictl, "--runtime-endpoint", endpoint, "stop", "--timeout", "1", containerID)
 	if err != nil {
-		return fmt.Errorf("crictl stop %s: %w (%s)", containerID, err, strings.TrimSpace(string(out)))
+		return errs.Unavailable("CRI stop failed", fmt.Sprintf("crictl stop %s: %v (%s)", containerID, err, strings.TrimSpace(string(out))))
 	}
 	return nil
 }

@@ -68,6 +68,9 @@ type Directory struct {
 // New returns a directory that asks the Docker daemon at socket, which is
 // unix:// followed by an absolute path. It connects only when asked.
 func New(socket string, log *slog.Logger) *Directory {
+	if log == nil {
+		log = slog.Default()
+	}
 	path := strings.TrimPrefix(socket, "unix://")
 	return &Directory{
 		client:  dockerhttp.New(path),

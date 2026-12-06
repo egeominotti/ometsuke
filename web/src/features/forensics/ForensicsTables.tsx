@@ -1,6 +1,10 @@
 import type { components } from '@/api/generated/schema'
+import { useActiveNode } from '@/api/nodeScope'
+import { AppLink } from '@/components/AppLink'
+import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
+import { useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
 
 type HostForensicsSweep = components['schemas']['HostForensicsSweep']
@@ -41,11 +45,11 @@ export function PersistenceTable({ items, needle }: { items: PersistenceItem[]; 
         {rows.length === 0 ? (
           <p className="m-0 px-[14px] py-[16px] text-caption text-ink-muted">No matching persistence artifacts on this host.</p>
         ) : (
-          rows.map((p) => {
+          rows.map((p, idx) => {
             const st = sevTone(p.severity)
             return (
               <div
-                key={`${p.category}-${p.path}`}
+                key={`${p.category}-${p.path}-${String(idx)}`}
                 role="row"
                 className="grid grid-cols-[100px_240px_minmax(0,1fr)_96px_100px] items-center gap-x-[10px] border-t border-border px-[14px] py-[9px] font-mono text-code-sm"
               >
@@ -129,6 +133,9 @@ export function SUIDTable({ items, needle }: { items: SUIDItem[]; needle: string
 }
 
 export function KernelTaintPanel({ sweep }: { sweep: HostForensicsSweep }) {
+  const activeNode = useActiveNode()
+  const copyChain = useCopy()
+  const nodeQs = activeNode ? `&node=${encodeURIComponent(activeNode)}` : ''
   return (
     <div className="grid grid-cols-1 gap-[16px] lg:grid-cols-2">
       <Panel as="section" aria-label="Linux kernel taint bitmask analysis" className="flex flex-col gap-[10px] p-[16px]">
@@ -160,6 +167,22 @@ export function KernelTaintPanel({ sweep }: { sweep: HostForensicsSweep }) {
             )
           })
         )}
+        {sweep.suspicious_modules.length > 0 && (
+          <div className="flex flex-wrap items-center gap-[6px] border-t border-border pt-[8px]">
+            <span className="text-label uppercase text-danger">Suspicious modules:</span>
+            {sweep.suspicious_modules.map((mod) => (
+              <Tag key={mod} tone="danger">
+                {printable(mod)}
+              </Tag>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-[8px] border-t border-border pt-[8px] font-mono text-code-sm text-ink-muted">
+          <span className="truncate">{`Chain SHA-256: ${sweep.chain_hash_sha256.slice(0, 24)}…`}</span>
+          <Button variant="outline" size={28} onClick={() => copyChain.copy(sweep.chain_hash_sha256)}>
+            {copyChain.said || 'Copy digest'}
+          </Button>
+        </div>
       </Panel>
 
       <Panel as="section" aria-label="Hidden PID rootkit cross-view detector" className="flex flex-col gap-[10px] p-[16px]">
@@ -173,6 +196,20 @@ export function KernelTaintPanel({ sweep }: { sweep: HostForensicsSweep }) {
         <div className="font-mono text-code-sm text-ink-muted">
           {`readdir(/proc) count: ${String(sweep.hidden_pids.proc_dir_count)} · cross-view probes: ${String(sweep.hidden_pids.cross_view_checked)}`}
         </div>
+        {sweep.hidden_pids.hidden_pids.length > 0 && (
+          <div className="flex flex-col gap-[6px] border-t border-border pt-[8px]">
+            <span className="text-label uppercase text-danger">Hidden PIDs detected</span>
+            <div className="flex flex-wrap gap-[8px] font-mono text-code-sm">
+              {sweep.hidden_pids.hidden_pids.map((pid) => (
+                <div key={pid} className="flex items-center gap-[8px] border border-danger bg-danger-soft px-[8px] py-[4px]">
+                  <span className="font-semibold text-danger">{`PID ${String(pid)}`}</span>
+                  <AppLink href={`/memory/${String(pid)}`}>Memory</AppLink>
+                  <AppLink href={`/actions/execute?kind=freeze-process&pid=${String(pid)}${nodeQs}`}>SIGSTOP</AppLink>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </Panel>
     </div>
   )
@@ -218,5 +255,5 @@ export function downloadHostForensics(sweep: HostForensicsSweep, format: 'json' 
   a.href = url
   a.download = `ometsuke-dfir-sweep-${sweep.hostname || 'host'}.${ext}`
   a.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

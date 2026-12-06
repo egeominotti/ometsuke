@@ -9,6 +9,7 @@ import { LiveMark, Mark } from '@/components/Mark'
 import { Panel } from '@/components/Panel'
 import { NO_ENTRIES, StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
+import { InlineRetry } from '@/components/TextButton'
 import { commandLine, printable, shortContainerId } from '@/domain/ids'
 import { severityLook } from '@/domain/severity'
 import { clock } from '@/domain/time'
@@ -103,6 +104,12 @@ export function LatestEntries({ realtime = false }: { realtime?: boolean }) {
               <Row key={entry.id} entry={entry} containers={named} />
             ))}
           </div>
+          {ledger.message !== undefined && (
+            <div role="alert" className="flex flex-wrap items-center gap-[10px] border-t border-border px-[16px] py-[8px] text-caption text-danger">
+              <span>{ledger.message}</span>
+              <InlineRetry onRetry={() => ledger.retry()} />
+            </div>
+          )}
         </Panel>
       )}
     </section>

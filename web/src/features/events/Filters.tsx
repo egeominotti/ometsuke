@@ -34,7 +34,7 @@ const SEVERITIES = [
   { label: 'Critical only', param: 'critical' },
 ] as const
 
-const FILTER_REFRESH_MS = 5_000
+const FILTER_REFRESH_MS = 30_000
 
 export type FilterName = 'kind' | 'policy' | 'severity' | 'container' | 'node'
 
@@ -68,7 +68,11 @@ const withCurrent = (choices: string[], current: string | undefined): string[] =
  */
 export function Filters({ kind, policy, severity, container, node, policies, onChange }: FiltersProps) {
   const client = useClient()
-  const filter = useQuery({ queryKey: ['agent', 'filter'], queryFn: () => client.agent.filter(), refetchInterval: FILTER_REFRESH_MS })
+  const filter = useQuery({
+    queryKey: ['agent', 'filter'],
+    queryFn: () => client.agent.filter(),
+    refetchInterval: (q) => (q.state.error instanceof NotAvailableError ? false : FILTER_REFRESH_MS),
+  })
   const filterText = filter.isSuccess ? printable(filter.data) : ''
   const filterHint = filter.isError
     ? printable(filter.error instanceof NotAvailableError ? filter.error.why.heading : messageOf(filter.error))

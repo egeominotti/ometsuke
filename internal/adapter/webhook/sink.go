@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -50,6 +51,7 @@ func (s *Sink) Send(ctx context.Context, destination string, n alert.Notificatio
 		return errors.New("webhook request failed")
 	}
 	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
 	}

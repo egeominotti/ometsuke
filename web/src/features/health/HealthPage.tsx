@@ -135,7 +135,7 @@ function Report({ view }: { view: HealthView }) {
  * the agent is reached. Everything is drawn as the API sent it, in its order.
  */
 export function HealthPage() {
-  const view = usePending(['health', 'report'], (c) => c.health.report())
+  const view = usePending(['health', 'report'], (c) => c.health.report(), true, 15_000)
   return (
     <PageStates view={view} area="health" seal="settings" title={TITLE} header={<Header />} reading="Reading the health">
       {(data) => (

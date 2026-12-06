@@ -42,7 +42,13 @@ function actionHref(view: CaseView): string {
   if (pid !== undefined) params.set('pid', String(pid))
   const match = /^\/tree\/([^/?]+)/.exec(view.seal.lineageTo)
   if (match?.[1]) {
-    params.set('container', decodeURIComponent(match[1]))
+    let decoded = match[1]
+    try {
+      decoded = decodeURIComponent(match[1])
+    } catch {
+      // Keep raw segment if malformed percent-encoding.
+    }
+    params.set('container', decoded)
     params.set('kind', 'isolate-container')
   }
   return `/actions/execute?${params.toString()}`
@@ -101,7 +107,7 @@ function OpenSeal({ view }: { view: CaseView }) {
     sealing.run(
       [requireReason(reason, field)],
       () => client.desk.seal(view.id, verdict, reason.trim()),
-      () => void navigate('/audit'),
+      () => void navigate('/audit', { state: { sealed: { what: `Case ${view.id}`, verdict } } }),
     )
 
   return (

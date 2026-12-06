@@ -86,7 +86,7 @@ func ValidateJumpHost(raw string) error {
 	return err
 }
 
-func sanitizeExtraArgs(raw string) string {
+func sanitizeExtraArgs(raw string) (string, string) {
 	allowed := map[string]bool{
 		"--allow-remote-actions": true,
 		"--auto-suffix":          true,
@@ -94,10 +94,28 @@ func sanitizeExtraArgs(raw string) string {
 		"--insecure-allow-http":  true,
 	}
 	var out []string
+	var hubCA string
 	for f := range strings.FieldsSeq(raw) {
 		if allowed[f] {
 			out = append(out, f)
+			continue
+		}
+		if path, ok := strings.CutPrefix(f, "--hub-ca="); ok && isSafeCAPath(path) {
+			hubCA = path
+			out = append(out, "--hub-ca="+path)
 		}
 	}
-	return strings.Join(out, " ")
+	return strings.Join(out, " "), hubCA
+}
+
+func isSafeCAPath(p string) bool {
+	if p == "" || strings.HasPrefix(p, "-") || len(p) > 256 {
+		return false
+	}
+	for _, r := range p {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("._/@:+-", r)) {
+			return false
+		}
+	}
+	return true
 }

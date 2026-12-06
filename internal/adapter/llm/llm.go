@@ -53,6 +53,11 @@ func (c boundedClient) Do(r *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+var sharedAnthropicHTTP = boundedClient{http.Client{
+	Transport:     serviceurl.NewTransport(),
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}}
+
 func (c *client) request(ctx context.Context, b port.Brief, question string, answer bool) (port.Draft, budget.Usage, error) {
 	var empty port.Draft
 	var usage budget.Usage
@@ -72,10 +77,7 @@ func (c *client) request(ctx context.Context, b port.Brief, question string, ans
 	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(key),
 		option.WithResponseInto(&response),
 		option.WithHeaderDel("Authorization"), option.WithHeader("X-Api-Key", key),
-		option.WithHTTPClient(boundedClient{http.Client{
-			Transport:     serviceurl.NewTransport(),
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		}})}
+		option.WithHTTPClient(sharedAnthropicHTTP)}
 	if c.baseURL != "" {
 		base, ok := serviceurl.Base(c.baseURL)
 		if !ok {

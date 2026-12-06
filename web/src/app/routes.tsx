@@ -123,9 +123,14 @@ function NotFound() {
       <PageHeader title="Not found" />
       <Panel className="flex flex-col items-start gap-[12px] p-[48px]">
         <p className="m-0 max-w-[56ch] text-[15px] leading-[22px] text-ink-muted">There is no page at this address.</p>
-        <AppLink href="/events" className="text-[13px] leading-5">
-          Open the ledger
-        </AppLink>
+        <div className="flex flex-wrap gap-[16px]">
+          <AppLink href="/" className="text-[13px] leading-5">
+            Return to overview
+          </AppLink>
+          <AppLink href="/events" className="text-[13px] leading-5">
+            Open the ledger
+          </AppLink>
+        </div>
       </Panel>
     </Titled>
   )

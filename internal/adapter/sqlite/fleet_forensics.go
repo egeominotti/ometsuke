@@ -42,6 +42,13 @@ func (s *Store) UpsertFleetForensics(ctx context.Context, f FleetNodeForensics) 
 	return nil
 }
 
+// CountFleetForensics returns the number of fleet nodes reporting DFIR posture without decoding payloads.
+func (s *Store) CountFleetForensics(ctx context.Context) (int, error) {
+	var n int
+	err := s.reads.QueryRowContext(ctx, `SELECT COUNT(*) FROM fleet_forensics`).Scan(&n)
+	return n, err
+}
+
 // ListFleetForensics returns the latest DFIR & hardening state of all fleet nodes.
 func (s *Store) ListFleetForensics(ctx context.Context) ([]FleetNodeForensics, error) {
 	rows, err := s.reads.QueryContext(ctx,

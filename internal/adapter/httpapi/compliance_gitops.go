@@ -64,9 +64,18 @@ func (s *server) buildComplianceReport(ctx context.Context) compliance.PostureRe
 		})
 		if st, ok := s.fourEyesStore(); ok {
 			wg.Go(func() {
+				var count int
 				if sealed, err := st.ListFourEyesApprovals(ctx, string(seal.StatusSealed), 200); err == nil {
-					fourEyesSealed = len(sealed)
+					for _, a := range sealed {
+						if a.EffectiveStatus(now) == seal.StatusSealed {
+							count++
+						}
+					}
 				}
+				if consumed, err := st.ListFourEyesApprovals(ctx, string(seal.StatusConsumed), 200); err == nil {
+					count += len(consumed)
+				}
+				fourEyesSealed = count
 			})
 		}
 	}

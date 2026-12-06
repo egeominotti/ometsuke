@@ -28,13 +28,16 @@ func (s *Store) UpsertNode(ctx context.Context, node domainfleet.Node) error {
 		ON CONFLICT(id) DO UPDATE SET
 			hostname = excluded.hostname,
 			cluster = CASE WHEN fleet_nodes.cluster != '' THEN fleet_nodes.cluster ELSE excluded.cluster END,
-			labels_json = excluded.labels_json,
+			labels_json = CASE WHEN excluded.labels_json IN ('', '{}', 'null') AND fleet_nodes.labels_json NOT IN ('', '{}', 'null') THEN fleet_nodes.labels_json ELSE excluded.labels_json END,
 			tetragon_version = excluded.tetragon_version,
 			kernel_version = excluded.kernel_version,
 			caps_json = excluded.caps_json,
 			loss_count = excluded.loss_count,
 			last_seen_ns = excluded.last_seen_ns
 	`, string(node.ID), node.Hostname, node.Cluster, string(labels), node.TetragonVersion, node.KernelVersion, string(caps), int64(node.LossCount), node.LastSeen.UTC().UnixNano())
+	if err == nil {
+		s.wal.committed()
+	}
 	return err
 }
 

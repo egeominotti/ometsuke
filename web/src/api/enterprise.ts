@@ -1,8 +1,5 @@
-import { heldToken } from './http/api'
-import { parseResponseError } from './http/problem'
-import { getActiveNode, withRemoteNodeScope } from './nodeScope'
-
-const TOKEN_HEADER = 'Ometsuke-Token'
+import { getRawJSON, mutateRawJSON } from './http/raw'
+import { getActiveNode } from './nodeScope'
 
 export interface AuditChainReport {
   valid: boolean
@@ -122,41 +119,41 @@ export interface FleetIOCHuntResult {
   }[]
 }
 
-async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(withRemoteNodeScope(path), { headers: { Accept: 'application/json' } })
-  if (!res.ok) throw await parseResponseError(res, `${path} failed (${String(res.status)})`)
-  return (await res.json()) as T
-}
-
-async function mutateJSON<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' }
-  const tok = heldToken()
-  if (tok !== '') headers[TOKEN_HEADER] = tok
-  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : '{}' })
-  if (!res.ok) throw await parseResponseError(res, `${method} ${path} failed (${String(res.status)})`)
-  return (await res.json()) as T
-}
-
 export const enterpriseApi = {
-  verifyAudit: () => getJSON<AuditChainReport>('/api/v1/audit/verify'),
-  forensicsHistory: () => getJSON<{ dfir: DFIRSnapshotMeta[]; hardening: HardeningSnapshotMeta[] }>('/api/v1/forensics/history'),
-  forensicsDiff: () => getJSON<SweepDiffReport>('/api/v1/forensics/diff'),
-  saveSnapshot: () => mutateJSON<{ dfir_snapshot: DFIRSnapshotMeta; diff: SweepDiffReport }>('POST', '/api/v1/forensics/snapshot', {}),
-  listWatchlist: () => getJSON<{ items: WatchlistItem[]; count: number }>('/api/v1/forensics/watchlist'),
+  verifyAudit: () => getRawJSON<AuditChainReport>('/api/v1/audit/verify'),
+  forensicsHistory: () => getRawJSON<{ dfir: DFIRSnapshotMeta[]; hardening: HardeningSnapshotMeta[] }>('/api/v1/forensics/history', { scoped: true }),
+  forensicsDiff: (opts?: { from?: number; to?: number }) => {
+    const q = new URLSearchParams()
+    if (opts?.from) q.set('from', String(opts.from))
+    if (opts?.to) q.set('to', String(opts.to))
+    const qs = q.toString()
+    return getRawJSON<SweepDiffReport>(qs ? `/api/v1/forensics/diff?${qs}` : '/api/v1/forensics/diff', { scoped: true })
+  },
+  saveSnapshot: () => mutateRawJSON<{ dfir_snapshot: DFIRSnapshotMeta; diff: SweepDiffReport }>('POST', '/api/v1/forensics/snapshot', {}),
+  listWatchlist: () => getRawJSON<{ items: WatchlistItem[]; count: number }>('/api/v1/forensics/watchlist'),
   addWatchlist: (item: { kind: string; value: string; label?: string; severity?: string; mitre?: string }) =>
-    mutateJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', item),
+    mutateRawJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', item),
   importWatchlist: (format: string, content: string, source = 'console-import') =>
-    mutateJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', { format, content, source }),
-  deleteWatchlist: (id: number) => mutateJSON<{ deleted: number }>('DELETE', `/api/v1/forensics/watchlist/${String(id)}`),
-  fim: () => getJSON<FIMReport>('/api/v1/forensics/fim'),
-  dns: () => getJSON<DNSReport>('/api/v1/forensics/dns'),
-  fleetForensics: () => getJSON<{ nodes: FleetForensicsNode[]; count: number }>('/api/v1/nodes/forensics'),
-  fleetIOCHunt: (patterns: string) => getJSON<FleetIOCHuntResult>(`/api/v1/nodes/ioc-hunt?patterns=${encodeURIComponent(patterns)}`),
-  bundleUrl: (opts?: { caseId?: number; pid?: number }) => {
+    mutateRawJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', { format, content, source }),
+  deleteWatchlist: (id: number) => mutateRawJSON<{ deleted: number }>('DELETE', `/api/v1/forensics/watchlist/${String(id)}`),
+  fim: () => getRawJSON<FIMReport>('/api/v1/forensics/fim', { scoped: true }),
+  dns: () => getRawJSON<DNSReport>('/api/v1/forensics/dns', { scoped: true }),
+  fleetForensics: () => getRawJSON<{ nodes: FleetForensicsNode[]; count: number }>('/api/v1/nodes/forensics'),
+  fleetIOCHunt: (patterns: string, opts?: { ips?: string; ports?: string; hashes?: string; builtin?: boolean }) => {
+    const q = new URLSearchParams()
+    if (patterns.trim() !== '') q.set('patterns', patterns.trim())
+    if (opts?.ips?.trim()) q.set('ips', opts.ips.trim())
+    if (opts?.ports?.trim()) q.set('ports', opts.ports.trim())
+    if (opts?.hashes?.trim()) q.set('hashes', opts.hashes.trim())
+    if (opts?.builtin === false) q.set('builtin', 'false')
+    const qs = q.toString()
+    return getRawJSON<FleetIOCHuntResult>(qs ? `/api/v1/nodes/ioc-hunt?${qs}` : '/api/v1/nodes/ioc-hunt')
+  },
+  bundleUrl: (opts?: { caseId?: number; pid?: number; node?: string | null }) => {
     const q = new URLSearchParams()
     if (opts?.caseId) q.set('case_id', String(opts.caseId))
     if (opts?.pid) q.set('pid', String(opts.pid))
-    const activeNode = getActiveNode()
+    const activeNode = opts?.node !== undefined ? opts.node : getActiveNode()
     if (activeNode) q.set('node', activeNode)
     const qs = q.toString()
     return qs ? `/api/v1/forensics/bundle?${qs}` : '/api/v1/forensics/bundle'

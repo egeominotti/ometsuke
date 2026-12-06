@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { usePending } from '@/api/hooks/usePending'
 import { AppLink } from '@/components/AppLink'
@@ -41,7 +41,8 @@ export function CatalogPicker() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
 
   const needle = query.trim().toLowerCase()
-  const allPolicies = catalog.status === 'ready' ? catalog.data : []
+  const allPolicies = useMemo(() => (catalog.status === 'ready' ? catalog.data : []), [catalog])
+  const metaById = useMemo(() => new Map(allPolicies.map((p) => [p.id, parsePolicyMeta(p.yaml)])), [allPolicies])
   const hardeningCount = allPolicies.filter((p) => p.category === 'kernel-hardening').length
 
   const standingByName = new Map<string, string>()
@@ -61,8 +62,8 @@ export function CatalogPicker() {
     const isActive = activeNames.has(p.name)
     if (statusFilter === 'active' && !isActive) return false
     if (statusFilter === 'inactive' && isActive) return false
-    const meta = parsePolicyMeta(p.yaml)
-    if (hookFamily !== 'all' && meta.family !== hookFamily) return false
+    const meta = metaById.get(p.id)
+    if (hookFamily !== 'all' && meta?.family !== hookFamily) return false
     if (needle === '') return true
     return (
       p.title.toLowerCase().includes(needle) ||
@@ -98,7 +99,7 @@ export function CatalogPicker() {
                 {activeCatalogCount > 0 && <Tag tone="success">{`${activeCatalogCount} catalog active`}</Tag>}
               </div>
               <span className="text-caption text-ink-muted">
-                CIS/KSPP host sysctl audit, live eBPF capability probes, and 24 monitor-first kernel hardening policies across 4 defense layers.
+                {`CIS/KSPP host sysctl audit, live eBPF capability probes, and ${hardeningCount} monitor-first kernel hardening policies across 4 defense layers.`}
               </span>
             </div>
           </div>
@@ -226,7 +227,7 @@ export function CatalogPicker() {
           {filtered.length === 0 ? (
             <StatePanel state="empty">No policy templates match the current filter.</StatePanel>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_440px]">
+            <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_440px]">
               <Panel as="section" aria-label="Policy template ledger" className="min-w-0">
                 <div className={`${ROW_GRID} bg-surface-sunken px-[16px] py-[8px] text-label text-ink-muted uppercase`}>
                   <div><span className="sr-only">State</span></div>
@@ -237,7 +238,7 @@ export function CatalogPicker() {
                 <div className="max-h-[760px] overflow-y-auto">
                   {filtered.map((policy) => {
                     const selected = activePolicy?.id === policy.id
-                    const meta = parsePolicyMeta(policy.yaml)
+                    const meta = metaById.get(policy.id) ?? parsePolicyMeta(policy.yaml)
                     const primaryHook = meta.hooks[0] ?? 'kprobe'
                     const standing = standingByName.get(policy.name)
                     return (

@@ -46,7 +46,7 @@ export function UncertainEmails({ settings }: { settings: components['schemas'][
               {page.data.emails.length > 0 && (
                 <ul className="m-0 flex w-full min-w-0 list-none flex-col gap-[12px] p-0">
                   {page.data.emails.map(({ id, observed_at, receipt }) => (
-                    <li key={id} className="flex min-w-0 flex-col items-start gap-[8px] border-b border-border-subtle pb-[12px]">
+                    <li key={id} className="flex min-w-0 flex-col items-start gap-[8px] border-b border-border pb-[12px]">
                       <time dateTime={observed_at} className="font-mono text-code-sm">
                         {daySecond(observed_at)}
                       </time>

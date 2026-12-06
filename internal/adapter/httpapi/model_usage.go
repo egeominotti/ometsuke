@@ -19,6 +19,9 @@ func usageTotals(t budget.UsageTotals) apitypes.ModelUsageTotals {
 }
 
 func (s *server) GetModelUsage(ctx context.Context, q apitypes.GetModelUsageRequestObject) (apitypes.GetModelUsageResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global model usage"); err != nil {
+		return nil, err
+	}
 	if s.usage == nil {
 		return nil, notBuilt()
 	}

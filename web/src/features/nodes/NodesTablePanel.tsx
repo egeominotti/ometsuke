@@ -1,11 +1,14 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { FleetNodePQ } from '@/api/fleetAdmin'
 import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
 import { count, printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
+
+type SortKey = 'id' | 'status' | 'risk' | 'loss' | 'last_seen'
+const STATUS_ORDER: Record<FleetNodePQ['status'], number> = { offline: 0, degraded: 1, online: 2 }
 
 const STATUS_TONE = {
   online: 'success',
@@ -99,24 +102,57 @@ export function NodesTablePanel({
   onSelect,
   onLoadMore,
 }: NodesTablePanelProps) {
+  const [sortBy, setSortBy] = useState<SortKey>('id')
+  const [sortAsc, setSortAsc] = useState(true)
+
+  const toggleSort = (key: SortKey) => {
+    if (sortBy === key) setSortAsc((a) => !a)
+    else {
+      setSortBy(key)
+      setSortAsc(key === 'id')
+    }
+  }
+
+  const sortedRows = useMemo(() => {
+    const dir = sortAsc ? 1 : -1
+    return [...rows].sort((a, b) => {
+      if (sortBy === 'status') return (STATUS_ORDER[a.status] - STATUS_ORDER[b.status]) * dir
+      if (sortBy === 'risk') return ((a.dfir_risk_score ?? 0) - (b.dfir_risk_score ?? 0)) * dir
+      if (sortBy === 'loss') return (a.loss_count - b.loss_count) * dir
+      if (sortBy === 'last_seen') return a.last_seen.localeCompare(b.last_seen) * dir
+      return a.id.localeCompare(b.id) * dir
+    })
+  }, [rows, sortBy, sortAsc])
+
+  const sortBtn = (key: SortKey, label: string) => (
+    <button
+      type="button"
+      onClick={() => toggleSort(key)}
+      className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-label text-ink-muted uppercase hover:text-ink [font-family:inherit]"
+    >
+      {`${label}${sortBy === key ? (sortAsc ? ' ↑' : ' ↓') : ''}`}
+    </button>
+  )
+
   return (
     <Panel as="section" aria-label="Managed nodes" className="min-w-0 flex-[3_1_520px] overflow-x-auto">
-      {rows.length > 50 ? (
-        <VirtualNodeList rows={rows} selectedId={selectedId} activeScopeId={activeScopeId} onSelect={onSelect} />
+      {sortedRows.length > 50 ? (
+        <VirtualNodeList rows={sortedRows} selectedId={selectedId} activeScopeId={activeScopeId} onSelect={onSelect} />
       ) : (
         <table className="w-full border-collapse text-left text-body">
           <thead>
             <tr className="border-b border-border text-label text-ink-muted uppercase">
-              <th className="px-[16px] py-[10px] font-semibold">Node</th>
+              <th className="px-[16px] py-[10px] font-semibold">{sortBtn('id', 'Node')}</th>
               <th className="px-[12px] py-[10px] font-semibold">Cluster</th>
-              <th className="px-[12px] py-[10px] font-semibold">Status</th>
+              <th className="px-[12px] py-[10px] font-semibold">{sortBtn('status', 'Status')}</th>
+              <th className="px-[12px] py-[10px] font-semibold">{sortBtn('risk', 'Risk / Hardening')}</th>
               <th className="px-[12px] py-[10px] font-semibold">Tetragon</th>
-              <th className="px-[12px] py-[10px] font-semibold">Lost</th>
-              <th className="px-[16px] py-[10px] font-semibold">Last seen</th>
+              <th className="px-[12px] py-[10px] font-semibold">{sortBtn('loss', 'Lost')}</th>
+              <th className="px-[16px] py-[10px] font-semibold">{sortBtn('last_seen', 'Last seen')}</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((node) => {
+            {sortedRows.map((node) => {
               const active = selectedId === node.id
               return (
                 <tr
@@ -147,6 +183,18 @@ export function NodesTablePanel({
                   </td>
                   <td className="px-[12px] py-[10px]">
                     <Tag tone={STATUS_TONE[node.status]}>{node.status}</Tag>
+                  </td>
+                  <td className="px-[12px] py-[10px] font-mono text-code-sm">
+                    <div className="flex flex-wrap items-center gap-[6px]">
+                      {node.dfir_risk_score !== undefined ? (
+                        <Tag tone={node.dfir_risk_score > 0 ? 'danger' : 'success'}>{`${String(node.dfir_risk_score)}/100`}</Tag>
+                      ) : (
+                        <span className="text-ink-muted">—</span>
+                      )}
+                      {node.hardening_score !== undefined && node.hardening_score > 0 && (
+                        <span className="text-caption text-ink-muted">{`${String(node.hardening_score)}%`}</span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-[12px] py-[10px] font-mono text-code-sm">{printable(node.tetragon_version || 'unknown')}</td>
                   <td className="px-[12px] py-[10px] font-mono text-code-sm">{count(node.loss_count)}</td>

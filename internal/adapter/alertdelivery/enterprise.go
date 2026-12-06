@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -40,7 +41,7 @@ func (s *Sink) sendPagerDuty(ctx context.Context, d alert.Destination, n alert.N
 		endpoint = "https://" + alert.PagerDutyHost + "/v2/enqueue"
 	}
 	sev := "warning"
-	if ledger.SignalSeverity(n.Kind) == ledger.SeverityHigh {
+	if ledger.SignalSeverity(n.Kind) >= ledger.SeverityHigh {
 		sev = "critical"
 	}
 	payload := map[string]any{
@@ -101,9 +102,14 @@ func (s *Sink) sendSyslog(ctx context.Context, d alert.Destination, n alert.Noti
 		conn, err = dialer.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
-		return fmt.Errorf("dial syslog: %w", err)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("syslog dial failed")
 	}
 	defer conn.Close()
+	stopCancel := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
+	defer stopCancel()
 	_ = conn.SetDeadline(time.Now().Add(deliveryTimeout))
 	host, _ := os.Hostname()
 	if host == "" {
@@ -111,13 +117,16 @@ func (s *Sink) sendSyslog(ctx context.Context, d alert.Destination, n alert.Noti
 	}
 	line := formatSyslogRFC5424(host, n) + "\n"
 	_, err = conn.Write([]byte(line))
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return err
 }
 
 func formatSyslogRFC5424(host string, n alert.Notification) string {
 	// Facility 10 (security/auth) * 8 + severity 4 (warning) or 2 (critical).
 	pri := 84
-	if ledger.SignalSeverity(n.Kind) == ledger.SeverityHigh {
+	if ledger.SignalSeverity(n.Kind) >= ledger.SeverityHigh {
 		pri = 82
 	}
 	return fmt.Sprintf("<%d>1 %s %s ometsuke - alert [ometsuke@0 id=%q kind=%q severity=%q] %s",
@@ -146,6 +155,7 @@ func (s *Sink) postJSON(ctx context.Context, endpoint, bearer string, payload an
 		return errors.New("delivery request failed")
 	}
 	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("delivery endpoint returned %d", resp.StatusCode)
 	}

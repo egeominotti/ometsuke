@@ -26,7 +26,7 @@ function Header({ title, children }: { title: string; children?: ReactNode }) {
 
 /** One case as the desk answers it; the page and its document title read the same query. */
 export function useCase(id: string): Loadable<CaseView> {
-  return useDeskRead(['case', id], (c) => c.desk.case(id))
+  return useDeskRead(['case', id], (c) => c.desk.case(id), (c) => c.status === 'sealed')
 }
 
 /** The page's name: the case's own label once it is read, else `fallback` (from the address). */

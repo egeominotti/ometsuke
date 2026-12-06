@@ -80,7 +80,8 @@ func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outc
 			return action.Outcome{}, errs.Invalid("Invalid PID", "Ometsuke refuses to signal its own process.")
 		}
 		if err := e.killFn(int(req.PID), syscall.SIGKILL); err != nil {
-			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: fmt.Sprintf("pid:%d", req.PID), Detail: err.Error()}, err
+			mapped := mapSignalErr(req.PID, err)
+			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: fmt.Sprintf("pid:%d", req.PID), Detail: mapped.Error()}, mapped
 		}
 		return action.Outcome{
 			ExecutedAt: now,
@@ -97,7 +98,8 @@ func (e *Executor) Execute(ctx context.Context, req action.Request) (action.Outc
 			return action.Outcome{}, errs.Invalid("Invalid PID", "Ometsuke refuses to signal its own process.")
 		}
 		if err := e.killFn(int(req.PID), syscall.SIGSTOP); err != nil {
-			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: fmt.Sprintf("pid:%d", req.PID), Detail: err.Error()}, err
+			mapped := mapSignalErr(req.PID, err)
+			return action.Outcome{ExecutedAt: now, Kind: req.Kind, Target: fmt.Sprintf("pid:%d", req.PID), Detail: mapped.Error()}, mapped
 		}
 		return action.Outcome{
 			ExecutedAt: now,
@@ -147,12 +149,16 @@ func (e *Executor) pauseContainer(ctx context.Context, id string) error {
 	}
 	resp, err := e.dockerClient.Do(req)
 	if err != nil {
-		return err
+		if errors.Is(err, os.ErrNotExist) && e.criRuntime != nil {
+			return e.criRuntime.PauseContainer(ctx, id)
+		}
+		return errs.Unavailable("Docker runtime unreachable", fmt.Sprintf("Could not reach Docker socket: %v", err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("docker pause returned %d", resp.StatusCode)
+		return mapDockerErr("pause container", id, resp.StatusCode, readDockerErrMsg(resp.Body))
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	return nil
 }
 
@@ -166,11 +172,11 @@ func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error)
 	}
 	inspectResp, err := e.dockerClient.Do(inspectReq)
 	if err != nil {
-		return 0, err
+		return 0, errs.Unavailable("Docker runtime unreachable", fmt.Sprintf("Could not reach Docker socket: %v", err))
 	}
 	defer inspectResp.Body.Close()
 	if inspectResp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("docker inspect returned %d", inspectResp.StatusCode)
+		return 0, mapDockerErr("inspect container", id, inspectResp.StatusCode, readDockerErrMsg(inspectResp.Body))
 	}
 	var info struct {
 		NetworkSettings struct {
@@ -178,7 +184,10 @@ func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error)
 		} `json:"NetworkSettings"`
 	}
 	if err := json.NewDecoder(io.LimitReader(inspectResp.Body, 2<<20)).Decode(&info); err != nil {
-		return 0, err
+		return 0, errs.Unavailable("Docker response unreadable", err.Error())
+	}
+	if len(info.NetworkSettings.Networks) == 0 {
+		return 0, errs.Conflict("Container has no attached networks", fmt.Sprintf("Container %s is already disconnected from Docker networks or uses host/none networking.", id))
 	}
 	disconnected := 0
 	var errsList []error
@@ -192,15 +201,57 @@ func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error)
 		discReq.Header.Set("Content-Type", "application/json")
 		discResp, err := e.dockerClient.Do(discReq)
 		if err != nil {
-			errsList = append(errsList, err)
+			errsList = append(errsList, errs.Unavailable("Docker disconnect failed", err.Error()))
 			continue
 		}
-		_ = discResp.Body.Close()
 		if discResp.StatusCode < 200 || discResp.StatusCode >= 300 {
-			errsList = append(errsList, fmt.Errorf("docker disconnect %s returned %d", netName, discResp.StatusCode))
+			msg := readDockerErrMsg(discResp.Body)
+			_ = discResp.Body.Close()
+			errsList = append(errsList, mapDockerErr("disconnect network "+netName, id, discResp.StatusCode, msg))
 			continue
 		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(discResp.Body, 4096))
+		_ = discResp.Body.Close()
 		disconnected++
 	}
 	return disconnected, errors.Join(errsList...)
+}
+
+func mapSignalErr(pid uint32, err error) error {
+	switch {
+	case errors.Is(err, syscall.ESRCH):
+		return errs.NotFound("Process not found", fmt.Sprintf("PID %d no longer exists on this host.", pid))
+	case errors.Is(err, syscall.EPERM):
+		return errs.Unavailable("Insufficient privileges", fmt.Sprintf("Cannot signal PID %d (EPERM): grant CAP_KILL to ometsuke.", pid))
+	default:
+		return errs.Unavailable("Signal failed", fmt.Sprintf("Failed to signal PID %d: %v", pid, err))
+	}
+}
+
+func readDockerErrMsg(r io.Reader) string {
+	b, _ := io.ReadAll(io.LimitReader(r, 4096))
+	var doc struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(b, &doc) == nil && strings.TrimSpace(doc.Message) != "" {
+		return strings.TrimSpace(doc.Message)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func mapDockerErr(op, id string, status int, msg string) error {
+	detail := fmt.Sprintf("Docker %s %s returned HTTP %d", op, id, status)
+	if msg != "" {
+		detail += ": " + msg
+	}
+	switch status {
+	case http.StatusNotFound:
+		return errs.NotFound("Container not found", detail)
+	case http.StatusConflict:
+		return errs.Conflict("Container state conflict", detail)
+	case http.StatusBadRequest:
+		return errs.Invalid("Invalid container action", detail)
+	default:
+		return errs.Unavailable("Docker action failed", detail)
+	}
 }

@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { PageHeader } from '@/components/PageHeader'
 import { StatePanel } from '@/components/StatePanel'
 
 export const PAGE_FAILED = 'This page failed to draw. The rest of the console still works.'
@@ -22,9 +24,15 @@ export function PageBoundary({ children }: { children: ReactNode }) {
       resetKey={pathname}
       onRetry={() => queries.removeQueries({ type: 'inactive' })}
       fallback={(retry) => (
-        <StatePanel state="error" onRetry={retry}>
-          {PAGE_FAILED}
-        </StatePanel>
+        <div className="flex flex-col gap-[16px]">
+          <PageHeader title="Page error" />
+          <StatePanel state="error" onRetry={retry}>
+            {PAGE_FAILED}
+          </StatePanel>
+          <AppLink href="/" className="text-[13px] leading-5">
+            Return to overview
+          </AppLink>
+        </div>
       )}
     >
       {children}

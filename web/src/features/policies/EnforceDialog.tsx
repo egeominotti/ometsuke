@@ -168,7 +168,10 @@ export function SealedSwitch({
           ? client.policies.switchToEnforce(view.name, reason.trim(), undefined, trimmedApproval)
           : client.policies.switchToEnforce(view.name, reason.trim())
       },
-      () => void navigate('/audit'),
+      () =>
+        void navigate('/audit', {
+          state: { sealed: { what: view.name, verdict: watching ? 'returned to watch mode' : 'switched to enforce' } },
+        }),
     )
 
   return (

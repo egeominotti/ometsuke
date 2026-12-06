@@ -1,5 +1,5 @@
 import { createColumnHelper, FlexRender, type Row, tableFeatures } from '@tanstack/react-table'
-import type { KeyboardEvent } from 'react'
+import { type KeyboardEvent, memo } from 'react'
 import type { components } from '@/api/generated/schema'
 import { cx } from '@/components/cx'
 import { IncompleteMark } from '@/components/IncompleteMark'
@@ -64,7 +64,7 @@ export interface LedgerRowProps {
 }
 
 /** One entry of the ledger (Events:68-80): the selected one raised with a `live` mark, a hovered one on `accent-soft`. */
-export function LedgerRow({ row, rowIndex, selected, tabbable, onSelect, onKey, register }: LedgerRowProps) {
+export const LedgerRow = memo(function LedgerRow({ row, rowIndex, selected, tabbable, onSelect, onKey, register }: LedgerRowProps) {
   return (
     <div
       ref={(element) => register(row.id, element)}
@@ -92,4 +92,4 @@ export function LedgerRow({ row, rowIndex, selected, tabbable, onSelect, onKey, 
       ))}
     </div>
   )
-}
+})

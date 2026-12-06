@@ -17,6 +17,9 @@ func autonomyWire(v policies.AutonomyView) apitypes.AutonomyStateJSONResponse {
 	return out
 }
 func (s *server) GetAutonomy(ctx context.Context, _ apitypes.GetAutonomyRequestObject) (apitypes.GetAutonomyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading local hub autonomy controls"); err != nil {
+		return nil, err
+	}
 	if s.autonomy == nil {
 		return nil, notBuilt()
 	}

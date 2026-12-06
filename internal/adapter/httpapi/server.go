@@ -216,10 +216,13 @@ func (s *server) ListEntries(ctx context.Context, req apitypes.ListEntriesReques
 		return nil, err
 	}
 	allowed, scoped := s.allowedNodeSet(ctx)
-	if scoped && strings.TrimSpace(q.Node) != "" {
-		if err := s.checkNodeAccess(ctx, domainfleet.NodeID(strings.TrimSpace(q.Node))); err != nil {
-			return nil, err
+	if scoped {
+		if strings.TrimSpace(q.Node) != "" {
+			if err := s.checkNodeAccess(ctx, domainfleet.NodeID(strings.TrimSpace(q.Node))); err != nil {
+				return nil, err
+			}
 		}
+		q.AllowedNodes = allowedNodesList(allowed)
 	}
 	page, err := s.viewer.Entries(ctx, q)
 	if err != nil {

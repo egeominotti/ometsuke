@@ -6,6 +6,7 @@ import { Button } from '@/components/Button'
 import { cx } from '@/components/cx'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
+import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -80,7 +81,7 @@ export function Shell({ variant = 'page', children }: { variant?: 'page' | 'dial
       </a>
       <Topbar />
       <div className="flex grow flex-wrap">
-        <div className="max-w-[232px] flex-[1_0_232px] border-r border-border bg-surface">
+        <div className="max-w-[232px] flex-[1_0_232px] border-r border-border bg-surface max-md:max-w-none max-md:border-r-0 max-md:border-b">
           <Sidebar />
         </div>
         <main
@@ -92,6 +93,7 @@ export function Shell({ variant = 'page', children }: { variant?: 'page' | 'dial
           {children}
         </main>
       </div>
+      <CommandPalette />
     </div>
   )
 }

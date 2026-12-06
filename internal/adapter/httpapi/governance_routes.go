@@ -79,16 +79,22 @@ func (s *server) handleLateralMovement(w http.ResponseWriter, r *http.Request) {
 			nodes = filterNodesByScope(ctx, list)
 		}
 	}
+	now := time.Now().UTC()
 	var entries []ledger.Entry
+	allowed, scoped := s.allowedNodeSet(ctx)
 	if s.viewer != nil {
-		if page, err := s.viewer.Entries(ctx, ledger.Query{Limit: ledger.MaxLimit}); err == nil {
+		q := ledger.Query{From: now.Add(-window), Limit: ledger.MaxLimit}
+		if scoped {
+			q.AllowedNodes = allowedNodesList(allowed)
+		}
+		if page, err := s.viewer.Entries(ctx, q); err == nil {
 			entries = page.Entries
 		}
 	}
-	if allowed, scoped := s.allowedNodeSet(ctx); scoped {
+	if scoped {
 		entries = filterEntriesByAllowedNodes(entries, allowed)
 	}
-	writeEnterpriseJSON(w, http.StatusOK, domainfleet.CorrelateLateralMovement(time.Now().UTC(), nodes, entries, window))
+	writeEnterpriseJSON(w, http.StatusOK, domainfleet.CorrelateLateralMovement(now, nodes, entries, window))
 }
 
 func (s *server) handleFleetPolicyRollout(w http.ResponseWriter, r *http.Request) {

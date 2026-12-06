@@ -19,6 +19,11 @@ export function helpRoute(path: string, query: URLSearchParams, firstRun = false
   if (matchPath('/forensics', path)) return { guide: 'forensics', request: { section: 'audit', topic: 'dfir-sweep' } }
   if (matchPath('/threats/timeline', path)) return { guide: 'timeline', request: { section: 'threats', topic: 'incident-timeline' } }
   if (matchPath('/graphs/catalog', path)) return { guide: 'graphCatalog', request: { section: 'graphs' } }
+  if (matchPath('/graphs/compare', path)) return { guide: 'graphCompare', request: { section: 'graphs' } }
+  if (matchPath('/graphs/editor', path)) return { guide: 'graphEditor', request: { section: 'graphs' } }
+  if (matchPath('/nodes', path)) return { guide: 'nodes', request: { section: 'health' } }
+  if (matchPath('/governance', path)) return { guide: 'governance', request: { section: 'audit' } }
+  if (matchPath('/actions/execute', path)) return { guide: 'actionExecute', request: { section: 'decisions' } }
   if (matchPath('/protection/egress/live', path)) return { guide: 'firewallLive', request: { section: 'policies', topic: 'firewall-live' } }
   if (matchPath('/protection/egress', path)) return { guide: 'egress', request: { section: 'policies' } }
   if (matchPath('/protection/autonomous', path)) return { guide: 'autonomy', request: { section: 'policies', topic: 'autonomy' } }

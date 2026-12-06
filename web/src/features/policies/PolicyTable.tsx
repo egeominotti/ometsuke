@@ -1,3 +1,4 @@
+import { useActiveNode } from '@/api/nodeScope'
 import type { PolicyRow } from '@/api/pending/policies'
 import { AppLink } from '@/components/AppLink'
 import { Panel } from '@/components/Panel'
@@ -20,15 +21,16 @@ function Next({ next }: { next: PolicyRow['next'] }) {
   )
 }
 
-function Row({ row }: { row: PolicyRow }) {
+function Row({ row, remote }: { row: PolicyRow; remote: boolean }) {
   const look = policyStandingLook(row.standing)
+  const targetHref = remote ? row.next.to : policyPath(row.name)
   return (
     <div role="row" className={`${GRID} items-center border-t border-border px-[20px] py-[14px]`}>
       <div role="cell">
         <PolicyBlock standing={blockStanding(row.standing)} size={40} strokeWidth={1} />
       </div>
       <div role="cell" className="flex min-w-0 flex-col gap-[2px]">
-        <AppLink href={policyPath(row.name)} className="font-mono text-code text-ink wrap-anywhere">
+        <AppLink href={targetHref} className="font-mono text-code text-ink wrap-anywhere">
           {printable(row.name)}
         </AppLink>
         <span className="text-caption text-ink-muted">{printable(row.what)}</span>
@@ -55,6 +57,7 @@ function Row({ row }: { row: PolicyRow }) {
 
 /** The policies of the host (Policies:33-63), in the order the API sent them. */
 export function PolicyTable({ rows }: { rows: PolicyRow[] }) {
+  const remote = useActiveNode() !== null
   return (
     <Panel as="section" scroll label="Policies">
       <div role="table" aria-label="Policies" className="min-w-[920px]">
@@ -69,7 +72,7 @@ export function PolicyTable({ rows }: { rows: PolicyRow[] }) {
           <div role="columnheader">Standing</div>
         </div>
         {rows.map((row, index) => (
-          <Row key={`${index}:${row.name}`} row={row} />
+          <Row key={`${index}:${row.name}`} row={row} remote={remote} />
         ))}
       </div>
     </Panel>

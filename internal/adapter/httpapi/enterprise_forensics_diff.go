@@ -35,7 +35,18 @@ func (s *server) handleForensicsDiff(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now().UTC()
 	var curr forensics.HostSweepReport
-	if nodeID != "" {
+	if toID > 0 && s.enterprise != nil {
+		loaded, found, lerr := s.enterprise.LoadDFIRSnapshot(ctx, toID)
+		if lerr != nil {
+			writeEnterpriseErr(w, http.StatusInternalServerError, lerr.Error())
+			return
+		}
+		if !found {
+			writeEnterpriseErr(w, http.StatusNotFound, "target DFIR snapshot not found")
+			return
+		}
+		curr = loaded
+	} else if nodeID != "" {
 		if s.fleetBroker == nil {
 			writeEnterpriseErr(w, http.StatusServiceUnavailable, "remote fleet RPC broker unavailable")
 			return
@@ -73,19 +84,35 @@ func (s *server) handleForensicsDiff(w http.ResponseWriter, r *http.Request) {
 		} else if !scoped {
 			prev, _ = s.enterprise.LatestDFIRSnapshot(ctx)
 		}
-		if toID > 0 {
-			if loaded, ok, lerr := s.enterprise.LoadDFIRSnapshot(ctx, toID); lerr == nil && ok {
-				curr = loaded
-			}
-		}
 	}
 	writeEnterpriseJSON(w, http.StatusOK, forensics.DiffSweeps(prev, curr))
+}
+
+type snapshotOwnerLookup interface {
+	DFIRSnapshotNode(ctx context.Context, id int64) (string, bool, error)
 }
 
 func (s *server) verifyNodeSnapshotOwnership(w http.ResponseWriter, ctx context.Context, nodeID string, fromID, toID int64) bool {
 	if s.enterprise == nil {
 		writeEnterpriseErr(w, http.StatusForbidden, "tenant cluster scope cannot verify snapshot ownership")
 		return false
+	}
+	if lookup, ok := s.enterprise.(snapshotOwnerLookup); ok {
+		for _, sid := range []int64{fromID, toID} {
+			if sid <= 0 {
+				continue
+			}
+			owner, found, err := lookup.DFIRSnapshotNode(ctx, sid)
+			if err != nil {
+				writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+				return false
+			}
+			if !found || owner != nodeID {
+				writeEnterpriseErr(w, http.StatusForbidden, "tenant cluster scope forbids accessing snapshot not owned by node "+nodeID)
+				return false
+			}
+		}
+		return true
 	}
 	ns, ok := s.enterprise.(NodeSnapshotStore)
 	if !ok {

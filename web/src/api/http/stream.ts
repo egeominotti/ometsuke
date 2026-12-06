@@ -145,6 +145,8 @@ export function openLedgerStream(open: (url: string) => EventSource, h: StreamHa
           }
           source?.close()
           source = undefined
+          counts.fill(0)
+          seconds.fill(Number.NEGATIVE_INFINITY)
           state = 'connecting'
           delay = FIRST_DELAY
           report(true)

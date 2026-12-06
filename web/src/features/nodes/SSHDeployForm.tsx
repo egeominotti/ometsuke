@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useState } from 'react'
 import { type SSHDeployJob, fleetAdminApi } from '@/api/fleetAdmin'
 import { messageOf } from '@/api/hooks/loadable'
@@ -22,25 +22,25 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
   const [installUrl, setInstallUrl] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const [job, setJob] = useState<SSHDeployJob | null>(null)
+  const [initialJob, setInitialJob] = useState<SSHDeployJob | null>(null)
   const effectiveInstallUrl = installUrl !== '' ? installUrl : initialInstallUrl
 
+  const jobQuery = useQuery({
+    queryKey: ['fleet', 'ssh-deploy', initialJob?.id],
+    queryFn: ({ signal }) => fleetAdminApi.getSSHDeploy(initialJob?.id ?? '', signal),
+    enabled: initialJob !== null,
+    initialData: initialJob ?? undefined,
+    retry: 2,
+    refetchInterval: (q) => (q.state.data?.done ? false : 2000),
+  })
+  const job = jobQuery.data ?? initialJob
+
   useEffect(() => {
-    if (!job || job.done) return
-    const timer = setInterval(() => {
-      void fleetAdminApi
-        .getSSHDeploy(job.id)
-        .then((next) => {
-          setJob(next)
-          if (next.done) {
-            void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
-            void cache.invalidateQueries({ queryKey: ['fleet', 'page'] })
-          }
-        })
-        .catch(() => undefined)
-    }, 2000)
-    return () => clearInterval(timer)
-  }, [job, cache])
+    if (job?.done) {
+      void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
+      void cache.invalidateQueries({ queryKey: ['fleet', 'page'] })
+    }
+  }, [job?.done, cache])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -64,7 +64,7 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
         extra_args: allowRemoteActions ? '--allow-remote-actions' : '',
         reason: reason.trim(),
       })
-      setJob(started)
+      setInitialJob(started)
       setPrivateKey('')
     } catch (failure) {
       onError(messageOf(failure))
@@ -122,6 +122,11 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
       <Button type="submit" variant="primary" seal="approved" disabled={!canAdmin || busy}>
         {busy ? 'Starting rollout…' : 'Seal and start SSH rollout'}
       </Button>
+      {jobQuery.isError && (
+        <p role="alert" className="m-0 text-caption text-danger">
+          {`SSH rollout poll failed: ${messageOf(jobQuery.error)}`}
+        </p>
+      )}
       {job && (
         <div className="w-full overflow-x-auto border border-border">
           <table className="w-full border-collapse text-left font-mono text-code-sm">

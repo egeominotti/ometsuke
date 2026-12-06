@@ -7,6 +7,7 @@ import { Button } from '@/components/Button'
 import { DensityStrip } from '@/components/DensityStrip'
 import { Panel } from '@/components/Panel'
 import { RichText } from '@/components/RichText'
+import { InlineRetry } from '@/components/TextButton'
 import { axisLabels, densityColumns, densitySummary, legendWords, windowWords } from '@/domain/density'
 import { count } from '@/domain/ids'
 import type { Part, Sentence } from '@/domain/sentence'
@@ -115,7 +116,17 @@ export function Watch({ windowSeconds, realtime }: { windowSeconds?: number; rea
           </Button>
         </div>
       )}
-      {density.status === 'ready' && <Counts density={density.data} clauses={[clauseOf(policies), clauseOf(health), clauseOf(desk)]} />}
+      {density.status === 'ready' && (
+        <>
+          <Counts density={density.data} clauses={[clauseOf(policies), clauseOf(health), clauseOf(desk)]} />
+          {density.failure !== undefined && (
+            <div role="alert" className="flex flex-wrap items-center gap-[10px] border-t border-border pt-[8px] text-caption text-danger">
+              <span>{density.failure.message}</span>
+              <InlineRetry onRetry={() => density.failure?.retry()} />
+            </div>
+          )}
+        </>
+      )}
     </Panel>
   )
 }

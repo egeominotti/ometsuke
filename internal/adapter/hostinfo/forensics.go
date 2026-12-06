@@ -31,29 +31,36 @@ func RunForensicsSweepFrom(rootFS, procRoot string, observedPIDs []uint32) foren
 		raw.TaintMask, _ = strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
 	}
 
-	if entries, err := os.ReadDir(procRoot); err == nil {
+	raw.ProcDirPIDs = readProcDirPIDs(procRoot)
+	if len(raw.ProcDirPIDs) > 0 {
 		raw.Live = true
-		for _, e := range entries {
-			if !e.IsDir() {
-				continue
-			}
-			if pid, err := strconv.ParseUint(e.Name(), 10, 32); err == nil && pid > 0 {
-				raw.ProcDirPIDs[uint32(pid)] = true
-			}
-		}
 	}
 
 	// Cross-view hidden PID detection: probe observed PIDs missing from /proc readdir.
+	// Filter out non-leader Linux thread IDs (Tgid != pid) and processes spawned after the first readdir.
 	checked := len(raw.ProcDirPIDs)
 	seenProbe := make(map[uint32]bool)
+	var candidates []uint32
 	for _, pid := range observedPIDs {
 		if pid == 0 || raw.ProcDirPIDs[pid] || seenProbe[pid] {
 			continue
 		}
 		seenProbe[pid] = true
 		checked++
-		if _, err := os.Stat(filepath.Join(procRoot, strconv.FormatUint(uint64(pid), 10), "stat")); err == nil {
-			raw.DirectProbePIDs = append(raw.DirectProbePIDs, pid)
+		pidDir := filepath.Join(procRoot, strconv.FormatUint(uint64(pid), 10))
+		if _, err := os.Stat(filepath.Join(pidDir, "stat")); err == nil {
+			if isNonLeaderThread(filepath.Join(pidDir, "status"), pid) {
+				continue
+			}
+			candidates = append(candidates, pid)
+		}
+	}
+	if len(candidates) > 0 {
+		recheck := readProcDirPIDs(procRoot)
+		for _, pid := range candidates {
+			if !recheck[pid] {
+				raw.DirectProbePIDs = append(raw.DirectProbePIDs, pid)
+			}
 		}
 	}
 	raw.CrossViewChecked = checked
@@ -202,7 +209,8 @@ func firstActiveLine(content string) string {
 }
 
 func scanSUIDBinaries(rootFS string) []forensics.SUIDBinary {
-	dirs := []string{"usr/bin", "usr/sbin", "bin", "sbin", "tmp", "var/tmp", "dev/shm"}
+	// Scan volatile world-writable paths first so high-risk SUIDs are never evicted by the 100-entry cap.
+	dirs := []string{"tmp", "var/tmp", "dev/shm", "usr/bin", "usr/sbin", "bin", "sbin"}
 	seen := make(map[string]bool)
 	out := make([]forensics.SUIDBinary, 0, 32)
 	for _, rel := range dirs {
@@ -248,10 +256,45 @@ func scanSUIDBinaries(rootFS string) []forensics.SUIDBinary {
 	return out
 }
 
-func truncateLine(s string, max int) string {
+func readProcDirPIDs(procRoot string) map[uint32]bool {
+	out := make(map[uint32]bool)
+	entries, err := os.ReadDir(procRoot)
+	if err != nil {
+		return out
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			if pid, err := strconv.ParseUint(e.Name(), 10, 32); err == nil && pid > 0 {
+				out[uint32(pid)] = true
+			}
+		}
+	}
+	return out
+}
+
+func isNonLeaderThread(statusPath string, pid uint32) bool {
+	b, err := os.ReadFile(statusPath)
+	if err != nil {
+		return false
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if strings.HasPrefix(line, "Tgid:") {
+			if fields := strings.Fields(line); len(fields) >= 2 {
+				if tgid, err := strconv.ParseUint(fields[1], 10, 32); err == nil && tgid > 0 {
+					return uint32(tgid) != pid
+				}
+			}
+			return false
+		}
+	}
+	return false
+}
+
+func truncateLine(s string, maxLen int) string {
 	s = strings.ReplaceAll(s, "\n", " ; ")
-	if len(s) > max {
-		return s[:max-1] + "…"
+	r := []rune(s)
+	if len(r) > maxLen && maxLen > 1 {
+		return string(r[:maxLen-1]) + "…"
 	}
 	return s
 }

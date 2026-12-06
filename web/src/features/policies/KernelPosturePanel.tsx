@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { usePending } from '@/api/hooks/usePending'
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
@@ -18,7 +19,8 @@ function statusTone(status: string): Tone {
 
 /** Read-only CIS/KSPP Linux kernel sysctl and LSM lockdown posture table with copyable remediation. */
 export function KernelPosturePanel() {
-  const posture = usePending(['hardening', 'posture'], (c) => c.hardening.posture())
+  const activeNode = useActiveNode()
+  const posture = usePending(['hardening', 'posture', activeNode ?? 'local'], (c) => c.hardening.posture())
   const [onlyExposed, setOnlyExposed] = useState(false)
   const { said, copy } = useCopy()
   const [copiedKey, setCopiedKey] = useState('')

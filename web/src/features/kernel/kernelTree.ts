@@ -50,8 +50,8 @@ export function buildProcessTree(nodes: KernelProcessNode[]): TreeRow[] {
   return out
 }
 
-export function formatRSS(rssKb: number): string {
-  if (rssKb <= 0) return '0 B (kernel)'
+export function formatRSS(rssKb: number, space?: string): string {
+  if (rssKb <= 0) return space === 'kernel' ? '0 B (kernel)' : '0 B'
   if (rssKb >= 1024) return `${(rssKb / 1024).toFixed(1)} MiB`
   return `${String(rssKb)} KiB`
 }

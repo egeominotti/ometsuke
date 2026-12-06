@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
 import { governanceApi } from '@/api/governance'
 import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
+import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { count, printable } from '@/domain/ids'
+import { daySecond } from '@/domain/time'
 
 function riskTone(level: string): 'danger' | 'warning' | 'live' | 'success' {
   if (level === 'critical') return 'danger'
@@ -16,12 +19,29 @@ function riskTone(level: string): 'danger' | 'warning' | 'live' | 'success' {
 
 export function AIAgentsPanel() {
   const activeNode = useActiveNode()
+  const [query, setQuery] = useState('')
+  const [riskFilter, setRiskFilter] = useState<'all' | 'high-plus'>('all')
   const q = useQuery({
     queryKey: ['governance', 'ai-agents', activeNode ?? 'all'],
     queryFn: () => governanceApi.aiAgents(activeNode ?? undefined),
     refetchInterval: 15_000,
     retry: false,
   })
+
+  const filteredAgents = useMemo(() => {
+    const raw = q.data?.agents ?? []
+    const needle = query.trim().toLowerCase()
+    return raw.filter((a) => {
+      if (riskFilter === 'high-plus' && a.risk_level !== 'high' && a.risk_level !== 'critical') return false
+      if (needle === '') return true
+      return (
+        a.runtime.toLowerCase().includes(needle) ||
+        a.binary.toLowerCase().includes(needle) ||
+        a.node.toLowerCase().includes(needle) ||
+        a.args_preview.toLowerCase().includes(needle)
+      )
+    })
+  }, [q.data?.agents, query, riskFilter])
 
   if (q.isLoading) return <StatePanel state="loading">Scanning Ring 0 telemetry for AI coding agents and LLM runtimes</StatePanel>
   if (q.isError)
@@ -48,25 +68,48 @@ export function AIAgentsPanel() {
             &amp; kprobe lineage.
           </p>
         </div>
-        <AppLink href="/policies" className="text-body-strong">
+        <AppLink href="/policies/load?catalog=1" className="text-body-strong">
           Open starter pack: {printable(report.recommended_pack)} →
         </AppLink>
       </Panel>
+
+      {report.agents.length > 0 && (
+        <Panel className="flex flex-wrap items-center justify-between gap-[10px] p-[12px]">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            placeholder="Filter AI agents by runtime, binary, node or args…"
+            aria-label="Filter observed AI agents"
+            className="h-[28px] w-[280px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
+          />
+          <div className="flex flex-wrap items-center gap-[6px]">
+            <Button variant={riskFilter === 'all' ? 'primary' : 'outline'} size={28} onClick={() => setRiskFilter('all')}>
+              {`All (${String(report.agents.length)})`}
+            </Button>
+            <Button variant={riskFilter === 'high-plus' ? 'primary' : 'outline'} size={28} onClick={() => setRiskFilter('high-plus')}>
+              High &amp; critical
+            </Button>
+          </div>
+        </Panel>
+      )}
 
       {report.agents.length === 0 ? (
         <StatePanel state="empty">
           No AI coding agents or LLM runtimes observed in the current ledger window. Load the ai-agent-runtime-guard starter pack to watch
           credentials, MCP configs, IMDS and GPU devices in Ring 0.
         </StatePanel>
+      ) : filteredAgents.length === 0 ? (
+        <StatePanel state="empty">No observed AI agents match the current filter.</StatePanel>
       ) : (
         <div className="grid grid-cols-1 gap-[12px] lg:grid-cols-2">
-          {report.agents.map((agent) => (
+          {filteredAgents.map((agent) => (
             <Panel key={agent.id} className="flex flex-col gap-[10px] p-[16px]">
               <div className="flex flex-wrap items-start justify-between gap-[8px]">
                 <div className="flex flex-col gap-[2px]">
                   <span className="font-mono text-body-strong text-ink">{printable(agent.runtime)}</span>
                   <span className="font-mono text-caption text-ink-muted">
-                    {`${printable(agent.node)} · PID ${String(agent.pid)} · ${printable(agent.binary)}`}
+                    {`${printable(agent.node)} · PID ${String(agent.pid)} · ${printable(agent.binary)} · ${daySecond(agent.last_seen)}`}
                   </span>
                 </div>
                 <div className="flex items-center gap-[6px]">
@@ -100,12 +143,16 @@ export function AIAgentsPanel() {
                 <span className="font-mono text-caption text-ink-muted">
                   Recommended: {agent.recommended_policies.map((p) => printable(p)).join(', ')}
                 </span>
-                <AppLink
-                  href={`/actions/execute?kind=freeze-process&pid=${String(agent.pid)}${agent.node ? `&node=${encodeURIComponent(agent.node)}` : ''}`}
-                  className="text-caption"
-                >
-                  Forensic SIGSTOP →
-                </AppLink>
+                <div className="flex flex-wrap items-center gap-[10px] text-caption">
+                  <AppLink href={`/memory/${String(agent.pid)}`}>Memory</AppLink>
+                  {agent.container_id && <AppLink href={`/tree/${encodeURIComponent(agent.container_id)}`}>Tree</AppLink>}
+                  <AppLink href={`/events?node=${encodeURIComponent(agent.node)}`}>Events</AppLink>
+                  <AppLink
+                    href={`/actions/execute?kind=freeze-process&pid=${String(agent.pid)}${agent.node ? `&node=${encodeURIComponent(agent.node)}` : ''}`}
+                  >
+                    Forensic SIGSTOP →
+                  </AppLink>
+                </div>
               </div>
             </Panel>
           ))}

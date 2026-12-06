@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/hardening"
+	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
 // NodeSnapshotStore optionally scopes DFIR and hardening snapshot history to remote node IDs.
@@ -192,10 +194,21 @@ func (s *server) handleForensicsDNS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	allowedNodes, scoped := s.allowedNodeSet(r.Context())
-	entries, _, err := s.memoryLedgerContext(r.Context())
-	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
-		return
+	var entries []ledger.Entry
+	if nodeFilter != "" && s.viewer != nil {
+		page, err := s.viewer.Entries(r.Context(), ledger.Query{Node: nodeFilter, Limit: ledger.MaxLimit})
+		if err != nil {
+			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		entries = page.Entries
+	} else {
+		var err error
+		entries, _, err = s.memoryLedgerContext(r.Context())
+		if err != nil {
+			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 	agg := map[string]*firewallmap.DNSObservation{}
 	for _, e := range entries {
@@ -226,6 +239,18 @@ func (s *server) handleForensicsDNS(w http.ResponseWriter, r *http.Request) {
 		}
 		list = append(list, *v)
 	}
+	slices.SortFunc(list, func(a, b firewallmap.DNSObservation) int {
+		if a.Suspicious != b.Suspicious {
+			if a.Suspicious {
+				return -1
+			}
+			return 1
+		}
+		if a.Hits != b.Hits {
+			return b.Hits - a.Hits
+		}
+		return strings.Compare(a.Domain, b.Domain)
+	})
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{
 		"observed_domains": len(list),
 		"flagged_domains":  flagged,

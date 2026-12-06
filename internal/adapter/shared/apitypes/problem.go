@@ -22,6 +22,9 @@ func ProblemFor(err error) (int, Problem) {
 		}
 		return withDetail(http.StatusBadRequest, ProblemCodeInvalid, "Invalid request", err)
 	case errors.Is(err, errs.ErrNotFound):
+		if _, _, ok := errs.Words(err); ok {
+			return worded(http.StatusNotFound, ProblemCodeNotFound, "Not found", err)
+		}
 		return withDetail(http.StatusNotFound, ProblemCodeNotFound, "Not found", err)
 	case errors.Is(err, errs.ErrBudgetExhausted):
 		return worded(http.StatusConflict, ProblemCodeBudgetExhausted, "Today's budget is spent", nil)

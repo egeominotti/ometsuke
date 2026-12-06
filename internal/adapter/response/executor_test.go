@@ -2,6 +2,7 @@ package response
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/domain/action"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
@@ -123,5 +125,28 @@ func TestSealedIsolateContainer(t *testing.T) {
 	})
 	if err != nil || !out.Success || len(calls) != 3 {
 		t.Fatalf("isolate failed: out=%+v err=%v calls=%v", out, err, calls)
+	}
+}
+
+func TestSignalErrorMapping(t *testing.T) {
+	exec := &Executor{
+		killFn:  func(int, syscall.Signal) error { return syscall.ESRCH },
+		selfPID: 9999,
+		now:     time.Now,
+	}
+	if _, err := exec.Execute(t.Context(), action.Request{
+		Kind: action.KindFreezeProcess,
+		PID:  4201,
+		Seal: approvedSeal(t),
+	}); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for ESRCH, got %v", err)
+	}
+	exec.killFn = func(int, syscall.Signal) error { return syscall.EPERM }
+	if _, err := exec.Execute(t.Context(), action.Request{
+		Kind: action.KindKillProcess,
+		PID:  4201,
+		Seal: approvedSeal(t),
+	}); !errors.Is(err, errs.ErrUnavailable) {
+		t.Fatalf("expected ErrUnavailable for EPERM, got %v", err)
 	}
 }

@@ -3,11 +3,12 @@ import type { Why } from '../domain/sentence'
 import { NotAvailable, type Screen } from './NotAvailable'
 import type { SectionIcon } from './SectionSeal'
 import { StatePanel } from './StatePanel'
+import { InlineRetry } from './TextButton'
 
 /** What a page of a pending area has read: the shape of `Loadable`, which components do not import. */
 export type PageState<T> =
   | { status: 'loading' }
-  | { status: 'ready'; data: T }
+  | { status: 'ready'; data: T; failure?: { message: string; retry(): void } }
   | { status: 'unavailable'; why: Why }
   | { status: 'error'; message: string; retry(): void }
 
@@ -31,7 +32,22 @@ export interface PageStatesProps<T> {
  */
 export function PageStates<T>({ view, area, seal, title, header, reading, children }: PageStatesProps<T>) {
   if (view.status === 'unavailable') return <NotAvailable area={area} why={view.why} seal={seal} title={title} />
-  if (view.status === 'ready') return children(view.data)
+  if (view.status === 'ready') {
+    return (
+      <>
+        {view.failure !== undefined && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-[10px] border border-danger bg-surface-raised px-[14px] py-[8px] text-caption"
+          >
+            <span className="text-danger">{view.failure.message}</span>
+            <InlineRetry onRetry={() => view.failure?.retry()} />
+          </div>
+        )}
+        {children(view.data)}
+      </>
+    )
+  }
   return (
     <>
       {header}

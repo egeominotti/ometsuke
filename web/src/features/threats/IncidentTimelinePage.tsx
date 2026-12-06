@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
 
 import type { components } from '@/api/generated/schema'
 import { usePending } from '@/api/hooks/usePending'
 import { AppLink } from '@/components/AppLink'
-import { Button } from '@/components/Button'
+import { Button, ButtonLink } from '@/components/Button'
+import { Select } from '@/components/Field'
 import { cx } from '@/components/cx'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
@@ -33,24 +35,47 @@ function downloadJson(story: Story) {
   a.href = url
   a.download = `ometsuke-incident-${story.scope.replace(/[^a-zA-Z0-9._-]+/g, '-')}.json`
   a.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** Correlated MITRE ATT&CK kill-chain timeline grouped per container or host with Markdown and JSON export. */
 export function IncidentTimelinePage() {
+  const qc = useQueryClient()
   const timeline = usePending(['incidents', 'timeline'], (c) => c.incidents.timeline())
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
+  const [query, setQuery] = useState('')
+  const [sevFilter, setSevFilter] = useState<'all' | 'critical' | 'high' | 'medium'>('all')
   const { said, copy } = useCopy()
 
-  const stories = timeline.status === 'ready' ? timeline.data.stories : []
+  const allStories = useMemo(() => (timeline.status === 'ready' ? timeline.data.stories : []), [timeline])
+  const stories = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return allStories.filter((s) => {
+      if (sevFilter !== 'all' && s.severity !== sevFilter) return false
+      if (needle === '') return true
+      return (
+        s.scope.toLowerCase().includes(needle) ||
+        s.node.toLowerCase().includes(needle) ||
+        s.techniques.some((t) => t.toLowerCase().includes(needle)) ||
+        s.tactics.some((t) => t.toLowerCase().includes(needle)) ||
+        s.events.some((ev) => ev.binary.toLowerCase().includes(needle) || ev.summary.toLowerCase().includes(needle))
+      )
+    })
+  }, [allStories, query, sevFilter])
   const active = stories.find((s) => s.id === selectedId) ?? stories[0]
 
   return (
     <>
       <PageHeader seal={<SectionSeal icon="watch" size={32} />} title="Incident timeline" crumb={CRUMB}>
         <AppLink href="/kernel-live">Kernel live</AppLink>
+        <AppLink href="/memory">Memory forensics</AppLink>
+        <AppLink href="/forensics">DFIR sweep</AppLink>
         <AppLink href="/policies/load?catalog=1">Policy catalog</AppLink>
-        <AppLink href="/policies/hardening">Kernel hardening</AppLink>
+        {timeline.status === 'ready' && (
+          <Button variant="outline" size={28} onClick={() => void qc.invalidateQueries({ queryKey: ['pending', 'incidents', 'timeline'] })}>
+            Refresh
+          </Button>
+        )}
       </PageHeader>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px] text-ink-muted">
         Correlates recent kernel observations per container or host into chronological MITRE ATT&amp;CK kill chains for rapid SOC triage and incident reporting.
@@ -64,14 +89,39 @@ export function IncidentTimelinePage() {
         </StatePanel>
       )}
 
-      {timeline.status === 'ready' && stories.length === 0 && (
+      {timeline.status === 'ready' && allStories.length === 0 && (
         <StatePanel state="empty">
           {`Scanned ${timeline.data.scanned} ledger entries. No multi-stage security observations were correlated yet.`}
         </StatePanel>
       )}
 
-      {timeline.status === 'ready' && stories.length > 0 && (
-        <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[340px_minmax(0,1fr)]">
+      {timeline.status === 'ready' && allStories.length > 0 && (
+        <>
+          <Panel className="flex flex-wrap items-center justify-between gap-[10px] p-[12px]">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              placeholder="Filter scope, node, MITRE technique or binary…"
+              aria-label="Filter incident stories"
+              className="h-[28px] w-[280px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
+            />
+            <Select
+              aria-label="Filter incident stories by severity"
+              value={sevFilter}
+              onChange={(e) => setSevFilter(e.currentTarget.value as typeof sevFilter)}
+              className="h-[28px] w-auto"
+            >
+              <option value="all">{`All severities (${String(allStories.length)})`}</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+            </Select>
+          </Panel>
+          {stories.length === 0 ? (
+            <StatePanel state="empty">No correlated incident stories match the current filter.</StatePanel>
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[340px_minmax(0,1fr)]">
           <Panel as="section" aria-label="Correlated incident stories" className="min-w-0">
             <div className="bg-surface-sunken px-[16px] py-[8px] text-label text-ink-muted uppercase">
               {`Stories (${stories.length}) · ${timeline.data.scanned} entries scanned`}
@@ -126,6 +176,25 @@ export function IncidentTimelinePage() {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-[8px]">
+                  {active.scope_kind === 'container' && active.container_id && (
+                    <>
+                      <ButtonLink variant="outline" size={28} href={`/tree/${encodeURIComponent(active.container_id)}`}>
+                        Process tree
+                      </ButtonLink>
+                      <ButtonLink
+                        variant="outline"
+                        size={28}
+                        href={`/actions/execute?kind=isolate-container&container=${encodeURIComponent(active.container_id)}${active.node ? `&node=${encodeURIComponent(active.node)}` : ''}`}
+                      >
+                        Isolate container
+                      </ButtonLink>
+                    </>
+                  )}
+                  {active.node && (
+                    <ButtonLink variant="outline" size={28} href={`/nodes?node=${encodeURIComponent(active.node)}`}>
+                      Node detail
+                    </ButtonLink>
+                  )}
                   {canCopy() && (
                     <Button variant="primary" size={28} onClick={() => copy(active.markdown_report)}>
                       {said === '' ? 'Copy Markdown report' : said}
@@ -177,6 +246,8 @@ export function IncidentTimelinePage() {
             </Panel>
           )}
         </div>
+          )}
+        </>
       )}
     </>
   )

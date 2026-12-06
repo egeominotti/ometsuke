@@ -127,6 +127,7 @@ func requiredPermission(method, path string) domainauth.Permission {
 		return domainauth.PermSeal
 	}
 	if strings.HasPrefix(path, "/api/v1/settings") ||
+		strings.HasPrefix(path, "/api/v1/agent") ||
 		strings.HasPrefix(path, "/api/v1/alerts/settings") ||
 		strings.HasPrefix(path, "/api/v1/alerts/channels") ||
 		strings.HasPrefix(path, "/api/v1/alerts/webhook") ||

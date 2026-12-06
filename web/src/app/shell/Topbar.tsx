@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
+import { useActiveNode } from '@/api/nodeScope'
 import type { Instruments } from '@/api/pending/status'
 import { Wordmark } from '@/components/brand/generated/Wordmark'
 import { AppLink } from '@/components/AppLink'
 import { cx } from '@/components/cx'
 import { fillTone, textTone } from '@/components/tone'
+import { printable } from '@/domain/ids'
 import mark from '@brand/ometsuke-mark.svg'
 import { AIHelp } from '@/features/assistant/AIHelp'
 import { OperatorMenu } from './OperatorMenu'
@@ -67,6 +69,7 @@ function Readings({ instruments, loading }: { instruments: Instruments; loading:
 /** The top bar (Topbar:16-45): the mark, the host and the instruments of the running system. */
 export function Topbar() {
   const { instruments, loading } = useInstruments()
+  const activeNode = useActiveNode()
   return (
     <header
       aria-busy={loading}
@@ -77,8 +80,14 @@ export function Topbar() {
         <Wordmark />
       </AppLink>
       <div className="flex flex-col justify-center border-l border-border pl-[16px]">
-        <span className={LABEL}>Host</span>
-        <Value loading={loading} value={instruments.host} />
+        <span className={LABEL}>{activeNode ? 'Remote node' : 'Host'}</span>
+        {activeNode ? (
+          <AppLink href={`/nodes?node=${encodeURIComponent(activeNode)}`} className={cx(VALUE, 'min-h-[18px] text-live no-underline')}>
+            {printable(activeNode)}
+          </AppLink>
+        ) : (
+          <Value loading={loading} value={instruments.host} />
+        )}
       </div>
       <div className="grow" />
       <Readings instruments={instruments} loading={loading} />

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
@@ -21,9 +22,10 @@ func (s *server) GetForensicsSweep(ctx context.Context, _ apitypes.GetForensicsS
 	if err != nil {
 		return nil, err
 	}
+	localHost, _ := os.Hostname()
 	observedPIDs := make([]uint32, 0, len(page.Entries))
 	for _, e := range page.Entries {
-		if e.Process.PID > 0 {
+		if e.Process.PID > 0 && (e.Node == "" || e.Node == localHost) {
 			observedPIDs = append(observedPIDs, e.Process.PID)
 		}
 	}

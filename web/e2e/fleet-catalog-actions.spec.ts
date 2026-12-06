@@ -29,19 +29,19 @@ test('browses curated policy and graph catalogs on the real binary', async ({ pa
 
   await open(page, console.base + '/kernel-live')
   await expect(page.getByRole('heading', { name: 'Kernel live' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Real-time relationship diagram/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Real-time relationship diagram/ })).toBeVisible()
 
   await open(page, console.base + '/protection/egress/live')
   await expect(page.getByRole('heading', { name: 'Firewall live' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Real-time firewall flow diagram/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Real-time firewall flow diagram/ })).toBeVisible()
 
   await open(page, console.base + '/memory')
   await expect(page.getByRole('heading', { name: 'Memory forensics' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Virtual memory layout and RAM composition/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Virtual memory layout and RAM composition/ })).toBeVisible()
 
   await open(page, console.base + '/forensics')
   await expect(page.getByRole('heading', { name: 'DFIR sweep' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Host DFIR integrity radar/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Host DFIR integrity radar/ })).toBeVisible()
 })
 
 test('opens Nodes and saves a sealed cluster-wide watch policy on the real binary', async ({ page, console }) => {

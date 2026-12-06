@@ -1,8 +1,5 @@
 import type { components } from './generated/schema'
-import { heldToken } from './http/api'
-import { parseResponseError } from './http/problem'
-
-const TOKEN_HEADER = 'Ometsuke-Token'
+import { getRawJSON, mutateRawJSON } from './http/raw'
 
 export interface FleetNodePQ {
   id: string
@@ -102,21 +99,6 @@ export interface StartSSHDeployRequest {
   reason: string
 }
 
-async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: { Accept: 'application/json' } })
-  if (!res.ok) throw await parseResponseError(res, `${path} failed (${String(res.status)})`)
-  return (await res.json()) as T
-}
-
-async function mutateJSON<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' }
-  const tok = heldToken()
-  if (tok !== '') headers[TOKEN_HEADER] = tok
-  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : '{}' })
-  if (!res.ok) throw await parseResponseError(res, `${method} ${path} failed (${String(res.status)})`)
-  return (await res.json()) as T
-}
-
 export const fleetAdminApi = {
   nodesPage(query: { q?: string; cluster?: string; status?: string; cursor?: string; limit?: number } = {}) {
     const params = new URLSearchParams()
@@ -126,14 +108,15 @@ export const fleetAdminApi = {
     if (query.cursor) params.set('cursor', query.cursor)
     if (query.limit) params.set('limit', String(query.limit))
     const qs = params.toString()
-    return getJSON<FleetNodePage>(qs ? `/api/v1/nodes/page?${qs}` : '/api/v1/nodes/page')
+    return getRawJSON<FleetNodePage>(qs ? `/api/v1/nodes/page?${qs}` : '/api/v1/nodes/page')
   },
-  listTokens: () => getJSON<TokensListResponse>('/api/v1/nodes/tokens'),
-  createToken: (body: CreateTokenRequest) => mutateJSON<CreateTokenResponse>('POST', '/api/v1/nodes/tokens', body),
-  revokeToken: (id: number) => mutateJSON<{ revoked: boolean; id: number }>('DELETE', `/api/v1/nodes/tokens/${String(id)}`),
-  deleteNode: (id: string) => mutateJSON<{ revoked: boolean; node_id: string }>('DELETE', `/api/v1/nodes/${encodeURIComponent(id)}`),
+  listTokens: () => getRawJSON<TokensListResponse>('/api/v1/nodes/tokens'),
+  createToken: (body: CreateTokenRequest) => mutateRawJSON<CreateTokenResponse>('POST', '/api/v1/nodes/tokens', body),
+  revokeToken: (id: number) => mutateRawJSON<{ revoked: boolean; id: number }>('DELETE', `/api/v1/nodes/tokens/${String(id)}`),
+  deleteNode: (id: string) => mutateRawJSON<{ revoked: boolean; node_id: string }>('DELETE', `/api/v1/nodes/${encodeURIComponent(id)}`),
   executeRemoteAction: (nodeId: string, body: components['schemas']['ActionExecuteRequest']) =>
-    mutateJSON<components['schemas']['ActionExecuteOutcome']>('POST', `/api/v1/nodes/${encodeURIComponent(nodeId)}/actions`, body),
-  startSSHDeploy: (body: StartSSHDeployRequest) => mutateJSON<SSHDeployJob>('POST', '/api/v1/nodes/ssh-deploy', body),
-  getSSHDeploy: (jobId: string) => getJSON<SSHDeployJob>(`/api/v1/nodes/ssh-deploy?job_id=${encodeURIComponent(jobId)}`),
+    mutateRawJSON<components['schemas']['ActionExecuteOutcome']>('POST', `/api/v1/nodes/${encodeURIComponent(nodeId)}/actions`, body),
+  startSSHDeploy: (body: StartSSHDeployRequest) => mutateRawJSON<SSHDeployJob>('POST', '/api/v1/nodes/ssh-deploy', body),
+  getSSHDeploy: (jobId: string, signal?: AbortSignal) =>
+    getRawJSON<SSHDeployJob>(`/api/v1/nodes/ssh-deploy?job_id=${encodeURIComponent(jobId)}`, { signal }),
 }

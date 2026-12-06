@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { type FleetNodePQ, fleetAdminApi } from '@/api/fleetAdmin'
 import { governanceApi } from '@/api/governance'
@@ -33,19 +33,38 @@ function summaryText(nodes: FleetNodePQ[], totalOverride?: { total: number; onli
 export function NodesPage() {
   const [params, setParams] = useSearchParams()
   const activeScopeId = useActiveNode()
-  const [queryText, setQueryText] = useState('')
-  const [clusterFilter, setClusterFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [view, setView] = useState<'table' | 'isometric'>('table')
+  const [queryInput, setQueryInput] = useState(() => params.get('q') ?? '')
+  const [debouncedQuery, setDebouncedQuery] = useState(() => params.get('q') ?? '')
+  const [paused, setPaused] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
 
-  const nodes = usePending(['fleet', 'nodes'], (c) => c.fleet.listNodes(), true, 10_000)
+  const clusterFilter = params.get('cluster') ?? ''
+  const statusFilter = params.get('status') ?? ''
+  const view: 'table' | 'isometric' = params.get('view') === 'isometric' ? 'isometric' : 'table'
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(queryInput.trim()), 250)
+    return () => window.clearTimeout(t)
+  }, [queryInput])
+
+  const updateParam = (key: string, value: string) => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value === '') next.delete(key)
+        else next.set(key, value)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   const pqPage = useInfiniteQuery({
-    queryKey: ['fleet', 'page', queryText, clusterFilter, statusFilter],
+    queryKey: ['fleet', 'page', debouncedQuery, clusterFilter, statusFilter],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       fleetAdminApi.nodesPage({
-        q: queryText || undefined,
+        q: debouncedQuery || undefined,
         cluster: clusterFilter || undefined,
         status: statusFilter || undefined,
         cursor: pageParam,
@@ -53,8 +72,10 @@ export function NodesPage() {
       }),
     getNextPageParam: (lastPage) => (lastPage.next_cursor ? lastPage.next_cursor : undefined),
     retry: false,
-    refetchInterval: 10_000,
+    refetchInterval: paused ? false : 10_000,
   })
+  // Fallback to legacy client.fleet.listNodes only until /api/v1/nodes/page answers (disables duplicate polling on live hubs).
+  const nodes = usePending(['fleet', 'nodes'], (c) => c.fleet.listNodes(), !pqPage.data, pqPage.data || paused ? false : 10_000)
 
   const pqNodes = useMemo<FleetNodePQ[]>(() => {
     const pages = pqPage.data?.pages ?? []
@@ -76,16 +97,13 @@ export function NodesPage() {
     queryKey: ['fleet', 'lateral-movement'],
     queryFn: () => governanceApi.lateralMovement(),
     retry: false,
-    refetchInterval: 15_000,
+    refetchInterval: paused ? false : 15_000,
   })
 
   const mergedNodes = useMemo<FleetNodePQ[]>(() => {
-    const pqById = new Map(pqNodes.map((n) => [n.id, n]))
-    if (nodes.status !== 'ready') return pqNodes
-    const base: FleetNodePQ[] = nodes.data.map((n) => ({ ...n, ...(pqById.get(n.id) ?? {}) }))
-    if (pqNodes.length > base.length) return pqNodes
-    return base
-  }, [nodes, pqNodes])
+    if (pqPage.data !== undefined) return pqNodes
+    return nodes.status === 'ready' ? nodes.data : []
+  }, [nodes, pqNodes, pqPage.data])
 
   const clusters = useMemo(() => {
     const set = new Set<string>(pqSummary?.clusters ?? [])
@@ -96,25 +114,38 @@ export function NodesPage() {
   }, [mergedNodes, pqSummary])
 
   const filtered = useMemo(() => {
-    const q = queryText.trim().toLowerCase()
+    const q = queryInput.trim().toLowerCase()
     return mergedNodes.filter((n) => {
       if (clusterFilter !== '' && (n.cluster || 'standalone') !== clusterFilter) return false
       if (statusFilter !== '' && n.status !== statusFilter) return false
       if (q === '') return true
       return n.id.toLowerCase().includes(q) || n.hostname.toLowerCase().includes(q) || (n.cluster ?? '').toLowerCase().includes(q)
     })
-  }, [mergedNodes, queryText, clusterFilter, statusFilter])
+  }, [mergedNodes, queryInput, clusterFilter, statusFilter])
 
   const selectedId = params.get('node') ?? undefined
   const selected = filtered.find((n) => n.id === selectedId) ?? mergedNodes.find((n) => n.id === selectedId) ?? filtered[0]
 
-  const selectNode = (id: string) => setParams({ node: id }, { replace: true })
+  const selectNode = (id: string) => updateParam('node', id)
 
   return (
     <>
       <PageHeader seal={<SectionSeal icon="settings" size={32} />} title="Nodes">
         <AppLink href="/governance">AI Guard &amp; Governance</AppLink>
         <AppLink href="/policies">Local policies</AppLink>
+        <Button variant="outline" size={28} onClick={() => setPaused((p) => !p)}>
+          {paused ? 'Resume auto-refresh' : 'Pause refresh'}
+        </Button>
+        <Button
+          variant="outline"
+          size={28}
+          onClick={() => {
+            void pqPage.refetch()
+            void lateral.refetch()
+          }}
+        >
+          Refresh
+        </Button>
         <Button variant="primary" size={28} onClick={() => setShowAdd((open) => !open)}>
           Add node
         </Button>
@@ -122,10 +153,16 @@ export function NodesPage() {
 
       {showAdd && <AddNodePanel onClose={() => setShowAdd(false)} />}
 
-      {nodes.status === 'loading' && !pqPage.data && <StatePanel state="loading">Reading fleet nodes</StatePanel>}
-      {nodes.status === 'unavailable' && !pqPage.data && <StatePanel state="empty">{nodes.why.text}</StatePanel>}
-      {nodes.status === 'error' && !pqPage.data && (
-        <StatePanel state="error" onRetry={() => nodes.retry()}>
+      {pqPage.isPending && !pqPage.data && nodes.status === 'loading' && <StatePanel state="loading">Reading fleet nodes</StatePanel>}
+      {pqPage.isError && nodes.status === 'unavailable' && <StatePanel state="empty">{nodes.why.text}</StatePanel>}
+      {pqPage.isError && nodes.status === 'error' && (
+        <StatePanel
+          state="error"
+          onRetry={() => {
+            void pqPage.refetch()
+            nodes.retry()
+          }}
+        >
           {nodes.message}
         </StatePanel>
       )}
@@ -136,8 +173,11 @@ export function NodesPage() {
             <div className="flex flex-wrap items-center gap-[8px]">
               <input
                 type="search"
-                value={queryText}
-                onChange={(e) => setQueryText(e.currentTarget.value)}
+                value={queryInput}
+                onChange={(e) => {
+                  setQueryInput(e.currentTarget.value)
+                  updateParam('q', e.currentTarget.value.trim())
+                }}
                 placeholder="Filter by node, host or cluster…"
                 aria-label="Filter fleet nodes"
                 className="h-[28px] w-[220px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
@@ -145,7 +185,7 @@ export function NodesPage() {
               <Select
                 aria-label="Filter by cluster"
                 value={clusterFilter}
-                onChange={(e) => setClusterFilter(e.currentTarget.value)}
+                onChange={(e) => updateParam('cluster', e.currentTarget.value)}
                 className="h-[28px] w-auto min-w-[130px]"
               >
                 <option value="">All clusters</option>
@@ -158,7 +198,7 @@ export function NodesPage() {
               <Select
                 aria-label="Filter by status"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.currentTarget.value)}
+                onChange={(e) => updateParam('status', e.currentTarget.value)}
                 className="h-[28px] w-auto min-w-[116px]"
               >
                 <option value="">All statuses</option>
@@ -170,7 +210,7 @@ export function NodesPage() {
                 variant={view === 'table' ? 'primary' : 'outline'}
                 size={28}
                 aria-pressed={view === 'table'}
-                onClick={() => setView('table')}
+                onClick={() => updateParam('view', '')}
               >
                 Table
               </Button>
@@ -178,7 +218,7 @@ export function NodesPage() {
                 variant={view === 'isometric' ? 'primary' : 'outline'}
                 size={28}
                 aria-pressed={view === 'isometric'}
-                onClick={() => setView('isometric')}
+                onClick={() => updateParam('view', 'isometric')}
               >
                 Isometric map
               </Button>

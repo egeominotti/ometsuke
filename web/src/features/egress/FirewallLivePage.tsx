@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
@@ -27,14 +28,16 @@ type ViewTab = 'all' | 'alerts' | 'listeners' | 'workloads'
  */
 export function FirewallLivePage() {
   const client = useClient()
+  const activeNode = useActiveNode()
   const [paused, setPaused] = useState(false)
   const [tab, setTab] = useState<ViewTab>('all')
   const [query, setQuery] = useState('')
   const [selectedFlowId, setSelectedFlowId] = useState<string | undefined>(undefined)
-  const [liveTicker, setLiveTicker] = useState<string[]>([])
+  const [tickerState, setTickerState] = useState<{ node: string | null; items: string[] }>({ node: activeNode, items: [] })
+  const liveTicker = tickerState.node === activeNode ? tickerState.items : []
 
   const snapQuery = useQuery({
-    queryKey: ['firewall', 'live'],
+    queryKey: ['firewall', 'live', activeNode ?? 'local'],
     queryFn: () => client.firewallLive.snapshot(),
     refetchInterval: paused ? false : 2000,
   })
@@ -43,10 +46,14 @@ export function FirewallLivePage() {
     if (paused) return
     const sub = client.ledger.stream({
       onEntry(entry) {
+        if (activeNode && entry.node && entry.node !== activeNode) return
         const hook = (entry.hook ?? '').toLowerCase()
         if (hook.includes('tcp') || hook.includes('sock') || hook.includes('connect') || hook.includes('inet')) {
           const label = `${entry.process.binary || 'proc'} (${String(entry.process.pid)}) · ${entry.hook || entry.kind}`
-          setLiveTicker((prev) => [label, ...prev].slice(0, 4))
+          setTickerState((prev) => ({
+            node: activeNode,
+            items: [label, ...(prev.node === activeNode ? prev.items : [])].slice(0, 4),
+          }))
         }
       },
       onReset() {},
@@ -54,7 +61,7 @@ export function FirewallLivePage() {
       onOpen() {},
     })
     return () => sub.close()
-  }, [client, paused])
+  }, [activeNode, client, paused])
 
   const snap = snapQuery.data
   const needle = query.trim().toLowerCase()
@@ -185,17 +192,24 @@ export function FirewallLivePage() {
               ))}
             </div>
 
-            <label className="flex items-center">
-              <span className="sr-only">Filter firewall flows, workloads, IPs or ports</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter workload, IP, port, class or policy"
-                aria-label="Filter firewall flows, workloads, IPs or ports"
-                className="h-[32px] w-[260px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
-              />
-            </label>
+            <div className="flex flex-wrap items-center gap-[8px]">
+              {query !== '' && (
+                <Button variant="outline" size={28} onClick={() => setQuery('')}>
+                  Clear filter
+                </Button>
+              )}
+              <label className="flex items-center">
+                <span className="sr-only">Filter firewall flows, workloads, IPs or ports</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filter workload, IP, port, class or policy"
+                  aria-label="Filter firewall flows, workloads, IPs or ports"
+                  className="h-[32px] w-[260px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
+                />
+              </label>
+            </div>
           </Panel>
 
           {tab === 'listeners' ? (
@@ -203,7 +217,7 @@ export function FirewallLivePage() {
           ) : tab === 'workloads' ? (
             <FirewallWorkloadsTable workloads={snap.workloads} needle={needle} />
           ) : (
-            <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_420px]">
+            <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_420px]">
               <Panel as="section" aria-label="Live firewall flow ledger" className="min-w-0">
                 <div className="grid grid-cols-[12px_minmax(0,1fr)_164px_92px_68px] items-center gap-x-[10px] bg-surface-sunken px-[14px] py-[8px] text-label text-ink-muted uppercase">
                   <div>

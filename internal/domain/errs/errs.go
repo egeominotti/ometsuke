@@ -65,8 +65,13 @@ func Invalid(title, detail string) error {
 	return &worded{kind: ErrInvalid, title: title, detail: detail}
 }
 
+// NotFound is an ErrNotFound that carries its own heading and detail.
+func NotFound(title, detail string) error {
+	return &worded{kind: ErrNotFound, title: title, detail: detail}
+}
+
 // Words returns the title and detail of an error built by NotConfigured,
-// Unavailable, Conflict or Invalid, also when it is wrapped.
+// Unavailable, Conflict, Invalid or NotFound, also when it is wrapped.
 func Words(err error) (title, detail string, ok bool) {
 	if w, found := errors.AsType[*worded](err); found {
 		return w.title, w.detail, true

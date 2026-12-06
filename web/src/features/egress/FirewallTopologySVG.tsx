@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react'
 import { Panel } from '@/components/Panel'
 import { printable } from '@/domain/ids'
 import {
@@ -15,6 +16,12 @@ export interface FirewallTopologySVGProps {
   onSelectFlow: (flow: FirewallFlowEdge) => void
   onSelectWorkload: (name: string) => void
   onSelectDestClass: (destClass: string) => void
+}
+
+function activateKey(fn: () => void) {
+  return (e: KeyboardEvent<SVGGElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() }
+  }
 }
 
 function truncate(s: string, max: number): string {
@@ -98,20 +105,12 @@ export function FirewallTopologySVG({
       <svg
         viewBox={`0 0 ${String(width)} ${String(height)}`}
         className="block h-auto min-w-[860px] w-full"
-        role="img"
+        role="group"
         aria-label="Real-time firewall flow diagram between workloads, eBPF cgroup firewall verdicts, and network destinations"
       >
         {/* Three architectural zones */}
         <rect x={12} y={10} width={296} height={height - 20} className="fill-surface stroke-border" strokeWidth={1} />
-        <rect
-          x={354}
-          y={10}
-          width={326}
-          height={height - 20}
-          className="fill-surface-sunken stroke-border"
-          strokeWidth={1}
-          strokeDasharray="4 3"
-        />
+        <rect x={354} y={10} width={326} height={height - 20} className="fill-surface-sunken stroke-border" strokeWidth={1} strokeDasharray="4 3" />
         <rect x={726} y={10} width={302} height={height - 20} className="fill-surface stroke-border" strokeWidth={1} />
 
         <text x={26} y={32} className="fill-live font-mono text-[11px] font-semibold">
@@ -167,19 +166,11 @@ export function FirewallTopologySVG({
         ) : (
           workloads.map((w, idx) => {
             const y = topY + idx * rowH
-            const rail =
-              w.blocked > 0
-                ? 'fill-danger'
-                : w.flagged > 0
-                  ? 'fill-warning'
-                  : w.mode === 'enforced'
-                    ? 'fill-success'
-                    : 'fill-live'
-            const statText =
-              w.blocked > 0 ? `${String(w.blocked)} blk` : w.flagged > 0 ? `${String(w.flagged)} flg` : `${String(w.flows)} hits`
+            const rail = w.blocked > 0 ? 'fill-danger' : w.flagged > 0 ? 'fill-warning' : w.mode === 'enforced' ? 'fill-success' : 'fill-live'
+            const statText = w.blocked > 0 ? `${String(w.blocked)} blk` : w.flagged > 0 ? `${String(w.flagged)} flg` : `${String(w.flows)} hits`
             const statFill = w.blocked > 0 ? 'fill-danger' : w.flagged > 0 ? 'fill-warning' : 'fill-ink-muted'
             return (
-              <g key={`wl-${w.key}`} onClick={() => onSelectWorkload(w.name)} className="cursor-pointer">
+              <g key={`wl-${w.key}`} role="button" tabIndex={0} onClick={() => onSelectWorkload(w.name)} onKeyDown={activateKey(() => onSelectWorkload(w.name))} className="cursor-pointer focus:outline-none">
                 <rect x={24} y={y} width={272} height={36} className="fill-bg stroke-border" strokeWidth={1} />
                 <rect x={24} y={y} width={4} height={36} className={rail} />
                 <text x={36} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">
@@ -207,15 +198,8 @@ export function FirewallTopologySVG({
             const selected = f.id === selectedFlowId
             const v = verdictMeta(f.verdict)
             return (
-              <g key={`gate-${f.id}`} onClick={() => onSelectFlow(f)} className="cursor-pointer">
-                <rect
-                  x={368}
-                  y={y}
-                  width={298}
-                  height={36}
-                  className={selected ? 'fill-surface-raised stroke-live' : 'fill-surface stroke-border-strong'}
-                  strokeWidth={selected ? 1.8 : 1}
-                />
+              <g key={`gate-${f.id}`} role="button" tabIndex={0} onClick={() => onSelectFlow(f)} onKeyDown={activateKey(() => onSelectFlow(f))} className="cursor-pointer focus:outline-none">
+                <rect x={368} y={y} width={298} height={36} className={selected ? 'fill-surface-raised stroke-live' : 'fill-surface stroke-border-strong'} strokeWidth={selected ? 1.8 : 1} />
                 <polygon
                   points={`${String(383)},${String(y + 11)} ${String(390)},${String(y + 18)} ${String(383)},${String(y + 25)} ${String(376)},${String(y + 18)}`}
                   className={v.fill}
@@ -241,7 +225,7 @@ export function FirewallTopologySVG({
               const v = verdictMeta(d.verdict)
               const cls = destClassMeta(d.destClass)
               return (
-                <g key={`dst-${d.key}`} onClick={() => onSelectDestClass(d.destClass)} className="cursor-pointer">
+                <g key={`dst-${d.key}`} role="button" tabIndex={0} onClick={() => onSelectDestClass(d.destClass)} onKeyDown={activateKey(() => onSelectDestClass(d.destClass))} className="cursor-pointer focus:outline-none">
                   <rect x={738} y={y} width={278} height={36} className="fill-bg stroke-border" strokeWidth={1} />
                   <rect x={738} y={y} width={4} height={36} className={v.fill} />
                   <text x={750} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">

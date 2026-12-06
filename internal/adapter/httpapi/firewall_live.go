@@ -26,24 +26,15 @@ func (s *server) GetFirewallLive(ctx context.Context, _ apitypes.GetFirewallLive
 	}
 	var gates []firewallmap.WorkloadGate
 	if s.egress != nil {
-		if view, err := s.egress.ViewGeneration(ctx, "", "", time.Time{}, time.Time{}); err == nil {
-			for i, t := range view.Targets {
-				mode := "inactive"
-				ruleCount := 0
-				if i < 24 {
-					if detail, derr := s.egress.ViewGeneration(ctx, t.Key, "", time.Time{}, time.Time{}); derr == nil {
-						if detail.Status.Mode != "" && detail.Status.Mode != "unknown" {
-							mode = string(detail.Status.Mode)
-						}
-						ruleCount = len(detail.Rules)
-					}
-				}
+		if summaries, err := s.egress.GateSummaries(ctx); err == nil {
+			gates = make([]firewallmap.WorkloadGate, 0, len(summaries))
+			for _, g := range summaries {
 				gates = append(gates, firewallmap.WorkloadGate{
-					Key:       t.Key,
-					Name:      t.Name,
-					Kind:      string(t.Kind),
-					Mode:      mode,
-					RuleCount: ruleCount,
+					Key:       g.Key,
+					Name:      g.Name,
+					Kind:      g.Kind,
+					Mode:      g.Mode,
+					RuleCount: g.RuleCount,
 				})
 			}
 		}

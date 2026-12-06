@@ -1,19 +1,53 @@
 package hostinfo
 
 import (
+	"bufio"
 	"encoding/hex"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/firewallmap"
 )
 
-// ReadLiveSockets reads listening and established sockets from Linux /proc/net/{tcp,tcp6,udp,udp6}.
+const (
+	maxLiveSockets = 4096
+	socketCacheTTL = 1 * time.Second
+)
+
+var (
+	socketCacheMu   sync.Mutex
+	socketCacheAt   time.Time
+	socketCacheData []firewallmap.SocketInfo
+	socketCacheLive bool
+)
+
+// ReadLiveSockets reads listening and established sockets from Linux /proc/net/{tcp,tcp6,udp,udp6},
+// using a short 1-second TTL cache to coalesce rapid UI polls.
 func ReadLiveSockets() ([]firewallmap.SocketInfo, bool) {
-	return ReadLiveSocketsFrom("/proc")
+	socketCacheMu.Lock()
+	defer socketCacheMu.Unlock()
+	if !socketCacheAt.IsZero() && time.Since(socketCacheAt) < socketCacheTTL {
+		return slicesCloneSockets(socketCacheData), socketCacheLive
+	}
+	socks, live := ReadLiveSocketsFrom("/proc")
+	socketCacheData = socks
+	socketCacheLive = live
+	socketCacheAt = time.Now()
+	return slicesCloneSockets(socks), live
+}
+
+func slicesCloneSockets(in []firewallmap.SocketInfo) []firewallmap.SocketInfo {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]firewallmap.SocketInfo, len(in))
+	copy(out, in)
+	return out
 }
 
 // ReadLiveSocketsFrom reads sockets relative to procRoot (injectable for deterministic unit tests).
@@ -29,14 +63,23 @@ func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 		{"net/udp", "udp", false},
 		{"net/udp6", "udp6", true},
 	} {
-		raw, err := os.ReadFile(filepath.Join(procRoot, src.rel))
+		f, err := os.Open(filepath.Join(procRoot, src.rel))
 		if err != nil {
 			continue
 		}
 		foundAny = true
-		lines := strings.Split(string(raw), "\n")
-		for _, line := range lines[1:] {
-			fields := strings.Fields(line)
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 0, 16*1024), 256*1024)
+		first := true
+		for sc.Scan() {
+			if first {
+				first = false
+				continue
+			}
+			if len(out) >= maxLiveSockets {
+				break
+			}
+			fields := strings.Fields(sc.Text())
 			if len(fields) < 4 {
 				continue
 			}
@@ -62,6 +105,10 @@ func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 				State:      state,
 				Scope:      scope,
 			})
+		}
+		_ = f.Close()
+		if len(out) >= maxLiveSockets {
+			break
 		}
 	}
 	return out, foundAny

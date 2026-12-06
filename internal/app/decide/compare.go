@@ -2,6 +2,7 @@ package decide
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -276,15 +277,16 @@ func (o *compareOracle) Judge(ctx context.Context, step decision.Step, f decisio
 		return decision.Judgment{}, err
 	}
 	if !ok && o.liveJudge && o.judging != nil {
-		binding := o.judging.pins[g.Judge()]
-		if binding.judge != nil {
+		if binding := o.judging.pins[g.Judge()]; binding.judge != nil {
 			loaded, err := o.loadFacts(ctx, f.Entry)
 			if err != nil {
 				return decision.Judgment{}, err
 			}
-			doc := disclosure.NewDocument(loaded.Entry.Node, loaded.Container, loaded.Entries, disclosure.Default, o.s.sc.Screen)
-			live := (&oracle{s: o.s, p: o.p, judging: o.judging}).ask(ctx, binding.judge, g.Judge(), step.Proposition, doc.Text())
-			if live.Judged {
+			text := disclosure.NewDocument(loaded.Entry.Node, loaded.Container, loaded.Entries, disclosure.Default, o.s.sc.Screen).Text()
+			key := cacheKey{g.Judge(), step.Proposition, sha256.Sum256([]byte(text))}
+			if live := o.judging.cache.answer(ctx, key, o.s.clock, func() decision.Judgment {
+				return (&oracle{s: o.s, p: o.p, judging: o.judging}).ask(ctx, binding.judge, g.Judge(), step.Proposition, text)
+			}); live.Judged {
 				prob, ok = live.Probability, true
 			}
 		}

@@ -13,6 +13,14 @@ function truncate(s: string, max: number): string {
   return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
 }
 
+function hexBigInt(raw: string): bigint {
+  try {
+    return BigInt('0x' + raw.replace(/^0x/iu, ''))
+  } catch {
+    return 0n
+  }
+}
+
 function pickLayoutRegions(regions: MemoryRegion[]): MemoryRegion[] {
   const anomalous = regions.filter((r) => r.flags.length > 0)
   const chosen = new Map<string, MemoryRegion>()
@@ -33,7 +41,11 @@ function pickLayoutRegions(regions: MemoryRegion[]): MemoryRegion[] {
     if (chosen.size >= 10) break
     if (!chosen.has(r.start)) chosen.set(r.start, r)
   }
-  return [...chosen.values()].sort((a, b) => a.start.localeCompare(b.start))
+  return [...chosen.values()].sort((a, b) => {
+    const da = hexBigInt(a.start)
+    const db = hexBigInt(b.start)
+    return da < db ? -1 : da > db ? 1 : 0
+  })
 }
 
 /**
@@ -79,7 +91,7 @@ export function MemoryAddressSpaceSVG({ report, selectedStart, onSelectRegion }:
       <svg
         viewBox={`0 0 ${String(width)} ${String(height)}`}
         className="block h-auto min-w-[780px] w-full"
-        role="img"
+        role="group"
         aria-label={`Virtual memory layout and RAM composition for ${printable(report.name)} PID ${String(report.pid)}`}
       >
         {/* Top frame: Physical RAM & Footprint composition */}
@@ -145,7 +157,19 @@ export function MemoryAddressSpaceSVG({ report, selectedStart, onSelectRegion }:
                   : 'fill-border-strong'
             const label = r.pathname !== '' ? r.pathname.split('/').pop() || r.pathname : `[${r.kind}]`
             return (
-              <g key={`vma-${r.start}`} onClick={() => onSelectRegion(r.start)} className="cursor-pointer">
+              <g
+                key={`vma-${r.start}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectRegion(r.start)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onSelectRegion(r.start)
+                  }
+                }}
+                className="cursor-pointer focus:outline-none"
+              >
                 <rect
                   x={x}
                   y={bandY + 6}

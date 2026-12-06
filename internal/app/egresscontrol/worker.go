@@ -30,9 +30,18 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	var lastErr string
+	var lastLog time.Time
 	for ctx.Err() == nil {
 		if err := s.poll(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("workload egress worker", "err", err)
+			msg := err.Error()
+			if msg != lastErr || time.Since(lastLog) >= time.Minute {
+				slog.Error("workload egress worker", "err", err)
+				lastErr = msg
+				lastLog = time.Now()
+			}
+		} else {
+			lastErr = ""
 		}
 		select {
 		case <-ctx.Done():

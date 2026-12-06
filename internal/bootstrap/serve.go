@@ -154,7 +154,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if src.rec == nil {
 		publisher.scoped = observations
 	}
-	watchedPub := &watchlistPublisher{next: publisher, store: store, log: log}
+	watchedPub := newWatchlistPublisher(publisher, store, log)
 	events := src.wire(store, watchedPub, log, func(ctx context.Context, a port.Agent) {
 		health.Wake()
 		policyService.Reconcile(ctx, a)
@@ -255,6 +255,7 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	workers.Go(func() { decisions.meter.RunRetention(workerCtx) })
 	workers.Go(func() { policyService.RunProtection(workerCtx) })
 	workers.Go(func() { delegated.Run(workerCtx) })
+	workers.Go(func() { watchedPub.Run(workerCtx) })
 	workers.Go(func() { runDFIRScheduler(workerCtx, cfg.Enterprise.DFIRInterval, store, log) })
 	workers.Go(func() { runRetentionLoop(workerCtx, cfg.Enterprise.RetentionDays, store, log) })
 	if wormUp != nil && cfg.Enterprise.WORMS3Interval > 0 {

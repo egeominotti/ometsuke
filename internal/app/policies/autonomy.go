@@ -13,6 +13,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/assist"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/defense"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
@@ -100,9 +101,9 @@ func (a *Autonomy) save(ctx context.Context, d *delegation, rec audit.Record) er
 func (a *Autonomy) note(ctx context.Context, d *delegation, action audit.Action, subject, detail string) error {
 	return a.save(ctx, d, audit.ByOmetsuke(a.s.clock(), action, subject, "", detail))
 }
-func (a *Autonomy) view(d delegation) AutonomyView {
+func (a *Autonomy) view(ctx context.Context, d delegation) AutonomyView {
 	_, session := a.s.connection()
-	v := AutonomyView{Revision: d.Revision, State: d.State, Scope: d.Scope, Operator: d.Approval.By.Name, Reason: d.Approval.Reason, Detail: d.Detail, ObserverPolicy: d.Observer.Name, OperatorAvailable: strings.TrimSpace(a.s.o.Operator) != "", AgentConnected: session != "", Capacity: targetLimit, Targets: []AutonomyTarget{}, Saturated: len(d.Targets) >= targetLimit}
+	v := AutonomyView{Revision: d.Revision, State: d.State, Scope: d.Scope, Operator: d.Approval.By.Name, Reason: d.Approval.Reason, Detail: d.Detail, ObserverPolicy: d.Observer.Name, OperatorAvailable: strings.TrimSpace(domainauth.OperatorName(ctx, a.s.o.Operator)) != "", AgentConnected: session != "", Capacity: targetLimit, Targets: []AutonomyTarget{}, Saturated: len(d.Targets) >= targetLimit}
 	for _, t := range d.Targets {
 		out := t.AutonomyTarget
 		out.MonitorPolicy = t.Monitor.Name
@@ -131,7 +132,7 @@ func (a *Autonomy) View(ctx context.Context) (AutonomyView, error) {
 	if err == nil {
 		a.readCounters(ctx, &d)
 	}
-	return a.view(d), err
+	return a.view(ctx, d), err
 }
 func (a *Autonomy) Change(ctx context.Context, q AutonomyChange) (AutonomyView, error) {
 	a.mu.Lock()
@@ -183,7 +184,7 @@ func (a *Autonomy) Change(ctx context.Context, q AutonomyChange) (AutonomyView, 
 	case a.wake <- struct{}{}:
 	default:
 	}
-	return a.view(d), nil
+	return a.view(ctx, d), nil
 }
 func policyLabel(role string) string {
 	return "ometsuke-auto-" + role + "-" + strings.ToLower(rand.Text())

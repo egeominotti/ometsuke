@@ -46,6 +46,7 @@ export function LoadForm({
   const [input, setInput] = useState(guided?.text ?? keptText ?? initialText ?? printableYaml(copy?.text ?? ''))
   const [reason, setReason] = useState('')
   const [validation, setValidation] = useState<PolicyValidation | undefined>(guided?.validation)
+  const [checking, setChecking] = useState(false)
   const [error, setError] = useState(guided?.error ?? '')
   const request = useRef(0)
   const yamlField = useRef<HTMLTextAreaElement>(null)
@@ -62,6 +63,7 @@ export function LoadForm({
     const current = ++request.current
     setValidation(undefined)
     setError('')
+    setChecking(true)
     try {
       const answer = await client.policies.validate(input)
       if (current === request.current) {
@@ -72,6 +74,8 @@ export function LoadForm({
       }
     } catch (err) {
       if (current === request.current) setError(messageOf(err))
+    } finally {
+      if (current === request.current) setChecking(false)
     }
   }
 
@@ -150,8 +154,8 @@ export function LoadForm({
         </div>
       )}
       <div>
-        <Button variant="outline" onClick={() => void check()}>
-          Check it against the schema
+        <Button variant="outline" disabled={checking || seal.busy} onClick={() => void check()}>
+          {checking ? 'Validating…' : 'Check it against the schema'}
         </Button>
       </div>
       {error && <SealAlert message={error} />}

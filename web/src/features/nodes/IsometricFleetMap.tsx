@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FleetNodePQ } from '@/api/fleetAdmin'
 import type { LateralEdge } from '@/api/governance'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -158,8 +159,17 @@ export function IsometricFleetMap({ nodes, lateralEdges = [], selectedId, active
               <span className="text-danger">{`${printable(edge.source_node)} ━━▶ ${printable(edge.target_node)}`}</span>
               <Tag tone="warning">{printable(edge.mitre)}</Tag>
               <span className="text-ink-muted">{`${String(edge.confidence)}% · ${printable(edge.summary)}`}</span>
+              {edge.evidence_ids[0] && (
+                <AppLink href={`/events?entry=${encodeURIComponent(edge.evidence_ids[0])}`}>Evidence</AppLink>
+              )}
             </div>
           ))}
+          {lateralEdges.length > 3 && (
+            <div className="text-caption text-ink-muted">
+              {`+${count(lateralEdges.length - 3)} more lateral movement ${lateralEdges.length - 3 === 1 ? 'path' : 'paths'} — `}
+              <AppLink href="/governance?tab=lateral">Inspect all in Governance</AppLink>
+            </div>
+          )}
         </div>
       )}
 

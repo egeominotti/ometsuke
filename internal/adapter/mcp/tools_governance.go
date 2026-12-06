@@ -10,6 +10,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
 	"github.com/egeominotti/ometsuke/internal/domain/aiagent"
 	"github.com/egeominotti/ometsuke/internal/domain/compliance"
+	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	domainfleet "github.com/egeominotti/ometsuke/internal/domain/fleet"
 	"github.com/egeominotti/ometsuke/internal/domain/gitops"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
@@ -62,14 +63,21 @@ func (t tools) governanceTools() {
 		if t.FourEyesList == nil {
 			return map[string]any{"approvals": []seal.Approval{}}, nil
 		}
-		list, err := t.FourEyesList(ctx, strings.TrimSpace(args.Status), 50)
+		wantStatus := strings.TrimSpace(args.Status)
+		list, err := t.FourEyesList(ctx, wantStatus, 50)
 		if err != nil {
 			return nil, err
 		}
-		if list == nil {
-			list = []seal.Approval{}
+		now := time.Now().UTC()
+		out := make([]seal.Approval, 0, len(list))
+		for _, a := range list {
+			a.Status = a.EffectiveStatus(now)
+			if wantStatus != "" && string(a.Status) != wantStatus {
+				continue
+			}
+			out = append(out, a)
 		}
-		return map[string]any{"approvals": list}, nil
+		return map[string]any{"approvals": out}, nil
 	})
 
 	register(t, protocol.CompliancePosture, "Evaluate live Ometsuke runtime security evidence against EU NIS2, DORA, EU AI Act, SOC 2 Type II, and ISO 27001 controls.", schema[complianceArgs](), func(ctx context.Context, args complianceArgs) (any, error) {
@@ -110,9 +118,18 @@ func (t tools) governanceTools() {
 			}
 		}
 		if t.FourEyesList != nil {
+			var count int
 			if list, err := t.FourEyesList(ctx, string(seal.StatusSealed), 200); err == nil {
-				in.FourEyesSealed = len(list)
+				for _, a := range list {
+					if a.EffectiveStatus(now) == seal.StatusSealed {
+						count++
+					}
+				}
 			}
+			if consumed, err := t.FourEyesList(ctx, string(seal.StatusConsumed), 200); err == nil {
+				count += len(consumed)
+			}
+			in.FourEyesSealed = count
 		}
 		if t.FleetNodes != nil {
 			if page, err := t.FleetNodes(ctx, domainfleet.NodeQuery{Limit: 200}); err == nil {
@@ -144,7 +161,7 @@ func (t tools) governanceTools() {
 		}
 		specs := t.GitOpsSpecs(packID)
 		if len(specs) == 0 {
-			return nil, fmt.Errorf("unknown policy pack %q", packID)
+			return nil, errs.Invalid("Unknown policy pack", fmt.Sprintf("Unknown policy pack %q.", packID))
 		}
 		return gitops.BuildBundle(time.Now().UTC(), gitops.Request{
 			Cluster:   args.Cluster,

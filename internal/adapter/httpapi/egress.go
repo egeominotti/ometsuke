@@ -19,6 +19,9 @@ func optionalValue[T any](v *T) (out T) {
 }
 
 func (s *server) GetEgress(ctx context.Context, r apitypes.GetEgressRequestObject) (apitypes.GetEgressResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading local hub egress controls"); err != nil {
+		return nil, err
+	}
 	if s.egress == nil {
 		return nil, notBuilt()
 	}

@@ -22,7 +22,7 @@ export function useNewest(enabled = true): Loadable<Entry | null> {
       queryKey: NEWEST,
       queryFn: ({ signal }) => client.ledger.entries({ limit: 1 }, signal),
       select: (page) => page.entries[0] ?? null,
-      refetchInterval: EVERY,
+      refetchInterval: (query) => (query.state.data?.entries.length ? false : EVERY),
       // A second reader (the top bar after the overview) takes the answer in hand, not a new one.
       staleTime: EVERY,
       enabled,

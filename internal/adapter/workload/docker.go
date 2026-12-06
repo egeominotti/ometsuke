@@ -85,7 +85,7 @@ func (d *Directory) dockerCandidates(ctx context.Context) ([]candidate, error) {
 		ID    string
 		Names []string
 	}
-	if err := d.dockerJSON(ctx, "/containers/json?limit=257", &entries); err != nil {
+	if err := d.dockerJSON(ctx, "/containers/json?limit=257&filters=%7B%22status%22%3A%5B%22running%22%5D%7D", &entries); err != nil {
 		return nil, err
 	}
 	if len(entries) > 256 {

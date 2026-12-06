@@ -95,6 +95,31 @@ func (s *Store) LoadDFIRSnapshot(ctx context.Context, id int64) (forensics.HostS
 	return rep, true, nil
 }
 
+// DFIRSnapshotNode returns the owning node_id for one DFIR snapshot ID without a row-limit scan.
+func (s *Store) DFIRSnapshotNode(ctx context.Context, id int64) (string, bool, error) {
+	var nodeID string
+	err := s.reads.QueryRowContext(ctx, `SELECT node_id FROM dfir_snapshots WHERE id = ?`, id).Scan(&nodeID)
+	if err == sql.ErrNoRows {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return nodeID, true, nil
+}
+
+// LatestDFIRMeta returns only the scalar risk score and finding count of the newest local DFIR snapshot.
+func (s *Store) LatestDFIRMeta(ctx context.Context) (riskScore, findingsCount int, ok bool, err error) {
+	err = s.reads.QueryRowContext(ctx, `SELECT risk_score, findings_count FROM dfir_snapshots WHERE node_id = '' ORDER BY captured_at DESC, id DESC LIMIT 1`).Scan(&riskScore, &findingsCount)
+	if err == sql.ErrNoRows {
+		return 0, 0, false, nil
+	}
+	if err != nil {
+		return 0, 0, false, err
+	}
+	return riskScore, findingsCount, true, nil
+}
+
 // LatestDFIRSnapshot returns the most recently stored local DFIR HostSweepReport.
 func (s *Store) LatestDFIRSnapshot(ctx context.Context) (*forensics.HostSweepReport, error) {
 	return s.LatestDFIRSnapshotForNode(ctx, "")

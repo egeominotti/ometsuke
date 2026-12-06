@@ -5,9 +5,11 @@ import { messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { OPERATOR_ACCESS } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Field, TextArea, TextInput } from '@/components/Field'
 import { Panel } from '@/components/Panel'
+import { useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 import { RuleEditor, type DraftRule } from './RuleEditor'
@@ -67,6 +69,7 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
   const client = useClient()
   const cache = useQueryClient()
   const auth = useAuthIdentity()
+  const copyRestore = useCopy()
   const [action, setAction] = useState<Action>()
   const [typed, setTyped] = useState('')
   const [reason, setReason] = useState('')
@@ -132,10 +135,11 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
       await refresh()
       void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (error) {
-      if (error instanceof ProblemError && (error.problem.status === 409 || error.problem.status === 403)) {
+      if (error instanceof ProblemError && error.problem.status === 409) {
         open()
-        if (error.problem.status === 403) void cache.invalidateQueries({ queryKey: OPERATOR_ACCESS })
         setConflict(true)
+      } else if (error instanceof ProblemError && error.problem.status === 403) {
+        void cache.invalidateQueries({ queryKey: OPERATOR_ACCESS })
       }
       setFailure(printable(error instanceof ProblemError && error.problem.detail ? error.problem.detail : messageOf(error)))
     } finally {
@@ -204,9 +208,22 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
                   Candidate · {printable(view.policy_revision)}
                 </p>
                 <p className="m-0">Recovery on the host uses the daemon’s data directory and the reviewed workload key and generation.</p>
-                <code className={code}>
-                  sudo ometsuke egress-restore -data &lt;data-directory&gt; -target &lt;workload-key&gt; -generation &lt;generation&gt;
-                </code>
+                <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                  <code className={code}>
+                    {`sudo ometsuke egress-restore -data <data-directory> -target ${printable(target.key)} -generation ${printable(target.generation)}`}
+                  </code>
+                  <Button
+                    variant="outline"
+                    size={28}
+                    onClick={() =>
+                      copyRestore.copy(
+                        `sudo ometsuke egress-restore -data <data-directory> -target ${target.key} -generation ${target.generation}`,
+                      )
+                    }
+                  >
+                    {copyRestore.said || 'Copy restore cmd'}
+                  </Button>
+                </div>
               </>
             )}
             {needsName && (
@@ -235,6 +252,10 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
                   value={fourEyesId}
                   onChange={(e) => setFourEyesId(e.target.value)}
                 />
+                <span className="font-mono text-caption text-ink-muted">
+                  {`Required subject: kind=egress-enforce · subject=${printable(target.key)} — `}
+                  <AppLink href="/governance?tab=four-eyes">Open Four-Eyes console</AppLink>
+                </span>
               </Field>
             )}
             <div className={row}>

@@ -22,7 +22,7 @@ export function CaseRecommendations({ caseId }: { caseId: string }) {
       </div>
       <div className="flex flex-col gap-[10px]">
         {recs.data.map((rec) => (
-          <div key={rec.id} className="flex flex-col gap-[4px] border-t border-line pt-[10px] first:border-t-0 first:pt-0">
+          <div key={rec.id} className="flex flex-col gap-[4px] border-t border-border pt-[10px] first:border-t-0 first:pt-0">
             <div className="flex flex-wrap items-center gap-[8px]">
               <Tag tone={verdictTone(rec.verdict)}>{printable(rec.verdict)}</Tag>
               <span className="font-mono text-code-sm">{printable(rec.agent_name)}</span>

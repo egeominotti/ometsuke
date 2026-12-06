@@ -7,6 +7,9 @@ import (
 )
 
 func (s *server) ListPolicyDrafts(ctx context.Context, _ apitypes.ListPolicyDraftsRequestObject) (apitypes.ListPolicyDraftsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global policy drafts"); err != nil {
+		return nil, err
+	}
 	if s.proposals == nil {
 		return apitypes.ListPolicyDrafts200JSONResponse{Drafts: []apitypes.PolicyDraft{}}, nil
 	}
@@ -18,6 +21,9 @@ func (s *server) ListPolicyDrafts(ctx context.Context, _ apitypes.ListPolicyDraf
 }
 
 func (s *server) ListCaseRecommendations(ctx context.Context, q apitypes.ListCaseRecommendationsRequestObject) (apitypes.ListCaseRecommendationsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global case recommendations"); err != nil {
+		return nil, err
+	}
 	id, err := decisionID(q.ID)
 	if err != nil {
 		return nil, err
@@ -33,6 +39,9 @@ func (s *server) ListCaseRecommendations(ctx context.Context, q apitypes.ListCas
 }
 
 func (s *server) DraftCasePolicy(ctx context.Context, q apitypes.DraftCasePolicyRequestObject) (apitypes.DraftCasePolicyResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids drafting policies for global cases"); err != nil {
+		return nil, err
+	}
 	id, err := decisionID(q.ID)
 	if err != nil {
 		return nil, err

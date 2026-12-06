@@ -1,22 +1,33 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { type RolloutResult, governanceApi } from '@/api/governance'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
+import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
+import { usePending } from '@/api/hooks/usePending'
 import { Button } from '@/components/Button'
 import { Field, Select, TextInput } from '@/components/Field'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 
-const PACKS = [
-  ['ai-agent-runtime-guard', 'AI-Agent & LLM Runtime Guard (8 policies)'],
-  ['kernel-hardening-baseline', 'Kernel Hardening Baseline (6 policies)'],
-  ['container-escape-defense', 'Container Escape Defense (6 policies)'],
-  ['cloud-secrets-guard', 'Cloud & Credentials Guard (6 policies)'],
-  ['c2-reverse-shell-watch', 'C2 & Reverse Shell Watch (6 policies)'],
-  ['fileless-ransomware-watch', 'Fileless & Runtime Drift Watch (6 policies)'],
-  ['host-persistence-fim', 'Host Persistence & FIM (6 policies)'],
-] as const
+const FALLBACK_PACKS = [
+  { id: 'ai-agent-runtime-guard', title: 'AI-Agent & LLM Runtime Guard', policy_ids: Array(8).fill('') },
+  { id: 'kernel-hardening-baseline', title: 'Kernel Hardening Baseline', policy_ids: Array(6).fill('') },
+  { id: 'container-escape-defense', title: 'Container Escape Defense', policy_ids: Array(6).fill('') },
+  { id: 'cloud-secrets-guard', title: 'Cloud & Credentials Guard', policy_ids: Array(6).fill('') },
+  { id: 'c2-reverse-shell-watch', title: 'C2 & Reverse Shell Watch', policy_ids: Array(6).fill('') },
+  { id: 'fileless-ransomware-watch', title: 'Fileless & Runtime Drift Watch', policy_ids: Array(6).fill('') },
+  { id: 'host-persistence-fim', title: 'Host Persistence & FIM', policy_ids: Array(6).fill('') },
+]
 
 export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
+  const cache = useQueryClient()
+  const access = useOperatorAccess()
+  const auth = useAuthIdentity()
+  const packsView = usePending(['catalog', 'packs'], (c) => c.catalog.packs())
+  const packs = packsView.status === 'ready' && packsView.data.length > 0 ? packsView.data : FALLBACK_PACKS
+  const canAdmin = access.data === true && auth.canAdmin
+
   const [packId, setPackId] = useState<string>('ai-agent-runtime-guard')
   const [cluster, setCluster] = useState('')
   const [canary, setCanary] = useState('50')
@@ -27,6 +38,7 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
+    if (!canAdmin || busy) return
     setErr('')
     setResult(null)
     if (reason.trim() === '') {
@@ -43,6 +55,9 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
       })
       setResult(res)
       setReason('')
+      void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
+      void cache.invalidateQueries({ queryKey: ['fleet', 'page'] })
+      void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : String(ex))
     } finally {
@@ -60,12 +75,15 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
         <span className="font-mono text-caption text-ink-muted">Stages verified watch policies over PQ hub sync</span>
       </div>
 
+      {!canAdmin && (
+        <p className="m-0 text-caption text-ink-muted">Staging fleet canary rollouts requires admin operator access.</p>
+      )}
       <form onSubmit={(e) => void onSubmit(e)} className="grid grid-cols-1 gap-[10px] md:grid-cols-4">
         <Field htmlFor="rollout-pack" label="Starter pack">
-          <Select id="rollout-pack" value={packId} onChange={(e) => setPackId(e.currentTarget.value)}>
-            {PACKS.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
+          <Select id="rollout-pack" value={packId} disabled={!canAdmin || busy} onChange={(e) => setPackId(e.currentTarget.value)}>
+            {packs.map((pack) => (
+              <option key={pack.id} value={pack.id}>
+                {`${printable(pack.title)} (${String(pack.policy_ids.length)} policies)`}
               </option>
             ))}
           </Select>
@@ -87,13 +105,17 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
           <TextInput id="rollout-reason" value={reason} placeholder="Stage AI guard canary…" onChange={(e) => setReason(e.currentTarget.value)} required />
         </Field>
         <div className="md:col-span-4 flex flex-wrap items-center gap-[10px]">
-          <Button type="submit" variant="primary" size={28} disabled={busy}>
+          <Button type="submit" variant="primary" size={28} disabled={!canAdmin || busy}>
             Stage monitor canary rollout
           </Button>
-          {err !== '' && <span className="text-caption text-danger">{err}</span>}
+          {err !== '' && (
+            <span role="alert" className="text-caption text-danger">
+              {err}
+            </span>
+          )}
           {result && (
             <span className="font-mono text-caption text-success">
-              {`Staged ${String(result.assignments)} assignments across ${String(result.targeted_nodes)}/${String(result.eligible_nodes)} nodes (${String(result.canary_percent)}% canary, mode=${result.mode})`}
+              {`Staged ${String(result.assignments)} assignments across ${String(result.targeted_nodes)}/${String(result.eligible_nodes)} nodes (${String(result.canary_percent)}% canary, mode=${result.mode})${result.nodes?.length ? `: ${result.nodes.map(printable).join(', ')}` : ''}`}
             </span>
           )}
         </div>

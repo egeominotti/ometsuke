@@ -41,10 +41,20 @@ func NewHub(buffer int) *Hub {
 	return &Hub{buffer: max(buffer, 1), subs: make(map[*subscription]struct{})}
 }
 
-// Subscribe registers a new subscriber.
+const maxHubSubscribers = 256
+
+// Subscribe registers a new subscriber. If the subscriber cap is reached, a
+// closed dropped subscription is returned so unbounded SSE clients cannot
+// exhaust memory or stall Publish.
 func (h *Hub) Subscribe() Subscription {
 	s := &subscription{hub: h, ch: make(chan ledger.Entry, h.buffer)}
 	h.mu.Lock()
+	if len(h.subs) >= maxHubSubscribers {
+		h.mu.Unlock()
+		s.dropped.Store(true)
+		close(s.ch)
+		return s
+	}
 	h.subs[s] = struct{}{}
 	h.mu.Unlock()
 	return s

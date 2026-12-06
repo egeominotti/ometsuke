@@ -5,6 +5,8 @@ package hostinfo
 import (
 	"context"
 	"os"
+	"strconv"
+	"syscall"
 
 	"golang.org/x/sys/unix"
 
@@ -28,4 +30,12 @@ func (Probe) Host(context.Context) health.Host {
 		BTF:     BTFOf(err),
 		Known:   true,
 	}
+}
+
+func fileIdentity(info os.FileInfo) string {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return ""
+	}
+	return strconv.FormatUint(uint64(st.Dev), 16) + ":" + strconv.FormatUint(st.Ino, 16)
 }

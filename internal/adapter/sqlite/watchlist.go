@@ -8,6 +8,13 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 )
 
+// CountWatchlist returns the total count of persistent IOC watchlist items without loading rows.
+func (s *Store) CountWatchlist(ctx context.Context) (int, error) {
+	var n int
+	err := s.reads.QueryRowContext(ctx, `SELECT COUNT(*) FROM ioc_watchlist`).Scan(&n)
+	return n, err
+}
+
 // ListWatchlist returns all operator-managed persistent IOC indicators.
 func (s *Store) ListWatchlist(ctx context.Context) ([]forensics.WatchlistItem, error) {
 	rows, err := s.reads.QueryContext(ctx,

@@ -23,24 +23,24 @@ type KernelTaintReport struct {
 
 // PersistenceArtifact describes one discovered startup, cron, systemd, preload or SSH hook.
 type PersistenceArtifact struct {
-	Category   string // cron, systemd, ld-preload, ssh-keys, shell-init
-	Path       string
-	Detail     string
-	Suspicious bool
-	Reason     string
-	MITRE      string
-	Severity   string
+	Category   string `json:"category"` // cron, systemd, ld-preload, ssh-keys, shell-init
+	Path       string `json:"path"`
+	Detail     string `json:"detail"`
+	Suspicious bool   `json:"suspicious"`
+	Reason     string `json:"reason"`
+	MITRE      string `json:"mitre"`
+	Severity   string `json:"severity"`
 }
 
 // SUIDBinary describes one discovered setuid/setgid binary on disk.
 type SUIDBinary struct {
-	Path       string
-	Mode       string
-	SizeBytes  int64
-	Suspicious bool
-	Reason     string
-	MITRE      string
-	Severity   string
+	Path       string `json:"path"`
+	Mode       string `json:"mode"`
+	SizeBytes  int64  `json:"size_bytes"`
+	Suspicious bool   `json:"suspicious"`
+	Reason     string `json:"reason"`
+	MITRE      string `json:"mitre"`
+	Severity   string `json:"severity"`
 }
 
 // HiddenPIDCheck summarizes cross-view detection comparing /proc readdir with observed PIDs.

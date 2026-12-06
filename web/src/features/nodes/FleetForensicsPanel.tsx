@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { enterpriseApi } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
 import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -10,6 +11,7 @@ import { daySecond } from '@/domain/time'
 export function FleetForensicsPanel() {
   const [pattern, setPattern] = useState('')
   const [submitted, setSubmitted] = useState('')
+  const [runSeq, setRunSeq] = useState(0)
 
   const postureQuery = useQuery({
     queryKey: ['enterprise', 'fleet-forensics'],
@@ -17,13 +19,19 @@ export function FleetForensicsPanel() {
     retry: false,
   })
   const huntQuery = useQuery({
-    queryKey: ['enterprise', 'fleet-ioc-hunt', submitted],
+    queryKey: ['enterprise', 'fleet-ioc-hunt', submitted, runSeq],
     queryFn: () => enterpriseApi.fleetIOCHunt(submitted),
     enabled: submitted !== '',
     retry: false,
   })
 
   const nodes = postureQuery.data?.nodes ?? []
+  const runHunt = (event: FormEvent) => {
+    event.preventDefault()
+    const next = pattern.trim() || 'ld.so.preload'
+    setSubmitted(next)
+    setRunSeq((n) => n + 1)
+  }
 
   return (
     <Panel className="flex flex-col gap-[12px] p-[18px]">
@@ -34,7 +42,7 @@ export function FleetForensicsPanel() {
             Aggregated read-only host DFIR risk, kernel taint and hardening score across reporting agents.
           </p>
         </div>
-        <div className="flex items-center gap-[8px]">
+        <form onSubmit={runHunt} className="flex flex-wrap items-center gap-[8px]">
           <input
             type="text"
             value={pattern}
@@ -43,11 +51,17 @@ export function FleetForensicsPanel() {
             aria-label="Fleet-wide IOC hunt pattern"
             className="h-[30px] w-[260px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
           />
-          <Button variant="primary" size={28} onClick={() => setSubmitted(pattern.trim() || 'ld.so.preload')}>
-            Hunt fleet
+          <Button type="submit" variant="primary" size={28} disabled={huntQuery.isFetching}>
+            {huntQuery.isFetching ? 'Hunting…' : 'Hunt fleet'}
           </Button>
-        </div>
+        </form>
       </div>
+
+      {postureQuery.isError && (
+        <span role="alert" className="text-caption text-danger">
+          {`Fleet forensics unavailable: ${messageOf(postureQuery.error)}`}
+        </span>
+      )}
 
       {nodes.length > 0 && (
         <div className="overflow-x-auto border border-border">
@@ -80,9 +94,47 @@ export function FleetForensicsPanel() {
         </div>
       )}
 
+      {huntQuery.isError && (
+        <span role="alert" className="text-caption text-danger">
+          {`Fleet IOC hunt failed: ${messageOf(huntQuery.error)}`}
+        </span>
+      )}
       {huntQuery.data !== undefined && (
-        <div className="border border-border bg-surface-sunken p-[12px] font-mono text-code-sm text-ink">
-          {`Fleet hunt scanned ${String(huntQuery.data.nodes_scanned)} node(s) -> ${String(huntQuery.data.total_matches)} match(es).`}
+        <div className="flex flex-col gap-[8px] border border-border bg-surface-sunken p-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-[8px] font-mono text-code-sm text-ink">
+            <span>{`Fleet hunt (${printable(submitted)}) scanned ${String(huntQuery.data.nodes_scanned)} node(s) -> ${String(huntQuery.data.total_matches)} match(es).`}</span>
+            <span className="text-caption text-ink-muted">{daySecond(huntQuery.data.scanned_at)}</span>
+          </div>
+          {huntQuery.data.results.some((r) => r.matches.length > 0) && (
+            <div className="overflow-x-auto border border-border bg-surface">
+              <table className="w-full border-collapse text-left font-mono text-code-sm">
+                <thead>
+                  <tr className="border-b border-border bg-surface-sunken text-label uppercase text-ink-muted">
+                    <th className="px-[10px] py-[6px]">Node</th>
+                    <th className="px-[10px] py-[6px]">Severity</th>
+                    <th className="px-[10px] py-[6px]">Rule</th>
+                    <th className="px-[10px] py-[6px]">Indicator</th>
+                    <th className="px-[10px] py-[6px]">Subject</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {huntQuery.data.results.flatMap((res) =>
+                    res.matches.map((m, idx) => (
+                      <tr key={`${res.node_id}:${m.rule_id}:${String(idx)}`} className="border-b border-border last:border-b-0">
+                        <td className="px-[10px] py-[6px] text-ink">{printable(res.node_id)}</td>
+                        <td className="px-[10px] py-[6px]">
+                          <Tag tone={m.severity === 'critical' || m.severity === 'high' ? 'danger' : 'warning'}>{printable(m.severity)}</Tag>
+                        </td>
+                        <td className="px-[10px] py-[6px]">{printable(m.title || m.rule_id)}</td>
+                        <td className="px-[10px] py-[6px] text-live">{printable(m.indicator)}</td>
+                        <td className="px-[10px] py-[6px] text-ink-muted">{printable(m.subject)}</td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </Panel>

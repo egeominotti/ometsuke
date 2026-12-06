@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -163,31 +164,35 @@ func normalizeRemotePayload(method string, raw json.RawMessage) json.RawMessage 
 func remotePoliciesToAPI(node string, statuses []policy.Status) apitypes.Policies {
 	rows := make([]apitypes.PolicyRow, 0, len(statuses))
 	for _, st := range statuses {
-		standing := "watching"
-		if st.Mode == policy.Enforce {
-			standing = "enforcing"
-		} else if st.State == policy.PartlyEnabled {
-			standing = "partial"
-		} else if st.State != policy.Enabled {
-			standing = "not loaded"
-		}
 		loadedHooks := 0
 		for _, hk := range st.Hooks {
 			if hk.State == policy.HookLoaded {
 				loadedHooks++
 			}
 		}
-		mem := fmt.Sprintf("%d KiB", st.MemoryBytes/1024)
+		standing := "watching"
+		hookTone := apitypes.ToneSuccess
+		switch {
+		case st.State == policy.LoadError || st.State == policy.Error || (st.State != policy.Enabled && st.State != policy.PartlyEnabled):
+			standing = "not loaded"
+			hookTone = apitypes.ToneDanger
+		case st.State == policy.PartlyEnabled || (len(st.Hooks) > 0 && loadedHooks < len(st.Hooks)):
+			standing = "partial"
+			hookTone = apitypes.ToneWarning
+		case st.Mode == policy.Enforce:
+			standing = "enforcing"
+		}
+		mem := fmt.Sprintf("%d kB", st.MemoryBytes/1024)
 		rows = append(rows, apitypes.PolicyRow{
 			Name:     st.Name,
 			Standing: standing,
 			What:     "Remote eBPF policy on " + node,
 			Hooks:    fmt.Sprintf("%d/%d", loadedHooks, len(st.Hooks)),
 			HookNote: string(st.State),
-			HookTone: apitypes.ToneSuccess,
+			HookTone: hookTone,
 			Did:      fmt.Sprintf("%d posts", st.Counters.Post),
 			Memory:   mem,
-			Next:     apitypes.PolicyTarget{Label: "Inspect on node", To: "/nodes?node=" + node},
+			Next:     apitypes.PolicyTarget{Label: "Inspect on node", To: "/nodes?node=" + url.QueryEscape(node)},
 		})
 	}
 	noun := "policies"

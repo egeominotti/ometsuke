@@ -2027,6 +2027,8 @@ export interface components {
             review: number;
             /** @description Routes proposing container isolation. */
             isolate: number;
+            /** @description Routes proposing forensic process freeze (SIGSTOP). */
+            freeze?: number;
             /** @description Routes proposing process termination. */
             kill: number;
             /** @description Routes requiring an unavailable recorded judgment. */

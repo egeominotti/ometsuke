@@ -5,19 +5,21 @@ import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
+import { ForensicsFimDnsCards } from './ForensicsFimDnsCards'
 
 export function ForensicsWatchlistPanel() {
   const qc = useQueryClient()
   const [kind, setKind] = useState<'ip' | 'port' | 'sha256' | 'domain' | 'pattern'>('ip')
   const [value, setValue] = useState('')
   const [label, setLabel] = useState('')
+  const [severity, setSeverity] = useState<'low' | 'medium' | 'high' | 'critical'>('high')
+  const [mitre, setMitre] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
   const [bulkMode, setBulkMode] = useState(false)
   const [bulkFormat, setBulkFormat] = useState<'csv' | 'stix' | 'json'>('csv')
   const [bulkText, setBulkText] = useState('')
 
-  const wlQuery = useQuery({ queryKey: ['enterprise', 'watchlist'], queryFn: () => enterpriseApi.listWatchlist() })
-  const fimQuery = useQuery({ queryKey: ['enterprise', 'fim'], queryFn: () => enterpriseApi.fim() })
-  const dnsQuery = useQuery({ queryKey: ['enterprise', 'dns'], queryFn: () => enterpriseApi.dns() })
+  const wlQuery = useQuery({ queryKey: ['enterprise', 'watchlist'], queryFn: () => enterpriseApi.listWatchlist(), retry: false })
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['enterprise', 'watchlist'] })
@@ -25,10 +27,18 @@ export function ForensicsWatchlistPanel() {
   }
 
   const addMut = useMutation({
-    mutationFn: () => enterpriseApi.addWatchlist({ kind, value, label: label || undefined, severity: 'high' }),
+    mutationFn: () =>
+      enterpriseApi.addWatchlist({
+        kind,
+        value: value.trim(),
+        label: label.trim() || undefined,
+        severity,
+        mitre: mitre.trim() || undefined,
+      }),
     onSuccess: () => {
       setValue('')
       setLabel('')
+      setMitre('')
       refresh()
     },
   })
@@ -44,12 +54,13 @@ export function ForensicsWatchlistPanel() {
 
   const delMut = useMutation({
     mutationFn: (id: number) => enterpriseApi.deleteWatchlist(id),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setConfirmDeleteId(null)
+      refresh()
+    },
   })
 
   const items = wlQuery.data?.items ?? []
-  const fim = fimQuery.data
-  const dns = dnsQuery.data
 
   return (
     <div className="flex flex-col gap-[16px]">
@@ -93,7 +104,26 @@ export function ForensicsWatchlistPanel() {
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Label (optional)"
               aria-label="Indicator label"
-              className="h-[32px] w-[190px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] text-body text-ink"
+              className="h-[32px] w-[160px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] text-body text-ink"
+            />
+            <select
+              aria-label="Indicator severity"
+              value={severity}
+              onChange={(e) => setSeverity(e.target.value as typeof severity)}
+              className="h-[32px] rounded-[2px] border border-border-strong bg-surface-sunken px-[8px] text-body text-ink"
+            >
+              <option value="critical">critical</option>
+              <option value="high">high</option>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+            </select>
+            <input
+              type="text"
+              value={mitre}
+              onChange={(e) => setMitre(e.target.value)}
+              placeholder="MITRE (e.g. T1071)"
+              aria-label="Indicator MITRE technique"
+              className="h-[32px] w-[130px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
             />
             <Button variant="primary" size={28} disabled={!value.trim() || addMut.isPending} onClick={() => addMut.mutate()}>
               Add IOC
@@ -127,9 +157,14 @@ export function ForensicsWatchlistPanel() {
           </div>
         )}
 
-        {(addMut.isError || importMut.isError) && (
-          <p className="m-0 text-caption text-danger">
-            {((addMut.error ?? importMut.error) as Error).message}
+        {(addMut.isError || importMut.isError || delMut.isError) && (
+          <p role="alert" className="m-0 text-caption text-danger">
+            {((addMut.error ?? importMut.error ?? delMut.error) as Error).message}
+          </p>
+        )}
+        {wlQuery.isError && (
+          <p role="alert" className="m-0 text-caption text-danger">
+            {wlQuery.error instanceof Error ? wlQuery.error.message : 'Could not load IOC watchlist.'}
           </p>
         )}
 
@@ -157,9 +192,20 @@ export function ForensicsWatchlistPanel() {
                       <Tag tone={it.severity === 'critical' || it.severity === 'high' ? 'danger' : 'warning'}>{it.severity}</Tag>
                     </td>
                     <td className="px-[12px] py-[7px]">
-                      <Button variant="outline" size={28} onClick={() => delMut.mutate(it.id)}>
-                        Remove
-                      </Button>
+                      {confirmDeleteId === it.id ? (
+                        <div className="flex items-center gap-[6px]">
+                          <Button variant="primary" size={28} disabled={delMut.isPending} onClick={() => delMut.mutate(it.id)}>
+                            Confirm
+                          </Button>
+                          <Button variant="outline" size={28} onClick={() => setConfirmDeleteId(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button variant="outline" size={28} onClick={() => setConfirmDeleteId(it.id)}>
+                          Remove
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -169,69 +215,7 @@ export function ForensicsWatchlistPanel() {
         )}
       </Panel>
 
-      <div className="grid grid-cols-1 gap-[14px] lg:grid-cols-2">
-        <Panel scroll label="Binary FIM and OverlayFS upperdir check" className="p-0">
-          <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-[14px] py-[8px]">
-            <span className="text-label uppercase text-ink-muted">
-              {`Binary FIM & OverlayFS drift (${String(fim?.total_checked ?? 0)} checked)`}
-            </span>
-            <Tag tone={(fim?.flagged_count ?? 0) > 0 ? 'danger' : 'success'}>
-              {(fim?.flagged_count ?? 0) > 0 ? `${String(fim?.flagged_count)} flagged` : 'intact'}
-            </Tag>
-          </div>
-          {(fim?.items.length ?? 0) === 0 ? (
-            <div className="p-[14px] text-caption text-ink-muted">
-              Read-only Linux binary SHA-256 & overlayfs check requires a live Linux host.
-            </div>
-          ) : (
-            <table className="w-full border-collapse text-left font-mono text-code-sm">
-              <tbody>
-                {(fim?.items ?? []).map((it) => (
-                  <tr key={it.path} className="border-b border-border last:border-b-0">
-                    <td className="px-[12px] py-[7px] text-ink">{printable(it.path)}</td>
-                    <td className="px-[12px] py-[7px] text-ink-muted">{it.sha256.slice(0, 14)}</td>
-                    <td className="px-[12px] py-[7px]">
-                      <Tag tone={it.suspicious ? 'danger' : 'success'}>
-                        {it.overlay_upper ? 'overlay drift' : it.suspicious ? 'modified' : 'clean'}
-                      </Tag>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-
-        <Panel scroll label="Correlated DNS and tunneling candidates" className="p-0">
-          <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-[14px] py-[8px]">
-            <span className="text-label uppercase text-ink-muted">
-              {`DNS & domain telemetry (${String(dns?.observed_domains ?? 0)} observed)`}
-            </span>
-            <Tag tone={(dns?.flagged_domains ?? 0) > 0 ? 'danger' : 'info'}>
-              {`${String(dns?.flagged_domains ?? 0)} flagged`}
-            </Tag>
-          </div>
-          {(dns?.observations.length ?? 0) === 0 ? (
-            <div className="p-[14px] text-caption text-ink-muted">No domain names observed in current ledger arguments.</div>
-          ) : (
-            <table className="w-full border-collapse text-left font-mono text-code-sm">
-              <tbody>
-                {(dns?.observations ?? []).slice(0, 20).map((obs) => (
-                  <tr key={obs.domain} className="border-b border-border last:border-b-0">
-                    <td className="px-[12px] py-[7px] text-ink">{printable(obs.domain)}</td>
-                    <td className="px-[12px] py-[7px] text-ink-muted">{`H=${obs.entropy.toFixed(2)} · ${String(obs.hits)}x`}</td>
-                    <td className="px-[12px] py-[7px]">
-                      <Tag tone={obs.suspicious ? 'danger' : 'success'}>
-                        {obs.suspicious ? (obs.suspicion_tag ?? 'suspicious') : 'clean'}
-                      </Tag>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-      </div>
+      <ForensicsFimDnsCards />
     </div>
   )
 }

@@ -59,6 +59,10 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if s.feed == nil {
+		writeEnterpriseErr(w, http.StatusServiceUnavailable, "live event stream is unavailable")
+		return
+	}
 	allowedNodes, scoped := s.allowedNodeSet(r.Context())
 	sub := s.feed.Subscribe()
 	defer sub.Close()
@@ -67,6 +71,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	sw := streamWriter{w: w, rc: rc, canDeadline: true}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	// A comment as the first bytes: a proxy that holds the headers until the
 	// body starts passes the stream through at once, not at the first ping.

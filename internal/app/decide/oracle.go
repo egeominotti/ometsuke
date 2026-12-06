@@ -81,7 +81,15 @@ func (o *oracle) ask(ctx context.Context, provider port.Judge, pin decision.Judg
 	defer cancel()
 	label := port.UsageModel(provider, pin.Version)
 	call, done := o.s.meter.StartCall(call, budget.CallKey{Protocol: pin.Name, Model: label, Operation: "judgment"}, price)
+	var usage budget.Usage
+	settled := false
+	defer func() {
+		if !settled {
+			settle(price.Cost(usage))
+		}
+	}()
 	answer, usage, err := provider.Judge(call, pin.Version, proposition, doc)
+	settled = true
 	settle(price.Cost(usage))
 	defer func() { done(usage, err) }()
 	if err != nil || !answer.Judged || answer.Pin != pin || !(answer.Probability >= 0 && answer.Probability <= 1) {

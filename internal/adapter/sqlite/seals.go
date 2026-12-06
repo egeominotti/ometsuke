@@ -27,6 +27,9 @@ func (s *Store) CreateFourEyesApproval(ctx context.Context, a seal.Approval) err
 		a.SignatureAlg, a.PublicKeyHex, a.SignatureHex, boolInt(a.VerifiedCrypto),
 		timeToUnixNano(a.ConsumedAt), a.ConsumedBy,
 	)
+	if err == nil {
+		s.wal.committed()
+	}
 	return err
 }
 
@@ -51,24 +54,22 @@ func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit 
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	const cols = `id, kind, subject, node_id, payload_sha256, reason, status,
+		       requested_by, requested_at, expires_at, challenge_hex,
+		       cosigned_by, cosigned_at, cosign_reason,
+		       signature_alg, public_key_hex, signature_hex, verified_crypto,
+		       consumed_at, consumed_by`
+	nowNS := time.Now().UTC().UnixNano()
 	var rows *sql.Rows
 	var err error
-	if status != "" {
-		rows, err = s.reads.QueryContext(ctx, `
-			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
-			       requested_by, requested_at, expires_at, challenge_hex,
-			       cosigned_by, cosigned_at, cosign_reason,
-			       signature_alg, public_key_hex, signature_hex, verified_crypto,
-			       consumed_at, consumed_by
-			FROM four_eyes_seals WHERE status = ? ORDER BY requested_at DESC LIMIT ?`, status, limit)
-	} else {
-		rows, err = s.reads.QueryContext(ctx, `
-			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
-			       requested_by, requested_at, expires_at, challenge_hex,
-			       cosigned_by, cosigned_at, cosign_reason,
-			       signature_alg, public_key_hex, signature_hex, verified_crypto,
-			       consumed_at, consumed_by
-			FROM four_eyes_seals ORDER BY requested_at DESC LIMIT ?`, limit)
+	switch status {
+	case "":
+		rows, err = s.reads.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals ORDER BY requested_at DESC LIMIT ?`, limit)
+	case string(seal.StatusExpired):
+		rows, err = s.reads.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals WHERE status = ? OR (status IN (?, ?) AND expires_at <= ?) ORDER BY requested_at DESC LIMIT ?`,
+			string(seal.StatusExpired), string(seal.StatusPending), string(seal.StatusSealed), nowNS, limit)
+	default:
+		rows, err = s.reads.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals WHERE status = ? ORDER BY requested_at DESC LIMIT ?`, status, limit)
 	}
 	if err != nil {
 		return nil, err
@@ -114,6 +115,7 @@ func (s *Store) UpdateFourEyesApproval(ctx context.Context, a seal.Approval) err
 		}
 		return errs.ErrNotFound
 	}
+	s.wal.committed()
 	return nil
 }
 
@@ -156,6 +158,7 @@ func (s *Store) ConsumeFourEyesApproval(ctx context.Context, id, kind, subject, 
 		}
 		return seal.Approval{}, errs.ErrConflict
 	}
+	s.wal.committed()
 	return s.GetFourEyesApproval(ctx, id)
 }
 

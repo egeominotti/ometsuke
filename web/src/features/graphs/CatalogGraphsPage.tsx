@@ -86,7 +86,7 @@ export function CatalogGraphsPage() {
           {filtered.length === 0 ? (
             <StatePanel state="empty">No decision graphs match the current filter.</StatePanel>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_460px]">
+            <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_460px]">
               <Panel as="section" aria-label="Decision graph ledger" className="min-w-0">
                 <div className="grid grid-cols-[12px_minmax(0,1fr)_auto] items-center gap-x-[12px] bg-surface-sunken px-[16px] py-[8px] text-label text-ink-muted uppercase">
                   <div>
@@ -151,7 +151,10 @@ export function CatalogGraphsPage() {
                               <span className="font-mono text-code-sm text-ink">{printable(polName)}</span>
                               <Tag tone={loaded ? 'success' : 'warning'}>{loaded ? 'active' : 'not loaded'}</Tag>
                             </div>
-                            <AppLink href={'/policies/load?catalog=' + encodeURIComponent(pid)} className="font-mono text-code-sm">
+                            <AppLink
+                              href={loaded ? '/policies/' + encodeURIComponent(polName) : '/policies/load?catalog=' + encodeURIComponent(pid)}
+                              className="font-mono text-code-sm"
+                            >
                               {loaded ? 'Inspect' : 'Load'}
                             </AppLink>
                           </div>
@@ -175,10 +178,10 @@ export function CatalogGraphsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-[10px] border-t border-border pt-[14px]">
-                    <ButtonLink variant="primary" href="/graphs/editor">
+                    <ButtonLink variant="primary" href={'/graphs/editor?graph=' + encodeURIComponent(active.name)}>
                       Open in graph editor
                     </ButtonLink>
-                    <ButtonLink variant="outline" href="/graphs/compare">
+                    <ButtonLink variant="outline" href={'/graphs/compare?graph=' + encodeURIComponent(active.name)}>
                       Compare replay
                     </ButtonLink>
                   </div>

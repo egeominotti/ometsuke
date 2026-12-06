@@ -129,6 +129,8 @@ func (s *Service) SaveGraph(ctx context.Context, name, yamlText, reason string) 
 	if s.opts.Codec == nil || s.opts.Writer == nil || s.engine == nil {
 		return SaveGraphResult{}, errs.NotConfigured("Graph saving unavailable", "No writable graphs directory is configured.")
 	}
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
 	op := domainauth.OperatorName(ctx, s.opts.Operator)
 	seal, err := audit.NewSeal(audit.Operator(op), s.clock().UTC(), audit.Approved, reason, "")
 	if err != nil {
@@ -149,14 +151,14 @@ func (s *Service) SaveGraph(ctx context.Context, name, yamlText, reason string) 
 	if err != nil {
 		return SaveGraphResult{}, err
 	}
+	if err := s.opts.Writer.Write(name, formatted); err != nil {
+		return SaveGraphResult{}, err
+	}
 	rec := audit.Sealed(seal, audit.ActGraphEdit, g.Name(), strconv.Itoa(g.Revision()))
 	if err := s.store.Do(ctx, func(r port.Repos) error {
 		_, err := r.Audit().Append(ctx, rec)
 		return err
 	}); err != nil {
-		return SaveGraphResult{}, err
-	}
-	if err := s.opts.Writer.Write(name, formatted); err != nil {
 		return SaveGraphResult{}, err
 	}
 	s.installProgram(prog)

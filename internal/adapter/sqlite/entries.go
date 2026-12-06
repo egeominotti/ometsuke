@@ -167,6 +167,17 @@ func listFilter(q ledger.Query) (string, []any) {
 		conds = append(conds, "node = ?")
 		args = append(args, q.Node)
 	}
+	if q.AllowedNodes != nil {
+		if len(q.AllowedNodes) == 0 {
+			conds = append(conds, "1 = 0")
+		} else {
+			marks := strings.TrimSuffix(strings.Repeat("?, ", len(q.AllowedNodes)), ", ")
+			conds = append(conds, "node IN ("+marks+")")
+			for _, n := range q.AllowedNodes {
+				args = append(args, n)
+			}
+		}
+	}
 	if q.Before != nil {
 		// The row comparison lets SQLite seek straight to the cursor in entries_at_id.
 		conds = append(conds, "(at, id) < (?, ?)")

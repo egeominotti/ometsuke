@@ -1,7 +1,9 @@
+import { useState } from 'react'
+import { useLocation } from 'react-router'
 import { usePending } from '@/api/hooks/usePending'
 import type { AuditRow, AuditVerdict } from '@/api/pending/audit'
 import { useClient } from '@/api/provider'
-import { ButtonDownload } from '@/components/Button'
+import { Button, ButtonDownload } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
 import { PageStates } from '@/components/PageStates'
 import { Panel } from '@/components/Panel'
@@ -9,8 +11,24 @@ import { Seal } from '@/components/Seal'
 import { SectionSeal } from '@/components/SectionSeal'
 import { VerdictMark } from '@/components/VerdictMark'
 import { StatePanel } from '@/components/StatePanel'
+import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
+
+interface SealedNotice {
+  what: string
+  verdict: string
+}
+
+function readSealedNotice(state: unknown): SealedNotice | undefined {
+  if (!state || typeof state !== 'object' || !('sealed' in state)) return undefined
+  const sealed = (state as { sealed?: unknown }).sealed
+  if (!sealed || typeof sealed !== 'object') return undefined
+  const what = (sealed as { what?: unknown }).what
+  const verdict = (sealed as { verdict?: unknown }).verdict
+  if (typeof what !== 'string' || typeof verdict !== 'string') return undefined
+  return { what, verdict }
+}
 
 const TITLE = 'Audit log'
 const NOTHING = 'Nothing has been sealed or changed yet.'
@@ -107,12 +125,32 @@ function Log({ rows }: { rows: AuditRow[] }) {
  */
 export function AuditPage() {
   const client = useClient()
+  const location = useLocation()
+  const [dismissed, setDismissed] = useState(false)
+  const sealedNotice = dismissed ? undefined : readSealedNotice(location.state)
   const view = usePending(['audit', 'entries'], (c) => c.audit.entries())
   return (
     <PageStates view={view} area="audit" seal="record" title={TITLE} header={<Header />} reading="Reading the audit log">
       {({ rows }) => (
         <>
           <Header exportTo={rows.length > 0 ? client.audit.exportTo() : undefined} />
+          {sealedNotice !== undefined && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-[10px] border border-success bg-surface-raised px-[14px] py-[8px] text-caption"
+            >
+              <div className="flex flex-wrap items-center gap-[8px]">
+                <Tag tone="success" filled>
+                  Seal recorded
+                </Tag>
+                <span className="font-mono text-code-sm text-ink">{printable(sealedNotice.what)}</span>
+                <span className="text-ink-muted">{printable(sealedNotice.verdict)}</span>
+              </div>
+              <Button variant="outline" size={28} onClick={() => setDismissed(true)}>
+                Dismiss
+              </Button>
+            </div>
+          )}
           <Log rows={rows} />
         </>
       )}

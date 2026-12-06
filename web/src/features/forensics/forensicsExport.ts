@@ -10,7 +10,7 @@ function triggerDownload(filename: string, mime: string, content: string) {
   a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** Exports a STIX 2.1 JSON threat-intelligence bundle for SIEM/SOAR/MISP ingestion. */

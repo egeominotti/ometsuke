@@ -7,6 +7,7 @@ import (
 
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/app/words"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
@@ -26,7 +27,7 @@ func (s *Service) EnforcePreview(ctx context.Context, name string) (EnforceView,
 	if err != nil {
 		return EnforceView{}, err
 	}
-	return enforcePreview(p, e, s.clock(), s.o.Operator), nil
+	return enforcePreview(p, e, s.clock(), domainauth.OperatorName(ctx, s.o.Operator)), nil
 }
 func (s *Service) details(ctx context.Context, name string) (policy.Policy, observations, error) {
 	p, err := s.Get(ctx, name)

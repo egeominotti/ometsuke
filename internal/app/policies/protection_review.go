@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
@@ -57,7 +58,7 @@ func (s *Service) ReviewPreview(ctx context.Context, name, revision string) (Enf
 	if err != nil || !p.matchesReviewLoad(row) {
 		return EnforceView{}, expiredReview()
 	}
-	return enforcePreview(row, evidence, s.clock(), s.o.Operator), nil
+	return enforcePreview(row, evidence, s.clock(), domainauth.OperatorName(ctx, s.o.Operator)), nil
 }
 
 // EnforceReview is called only by the operator-confirmed HTTP mutation.

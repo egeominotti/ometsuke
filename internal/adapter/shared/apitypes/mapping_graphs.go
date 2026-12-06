@@ -44,7 +44,7 @@ func fromTopology(t *decide.Topology) *GraphTopology {
 func FromGraphReplay(v decide.Replay) GraphReplay {
 	return GraphReplay{
 		Graph: v.Graph, Revision: v.Revision, Sampled: v.Sampled, Skipped: v.Skipped,
-		Closed: v.Closed, Review: v.Review, Isolate: v.Isolate, Kill: v.Kill, Unavailable: v.Unavailable,
+		Closed: v.Closed, Review: v.Review, Isolate: v.Isolate, Freeze: new(v.Freeze), Kill: v.Kill, Unavailable: v.Unavailable,
 	}
 }
 

@@ -40,10 +40,12 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
   const [selected, setSelected] = useState<View['candidates'][number]>()
   const [typed, setTyped] = useState('')
   const [reason, setReason] = useState('')
+  const [baseRevision, setBaseRevision] = useState(view.revision)
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
-  const [stale, setStale] = useState(false)
+  const [conflict, setConflict] = useState(false)
   const busy = useRef(false)
+  const stale = conflict || baseRevision !== view.revision
   const manual = view.state === 'manual'
   const candidate = view.candidates.find((c) => c.name === selected?.name && c.binding === selected?.binding)
   const policy = manual ? candidate?.name : view.policy_name
@@ -56,15 +58,20 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
     setFailure('')
     try {
       const updated = await client.protection.update({
-        revision: view.revision, mode: manual ? 'automatic' : 'manual', policy_name: policy,
+        revision: baseRevision, mode: manual ? 'automatic' : 'manual', policy_name: policy,
         confirm_name: typed, reason: reason.trim(), ...(manual && candidate && { binding: candidate.binding }),
       })
       await queryClient.cancelQueries({ queryKey: KEY })
       queryClient.setQueryData(KEY, updated)
+      setBaseRevision(updated.revision)
+      setTyped('')
+      setReason('')
+      setSelected(undefined)
+      setConflict(false)
       void queryClient.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (err) {
       setFailure(printable(err instanceof ProblemError && err.problem.detail ? err.problem.detail : messageOf(err)))
-      if (err instanceof ProblemError && err.problem.status === 409) setStale(true)
+      if (err instanceof ProblemError && err.problem.status === 409) setConflict(true)
       if (err instanceof ProblemError && err.problem.status === 403) void access.refetch()
     } finally {
       busy.current = false
@@ -107,7 +114,12 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
         {pending && <p role="status" className="m-0">Saving protection mode…</p>}
       </>}
     {failure && <p role="alert" className="m-0 text-danger">{failure}</p>}
-    {stale && <Button variant="outline" onClick={() => { setTyped(''); setReason(''); void refresh().then(() => { setStale(false); setFailure('') }) }}>Reload protection status</Button>}
+    {stale && (
+      <div className="flex flex-col items-start gap-[8px]">
+        <p role="status" className="m-0 text-warning">Protection status changed on the server while you were editing. Reload before submitting.</p>
+        <Button variant="outline" onClick={() => { setBaseRevision(view.revision); setTyped(''); setReason(''); void refresh().then(() => { setConflict(false); setFailure('') }) }}>Reload protection status</Button>
+      </div>
+    )}
   </Panel>
 }
 
@@ -122,6 +134,6 @@ export function ProtectionPage() {
     </PageHeader>
     {view.isPending && <StatePanel state="loading">Reading protection mode</StatePanel>}
     {view.isError && <StatePanel state="error" onRetry={() => void view.refetch()}>{messageOf(view.error)}</StatePanel>}
-    {view.data && <><Status view={view.data} />{!view.isError && <Controls key={view.data.revision} view={view.data} refresh={view.refetch} />}</>}
+    {view.data && <><Status view={view.data} />{!view.isError && <Controls view={view.data} refresh={view.refetch} />}</>}
   </>
 }

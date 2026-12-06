@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { AssistLink } from '@/features/assistant/AssistLink'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -6,7 +7,7 @@ import type { components } from '@/api/generated/schema'
 import { useContainers } from '@/api/hooks/useContainers'
 import { useDensity } from '@/api/hooks/useDensity'
 import { type Ledger as LedgerState, type LedgerFilters, useLedger } from '@/api/hooks/useLedger'
-import { useActiveNode } from '@/api/nodeScope'
+import { setActiveNode, useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { Button } from '@/components/Button'
 import { IncompleteMark } from '@/components/IncompleteMark'
@@ -105,6 +106,7 @@ function useContainerFilter(address: string | undefined): ContainerFilter | unde
 /** Events (Events:25-125): the ledger, its filters and live stream, and the selected entry. */
 export function EventsPage() {
   const [params, setParams] = useSearchParams()
+  const cache = useQueryClient()
   const entry = params.get('entry') ?? undefined
   const kind = params.get('kind') ?? undefined
   const policy = params.get('policy') ?? undefined
@@ -113,6 +115,7 @@ export function EventsPage() {
   const node = params.get('node') ?? activeNode ?? undefined
   const asked = params.get('severity')
   const severity = asked === 'medium' || asked === 'critical' ? asked : undefined
+  const hasActiveFilters = Boolean(kind || policy || severity || container || node)
 
   const filters = useMemo<LedgerFilters>(
     // The kind goes to the API as the address wrote it; an unknown one is the API's to refuse.
@@ -124,7 +127,12 @@ export function EventsPage() {
   const shownContainer = useContainerFilter(container)
 
   const write = useCallback(
-    (name: FilterName | 'entry', value: string | undefined) =>
+    (name: FilterName | 'entry', value: string | undefined) => {
+      if (name === 'node' && value === undefined && params.get('node') === null && activeNode !== null) {
+        setActiveNode(null)
+        void cache.invalidateQueries()
+        return
+      }
       setParams(
         (current) => {
           const next = new URLSearchParams(current)
@@ -133,9 +141,21 @@ export function EventsPage() {
           return next
         },
         { replace: name === 'entry' },
-      ),
-    [setParams],
+      )
+    },
+    [activeNode, cache, params, setParams],
   )
+  const clearAllFilters = useCallback(() => {
+    if (activeNode !== null) {
+      setActiveNode(null)
+      void cache.invalidateQueries()
+    }
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      for (const key of ['kind', 'policy', 'severity', 'container', 'node']) next.delete(key)
+      return next
+    })
+  }, [activeNode, cache, setParams])
   const select = useCallback((id: string) => write('entry', id), [write])
 
   // Whenever the address names no entry (the first visit, the sidebar's link, going back to a bare
@@ -184,7 +204,19 @@ export function EventsPage() {
                 {ledger.message}
               </StatePanel>
             )}
-            {ledger.status === 'ready' && <StatePanel state="empty">{NO_ENTRIES}</StatePanel>}
+            {ledger.status === 'ready' &&
+              (hasActiveFilters ? (
+                <StatePanel state="empty">
+                  <div className="flex flex-col items-start gap-[10px]">
+                    <span>No entries match the active filters.</span>
+                    <Button variant="outline" size={28} onClick={clearAllFilters}>
+                      Clear filters
+                    </Button>
+                  </div>
+                </StatePanel>
+              ) : (
+                <StatePanel state="empty">{NO_ENTRIES}</StatePanel>
+              ))}
           </section>
         )}
         <SelectedEntry id={entry} ledger={ledger} />

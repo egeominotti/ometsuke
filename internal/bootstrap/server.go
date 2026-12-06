@@ -8,7 +8,10 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"time"
 )
+
+const serverIdleTimeout = 60 * time.Second
 
 // newServer returns the HTTP server for the handler build makes. The channel
 // build gets is closed when the server starts shutting down: the live streams
@@ -16,7 +19,7 @@ import (
 // while every other request keeps its context and the grace to finish.
 func newServer(build func(shutdown <-chan struct{}) http.Handler) *http.Server {
 	shutdown := make(chan struct{})
-	srv := &http.Server{Handler: build(shutdown), ReadHeaderTimeout: readHeaderTimeout}
+	srv := &http.Server{Handler: build(shutdown), ReadHeaderTimeout: readHeaderTimeout, IdleTimeout: serverIdleTimeout}
 	srv.RegisterOnShutdown(sync.OnceFunc(func() { close(shutdown) }))
 	return srv
 }

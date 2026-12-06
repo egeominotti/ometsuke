@@ -6,6 +6,7 @@ import (
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 )
 
@@ -65,7 +66,7 @@ func (s *Service) ResolveEmail(ctx context.Context, id string, attempts int, rev
 		if err := r.Alerts().UpdateReceipt(ctx, id, before, after); err != nil {
 			return err
 		}
-		_, err = r.Audit().Append(ctx, audit.AlertEmailResolution(now, s.operator, id, resolution, attempts))
+		_, err = r.Audit().Append(ctx, audit.AlertEmailResolution(now, domainauth.OperatorName(ctx, s.operator), id, resolution, attempts))
 		return err
 	})
 }

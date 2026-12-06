@@ -115,9 +115,19 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 	}
 
 	var (
-		dfirRunning atomic.Bool
-		dfirPushed  atomic.Bool
+		dfirRunning      atomic.Bool
+		dfirPushed       atomic.Bool
+		reconcileRunning atomic.Bool
 	)
+	triggerReconcile := func(live port.Agent) {
+		if live == nil || !reconcileRunning.CompareAndSwap(false, true) {
+			return
+		}
+		wg.Go(func() {
+			defer reconcileRunning.Store(false)
+			reconcileFleetPolicies(ctx, transport, live, deadman, loadedHashes, log)
+		})
+	}
 	triggerForensics := func() {
 		if !dfirRunning.CompareAndSwap(false, true) {
 			return
@@ -161,7 +171,7 @@ func RunAgent(ctx context.Context, cfg AgentConfig, log *slog.Logger) error {
 		if !dfirPushed.Load() {
 			triggerForensics()
 		}
-		reconcileFleetPolicies(ctx, transport, live, deadman, loadedHashes, log)
+		triggerReconcile(live)
 	}
 
 	sendHeartbeat()

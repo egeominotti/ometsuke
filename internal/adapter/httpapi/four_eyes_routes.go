@@ -63,30 +63,33 @@ func (s *server) handleListFourEyes(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	list, err := st.ListFourEyesApprovals(r.Context(), strings.TrimSpace(r.URL.Query().Get("status")), 100)
+	wantStatus := strings.TrimSpace(r.URL.Query().Get("status"))
+	list, err := st.ListFourEyesApprovals(r.Context(), wantStatus, 100)
 	if err != nil {
 		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if len(domainauth.ContextAllowedClusters(r.Context())) > 0 {
+	if allowed, scoped := s.allowedNodeSet(r.Context()); scoped {
 		filtered := make([]seal.Approval, 0, len(list))
 		for _, a := range list {
-			if s.checkFourEyesScope(r.Context(), a.NodeID) == nil {
+			if nid := strings.TrimSpace(a.NodeID); nid != "" && allowed[nid] {
 				filtered = append(filtered, a)
 			}
 		}
 		list = filtered
 	}
 	now := time.Now().UTC()
-	for i := range list {
-		list[i].Status = list[i].EffectiveStatus(now)
-	}
-	if list == nil {
-		list = []seal.Approval{}
+	out := make([]seal.Approval, 0, len(list))
+	for _, a := range list {
+		a.Status = a.EffectiveStatus(now)
+		if wantStatus != "" && string(a.Status) != wantStatus {
+			continue
+		}
+		out = append(out, a)
 	}
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{
 		"require_four_eyes": s.requireFourEyes,
-		"approvals":         list,
+		"approvals":         out,
 	})
 }
 

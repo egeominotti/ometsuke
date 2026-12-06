@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"sync"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/catalog"
@@ -25,7 +24,6 @@ import (
 	"github.com/egeominotti/ometsuke/internal/domain/audit"
 	"github.com/egeominotti/ometsuke/internal/domain/forensics"
 	"github.com/egeominotti/ometsuke/internal/domain/gitops"
-	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
 
 type wormPusherAdapter struct {
@@ -224,50 +222,4 @@ func runRetentionLoop(ctx context.Context, retentionDays int, store *sqlite.Stor
 			prune()
 		}
 	}
-}
-
-// watchlistPublisher wraps a port.Publisher and checks each live entry against the persistent IOC watchlist.
-type watchlistPublisher struct {
-	next  port.Publisher
-	store *sqlite.Store
-	log   *slog.Logger
-
-	mu        sync.Mutex
-	items     []forensics.WatchlistItem
-	refreshed time.Time
-}
-
-func (w *watchlistPublisher) Publish(e ledger.Entry) {
-	w.next.Publish(e)
-	items := w.cachedItems()
-	if len(items) == 0 {
-		return
-	}
-	hits := forensics.MatchEntryAgainstWatchlist(e, items)
-	for _, h := range hits {
-		w.log.Warn("realtime IOC watchlist match", "rule", h.RuleID, "indicator", h.Indicator, "subject", h.Subject)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		_ = w.store.Do(ctx, func(r port.Repos) error {
-			_, err := r.Audit().Append(ctx, audit.ByOmetsuke(
-				time.Now().UTC(), audit.ActWatchlistHit, h.Indicator, h.Subject, h.Title,
-			))
-			return err
-		})
-		cancel()
-	}
-}
-
-func (w *watchlistPublisher) cachedItems() []forensics.WatchlistItem {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if time.Since(w.refreshed) < 30*time.Second {
-		return w.items
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if list, err := w.store.ListWatchlist(ctx); err == nil {
-		w.items = list
-		w.refreshed = time.Now()
-	}
-	return w.items
 }

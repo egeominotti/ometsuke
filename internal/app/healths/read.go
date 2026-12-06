@@ -2,6 +2,7 @@ package healths
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/app/agent"
@@ -83,16 +84,26 @@ func (s *Service) Report(ctx context.Context) (Report, error) {
 	if conn.State == health.ConnConnected {
 		a, err := s.agents.Agent()
 		if err != nil {
-			return Report{}, err
-		}
-		if info, err = s.agentInfo(ctx, conn, a); err != nil {
-			return Report{}, err
-		}
-		var loss health.Loss
-		loss, in.metrics = s.readMeter(ctx)
-		if in.metrics == metricsRead {
-			stages = meteredRows(loss, a.Stream(), by)
-			cache = &loss.Cache
+			if errors.Is(err, errs.ErrUnavailable) {
+				conn = s.agents.State()
+				in.state = conn.State
+				info = s.knownInfo(conn.Socket)
+				if in.lastEntry, err = s.newestEntry(ctx); err != nil {
+					return Report{}, err
+				}
+			} else {
+				return Report{}, err
+			}
+		} else {
+			if info, err = s.agentInfo(ctx, conn, a); err != nil {
+				return Report{}, err
+			}
+			var loss health.Loss
+			loss, in.metrics = s.readMeter(ctx)
+			if in.metrics == metricsRead {
+				stages = meteredRows(loss, a.Stream(), by)
+				cache = &loss.Cache
+			}
 		}
 	} else {
 		info = s.knownInfo(conn.Socket)

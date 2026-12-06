@@ -75,6 +75,7 @@ components:
         closed: {type: integer, minimum: 0}
         review: {type: integer, minimum: 0, description: Routes proposing human review.}
         isolate: {type: integer, minimum: 0, description: Routes proposing container isolation.}
+        freeze: {type: integer, minimum: 0, description: Routes proposing forensic process freeze (SIGSTOP).}
         kill: {type: integer, minimum: 0, description: Routes proposing process termination.}
         unavailable: {type: integer, minimum: 0, description: Routes requiring an unavailable recorded judgment.}
     GraphTopology:

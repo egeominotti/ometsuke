@@ -54,6 +54,60 @@ func New(targets port.EgressTargets, kernel port.EgressKernel, store port.UnitOf
 
 func (s *Service) live() bool { return s.targets != nil && s.kernel != nil }
 
+// GateSummary is a lightweight workload egress gate reading for Firewall Live without history summarization.
+type GateSummary struct {
+	Key       string
+	Name      string
+	Kind      string
+	Mode      string
+	RuleCount int
+}
+
+// GateSummaries reads inventory once and loads every target's profile inside one read transaction,
+// querying the kernel only for targets with active/pending profiles.
+func (s *Service) GateSummaries(ctx context.Context) ([]GateSummary, error) {
+	v := View{ReadOnly: !s.live()}
+	if err := s.inventory(ctx, &v); err != nil {
+		return nil, err
+	}
+	if len(v.Targets) == 0 {
+		return nil, nil
+	}
+	profiles := make([]egress.Profile, len(v.Targets))
+	err := s.store.Read(ctx, func(r port.Repos) error {
+		for i, t := range v.Targets {
+			p, perr := profile(ctx, r.Egress(), t)
+			if perr != nil {
+				return perr
+			}
+			profiles[i] = p
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GateSummary, 0, len(v.Targets))
+	live := s.live()
+	for i, t := range v.Targets {
+		p := profiles[i]
+		mode := "inactive"
+		if live && t.Generation != "" && (p.Watched() || p.Pending != "") {
+			if st, serr := s.kernel.Status(ctx, t); serr == nil && st.Mode != "" && st.Mode != "unknown" {
+				mode = st.Mode
+			}
+		}
+		out = append(out, GateSummary{
+			Key:       t.Key,
+			Name:      t.Name,
+			Kind:      t.Kind,
+			Mode:      mode,
+			RuleCount: len(p.Rules),
+		})
+	}
+	return out, nil
+}
+
 func (s *Service) View(ctx context.Context, key string, from, until time.Time) (View, error) {
 	return s.ViewGeneration(ctx, key, "", from, until)
 }

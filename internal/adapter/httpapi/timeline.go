@@ -8,9 +8,18 @@ import (
 )
 
 func (s *server) ListIncidentTimelines(ctx context.Context, _ apitypes.ListIncidentTimelinesRequestObject) (apitypes.ListIncidentTimelinesResponseObject, error) {
-	page, err := s.viewer.Entries(ctx, ledger.Query{Limit: ledger.MaxLimit})
+	allowed, scoped := s.allowedNodeSet(ctx)
+	q := ledger.Query{Limit: ledger.MaxLimit}
+	if scoped {
+		q.AllowedNodes = allowedNodesList(allowed)
+	}
+	page, err := s.viewer.Entries(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	entries := page.Entries
+	if scoped {
+		entries = filterEntriesByAllowedNodes(entries, allowed)
 	}
 	containers, err := s.viewer.Containers(ctx)
 	if err != nil {
@@ -22,7 +31,7 @@ func (s *server) ListIncidentTimelines(ctx context.Context, _ apitypes.ListIncid
 			names[c.ID] = c.Name
 		}
 	}
-	stories := ledger.BuildIncidentTimelines(page.Entries, names)
+	stories := ledger.BuildIncidentTimelines(entries, names)
 	out := make([]apitypes.IncidentStory, 0, len(stories))
 	for _, st := range stories {
 		evs := make([]apitypes.TimelineEvent, 0, len(st.Events))
@@ -56,7 +65,7 @@ func (s *server) ListIncidentTimelines(ctx context.Context, _ apitypes.ListIncid
 		})
 	}
 	return apitypes.ListIncidentTimelines200JSONResponse{
-		Scanned: len(page.Entries),
+		Scanned: len(entries),
 		Stories: out,
 	}, nil
 }

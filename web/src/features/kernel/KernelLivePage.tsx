@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
@@ -26,15 +27,17 @@ type ViewTab = 'all' | 'kernel' | 'user' | 'bridges' | 'modules'
  */
 export function KernelLivePage() {
   const client = useClient()
+  const activeNode = useActiveNode()
   const [paused, setPaused] = useState(false)
   const [tab, setTab] = useState<ViewTab>('all')
   const [query, setQuery] = useState('')
   const [onlyHooked, setOnlyHooked] = useState(false)
   const [selectedPid, setSelectedPid] = useState<number | undefined>(undefined)
-  const [liveTicker, setLiveTicker] = useState<string[]>([])
+  const [tickerState, setTickerState] = useState<{ node: string | null; items: string[] }>({ node: activeNode, items: [] })
+  const liveTicker = tickerState.node === activeNode ? tickerState.items : []
 
   const snapQuery = useQuery({
-    queryKey: ['kernel', 'live'],
+    queryKey: ['kernel', 'live', activeNode ?? 'local'],
     queryFn: () => client.kernelLive.snapshot(),
     refetchInterval: paused ? false : 2000,
   })
@@ -43,15 +46,19 @@ export function KernelLivePage() {
     if (paused) return
     const sub = client.ledger.stream({
       onEntry(entry) {
+        if (activeNode && entry.node && entry.node !== activeNode) return
         const label = `${entry.process.binary || 'proc'} (${String(entry.process.pid)}) · ${entry.hook || entry.kind}`
-        setLiveTicker((prev) => [label, ...prev].slice(0, 4))
+        setTickerState((prev) => ({
+          node: activeNode,
+          items: [label, ...(prev.node === activeNode ? prev.items : [])].slice(0, 4),
+        }))
       },
       onReset() {},
       onStatus() {},
       onOpen() {},
     })
     return () => sub.close()
-  }, [client, paused])
+  }, [activeNode, client, paused])
 
   const snap = snapQuery.data
   const allNodes = snap ? [...snap.user_nodes, ...snap.kernel_nodes] : []
@@ -174,9 +181,23 @@ export function KernelLivePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-[8px]">
-              <Button variant="outline" size={28} aria-pressed={onlyHooked} onClick={() => setOnlyHooked((v) => !v)}>
-                {onlyHooked ? 'Showing hooked PIDs' : 'Hooked only'}
-              </Button>
+              {(tab === 'all' || tab === 'kernel' || tab === 'user') && (
+                <Button variant="outline" size={28} aria-pressed={onlyHooked} onClick={() => setOnlyHooked((v) => !v)}>
+                  {onlyHooked ? 'Showing hooked PIDs' : 'Hooked only'}
+                </Button>
+              )}
+              {(query !== '' || onlyHooked) && (
+                <Button
+                  variant="outline"
+                  size={28}
+                  onClick={() => {
+                    setQuery('')
+                    setOnlyHooked(false)
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
               <label className="flex items-center">
                 <span className="sr-only">Filter kernel and user processes</span>
                 <input
@@ -196,13 +217,14 @@ export function KernelLivePage() {
           ) : tab === 'bridges' ? (
             <KernelBridgesTable
               bridges={snap.bridges}
+              needle={needle}
               onSelectPid={(pid) => {
                 setSelectedPid(pid)
                 setTab('all')
               }}
             />
           ) : (
-            <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_420px]">
+            <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_420px]">
               <Panel as="section" aria-label="Live kernel and user space process tree" className="min-w-0">
                 <div className="grid grid-cols-[12px_72px_minmax(0,1fr)_96px_88px] items-center gap-x-[10px] bg-surface-sunken px-[14px] py-[8px] text-label text-ink-muted uppercase">
                   <div>
@@ -214,7 +236,12 @@ export function KernelLivePage() {
                   <div className="text-right">Memory</div>
                 </div>
                 <div className="max-h-[720px] overflow-y-auto">
-                  {rows.map(({ node, depth, childCount }) => {
+                  {rows.length === 0 ? (
+                    <p className="m-0 px-[16px] py-[18px] text-caption text-ink-muted">
+                      No matching kernel threads or user-space processes in this view.
+                    </p>
+                  ) : (
+                    rows.map(({ node, depth, childCount }) => {
                     const selected = selectedNode?.pid === node.pid
                     const st = stateLabel(node.state)
                     return (
@@ -255,10 +282,11 @@ export function KernelLivePage() {
                         <div>
                           <Tag tone={node.space === 'kernel' ? 'warning' : 'live'}>{node.space === 'kernel' ? 'Ring 0' : 'Ring 3'}</Tag>
                         </div>
-                        <span className="text-right font-mono text-code-sm text-ink-muted">{formatRSS(node.rss_kb)}</span>
+                        <span className="text-right font-mono text-code-sm text-ink-muted">{formatRSS(node.rss_kb, node.space)}</span>
                       </div>
                     )
-                  })}
+                  })
+                  )}
                 </div>
               </Panel>
 

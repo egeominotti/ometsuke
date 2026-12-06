@@ -1,5 +1,6 @@
 import { AssistLink } from '@/features/assistant/AssistLink'
 import { usePending } from '@/api/hooks/usePending'
+import { useActiveNode } from '@/api/nodeScope'
 import type { PoliciesView } from '@/api/pending/policies'
 import { AppLink } from '@/components/AppLink'
 import { ButtonLink } from '@/components/Button'
@@ -80,12 +81,13 @@ function Policies({ view }: { view: PoliciesView }) {
  * did, in the order the API sent them. Nothing here loads or switches a policy.
  */
 export function PoliciesPage() {
-  const view = usePending(['policies', 'list'], (c) => c.policies.list())
+  const activeNode = useActiveNode()
+  const view = usePending(['policies', 'list', activeNode ?? 'local'], (c) => c.policies.list())
   return (
     <PageStates view={view} area="policies" seal="enforce" title={TITLE} header={<Header />} reading="Reading the policies">
       {(data) => (
         <>
-          <Header load />
+          <Header load={activeNode === null} />
           <Policies view={data} />
         </>
       )}

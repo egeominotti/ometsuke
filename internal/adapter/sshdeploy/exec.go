@@ -80,7 +80,16 @@ func defaultOpenSSHExec(ctx context.Context, t Target, opts ExecOpts) (string, e
 	if opts.JumpHost != "" {
 		args = append(args, "-J", opts.JumpHost)
 	}
-	remoteCmd := fmt.Sprintf("curl -fsSL '%s' | sudo sh -s -- %s", opts.InstallURL, sanitizeExtraArgs(opts.ExtraArgs))
+	extra, hubCA := sanitizeExtraArgs(opts.ExtraArgs)
+	curlCA := ""
+	if hubCA != "" {
+		curlCA = " --cacert " + hubCA
+	}
+	shCmd := "sudo sh -s -- " + extra
+	if t.User == "root" {
+		shCmd = "sh -s -- " + extra
+	}
+	remoteCmd := fmt.Sprintf("curl -fsSL%s '%s' | %s", curlCA, opts.InstallURL, shCmd)
 	args = append(args, "--", t.User+"@"+t.Host, remoteCmd)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	buf := &tailBuffer{limit: maxOutputBytes}

@@ -1,11 +1,18 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 )
+
+type metricsFastReader interface {
+	CountWatchlist(ctx context.Context) (int, error)
+	CountFleetForensics(ctx context.Context) (int, error)
+	LatestDFIRMeta(ctx context.Context) (riskScore, findingsCount int, ok bool, err error)
+}
 
 // handlePromMetrics exposes Ometsuke's own Prometheus text format 0.0.4 metrics on loopback.
 // Independent read-only queries fan out in parallel to minimize scrape latency.
@@ -79,7 +86,16 @@ func (s *server) handlePromMetrics(w http.ResponseWriter, r *http.Request) {
 				hasChain = true
 			}
 		})
+		fast, hasFast := s.enterprise.(metricsFastReader)
 		wg.Go(func() {
+			if hasFast {
+				if risk, findings, ok, err := fast.LatestDFIRMeta(ctx); err == nil && ok {
+					dfirRisk = risk
+					dfirFindings = findings
+					hasDFIR = true
+				}
+				return
+			}
 			if latest, err := s.enterprise.LatestDFIRSnapshot(ctx); err == nil && latest != nil {
 				dfirRisk = latest.RiskScore
 				dfirFindings = latest.TotalFindings
@@ -87,12 +103,26 @@ func (s *server) handlePromMetrics(w http.ResponseWriter, r *http.Request) {
 			}
 		})
 		wg.Go(func() {
+			if hasFast {
+				if n, err := fast.CountWatchlist(ctx); err == nil {
+					watchlistCount = n
+					hasWatchlist = true
+				}
+				return
+			}
 			if wl, err := s.enterprise.ListWatchlist(ctx); err == nil {
 				watchlistCount = len(wl)
 				hasWatchlist = true
 			}
 		})
 		wg.Go(func() {
+			if hasFast {
+				if n, err := fast.CountFleetForensics(ctx); err == nil {
+					fleetDFIRCount = n
+					hasFleetDFIR = true
+				}
+				return
+			}
 			if ff, err := s.enterprise.ListFleetForensics(ctx); err == nil {
 				fleetDFIRCount = len(ff)
 				hasFleetDFIR = true

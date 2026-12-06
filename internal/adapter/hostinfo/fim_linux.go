@@ -55,32 +55,81 @@ func ReadBinaryFIM(baseline map[string]string) forensics.FIMReport {
 			if !e.IsDir() || len(e.Name()) == 0 || e.Name()[0] < '0' || e.Name()[0] > '9' {
 				continue
 			}
-			exe, err := os.Readlink(filepath.Join("/proc", e.Name(), "exe"))
-			if err != nil || exe == "" || seen[exe] {
+			pidDir := filepath.Join("/proc", e.Name())
+			exePath := filepath.Join(pidDir, "exe")
+			exe, err := os.Readlink(exePath)
+			if err != nil || exe == "" {
 				continue
 			}
-			if !strings.Contains(exe, "/overlay2/") && !strings.Contains(exe, "/diff/") {
-				continue
-			}
-			seen[exe] = true
-			if strings.Contains(exe, "/diff/") {
-				st, _ := os.Stat(exe)
-				var sz int64
-				if st != nil {
-					sz = st.Size()
+			cleanExe := strings.TrimSuffix(exe, " (deleted)")
+			upperHit := strings.Contains(cleanExe, "/overlay2/") && strings.Contains(cleanExe, "/diff/")
+			displayPath := cleanExe
+			if !upperHit {
+				if upper := matchOverlayUpperExe(filepath.Join(pidDir, "mountinfo"), cleanExe); upper != "" {
+					upperHit = true
+					displayPath = upper
 				}
-				digest, _ := hashFileReadOnly(exe, 32<<20)
-				items = append(items, forensics.BinaryIntegrityItem{
-					Path:         exe,
-					SHA256:       digest,
-					SizeBytes:    sz,
-					OverlayUpper: true,
-				})
 			}
+			if !upperHit || seen[displayPath] {
+				continue
+			}
+			seen[displayPath] = true
+			var sz int64
+			if st, err := os.Stat(exePath); err == nil {
+				sz = st.Size()
+			}
+			digest, _ := hashFileReadOnly(exePath, 32<<20)
+			items = append(items, forensics.BinaryIntegrityItem{
+				Path:         displayPath,
+				SHA256:       digest,
+				SizeBytes:    sz,
+				OverlayUpper: true,
+			})
 		}
 	}
 
 	return forensics.BuildFIMReport(now, host, true, items, baseline)
+}
+
+func matchOverlayUpperExe(mountinfoPath, exe string) string {
+	if !strings.HasPrefix(exe, "/") {
+		return ""
+	}
+	b, err := os.ReadFile(mountinfoPath)
+	if err != nil {
+		return ""
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		sep := strings.Index(line, " - ")
+		if sep < 0 {
+			continue
+		}
+		left := strings.Fields(line[:sep])
+		right := strings.Fields(line[sep+3:])
+		if len(left) < 5 || len(right) < 3 || right[0] != "overlay" {
+			continue
+		}
+		mountPoint := left[4]
+		if mountPoint != "/" && exe != mountPoint && !strings.HasPrefix(exe, mountPoint+"/") {
+			continue
+		}
+		for opt := range strings.SplitSeq(right[2], ",") {
+			upper, ok := strings.CutPrefix(opt, "upperdir=")
+			if !ok || upper == "" {
+				continue
+			}
+			rel := strings.TrimPrefix(exe, mountPoint)
+			rel = strings.TrimPrefix(rel, "/")
+			if rel == "" {
+				continue
+			}
+			candidate := filepath.Join(upper, rel)
+			if st, err := os.Stat(candidate); err == nil && st.Mode().IsRegular() {
+				return candidate
+			}
+		}
+	}
+	return ""
 }
 
 func hashFileReadOnly(path string, maxBytes int64) (string, error) {

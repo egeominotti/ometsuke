@@ -1,8 +1,9 @@
-import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { hashKey, type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EntryQuery, LiveStatus } from '../client'
 import type { components } from '../generated/schema'
 import { useClient } from '../provider'
+import { emptyBuffer, type Fresh, type FreshBuffer, mergeUnique, rebuildBuffer } from './ledgerBuffer'
 import { createReads } from './ledgerReads'
 import { messageOf } from './loadable'
 
@@ -39,61 +40,6 @@ const REFETCH_EVERY = 1000
 const hasFilters = (f: LedgerFilters): boolean =>
   Boolean(f.kind?.length || f.minSeverity || f.container || f.policy || f.node)
 
-interface FreshNode {
-  readonly head: Entry
-  readonly tail: FreshNode | null
-}
-
-/** Each `id` once, the first occurrence kept; `newer` is an immutable newest-first list. */
-function mergeUnique(newer: FreshNode | null, pages: Entry[]): Entry[] {
-  const seen = new Set<string>()
-  const rows: Entry[] = []
-  for (let cur = newer; cur !== null; cur = cur.tail) {
-    const entry = cur.head
-    if (!seen.has(entry.id)) {
-      seen.add(entry.id)
-      rows.push(entry)
-    }
-  }
-  for (const entry of pages) {
-    if (!seen.has(entry.id)) {
-      seen.add(entry.id)
-      rows.push(entry)
-    }
-  }
-  return rows
-}
-
-interface Fresh {
-  key: string
-  head: FreshNode | null
-  length: number
-}
-
-interface FreshBuffer extends Fresh {
-  ids: Set<string>
-}
-
-function emptyBuffer(key: string): FreshBuffer {
-  return { key, head: null, length: 0, ids: new Set() }
-}
-
-/** Keeps the newest `keep` nodes (or every node passing `pred`) in newest-first order. */
-function rebuildBuffer(key: string, head: FreshNode | null, keep: number, drop?: Set<string>): FreshBuffer {
-  const kept: Entry[] = []
-  for (let cur = head; cur !== null && kept.length < keep; cur = cur.tail) {
-    if (!drop?.has(cur.head.id)) kept.push(cur.head)
-  }
-  let next: FreshNode | null = null
-  const ids = new Set<string>()
-  for (let i = kept.length - 1; i >= 0; i--) {
-    const entry = kept[i]!
-    ids.add(entry.id)
-    next = { head: entry, tail: next }
-  }
-  return { key, head: next, length: kept.length, ids }
-}
-
 /**
  * The ledger: the stream first, then the list, each entry once.
  * Without filters a live entry is prepended; with filters the list is read again at most once a
@@ -110,6 +56,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   const filtered = hasFilters(filters)
   const key = JSON.stringify([filters.kind, filters.minSeverity, filters.container, filters.policy, filters.node, limit])
   const queryKey = useMemo(() => ['ledger', key], [key])
+  const queryHash = useMemo(() => hashKey(queryKey), [queryKey])
 
   const [fresh, setFresh] = useState<Fresh>({ key, head: null, length: 0 })
   const [held, setHeld] = useState(false)
@@ -117,10 +64,13 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   const [pendingOlder, setPendingOlder] = useState(false)
   const [live, setLive] = useState<LiveStatus>({ state: 'connecting', perMinute: 0 })
   // Another set of filters starts from an empty buffer, also when it is a set seen before.
-  if (fresh.key !== key) setFresh({ key, head: null, length: 0 })
+  if (fresh.key !== key) {
+    setFresh({ key, head: null, length: 0 })
+    if (waiting !== 0) setWaiting(0)
+  }
 
   // What the stream's handlers read when an entry arrives; they outlive any one render.
-  const latest = useRef({ filtered, held: false, queryKey, key, limit })
+  const latest = useRef({ filtered, held: false, queryKey, queryHash, key, limit })
   const observe = useRef(options.onEntry)
   useEffect(() => {
     observe.current = options.onEntry
@@ -137,6 +87,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   useEffect(() => {
     latest.current.filtered = filtered
     latest.current.queryKey = queryKey
+    latest.current.queryHash = queryHash
     latest.current.key = key
     latest.current.limit = limit
     if (buffer.current.key !== key) {
@@ -145,7 +96,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
       // An older page or a read of the top queued under the old filters would be read under the new ones.
       reads.current?.reset()
     }
-  }, [filtered, queryKey, key, limit])
+  }, [filtered, queryKey, queryHash, key, limit])
 
   useEffect(() => {
     reads.current = createReads({
@@ -164,7 +115,8 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
   // arrived since stay on top. A read of an older page, or one that failed, prunes nothing.
   useEffect(() => {
     return queries.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated' || JSON.stringify(event.query.queryKey) !== JSON.stringify(latest.current.queryKey)) {
+      if (event.type !== 'updated') return
+      if (event.query.queryHash !== latest.current.queryHash) {
         return
       }
       if (event.action.type === 'error') readFrom.current = undefined
@@ -226,7 +178,7 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
               buffer.current = buf
             }
           }
-          setFresh({ key: now.key, head: buf.head, length: buf.length })
+          setFresh({ key: buf.key, head: buf.head, length: buf.length })
         }
       },
     })

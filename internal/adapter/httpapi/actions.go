@@ -55,8 +55,8 @@ func (s *server) ExecuteAction(ctx context.Context, req apitypes.ExecuteActionRe
 		target = strconv.FormatUint(uint64(in.PID), 10)
 	case action.KindPauseContainer, action.KindIsolateContainer:
 		target = string(in.ContainerID)
-		if target == "" {
-			return nil, errs.Invalid("Invalid container ID", "Container actions require a container ID.")
+		if !isHexContainerID(target) {
+			return nil, errs.Invalid("Invalid container ID", "Container actions require a 12-64 character hexadecimal container ID.")
 		}
 	default:
 		return nil, errs.Invalid("Unknown action kind", "Action kind is not supported.")

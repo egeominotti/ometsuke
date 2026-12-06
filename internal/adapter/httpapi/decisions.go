@@ -18,6 +18,9 @@ func decisionID(raw string) (int, error) {
 	return id, nil
 }
 func (s *server) ListDecisions(ctx context.Context, _ apitypes.ListDecisionsRequestObject) (apitypes.ListDecisionsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global decision cases"); err != nil {
+		return nil, err
+	}
 	if s.desk == nil {
 		return nil, notBuilt()
 	}
@@ -28,6 +31,9 @@ func (s *server) ListDecisions(ctx context.Context, _ apitypes.ListDecisionsRequ
 	return apitypes.ListDecisions200JSONResponse(apitypes.FromDecisions(v)), nil
 }
 func (s *server) GetDeskOverview(ctx context.Context, _ apitypes.GetDeskOverviewRequestObject) (apitypes.GetDeskOverviewResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global decision overview"); err != nil {
+		return nil, err
+	}
 	if s.desk == nil {
 		return nil, notBuilt()
 	}
@@ -38,6 +44,9 @@ func (s *server) GetDeskOverview(ctx context.Context, _ apitypes.GetDeskOverview
 	return apitypes.GetDeskOverview200JSONResponse(apitypes.FromDeskOverview(v)), nil
 }
 func (s *server) GetCase(ctx context.Context, q apitypes.GetCaseRequestObject) (apitypes.GetCaseResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global decision cases"); err != nil {
+		return nil, err
+	}
 	id, err := decisionID(q.ID)
 	if err != nil {
 		return nil, err
@@ -52,6 +61,9 @@ func (s *server) GetCase(ctx context.Context, q apitypes.GetCaseRequestObject) (
 	return apitypes.GetCase200JSONResponse(apitypes.FromCase(v)), nil
 }
 func (s *server) SealCase(ctx context.Context, q apitypes.SealCaseRequestObject) (apitypes.SealCaseResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids sealing global decision cases"); err != nil {
+		return nil, err
+	}
 	id, err := decisionID(q.ID)
 	if err != nil {
 		return nil, err
@@ -68,6 +80,9 @@ func (s *server) SealCase(ctx context.Context, q apitypes.SealCaseRequestObject)
 	return apitypes.SealCase204Response{}, nil
 }
 func (s *server) AskCase(ctx context.Context, q apitypes.AskCaseRequestObject) (apitypes.AskCaseResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids querying global decision cases"); err != nil {
+		return nil, err
+	}
 	id, err := decisionID(q.ID)
 	if err != nil {
 		return nil, err
@@ -85,6 +100,9 @@ func (s *server) AskCase(ctx context.Context, q apitypes.AskCaseRequestObject) (
 	return apitypes.AskCase200JSONResponse(apitypes.FromCaseAnswer(v)), nil
 }
 func (s *server) GetEntryInsight(ctx context.Context, q apitypes.GetEntryInsightRequestObject) (apitypes.GetEntryInsightResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global entry insights"); err != nil {
+		return nil, err
+	}
 	if s.desk == nil {
 		return nil, notBuilt()
 	}
@@ -95,6 +113,9 @@ func (s *server) GetEntryInsight(ctx context.Context, q apitypes.GetEntryInsight
 	return apitypes.GetEntryInsight200JSONResponse(apitypes.FromEntryInsight(v)), nil
 }
 func (s *server) GetProcessInsight(ctx context.Context, q apitypes.GetProcessInsightRequestObject) (apitypes.GetProcessInsightResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global process insights"); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(q.Params.ExecID) == "" {
 		return nil, errs.Invalid("Invalid process", "Provide its exec_id.")
 	}
@@ -130,5 +151,5 @@ func (s *server) ReplayGraph(ctx context.Context, q apitypes.ReplayGraphRequestO
 	if err != nil {
 		return nil, err
 	}
-	return apitypes.ReplayGraph200JSONResponse{Graph: v.Graph, Revision: v.Revision, Sampled: v.Sampled, Skipped: v.Skipped, Closed: v.Closed, Review: v.Review, Isolate: v.Isolate, Kill: v.Kill, Unavailable: v.Unavailable}, nil
+	return apitypes.ReplayGraph200JSONResponse(apitypes.FromGraphReplay(v)), nil
 }

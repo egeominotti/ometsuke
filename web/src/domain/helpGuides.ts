@@ -134,8 +134,28 @@ export const HELP = {
     prompts: ['Which kill-chain stages were observed on this host?', 'How do I pivot from a timeline step to its raw ledger evidence?'],
   },
   graphCatalog: {
-    title: 'Graph catalog', guide: 'Browse the 16 curated CEL decision graphs, inspect their MITRE coverage and required TracingPolicies, and open any template in the Graph editor or Compare view.',
+    title: 'Graph catalog', guide: 'Browse the curated CEL decision graphs, inspect their MITRE coverage and required TracingPolicies, and open any template in the Graph editor or Compare view.',
     prompts: ['Which decision graph matches my loaded TracingPolicies?', 'How do I compare a new graph revision on recorded events?'],
+  },
+  graphCompare: {
+    title: 'Compare decision graphs', guide: 'Replay two decision graph revisions against the same recorded events and compare verdicts, uncertain calls and escalations side by side before activating a new version.',
+    prompts: ['Which events changed verdict between these two graph revisions?', 'Why did a step become uncertain during replay?'],
+  },
+  graphEditor: {
+    title: 'Graph editor', guide: 'Author or adjust a CEL decision graph, validate every condition and branch target against the schema, and preview replay impact before saving.',
+    prompts: ['How do I validate CEL expressions before saving a graph?', 'What happens to existing cases when a new graph version is saved?'],
+  },
+  nodes: {
+    title: 'Post-Quantum fleet nodes', guide: 'Inspect enrolled Linux agents, PQ tunnel health, risk scores and cluster topology. Mint time-limited enrollment tokens, run fleet-wide IOC hunts, or scope the console to a remote node over its reverse RPC tunnel.',
+    prompts: ['Which fleet nodes have degraded tunnels or high DFIR risk?', 'How do I scope live kernel and memory views to a remote node?'],
+  },
+  governance: {
+    title: 'AI Guard & Governance', guide: 'Review AI coding agents observed in Ring 0, cosign Four-Eyes approvals before high-impact enforcement, inspect lateral movement edges and export signed compliance or GitOps bundles.',
+    prompts: ['Which Four-Eyes approvals are waiting for a second operator seal?', 'How do I verify the Ed25519 signature of a compliance WORM export?'],
+  },
+  actionExecute: {
+    title: 'Execute response action', guide: 'Review the target process or container, record an audit reason and provide a cosigned Four-Eyes approval ID when required. Nothing executes automatically without your explicit seal.',
+    prompts: ['What is the difference between freezing (SIGSTOP) and terminating a process?', 'Which Four-Eyes subject string is required for this containment action?'],
   },
 } satisfies Record<string, PageGuide>
 

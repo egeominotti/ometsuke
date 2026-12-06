@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
+	domainauth "github.com/egeominotti/ometsuke/internal/domain/auth"
 	"github.com/egeominotti/ometsuke/internal/domain/errs"
 	"github.com/egeominotti/ometsuke/internal/domain/policy"
 )
@@ -91,12 +92,12 @@ func (s *server) GetEnforcePreview(ctx context.Context, r apitypes.GetEnforcePre
 	}
 	return apitypes.GetEnforcePreview200JSONResponse(out), nil
 }
-func (s *server) ValidatePolicy(_ context.Context, r apitypes.ValidatePolicyRequestObject) (apitypes.ValidatePolicyResponseObject, error) {
+func (s *server) ValidatePolicy(ctx context.Context, r apitypes.ValidatePolicyRequestObject) (apitypes.ValidatePolicyResponseObject, error) {
 	if s.policies == nil {
 		return nil, notBuilt()
 	}
 	name, ps := s.policies.Validate(r.Body.Text)
-	return apitypes.ValidatePolicy200JSONResponse(apitypes.FromPolicyValidation(name, ps, s.policies.Operator())), nil
+	return apitypes.ValidatePolicy200JSONResponse(apitypes.FromPolicyValidation(name, ps, domainauth.OperatorName(ctx, s.policies.Operator()))), nil
 }
 func (s *server) LoadPolicy(ctx context.Context, r apitypes.LoadPolicyRequestObject) (apitypes.LoadPolicyResponseObject, error) {
 	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids loading policies on the local hub"); err != nil {

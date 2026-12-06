@@ -76,7 +76,7 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
       <svg
         viewBox={`0 0 ${String(width)} ${String(height)}`}
         className="block h-auto min-w-[860px] w-full"
-        role="img"
+        role="group"
         aria-label="Real-time relationship diagram between user-space processes, Tetragon eBPF hooks, and Linux kernel-space subsystems"
       >
         {/* Zone headers & dividers */}
@@ -133,7 +133,19 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
           const selected = u.pid === selectedPid
           const rail = u.recent_events > 0 ? 'fill-warning' : u.container_id !== '' ? 'fill-live' : 'fill-success'
           return (
-            <g key={`u-${String(u.pid)}`} onClick={() => onSelectPid(u.pid)} className="cursor-pointer">
+            <g
+              key={`u-${String(u.pid)}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelectPid(u.pid)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onSelectPid(u.pid)
+                }
+              }}
+              className="cursor-pointer focus:outline-none"
+            >
               <rect
                 x={24}
                 y={y}
@@ -168,7 +180,19 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
             const y = topY + idx * rowH
             const active = selectedPid !== undefined && h.pids.includes(selectedPid)
             return (
-              <g key={`h-${h.hook}`} onClick={() => h.pids[0] !== undefined && onSelectPid(h.pids[0])} className="cursor-pointer">
+              <g
+                key={`h-${h.hook}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => h.pids[0] !== undefined && onSelectPid(h.pids[0])}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && h.pids[0] !== undefined) {
+                    e.preventDefault()
+                    onSelectPid(h.pids[0])
+                  }
+                }}
+                className="cursor-pointer focus:outline-none"
+              >
                 <rect
                   x={372}
                   y={y}
@@ -201,7 +225,19 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
           const count = kernelCounts.get(sub) ?? 0
           const hookHits = hooks.filter((h) => h.subsystem === sub).reduce((acc, h) => acc + h.hits, 0)
           return (
-            <g key={`k-${sub}`} onClick={() => onSelectSubsystem(sub)} className="cursor-pointer">
+            <g
+              key={`k-${sub}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelectSubsystem(sub)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onSelectSubsystem(sub)
+                }
+              }}
+              className="cursor-pointer focus:outline-none"
+            >
               <rect x={730} y={y} width={286} height={34} className="fill-bg stroke-border" strokeWidth={1} />
               <rect x={730} y={y} width={4} height={34} className={hookHits > 0 ? 'fill-warning' : 'fill-border-strong'} />
               <text x={742} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { usePending } from '@/api/hooks/usePending'
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { cx } from '@/components/cx'
 import { PageHeader } from '@/components/PageHeader'
@@ -50,9 +51,10 @@ const KEY_PROBES = new Set(['Kill a process', 'Refuse a security hook', 'LSM pro
 
 /** Dedicated Linux kernel hardening workbench combining live sysctl posture audit, eBPF probes and 24 policies. */
 export function KernelHardeningPage() {
+  const activeNode = useActiveNode()
   const catalog = usePending(['catalog', 'policies'], (c) => c.catalog.policies())
   const health = usePending(['health', 'report'], (c) => c.health.report())
-  const livePolicies = usePending(['policies', 'list'], (c) => c.policies.list())
+  const livePolicies = usePending(['policies', 'list', activeNode ?? 'local'], (c) => c.policies.list())
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const needle = query.trim().toLowerCase()
@@ -97,7 +99,7 @@ export function KernelHardeningPage() {
       {health.status === 'ready' && (
         <Panel as="section" aria-label="Host kernel readiness" className="flex flex-col gap-[12px] p-[18px]">
           <div className="flex flex-wrap items-baseline justify-between gap-[12px]">
-            <h2 className="m-0 text-subtitle">Host kernel readiness</h2>
+            <h2 className="m-0 text-subtitle">{activeNode !== null ? 'Hub kernel readiness (local)' : 'Host kernel readiness'}</h2>
             <span className="font-mono text-code-sm text-ink-muted">{printable(health.data.kernel.line)}</span>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[10px]">
@@ -147,9 +149,21 @@ export function KernelHardeningPage() {
           {hardeningPolicies.length === 0 ? (
             <StatePanel state="empty">No kernel hardening controls match the current filter.</StatePanel>
           ) : (
-            <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_440px]">
+            <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_440px]">
               <div className="flex min-w-0 flex-col gap-[16px]">
-                {LAYERS.map((layer) => {
+                {[
+                  ...LAYERS,
+                  {
+                    id: 'other-controls',
+                    title: 'Other kernel hardening controls',
+                    subtitle: 'Additional monitor-first kernel hardening policies.',
+                    ids: new Set(
+                      hardeningPolicies
+                        .filter((p) => !LAYERS.some((l) => l.ids.has(p.id)))
+                        .map((p) => p.id),
+                    ),
+                  },
+                ].map((layer) => {
                   const items = hardeningPolicies.filter((p) => layer.ids.has(p.id))
                   if (items.length === 0) return null
                   return (

@@ -11,6 +11,7 @@ import { Notice } from '@/components/Notice'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
+import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { dayMinute } from '@/domain/time'
@@ -30,6 +31,7 @@ function ReplaySummary({ label, side }: { label: string; side: GraphReplay }) {
     ['Skipped (outside enter)', side.skipped],
     ['Closed', side.closed],
     ['Review', side.review],
+    ['Freeze process', side.freeze ?? 0],
     ['Isolate container', side.isolate],
     ['Kill process', side.kill],
     ['Unavailable judgment', side.unavailable],
@@ -112,12 +114,24 @@ export function GraphComparePage() {
   return (
     <>
       <PageHeader seal={<SectionSeal icon="decision" size={32} />} title="Compare decision graphs" crumb={CRUMB}>
-        <AppLink href={'/graphs/editor?graph=' + encodeURIComponent(leftGraph)}>Edit graph</AppLink>
+        <AppLink href={leftGraph ? '/graphs/editor?graph=' + encodeURIComponent(leftGraph) : '/graphs/editor'}>Edit graph</AppLink>
       </PageHeader>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
         Replay the newest 200 ledger entries through two graph revisions or threshold pairs on one snapshot. Comparing never opens cases or modifies active graphs.
       </p>
 
+      {graphsView.status === 'loading' && <StatePanel state="loading">Reading loaded decision graphs</StatePanel>}
+      {graphsView.status === 'unavailable' && <StatePanel state="empty">{graphsView.why.text}</StatePanel>}
+      {graphsView.status === 'error' && (
+        <StatePanel state="error" onRetry={() => graphsView.retry()}>
+          {graphsView.message}
+        </StatePanel>
+      )}
+      {graphsView.status === 'ready' && graphNames.length === 0 && (
+        <StatePanel state="empty">No decision graphs are currently loaded to compare.</StatePanel>
+      )}
+
+      {graphsView.status === 'ready' && graphNames.length > 0 && (
       <Panel as="section" aria-label="Comparison setup" className="flex flex-col gap-[16px] p-[20px]">
         <div className="grid grid-cols-1 gap-[16px] md:grid-cols-2">
           <div className="flex flex-col gap-[12px]">
@@ -170,6 +184,7 @@ export function GraphComparePage() {
         </div>
         {error && <Notice title="Comparison failed" role="alert">{error}</Notice>}
       </Panel>
+      )}
 
       {result && (
         <>
@@ -186,7 +201,7 @@ export function GraphComparePage() {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-line text-label text-ink-muted uppercase">
+                    <tr className="border-b border-border text-label text-ink-muted uppercase">
                       <th className="py-[8px] pr-[12px]">Time</th>
                       <th className="py-[8px] pr-[12px]">Binary</th>
                       <th className="py-[8px] pr-[12px]">Baseline</th>
@@ -196,7 +211,7 @@ export function GraphComparePage() {
                   </thead>
                   <tbody>
                     {result.diffs.map((d) => (
-                      <tr key={d.entry_id} className="border-b border-line">
+                      <tr key={d.entry_id} className="border-b border-border">
                         <td className="py-[8px] pr-[12px] font-mono text-code-sm text-ink-muted">{dayMinute(d.at)}</td>
                         <td className="py-[8px] pr-[12px] font-mono text-code-sm">{printable(d.binary)}</td>
                         <td className="py-[8px] pr-[12px]"><Tag tone="info">{printable(d.left_outcome)}</Tag></td>

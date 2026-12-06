@@ -12,6 +12,9 @@ import (
 
 // ListContainers answers listContainers.
 func (s *server) ListContainers(ctx context.Context, _ apitypes.ListContainersRequestObject) (apitypes.ListContainersResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids listing global hub containers"); err != nil {
+		return nil, err
+	}
 	cs, err := s.viewer.Containers(ctx)
 	if err != nil {
 		return nil, err
@@ -24,6 +27,9 @@ func (s *server) ListContainers(ctx context.Context, _ apitypes.ListContainersRe
 // domain reads a zero window or bucket count as its default, which the
 // contract gives only an absent parameter, so a zero one is refused here.
 func (s *server) GetDensity(ctx context.Context, req apitypes.GetDensityRequestObject) (apitypes.GetDensityResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global ledger density"); err != nil {
+		return nil, err
+	}
 	for _, param := range []struct {
 		name  string
 		value *int

@@ -26,15 +26,16 @@ func (e Entry) Cursor() Cursor { return Cursor{At: e.At, ID: e.ID} }
 
 // Query selects entries. Zero-valued filters match everything.
 type Query struct {
-	From, Until time.Time // inclusive start, exclusive end
-	Kinds       []Kind
-	MinSeverity Severity
-	Container   ContainerID
-	Process     ExecID
-	Policy      string
-	Node        string
-	Before      *Cursor
-	Limit       int
+	From, Until  time.Time // inclusive start, exclusive end
+	Kinds        []Kind
+	MinSeverity  Severity
+	Container    ContainerID
+	Process      ExecID
+	Policy       string
+	Node         string
+	AllowedNodes []string // when non-nil, restricts matches to entries whose Node is in this set
+	Before       *Cursor
+	Limit        int
 }
 
 // Normalized validates q and applies the limit defaults.
@@ -77,6 +78,9 @@ func (q Query) Matches(e Entry) bool {
 		return false
 	}
 	if q.Node != "" && e.Node != q.Node {
+		return false
+	}
+	if q.AllowedNodes != nil && !slices.Contains(q.AllowedNodes, e.Node) {
 		return false
 	}
 	if q.Before != nil && !e.strictlyOlder(*q.Before) {

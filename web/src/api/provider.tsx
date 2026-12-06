@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 import { type ConsoleClient, MissingTokenError, NotAvailableError, ProblemError } from './client'
+import { subscribeActiveNode } from './nodeScope'
 import { OPERATOR_ACCESS, watchSession } from './session'
+
+const NODE_SCOPED_ROOTS = new Set(['kernel', 'firewall', 'memory', 'forensics', 'enterprise'])
 
 const ClientContext = createContext<ConsoleClient | undefined>(undefined)
 
@@ -28,6 +31,21 @@ function queriesFor(client: ConsoleClient): QueryClient {
 export function ClientProvider({ client, children }: { client: ConsoleClient; children: ReactNode }) {
   const queries = useMemo(() => queriesFor(client), [client])
   useEffect(() => watchSession(() => { void queries.resetQueries({ queryKey: OPERATOR_ACCESS, exact: true }) }), [queries])
+  useEffect(
+    () =>
+      subscribeActiveNode(() => {
+        queries.removeQueries({
+          predicate: (q) => {
+            const k0 = q.queryKey[0]
+            const k1 = q.queryKey[1]
+            if (typeof k0 === 'string' && NODE_SCOPED_ROOTS.has(k0)) return true
+            if (k0 === 'pending' && (k1 === 'policies' || k1 === 'hardening')) return true
+            return false
+          },
+        })
+      }),
+    [queries],
+  )
   return (
     <ClientContext.Provider value={client}>
       <QueryClientProvider client={queries}>{children}</QueryClientProvider>

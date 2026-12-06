@@ -8,10 +8,13 @@ const SCOPED_PREFIXES = [
   '/api/v1/memory/processes',
   '/api/v1/forensics/',
   '/api/v1/hardening/posture',
-  '/api/v1/policies',
 ] as const
 
+const SCOPED_EXACT = new Set<string>(['/api/v1/policies'])
+
 const HUB_ONLY_API_PREFIXES = ['/api/v1/forensics/watchlist', '/api/v1/policies/packs/', '/api/v1/policies/allowlist-draft'] as const
+
+const HUB_WIDE_EXACT = new Set<string>(['/', '/protection', '/protection/egress', '/nodes', '/governance', '/policies/load'])
 
 const HUB_WIDE_ROUTES = [
   '/health',
@@ -23,6 +26,7 @@ const HUB_WIDE_ROUTES = [
   '/model-usage',
   '/assist',
   '/threats',
+  '/tree',
   '/protection/autonomous',
 ] as const
 
@@ -67,11 +71,13 @@ export function useActiveNode(): string | null {
 
 export function isNodeScopedPath(pathname: string): boolean {
   if (HUB_ONLY_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return false
+  if (SCOPED_EXACT.has(pathname)) return true
   return SCOPED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))
 }
 
 export function isHubWideRoute(pathname: string): boolean {
-  if (pathname === '/protection') return true
+  if (HUB_WIDE_EXACT.has(pathname)) return true
+  if (pathname.startsWith('/policies/') && pathname !== '/policies/hardening') return true
   return HUB_WIDE_ROUTES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 }
 

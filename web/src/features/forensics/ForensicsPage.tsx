@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 
 import { enterpriseApi } from '@/api/enterprise'
+import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
-import { Button } from '@/components/Button'
+import { Button, ButtonDownload } from '@/components/Button'
 import { cx } from '@/components/cx'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
@@ -22,25 +24,39 @@ import { downloadSarifReport, downloadStixBundle } from './forensicsExport'
 
 type ForensicsTab = 'overview' | 'ioc' | 'baseline' | 'watchlist' | 'persistence' | 'suid' | 'taint'
 
-/**
- * Host-wide Digital Forensics & Incident Response (DFIR) Threat Hunting Hub.
- * Sweeps kernel taint flags, hidden PID cross-view, persistence vectors (ld.so.preload,
- * cron, systemd, SSH authorized_keys metadata, rc.local) and SUID/SGID privilege escalation
- * surfaces, sealing each capture with a SHA-256 chain-of-custody digest.
- */
+function parseTab(raw: string | null): ForensicsTab {
+  if (raw === 'ioc' || raw === 'baseline' || raw === 'watchlist' || raw === 'persistence' || raw === 'suid' || raw === 'taint') return raw
+  return 'overview'
+}
+
 export function ForensicsPage() {
   const client = useClient()
-  const [tab, setTab] = useState<ForensicsTab>('overview')
+  const activeNode = useActiveNode()
+  const [params, setParams] = useSearchParams()
+  const tab = parseTab(params.get('tab'))
   const [query, setQuery] = useState('')
   const [iocParams, setIocParams] = useState<IOCQueryInput>({ ips: '', ports: '', hashes: '', patterns: '', builtin: true })
+  const [iocRunSeq, setIocRunSeq] = useState(0)
+
+  const setTab = (next: ForensicsTab) => {
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current)
+        if (next === 'overview') copy.delete('tab')
+        else copy.set('tab', next)
+        return copy
+      },
+      { replace: true },
+    )
+  }
 
   const sweepQuery = useQuery({
-    queryKey: ['forensics', 'sweep'],
+    queryKey: ['forensics', 'sweep', activeNode ?? 'local'],
     queryFn: () => client.forensics.sweep(),
   })
 
   const iocQuery = useQuery({
-    queryKey: ['forensics', 'ioc', iocParams],
+    queryKey: ['forensics', 'ioc', activeNode ?? 'local', iocParams, iocRunSeq],
     queryFn: () =>
       client.forensics.iocScan({
         ...(iocParams.ips.trim() !== '' && { ips: iocParams.ips.trim() }),
@@ -108,13 +124,9 @@ export function ForensicsPage() {
               <Button variant="outline" size={28} onClick={() => downloadSarifReport(sweep, iocQuery.data)}>
                 SARIF
               </Button>
-              <a
-                href={enterpriseApi.bundleUrl()}
-                download
-                className="inline-flex h-[28px] items-center rounded-[2px] border border-border-strong bg-transparent px-[10px] text-body-strong text-ink no-underline hover:bg-surface-raised"
-              >
+              <ButtonDownload variant="outline" size={28} href={enterpriseApi.bundleUrl({ node: activeNode })}>
                 Bundle (.tar.gz)
-              </a>
+              </ButtonDownload>
               <Button variant="primary" size={28} onClick={() => { void sweepQuery.refetch(); void iocQuery.refetch() }}>
                 Run sweep now
               </Button>
@@ -153,27 +165,31 @@ export function ForensicsPage() {
               ))}
             </div>
 
-            <label className="flex items-center">
-              <span className="sr-only">Filter DFIR persistence and SUID artifacts</span>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter path, cron, systemd, SUID or MITRE"
-                aria-label="Filter DFIR persistence and SUID artifacts"
-                className="h-[32px] w-[270px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
-              />
-            </label>
+            {(tab === 'overview' || tab === 'persistence' || tab === 'suid') && (
+              <label className="flex items-center">
+                <span className="sr-only">Filter DFIR persistence and SUID artifacts</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filter path, cron, systemd, SUID or MITRE"
+                  aria-label="Filter DFIR persistence and SUID artifacts"
+                  className="h-[32px] w-[270px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
+                />
+              </label>
+            )}
           </Panel>
 
           {tab === 'taint' && <KernelTaintPanel sweep={sweep} />}
           {tab === 'ioc' && (
             <ForensicsIOCHunter
+              initial={iocParams}
               result={iocQuery.data}
+              error={iocQuery.isError ? (iocQuery.error instanceof Error ? iocQuery.error.message : 'IOC hunt failed.') : undefined}
               isFetching={iocQuery.isFetching}
               onRunHunt={(next) => {
                 setIocParams(next)
-                void iocQuery.refetch()
+                setIocRunSeq((n) => n + 1)
               }}
             />
           )}

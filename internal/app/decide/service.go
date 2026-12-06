@@ -51,6 +51,7 @@ type Service struct {
 	changes  atomic.Pointer[changesBox]
 	engine   port.ExpressionEngine
 	progMu   sync.RWMutex
+	saveMu   sync.Mutex
 	programs []*program
 	sc       port.Screener
 	meter    *spend.Meter

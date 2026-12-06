@@ -23,9 +23,10 @@ export function useAuthIdentity() {
     staleTime: 60_000,
     retry: false,
   })
+  const resolved = query.isSuccess
   const identity = query.data ?? LOOPBACK_FALLBACK
-  const authenticated = identity.source !== 'loopback'
-  const canOperate = !authenticated || identity.role === 'operator' || identity.role === 'admin'
-  const canAdmin = !authenticated || identity.role === 'admin'
+  const authenticated = resolved && identity.source !== 'loopback'
+  const canOperate = resolved && (!authenticated || identity.role === 'operator' || identity.role === 'admin')
+  const canAdmin = resolved && (!authenticated || identity.role === 'admin')
   return { ...query, identity, authenticated, canOperate, canAdmin }
 }

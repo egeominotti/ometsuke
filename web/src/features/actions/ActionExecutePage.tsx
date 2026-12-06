@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { components } from '@/api/generated/schema'
@@ -5,6 +6,7 @@ import { fleetAdminApi } from '@/api/fleetAdmin'
 import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
+import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Button, ButtonLink } from '@/components/Button'
@@ -16,33 +18,27 @@ import { SealAlert, SealStatus } from '@/components/SealStatus'
 import { SectionSeal } from '@/components/SectionSeal'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
-import { daySecond } from '@/domain/time'
 import { useEscapeTo } from '@/features/policies/EnforcePage'
+import { ActionOutcome } from './ActionOutcome'
 
 type S = components['schemas']
 type ActionKind = S['ActionKind']
 
-const KINDS: { value: ActionKind; label: string; effect: string }[] = [
-  {
-    value: 'freeze-process',
-    label: 'Freeze process (forensic SIGSTOP)',
-    effect: 'Pauses the target PID in memory via SIGSTOP without killing it, preserving RAM and /proc state for DFIR inspection.',
-  },
-  {
-    value: 'kill-process',
-    label: 'Terminate process (SIGKILL)',
-    effect: 'Sends SIGKILL to the target PID on this host. PID 0, PID 1 and Ometsuke itself are refused.',
-  },
-  {
-    value: 'pause-container',
-    label: 'Pause container',
-    effect: 'Suspends all processes inside the target container through the local Docker socket.',
-  },
-  {
-    value: 'isolate-container',
-    label: 'Isolate container network',
-    effect: 'Disconnects the target container from all attached Docker networks without killing its processes.',
-  },
+const CONTAINER_HEX = /^[a-f0-9]{12,64}$/iu
+
+function actionEffect(kind: ActionKind, targetNode: string): string {
+  const host = targetNode !== '' ? `on remote node ${printable(targetNode)}` : 'on this host'
+  if (kind === 'freeze-process') return `Pauses the target PID ${host} via SIGSTOP without killing it, preserving RAM and /proc state for DFIR inspection.`
+  if (kind === 'kill-process') return `Sends SIGKILL to the target PID ${host}. PID 0, PID 1 and Ometsuke itself are refused.`
+  if (kind === 'pause-container') return `Suspends all processes inside the target container ${host} via Docker or containerd.`
+  return `Disconnects the target container ${host} from attached Docker networks without killing its processes.`
+}
+
+const KINDS: { value: ActionKind; label: string }[] = [
+  { value: 'freeze-process', label: 'Freeze process (forensic SIGSTOP)' },
+  { value: 'kill-process', label: 'Terminate process (SIGKILL)' },
+  { value: 'pause-container', label: 'Pause container' },
+  { value: 'isolate-container', label: 'Isolate container network' },
 ]
 
 function parseKind(raw: string | null): ActionKind {
@@ -54,13 +50,15 @@ function parseKind(raw: string | null): ActionKind {
 export function ActionExecutePage() {
   const [params] = useSearchParams()
   const client = useClient()
+  const cache = useQueryClient()
   const access = useOperatorAccess()
   const auth = useAuthIdentity()
+  const activeNode = useActiveNode()
 
   const initialCase = params.get('case_id') ?? ''
   const initialPid = params.get('pid') ?? ''
   const initialContainer = params.get('container') ?? ''
-  const targetNode = (params.get('node') ?? '').trim()
+  const targetNode = (params.get('node') ?? activeNode ?? '').trim()
   const backTo = initialCase
     ? `/decisions/${encodeURIComponent(initialCase)}`
     : initialContainer
@@ -80,7 +78,6 @@ export function ActionExecutePage() {
   const confirmRef = useRef<HTMLInputElement>(null)
   const reasonRef = useRef<HTMLTextAreaElement>(null)
 
-  const spec = KINDS.find((k) => k.value === kind) ?? KINDS[0]!
   const isPIDAction = kind === 'kill-process' || kind === 'freeze-process'
   const targetValue = isPIDAction ? pid.trim() : containerId.trim()
   const allowed = access.data === true && auth.canOperate
@@ -90,8 +87,14 @@ export function ActionExecutePage() {
     event.preventDefault()
     if (locked) return
     setProblem('')
-    if (targetValue === '') {
-      setProblem(isPIDAction ? 'Enter a valid numeric PID.' : 'Enter the target container ID.')
+    if (isPIDAction) {
+      const parsed = Number(targetValue)
+      if (!/^\d+$/.test(targetValue) || !Number.isSafeInteger(parsed) || parsed < 2) {
+        setProblem('Enter a valid integer PID >= 2 (PID 0 and PID 1 are refused).')
+        return
+      }
+    } else if (!CONTAINER_HEX.test(targetValue)) {
+      setProblem('Enter a valid 12 to 64 character hexadecimal container ID.')
       return
     }
     if (confirmText.trim() !== targetValue) {
@@ -115,6 +118,10 @@ export function ActionExecutePage() {
     try {
       const result = targetNode !== '' ? await fleetAdminApi.executeRemoteAction(targetNode, body) : await client.actions.execute(body)
       setOutcome(result)
+      void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
+      void cache.invalidateQueries({ queryKey: ['memory'] })
+      void cache.invalidateQueries({ queryKey: ['kernel'] })
+      void cache.invalidateQueries({ queryKey: ['pending', 'desk'] })
     } catch (failure) {
       setProblem(messageOf(failure))
     } finally {
@@ -137,7 +144,7 @@ export function ActionExecutePage() {
             Back
           </AppLink>
           <h1 className="m-0 font-display text-title font-medium">Execute response action</h1>
-          <p className="m-0 text-ink-muted">{spec.effect}</p>
+          <p className="m-0 text-ink-muted">{actionEffect(kind, targetNode)}</p>
         </div>
         <Seal verdict={outcome ? 'approved' : 'owed'} size={64} className="shrink-0" />
       </div>
@@ -169,25 +176,20 @@ export function ActionExecutePage() {
       )}
 
       {outcome ? (
-        <Panel className="flex flex-col items-start gap-[10px] p-[16px]">
-          <div className="flex flex-wrap items-center gap-[10px]">
-            <Tag tone={outcome.success ? 'success' : 'danger'}>{outcome.success ? 'Executed' : 'Failed'}</Tag>
-            <span className="font-mono text-code-sm">{printable(outcome.kind)}</span>
-            <span className="font-mono text-code-sm text-ink-muted">{printable(outcome.target)}</span>
-          </div>
-          <p className="m-0">{printable(outcome.detail)}</p>
-          <span className="font-mono text-code-sm text-ink-muted">{daySecond(outcome.executed_at)}</span>
-          <div className="flex flex-wrap gap-[8px]">
-            <ButtonLink variant="primary" href="/audit">
-              Open audit log
-            </ButtonLink>
-            <ButtonLink variant="outline" href={backTo}>
-              Return
-            </ButtonLink>
-          </div>
-        </Panel>
+        <ActionOutcome
+          outcome={outcome}
+          targetNode={targetNode}
+          backTo={backTo}
+          onReset={() => {
+            setOutcome(undefined)
+            setConfirmText('')
+            setReason('')
+            setFourEyesId('')
+            setProblem('')
+          }}
+        />
       ) : (
-        <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-[14px]">
+        <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-[14px]">
           <fieldset disabled={locked} className="m-0 flex flex-col gap-[14px] border-0 p-0">
             <Field htmlFor="action-kind" label="Action">
               <Select
@@ -212,7 +214,8 @@ export function ActionExecutePage() {
                   id="action-pid"
                   mono
                   type="number"
-                  min={1}
+                  min={2}
+                  step={1}
                   value={pid}
                   onChange={(e) => setPid(e.currentTarget.value)}
                   required
@@ -264,6 +267,10 @@ export function ActionExecutePage() {
                   onChange={(e) => setFourEyesId(e.currentTarget.value)}
                   required
                 />
+                <span className="font-mono text-caption text-ink-muted">
+                  {`Required subject: kind=action-execute · subject=${kind}:${targetValue || '<target>'} · node=${targetNode || '(local)'} — `}
+                  <AppLink href="/governance?tab=four-eyes">Open Four-Eyes console</AppLink>
+                </span>
               </Field>
             )}
           </fieldset>

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { type FleetNodePQ, fleetAdminApi } from '@/api/fleetAdmin'
 import { messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
@@ -10,6 +11,7 @@ import { Button, ButtonLink } from '@/components/Button'
 import { DefinitionList, type DefinitionRow } from '@/components/DefinitionList'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
+import { useCopy } from '@/components/useCopy'
 import { count, printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 
@@ -37,6 +39,9 @@ function nodeRows(node: FleetNodePQ): DefinitionRow[] {
     ...(node.crypto_suite ? [{ label: 'PQ suite', value: printable(node.crypto_suite), mono: true }] : []),
     ...(node.tls_kex ? [{ label: 'TLS KEX', value: printable(node.tls_kex), mono: true }] : []),
     ...(node.tunnel_live !== undefined ? [{ label: 'Reverse tunnel', value: node.tunnel_live ? 'live' : 'disconnected', mono: true }] : []),
+    ...(node.allow_remote_actions !== undefined
+      ? [{ label: 'Remote actions', value: node.allow_remote_actions ? 'enabled (sealed)' : 'disabled (read-only)', mono: true }]
+      : []),
     ...(node.dfir_risk_score !== undefined ? [{ label: 'DFIR risk', value: `${String(node.dfir_risk_score)}/100`, mono: true }] : []),
     ...(node.hardening_score !== undefined && node.hardening_score > 0
       ? [{ label: 'Hardening', value: `${String(node.hardening_score)}%`, mono: true }]
@@ -53,9 +58,11 @@ export interface NodeDetailAsideProps {
 
 export function NodeDetailAside({ node, onRevoked }: NodeDetailAsideProps) {
   const cache = useQueryClient()
+  const navigate = useNavigate()
   const activeNode = useActiveNode()
   const access = useOperatorAccess()
   const auth = useAuthIdentity()
+  const copyId = useCopy()
   const desired = usePending(['fleet', 'policies', node.id], (c) => c.fleet.policies(node.id))
 
   const [confirmRevoke, setConfirmRevoke] = useState(false)
@@ -68,6 +75,14 @@ export function NodeDetailAside({ node, onRevoked }: NodeDetailAsideProps) {
   function toggleInspect() {
     setActiveNode(isScoped ? null : node.id)
     void cache.invalidateQueries()
+  }
+
+  function openScoped(path: string) {
+    if (!isScoped) {
+      setActiveNode(node.id)
+      void cache.invalidateQueries()
+    }
+    void navigate(path)
   }
 
   async function doRevoke() {
@@ -111,10 +126,36 @@ export function NodeDetailAside({ node, onRevoked }: NodeDetailAsideProps) {
         <ButtonLink variant="outline" href={'/events?node=' + encodeURIComponent(node.id)}>
           View node events
         </ButtonLink>
+        <Button variant="outline" size={28} onClick={() => copyId.copy(node.id)}>
+          {copyId.said || 'Copy node ID'}
+        </Button>
         {canAdmin && !confirmRevoke && (
           <Button variant="outline" size={28} onClick={() => setConfirmRevoke(true)}>
             Revoke node
           </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-[6px] border-t border-border pt-[10px]">
+        <Button variant="outline" size={28} onClick={() => openScoped('/kernel-live')}>
+          Kernel live
+        </Button>
+        <Button variant="outline" size={28} onClick={() => openScoped('/memory')}>
+          Memory
+        </Button>
+        <Button variant="outline" size={28} onClick={() => openScoped('/forensics')}>
+          DFIR sweep
+        </Button>
+        <Button variant="outline" size={28} onClick={() => openScoped('/protection/egress/live')}>
+          Firewall live
+        </Button>
+        <Button variant="outline" size={28} onClick={() => openScoped('/policies/hardening')}>
+          Hardening
+        </Button>
+        {node.allow_remote_actions && (
+          <ButtonLink variant="outline" size={28} href={'/actions/execute?node=' + encodeURIComponent(node.id)}>
+            Remote action
+          </ButtonLink>
         )}
       </div>
 

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/cri"
@@ -209,7 +210,14 @@ func loadOrCreateHubPQIdentity(dataDir string) (*pqc.Identity, error) {
 }
 
 func wireActions(cfg Config, store *sqlite.Store) *actions.Service {
-	exec := response.New(cfg.Docker)
+	dockerSock := ""
+	if cfg.Docker != "" && cfg.Docker != "off" {
+		rawPath := strings.TrimPrefix(cfg.Docker, "unix://")
+		if fi, err := os.Stat(rawPath); err == nil && fi.Mode()&os.ModeSocket != 0 {
+			dockerSock = cfg.Docker
+		}
+	}
+	exec := response.New(dockerSock)
 	if rt := cri.Detect(cfg.Enterprise.CRI); rt != nil {
 		exec.SetCRIRuntime(rt)
 	}

@@ -7,6 +7,9 @@ import (
 )
 
 func (s *server) ListThreatSignals(ctx context.Context, _ apitypes.ListThreatSignalsRequestObject) (apitypes.ListThreatSignalsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global threat signals"); err != nil {
+		return nil, err
+	}
 	if s.assistant == nil {
 		return nil, notBuilt()
 	}

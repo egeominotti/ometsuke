@@ -1,5 +1,6 @@
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
-import { Button } from '@/components/Button'
+import { Button, ButtonLink } from '@/components/Button'
 import { DefinitionList } from '@/components/DefinitionList'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -15,6 +16,7 @@ export interface KernelNodeInspectorProps {
 
 /** Sticky corner-ticked inspector for a selected kernel-space thread or user-space process. */
 export function KernelNodeInspector({ node, allNodes, bridges, onSelectPid }: KernelNodeInspectorProps) {
+  const activeNode = useActiveNode()
   if (node === undefined) {
     return (
       <Panel as="aside" aria-label="Selected process inspector" className="p-[20px]">
@@ -29,13 +31,14 @@ export function KernelNodeInspector({ node, allNodes, bridges, onSelectPid }: Ke
   const children = allNodes.filter((n) => n.ppid === node.pid && n.pid !== node.pid)
   const nodeBridges = bridges.filter((b) => b.pid === node.pid)
   const st = stateLabel(node.state)
+  const nodeQs = activeNode ? `&node=${encodeURIComponent(activeNode)}` : ''
 
   const rows = [
     { label: 'PID / PPID', value: `${String(node.pid)} / ${String(node.ppid)}`, mono: true },
     { label: 'Execution ring', value: node.space === 'kernel' ? 'Kernel space (Ring 0)' : 'User space (Ring 3)' },
     { label: 'Subsystem / role', value: printable(node.subsystem), mono: true },
     { label: 'UID / threads', value: `uid=${String(node.uid)} · ${String(node.threads)} thread(s)`, mono: true },
-    { label: 'Memory (RSS)', value: formatRSS(node.rss_kb), mono: true },
+    { label: 'Memory (RSS)', value: formatRSS(node.rss_kb, node.space), mono: true },
     { label: 'Binary', value: printable(node.binary), mono: true },
     ...(node.cmdline !== '' && node.cmdline !== node.binary ? [{ label: 'Command', value: printable(node.cmdline), mono: true }] : []),
     ...(node.container_id !== '' ? [{ label: 'Container', value: printable(node.container || node.container_id), mono: true }] : []),
@@ -50,11 +53,16 @@ export function KernelNodeInspector({ node, allNodes, bridges, onSelectPid }: Ke
           <Tag tone={node.space === 'kernel' ? 'warning' : 'live'}>{node.space === 'kernel' ? 'Ring 0 · Kernel' : 'Ring 3 · User'}</Tag>
           <Tag tone={st.tone}>{st.text}</Tag>
         </div>
-        <div className="flex flex-wrap items-center gap-[12px]">
+        <div className="flex flex-wrap items-center gap-[10px]">
           {node.space === 'user' && (
             <AppLink href={`/memory/${String(node.pid)}`} className="text-caption font-semibold">
               Inspect process memory &amp; VMAs
             </AppLink>
+          )}
+          {node.space === 'user' && node.pid >= 2 && (
+            <ButtonLink variant="outline" size={28} href={`/actions/execute?kind=freeze-process&pid=${String(node.pid)}${nodeQs}`}>
+              Freeze (SIGSTOP)
+            </ButtonLink>
           )}
           {node.container_id !== '' && (
             <AppLink href={'/tree/' + encodeURIComponent(node.container_id)} className="text-caption">

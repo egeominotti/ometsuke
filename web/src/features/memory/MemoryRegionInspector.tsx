@@ -1,7 +1,11 @@
+import { enterpriseApi } from '@/api/enterprise'
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
+import { Button, ButtonDownload, ButtonLink } from '@/components/Button'
 import { DefinitionList } from '@/components/DefinitionList'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
+import { useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 import {
@@ -21,8 +25,11 @@ export interface MemoryRegionInspectorProps {
 
 /** Sticky corner-ticked forensics dossier for a selected VMA region and process security posture. */
 export function MemoryRegionInspector({ report, region }: MemoryRegionInspectorProps) {
+  const activeNode = useActiveNode()
+  const copySha = useCopy()
   const sec = seccompMeta(report.totals.seccomp_mode)
   const wAndX = region ? region.writable && region.executable : false
+  const nodeQs = activeNode ? `&node=${encodeURIComponent(activeNode)}` : ''
 
   const regionRows = region
     ? [
@@ -113,6 +120,26 @@ export function MemoryRegionInspector({ report, region }: MemoryRegionInspectorP
           )}
         </div>
         <DefinitionList labelWidth={112} rows={postureRows} />
+        <div className="flex flex-wrap items-center gap-[6px] pt-[4px]">
+          {report.pid >= 2 && (
+            <>
+              <ButtonLink variant="outline" size={28} href={`/actions/execute?kind=freeze-process&pid=${String(report.pid)}${nodeQs}`}>
+                Freeze (SIGSTOP)
+              </ButtonLink>
+              <ButtonLink variant="outline" size={28} href={`/actions/execute?kind=kill-process&pid=${String(report.pid)}${nodeQs}`}>
+                Kill (SIGKILL)
+              </ButtonLink>
+            </>
+          )}
+          <ButtonDownload variant="outline" size={28} href={enterpriseApi.bundleUrl({ pid: report.pid, node: activeNode })}>
+            Evidence (.tar.gz)
+          </ButtonDownload>
+          {report.exe_sha256 && (
+            <Button variant="outline" size={28} onClick={() => copySha.copy(report.exe_sha256)}>
+              {copySha.said || 'Copy SHA-256'}
+            </Button>
+          )}
+        </div>
       </div>
 
       {report.memory_events.length > 0 && (

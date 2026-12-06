@@ -1,9 +1,12 @@
+import { useMemo, useState } from 'react'
 import { cx } from '@/components/cx'
 import { Panel } from '@/components/Panel'
 import { Rail } from '@/components/Rail'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { formatMemKB, type ProcessMemorySummary, severityTone } from './memoryModel'
+
+type ProcSort = 'risk' | 'rss' | 'pid'
 
 export interface MemoryProcessListProps {
   processes: ProcessMemorySummary[]
@@ -25,17 +28,25 @@ export function MemoryProcessList({
   onlyFlagged,
   onToggleFlagged,
 }: MemoryProcessListProps) {
+  const [sortBy, setSortBy] = useState<ProcSort>('risk')
   const needle = query.trim().toLowerCase()
-  const visible = processes.filter((p) => {
-    if (onlyFlagged && p.anomaly_score === 0) return false
-    if (needle === '') return true
-    return (
-      p.name.toLowerCase().includes(needle) ||
-      p.binary.toLowerCase().includes(needle) ||
-      p.container.toLowerCase().includes(needle) ||
-      String(p.pid).includes(needle)
-    )
-  })
+  const visible = useMemo(() => {
+    const matched = processes.filter((p) => {
+      if (onlyFlagged && p.anomaly_score === 0) return false
+      if (needle === '') return true
+      return (
+        p.name.toLowerCase().includes(needle) ||
+        p.binary.toLowerCase().includes(needle) ||
+        p.container.toLowerCase().includes(needle) ||
+        String(p.pid).includes(needle)
+      )
+    })
+    return [...matched].sort((a, b) => {
+      if (sortBy === 'rss') return b.rss_kb - a.rss_kb || a.pid - b.pid
+      if (sortBy === 'pid') return a.pid - b.pid
+      return b.anomaly_score - a.anomaly_score || b.rss_kb - a.rss_kb
+    })
+  }, [needle, onlyFlagged, processes, sortBy])
 
   return (
     <Panel as="section" aria-label="Scanned processes for memory forensics" className="flex min-w-0 flex-col">
@@ -55,6 +66,23 @@ export function MemoryProcessList({
           >
             {onlyFlagged ? 'Flagged only' : 'Anomalies only'}
           </button>
+        </div>
+        <div role="group" aria-label="Sort scanned processes" className="flex items-center gap-[4px]">
+          <span className="mr-[4px] text-label text-ink-muted uppercase">Sort</span>
+          {(['risk', 'rss', 'pid'] as ProcSort[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={sortBy === s}
+              onClick={() => setSortBy(s)}
+              className={cx(
+                'cursor-pointer rounded-[2px] border px-[7px] py-[1px] font-mono text-code-sm uppercase',
+                sortBy === s ? 'border-live bg-surface-raised text-ink' : 'border-border bg-surface text-ink-muted hover:text-ink',
+              )}
+            >
+              {s}
+            </button>
+          ))}
         </div>
         <label className="flex w-full items-center">
           <span className="sr-only">Filter processes by name, PID or container</span>

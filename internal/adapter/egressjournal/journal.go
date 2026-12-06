@@ -176,9 +176,18 @@ func (j *Journal) Import(ctx context.Context, accept acceptReceipt) error {
 func (j *Journal) Run(ctx context.Context, accept acceptReceipt) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
+	var lastErr string
+	var lastLog time.Time
 	for ctx.Err() == nil {
 		if err := j.Import(ctx, accept); err != nil && ctx.Err() == nil {
-			slog.Error("importing local egress recovery receipts", "err", err)
+			msg := err.Error()
+			if msg != lastErr || time.Since(lastLog) >= 5*time.Minute {
+				slog.Error("importing local egress recovery receipts", "err", err)
+				lastErr = msg
+				lastLog = time.Now()
+			}
+		} else {
+			lastErr = ""
 		}
 		select {
 		case <-ctx.Done():

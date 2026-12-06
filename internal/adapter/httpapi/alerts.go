@@ -66,6 +66,9 @@ func alertReceipt(n alert.Notification, r alert.Receipt) apitypes.AlertChannelRe
 }
 
 func (s *server) ListUncertainEmails(ctx context.Context, req apitypes.ListUncertainEmailsRequestObject) (apitypes.ListUncertainEmailsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global alert email queues"); err != nil {
+		return nil, err
+	}
 	if s.alerts == nil {
 		return nil, notBuilt()
 	}
@@ -143,6 +146,9 @@ func alertChannelSettings(s alerts.ChannelSettings) apitypes.AlertChannelSetting
 }
 
 func (s *server) ResolveAlertEmail(ctx context.Context, req apitypes.ResolveAlertEmailRequestObject) (apitypes.ResolveAlertEmailResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids resolving global alert emails"); err != nil {
+		return nil, err
+	}
 	b := req.Body
 	if b == nil {
 		return nil, errs.Invalid(invalidTitle, "Provide the verified email delivery outcome.")

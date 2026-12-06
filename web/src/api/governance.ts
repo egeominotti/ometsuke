@@ -1,6 +1,4 @@
-import { heldToken } from './http/api'
-
-const TOKEN_HEADER = 'Ometsuke-Token'
+import { getRawJSON, mutateRawJSON } from './http/raw'
 
 export interface AIAgentObservation {
   id: string
@@ -119,6 +117,7 @@ export interface RolloutResult {
   eligible_nodes: number
   targeted_nodes: number
   assignments: number
+  nodes?: string[]
 }
 
 export interface WormStatus {
@@ -170,78 +169,57 @@ export interface BlastRadiusReport {
   nodes: string[]
 }
 
-async function reqJSON<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers)
-  const method = (init?.method ?? 'GET').toUpperCase()
-  if (method !== 'GET' && method !== 'HEAD') {
-    const token = heldToken()
-    if (token) headers.set(TOKEN_HEADER, token)
-    if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  }
-  const resp = await fetch(url, { ...init, headers, credentials: 'same-origin' })
-  if (!resp.ok) {
-    let msg = `HTTP ${String(resp.status)}`
-    try {
-      const body = (await resp.json()) as { detail?: string; error?: string; title?: string }
-      msg = body.detail ?? body.error ?? body.title ?? msg
-    } catch {
-      // ignore non-JSON errors
-    }
-    throw new Error(msg)
-  }
-  return (await resp.json()) as T
-}
-
 export const governanceApi = {
-  aiAgents: (node?: string) => reqJSON<AIAgentReport>(node ? `/api/v1/ai-agents?node=${encodeURIComponent(node)}` : '/api/v1/ai-agents'),
+  aiAgents: (node?: string) => getRawJSON<AIAgentReport>(node ? `/api/v1/ai-agents?node=${encodeURIComponent(node)}` : '/api/v1/ai-agents'),
 
-  lateralMovement: () => reqJSON<LateralReport>('/api/v1/nodes/lateral-movement'),
+  lateralMovement: (windowSec?: number) =>
+    getRawJSON<LateralReport>(
+      windowSec ? `/api/v1/nodes/lateral-movement?window_sec=${String(windowSec)}` : '/api/v1/nodes/lateral-movement',
+    ),
 
   rolloutMonitorPack: (body: { cluster?: string; canary_percent: number; pack_id: string; reason: string }) =>
-    reqJSON<RolloutResult>('/api/v1/nodes/policy-rollout', {
-      method: 'POST',
-      body: JSON.stringify({ ...body, mode: 'monitor' }),
-    }),
+    mutateRawJSON<RolloutResult>('POST', '/api/v1/nodes/policy-rollout', { ...body, mode: 'monitor' }),
 
   listFourEyes: (status?: string) =>
-    reqJSON<{ require_four_eyes?: boolean; approvals: FourEyesApproval[] }>(
+    getRawJSON<{ require_four_eyes?: boolean; approvals: FourEyesApproval[] }>(
       status ? `/api/v1/seals/approvals?status=${encodeURIComponent(status)}` : '/api/v1/seals/approvals',
     ),
 
-  createFourEyes: (body: { kind: string; subject: string; node_id?: string; reason: string; actor?: string }) =>
-    reqJSON<FourEyesApproval>('/api/v1/seals/approvals', { method: 'POST', body: JSON.stringify(body) }),
+  createFourEyes: (body: {
+    kind: string
+    subject: string
+    node_id?: string
+    payload?: string
+    ttl_minutes?: number
+    reason: string
+    actor?: string
+  }) => mutateRawJSON<FourEyesApproval>('POST', '/api/v1/seals/approvals', body),
 
   cosignFourEyes: (
     id: string,
     body: { actor: string; reason: string; signature_alg?: string; public_key_hex?: string; signature_hex?: string },
-  ) =>
-    reqJSON<FourEyesApproval>(`/api/v1/seals/approvals/${encodeURIComponent(id)}/cosign`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
+  ) => mutateRawJSON<FourEyesApproval>('POST', `/api/v1/seals/approvals/${encodeURIComponent(id)}/cosign`, body),
 
   rejectFourEyes: (id: string, body: { actor: string; reason: string }) =>
-    reqJSON<FourEyesApproval>(`/api/v1/seals/approvals/${encodeURIComponent(id)}/reject`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
+    mutateRawJSON<FourEyesApproval>('POST', `/api/v1/seals/approvals/${encodeURIComponent(id)}/reject`, body),
 
   compliancePosture: (framework?: string) =>
-    reqJSON<CompliancePosture>(
+    getRawJSON<CompliancePosture>(
       framework && framework !== 'all'
         ? `/api/v1/compliance/posture?framework=${encodeURIComponent(framework)}`
         : '/api/v1/compliance/posture',
     ),
 
-  gitopsExport: (pack: string, cluster: string, namespace: string) =>
-    reqJSON<GitOpsBundle>(
-      `/api/v1/gitops/export?pack=${encodeURIComponent(pack)}&cluster=${encodeURIComponent(cluster)}&namespace=${encodeURIComponent(namespace)}`,
-    ),
+  gitopsExport: (pack: string, cluster: string, namespace: string, repo?: string) => {
+    const q = new URLSearchParams({ pack, cluster, namespace })
+    if (repo?.trim()) q.set('repo', repo.trim())
+    return getRawJSON<GitOpsBundle>(`/api/v1/gitops/export?${q.toString()}`)
+  },
 
   policyBlastRadius: (name: string, hours = 168) =>
-    reqJSON<BlastRadiusReport>(`/api/v1/policies/${encodeURIComponent(name)}/blast-radius?hours=${String(hours)}`),
+    getRawJSON<BlastRadiusReport>(`/api/v1/policies/${encodeURIComponent(name)}/blast-radius?hours=${String(hours)}`),
 
-  wormStatus: () => reqJSON<WormStatus>('/api/v1/audit/worm-status'),
+  wormStatus: () => getRawJSON<WormStatus>('/api/v1/audit/worm-status'),
 
-  wormPush: () => reqJSON<WormPushResult>('/api/v1/audit/worm-push', { method: 'POST', body: '{}' }),
+  wormPush: () => mutateRawJSON<WormPushResult>('POST', '/api/v1/audit/worm-push', {}),
 }

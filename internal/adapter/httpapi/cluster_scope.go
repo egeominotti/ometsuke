@@ -75,6 +75,15 @@ func filterEntriesByAllowedNodes(entries []ledger.Entry, allowed map[string]bool
 	return out
 }
 
+func allowedNodesList(allowed map[string]bool) []string {
+	out := make([]string, 0, len(allowed))
+	for k := range allowed {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // filterNodesByScope restricts a slice of fleet nodes to the caller's allowed clusters.
 func filterNodesByScope(ctx context.Context, nodes []domainfleet.Node) []domainfleet.Node {
 	id, ok := domainauth.FromContext(ctx)

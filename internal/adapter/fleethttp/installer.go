@@ -1,14 +1,13 @@
 package fleethttp
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -94,17 +93,18 @@ func (h *Handler) serveBinary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	hasher := sha256.New()
-	if _, err := io.Copy(hasher, f); err != nil {
+	info, err := f.Stat()
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "cannot stat agent binary")
+		return
+	}
+	digest, err := cachedFileSHA256(binPath, f, info)
+	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "cannot hash agent binary")
 		return
 	}
-	digest := hex.EncodeToString(hasher.Sum(nil))
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "seek failed")
-		return
-	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
 	w.Header().Set("X-Ometsuke-SHA256", digest)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
@@ -225,7 +225,7 @@ echo "[ometsuke] Enrolling Post-Quantum identity (ML-DSA-65 + Ed25519 + HPKE MLK
 if command -v sudo >/dev/null 2>&1; then
   sudo -u ometsuke-agent env OMETSUKE_ENROLL_TOKEN="$ENROLL_TOKEN" /usr/local/bin/ometsuke agent enroll "$@"
 else
-  OMETSUKE_ENROLL_TOKEN="$ENROLL_TOKEN" su -s /bin/sh ometsuke-agent -c 'exec /usr/local/bin/ometsuke agent enroll "$@"' -- "$@"
+  OMETSUKE_ENROLL_TOKEN="$ENROLL_TOKEN" su -s /bin/sh ometsuke-agent -c 'exec /usr/local/bin/ometsuke agent enroll "$@"' -- _ "$@"
 fi
 
 CAPS="CAP_SYS_PTRACE CAP_DAC_READ_SEARCH"

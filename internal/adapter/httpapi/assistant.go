@@ -10,6 +10,9 @@ import (
 )
 
 func (s *server) Assist(ctx context.Context, q apitypes.AssistRequestObject) (apitypes.AssistResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids querying the global hub assistant"); err != nil {
+		return nil, err
+	}
 	if q.Body == nil {
 		return nil, errs.Invalid("Invalid question", "Provide a section and question.")
 	}
