@@ -62,7 +62,8 @@ export function OperatorMenu() {
           </div>
           {identity.source === 'oidc' && (
             <MenuActionItem
-              onSelect={() => {
+              onSelect={(event) => {
+                event.preventDefault()
                 setLogoutError('')
                 void fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' })
                   .then((res) => {

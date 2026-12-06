@@ -56,7 +56,7 @@ export function ApiPage() {
             <SectionSeal kind="settings" />
             <div>
               <div className="flex flex-wrap items-center gap-[8px]">
-                <span className="text-label uppercase tracking-[0.06em] text-ink-muted">OpenAPI 3.1 Single Source</span>
+                <span className="text-label uppercase tracking-[0.06em] text-ink-muted">OpenAPI 3.0.3 Single Source</span>
                 <Tag tone="live">v{API_VERSION}</Tag>
                 <Tag tone="info">{ALL_ENDPOINTS.length} Endpoints</Tag>
                 <Tag tone="warning">Loopback + Mutation Token</Tag>
@@ -81,7 +81,7 @@ export function ApiPage() {
               {showWalkthrough ? 'Hide 3D Walkthrough' : '3D PQ RPC Simulator'}
             </button>
             <span className="inline-flex h-[32px] items-center border border-border bg-surface-sunken px-[10px] font-mono text-code-sm text-ink-muted">
-              OpenAPI 3.1 · v{API_VERSION}
+              OpenAPI 3.0.3 · v{API_VERSION}
             </span>
           </div>
         </div>

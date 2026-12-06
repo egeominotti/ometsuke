@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ChangeEvent } from 'react'
-import { NotAvailableError } from '@/api/client'
+import { NotAvailableError, ProblemError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { messageOf } from '@/api/hooks/loadable'
+import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { Field, InputWell, Select, TextInput } from '@/components/Field'
 import { FilterIcon } from '@/components/icons/generated'
@@ -31,6 +32,7 @@ const EVERY_POLICY = 'Every policy'
 const SEVERITIES = [
   { label: 'Every severity', param: undefined },
   { label: 'Medium and above', param: 'medium' },
+  { label: 'High and above', param: 'high' },
   { label: 'Critical only', param: 'critical' },
 ] as const
 
@@ -68,10 +70,16 @@ const withCurrent = (choices: string[], current: string | undefined): string[] =
  */
 export function Filters({ kind, policy, severity, container, node, policies, onChange }: FiltersProps) {
   const client = useClient()
+  const activeNode = useActiveNode()
   const filter = useQuery({
     queryKey: ['agent', 'filter'],
     queryFn: () => client.agent.filter(),
-    refetchInterval: (q) => (q.state.error instanceof NotAvailableError ? false : FILTER_REFRESH_MS),
+    refetchInterval: (q) => {
+      const err = q.state.error
+      if (err instanceof NotAvailableError) return false
+      if (err instanceof ProblemError && [401, 403, 404, 501].includes(err.problem.status)) return false
+      return FILTER_REFRESH_MS
+    },
   })
   const filterText = filter.isSuccess ? printable(filter.data) : ''
   const filterHint = filter.isError
@@ -83,7 +91,11 @@ export function Filters({ kind, policy, severity, container, node, policies, onC
 
   return (
     <Panel aria-busy={filter.isPending ? true : undefined} className="flex flex-wrap items-end gap-[12px] px-[16px] py-[12px]">
-      <Field label="Tetragon collection filter (read-only)" htmlFor="ev-filter" className="min-w-0 flex-[3_1_320px]">
+      <Field
+        label={activeNode !== null ? 'Tetragon collection filter (hub, read-only)' : 'Tetragon collection filter (read-only)'}
+        htmlFor="ev-filter"
+        className="min-w-0 flex-[3_1_320px]"
+      >
         <InputWell icon={<FilterIcon size={16} />}>
           <TextInput
             id="ev-filter"

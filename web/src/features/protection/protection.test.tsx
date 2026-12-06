@@ -84,3 +84,57 @@ it('does not let an in-flight background poll overwrite a completed protection u
     vi.useRealTimers()
   }
 })
+
+it('does not falsely lock untouched controls when revision changes on a background poll', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const client = createFixtureClient()
+    const initial = await client.protection.read()
+    let rev = 1
+    vi.spyOn(client.protection, 'read').mockImplementation(() => Promise.resolve({ ...initial, revision: String(rev++) }))
+    await renderAt('/protection', client)
+    await screen.findByLabelText('Monitored policy')
+    await vi.advanceTimersByTimeAsync(5_100)
+    expect(screen.queryByRole('button', { name: 'Reload protection status' })).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('awaits fresh revision on 409 reload before clearing stale lockout and preserves controls on transient poll error', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const client = createFixtureClient()
+    const initial = await client.protection.read()
+    let failPoll = false
+    let revision = '1'
+    vi.spyOn(client.protection, 'read').mockImplementation(() =>
+      failPoll ? Promise.reject(new Error('transient')) : Promise.resolve({ ...initial, revision }),
+    )
+    await renderAt('/protection', client)
+    const select = await screen.findByLabelText('Monitored policy')
+    fireEvent.change(select, { target: { value: 'shadow-write-guard' } })
+    fireEvent.change(screen.getByLabelText('Reason for this change'), { target: { value: 'Keep my draft.' } })
+    failPoll = true
+    await vi.advanceTimersByTimeAsync(7_000)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ometsuke did not answer. Try again.')
+    expect(screen.getByLabelText('Reason for this change')).toHaveValue('Keep my draft.')
+    failPoll = false
+    revision = '2'
+    await vi.advanceTimersByTimeAsync(5_500)
+    const reload = await screen.findByRole('button', { name: 'Reload protection status' })
+    fireEvent.click(reload)
+    await screen.findByLabelText('Monitored policy')
+    expect(screen.queryByRole('button', { name: 'Reload protection status' })).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('shows OIDC viewer RBAC message instead of loopback link and confirms changes with role=status', async () => {
+  const viewerClient = createFixtureClient()
+  viewerClient.auth = { me: () => Promise.resolve({ subject: 'u1', name: 'Viewer', email: 'v@example.test', role: 'viewer', source: 'oidc' }) }
+  await renderAt('/protection', viewerClient)
+  expect(await screen.findByText(/requires the operator or admin role/i)).toBeVisible()
+  expect(screen.queryByText(/open the operator link/i)).toBeNull()
+})

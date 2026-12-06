@@ -33,6 +33,24 @@ describe('loading a policy under a seal', () => {
     await renderAt('/policies/load?name=shadow-write-guard', createFixtureClient())
     expect(await screen.findByLabelText('TracingPolicy, as YAML')).toHaveAttribute('readonly')
   })
+
+  it('wires aria-describedby on YAML and reason fields to their seal alerts', async () => {
+    const client = createFixtureClient()
+    client.policies = {
+      ...client.policies,
+      validate: vi.fn(async () => Promise.resolve({ name: 'checked', problems: [], sealedAs: 'ada', schemaVersion: '1.8.0' })),
+    }
+    await renderAt('/policies/load', client)
+    const yaml = await screen.findByLabelText('TracingPolicy, as YAML')
+    const reason = screen.getByLabelText('Reason, kept in the audit log')
+    await userEvent.click(screen.getByRole('button', { name: 'Seal and load' }))
+    expect(yaml).toHaveAttribute('aria-describedby', 'load-yaml-problem')
+    await userEvent.type(yaml, 'example')
+    await userEvent.click(screen.getByRole('button', { name: 'Check it against the schema' }))
+    await screen.findByText('It matches the Tetragon 1.8.0 schema.')
+    await userEvent.click(screen.getByRole('button', { name: 'Seal and load' }))
+    expect(reason).toHaveAttribute('aria-describedby', 'load-reason-problem')
+  })
 })
 
 describe('returning a policy to watching', () => {

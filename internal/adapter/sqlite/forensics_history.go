@@ -35,6 +35,10 @@ func (s *Store) SaveDFIRSnapshotForNode(ctx context.Context, nodeID string, rep 
 	if err != nil {
 		return forensics.SnapshotMeta{}, fmt.Errorf("save dfir snapshot: %w", err)
 	}
+	// Cap stored DFIR snapshots per node to prevent unbounded hub disk growth.
+	_, _ = s.db.ExecContext(ctx,
+		`DELETE FROM dfir_snapshots WHERE node_id = ? AND id NOT IN (SELECT id FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT 200)`,
+		nodeID, nodeID)
 	s.wal.committed()
 	return forensics.SnapshotMeta{
 		ID:            id,
@@ -57,31 +61,36 @@ func (s *Store) ListDFIRSnapshotsForNode(ctx context.Context, nodeID string, lim
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := s.reads.QueryContext(ctx,
-		`SELECT id, captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256
-		 FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`, nodeID, limit)
-	if err != nil {
-		return nil, fmt.Errorf("list dfir snapshots: %w", err)
-	}
-	defer rows.Close()
 	out := []forensics.SnapshotMeta{}
-	for rows.Next() {
-		var m forensics.SnapshotMeta
-		var at, taint int64
-		if err := rows.Scan(&m.ID, &at, &m.Hostname, &m.RiskScore, &taint, &m.FindingsCount, &m.ChainSHA256); err != nil {
-			return nil, err
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx,
+			`SELECT id, captured_at, hostname, risk_score, kernel_taint, findings_count, chain_sha256
+			 FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`, nodeID, limit)
+		if err != nil {
+			return fmt.Errorf("list dfir snapshots: %w", err)
 		}
-		m.CapturedAt = time.Unix(0, at).UTC()
-		m.KernelTaint = uint64(taint)
-		out = append(out, m)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			var m forensics.SnapshotMeta
+			var at, taint int64
+			if err := rows.Scan(&m.ID, &at, &m.Hostname, &m.RiskScore, &taint, &m.FindingsCount, &m.ChainSHA256); err != nil {
+				return err
+			}
+			m.CapturedAt = time.Unix(0, at).UTC()
+			m.KernelTaint = uint64(taint)
+			out = append(out, m)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // LoadDFIRSnapshot returns one full HostSweepReport by snapshot ID.
 func (s *Store) LoadDFIRSnapshot(ctx context.Context, id int64) (forensics.HostSweepReport, bool, error) {
 	var payload string
-	err := s.reads.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots WHERE id = ?`, id).Scan(&payload)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots WHERE id = ?`, id).Scan(&payload)
+	})
 	if err == sql.ErrNoRows {
 		return forensics.HostSweepReport{}, false, nil
 	}
@@ -98,7 +107,9 @@ func (s *Store) LoadDFIRSnapshot(ctx context.Context, id int64) (forensics.HostS
 // DFIRSnapshotNode returns the owning node_id for one DFIR snapshot ID without a row-limit scan.
 func (s *Store) DFIRSnapshotNode(ctx context.Context, id int64) (string, bool, error) {
 	var nodeID string
-	err := s.reads.QueryRowContext(ctx, `SELECT node_id FROM dfir_snapshots WHERE id = ?`, id).Scan(&nodeID)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, `SELECT node_id FROM dfir_snapshots WHERE id = ?`, id).Scan(&nodeID)
+	})
 	if err == sql.ErrNoRows {
 		return "", false, nil
 	}
@@ -110,7 +121,9 @@ func (s *Store) DFIRSnapshotNode(ctx context.Context, id int64) (string, bool, e
 
 // LatestDFIRMeta returns only the scalar risk score and finding count of the newest local DFIR snapshot.
 func (s *Store) LatestDFIRMeta(ctx context.Context) (riskScore, findingsCount int, ok bool, err error) {
-	err = s.reads.QueryRowContext(ctx, `SELECT risk_score, findings_count FROM dfir_snapshots WHERE node_id = '' ORDER BY captured_at DESC, id DESC LIMIT 1`).Scan(&riskScore, &findingsCount)
+	err = s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, `SELECT risk_score, findings_count FROM dfir_snapshots WHERE node_id = '' ORDER BY captured_at DESC, id DESC LIMIT 1`).Scan(&riskScore, &findingsCount)
+	})
 	if err == sql.ErrNoRows {
 		return 0, 0, false, nil
 	}
@@ -128,7 +141,9 @@ func (s *Store) LatestDFIRSnapshot(ctx context.Context) (*forensics.HostSweepRep
 // LatestDFIRSnapshotForNode returns the newest DFIR HostSweepReport for nodeID.
 func (s *Store) LatestDFIRSnapshotForNode(ctx context.Context, nodeID string) (*forensics.HostSweepReport, error) {
 	var payload string
-	err := s.reads.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT 1`, nodeID).Scan(&payload)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, `SELECT payload_json FROM dfir_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT 1`, nodeID).Scan(&payload)
+	})
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -184,22 +199,25 @@ func (s *Store) ListHardeningSnapshotsForNode(ctx context.Context, nodeID string
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := s.reads.QueryContext(ctx,
-		`SELECT id, captured_at, hostname, score_percent, hardened, exposed
-		 FROM hardening_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`, nodeID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	out := []forensics.HardeningSnapshotMeta{}
-	for rows.Next() {
-		var m forensics.HardeningSnapshotMeta
-		var at int64
-		if err := rows.Scan(&m.ID, &at, &m.Hostname, &m.ScorePercent, &m.Hardened, &m.Exposed); err != nil {
-			return nil, err
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx,
+			`SELECT id, captured_at, hostname, score_percent, hardened, exposed
+			 FROM hardening_snapshots WHERE node_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?`, nodeID, limit)
+		if err != nil {
+			return err
 		}
-		m.CapturedAt = time.Unix(0, at).UTC()
-		out = append(out, m)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			var m forensics.HardeningSnapshotMeta
+			var at int64
+			if err := rows.Scan(&m.ID, &at, &m.Hostname, &m.ScorePercent, &m.Hardened, &m.Exposed); err != nil {
+				return err
+			}
+			m.CapturedAt = time.Unix(0, at).UTC()
+			out = append(out, m)
+		}
+		return rows.Err()
+	})
+	return out, err
 }

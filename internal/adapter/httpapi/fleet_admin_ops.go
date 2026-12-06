@@ -30,12 +30,13 @@ func (s *server) handleStartSSHDeploy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Targets    []string `json:"targets"`
-		JumpHost   string   `json:"jump_host"`
-		PrivateKey string   `json:"private_key"`
-		InstallURL string   `json:"install_url"`
-		ExtraArgs  string   `json:"extra_args"`
-		Reason     string   `json:"reason"`
+		Targets            []string `json:"targets"`
+		JumpHost           string   `json:"jump_host"`
+		PrivateKey         string   `json:"private_key"`
+		InstallURL         string   `json:"install_url"`
+		ExtraArgs          string   `json:"extra_args"`
+		Reason             string   `json:"reason"`
+		FourEyesApprovalID string   `json:"four_eyes_approval_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeEnterpriseErr(w, http.StatusBadRequest, "invalid json body")
@@ -43,6 +44,10 @@ func (s *server) handleStartSSHDeploy(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(body.Reason) == "" {
 		writeEnterpriseErr(w, http.StatusBadRequest, "operator seal reason is required for SSH deployment")
+		return
+	}
+	if err := s.enforceFourEyesGate(r.Context(), "ssh-deploy", "", []string{"ssh-deploy"}, optionalStrPtr(body.FourEyesApprovalID)); err != nil {
+		writeFourEyesErr(w, err)
 		return
 	}
 	op := domainauth.OperatorName(r.Context(), s.operator)

@@ -4,7 +4,7 @@ Ometsuke turns Ring 0 runtime telemetry into verifiable governance artifacts for
 
 ## 1. Cross-Node Lateral Movement & Monitor-First Canary Rollout
 
-- **Lateral Movement Correlation (`GET /api/v1/nodes/lateral-movement`):** Correlates outbound SSH, TCP, or remote execution activity from one enrolled host referencing another node's hostname, ID, or IP label with suspicious follow-up activity on the target host inside a configurable window (default 15 minutes). Correlated paths surface directly on the **Isometric 3D Fleet Map** (`/nodes`) and through the read-only MCP tool `fleet_lateral_movement`.
+- **Lateral Movement Correlation (`GET /api/v1/nodes/lateral-movement`):** Correlates outbound SSH, TCP, or remote execution activity from one enrolled host referencing another node's hostname, ID, or IP label with suspicious follow-up activity on the target host inside a configurable window (default 15 minutes). Correlated paths surface on the **Isometric 3D Fleet Map** (`/nodes`), in the dedicated **Lateral Movement Panel** (`/governance` → **Lateral movement** tab, supporting 15m / 1h / 6h / 24h windows with severity, protocol, MITRE ATT&CK tags, and confidence score), and through the read-only MCP tool `fleet_lateral_movement`.
 - **Monitor-First Canary Rollout (`POST /api/v1/nodes/policy-rollout`):** Stages starter packs (such as `ai-agent-runtime-guard`) across a cluster or percentage canary (`1–100%`) strictly in `monitor` mode. Attempting `mode: "enforce"` via fleet rollout is refused (`403`) — enforcing remains gated behind explicit human seals.
 - **Forensic Non-Destructive Freeze (`freeze-process` / `SIGSTOP`):** Alongside `kill-process`, `pause-container`, and `isolate-container`, operators can execute a sealed `SIGSTOP` freeze via `/actions/execute` to pause a suspicious process in RAM for forensic inspection without destroying volatile evidence.
 
@@ -15,7 +15,14 @@ Stored in SQLite Migrations `0028_four_eyes_seals.sql` + `0030_four_eyes_consume
 1. Operator A requests a Four-Eyes approval (`POST /api/v1/seals/approvals`), generating an immutable `payload_sha256` and signing `challenge_hex`.
 2. **Self-approval is impossible:** cosigning with the same operator identity is rejected (`400`).
 3. Operator B cosigns (`POST /api/v1/seals/approvals/{id}/cosign`), either via **Browser WebCrypto ECDSA P-256** (`Sign with P-256 & cosign`, producing SPKI DER + ASN.1 DER verified in Go) or Ed25519 over `challenge_hex`.
-4. **Hard Enforcement Gate (`-require-four-eyes` / `OMETSUKE_REQUIRE_FOUR_EYES`):** When enabled, `POST /api/v1/policies/{name}/enforce` and `POST /api/v1/actions/execute` require a valid, unexpired, cosigned `four_eyes_approval_id` bound to the exact `(kind, subject)` and **atomically consume it once** via SQLite CAS (`status = 'consumed'`), formally proven replay-free (`NoApprovalReplay` in `specs/tla/FourEyesSeal.tla`).
+4. **Hard Enforcement Gate (`-require-four-eyes` / `OMETSUKE_REQUIRE_FOUR_EYES`):** When enabled (or whenever an approval ID is explicitly supplied), Ometsuke requires a valid, unexpired, cosigned approval bound to the exact `(kind, subject, node_id)` — plus `payload_sha256` where applicable — and **atomically consumes it once** via SQLite CAS (`status = 'consumed'`), formally proven replay-free (`NoApprovalReplay` in `specs/tla/FourEyesSeal.tla`). Gated endpoints:
+   - `POST /api/v1/policies/{name}/enforce` (`kind: policy-enforce`, YAML payload SHA-256 verified)
+   - `POST /api/v1/actions/execute` (`kind: action-execute`)
+   - `POST /api/v1/nodes/{id}/policies` when `mode: enforce` (`kind: policy-enforce`, bound to `node_id` and YAML `payload_sha256`)
+   - `POST /api/v1/nodes/{id}/actions` (`kind: action-execute`, bound to `node_id` and `kind:target`)
+   - `PUT /api/v1/autonomy` when `action: approve` (`kind: policy-enforce`, approval ID passed via `X-Ometsuke-Four-Eyes-Approval` header)
+   - `PUT /api/v1/egress` when `action: trial` or `confirm` (`kind: egress-enforce` or `policy-enforce`, approval ID passed via `X-Ometsuke-Four-Eyes-Approval` header)
+   - `POST /api/v1/nodes/ssh-deploy` (`kind: ssh-deploy`)
 
 ## 3. Blast Radius Preview, Policy Studio & Agent Dead-Man's Switch
 

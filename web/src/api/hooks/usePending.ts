@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { type ConsoleClient, NotAvailableError } from '../client'
+import { type ConsoleClient, NotAvailableError, ProblemError } from '../client'
 import { useClient } from '../provider'
 import { type Loadable, toLoadable } from './loadable'
+
+function isPermanentError(error: unknown): boolean {
+  if (error instanceof NotAvailableError) return true
+  return error instanceof ProblemError && error.problem.status >= 400 && error.problem.status < 500
+}
 
 /** Loads a console area; an area without a backend reads as `unavailable`. While not `enabled` nothing is asked and the answer stays `loading`. */
 export function usePending<T>(
@@ -16,7 +21,7 @@ export function usePending<T>(
     refetchInterval === false
       ? false
       : (query: { state: { error: unknown; data: T | undefined } }) => {
-          if (query.state.error instanceof NotAvailableError) return false
+          if (isPermanentError(query.state.error)) return false
           if (stopWhen && query.state.data !== undefined && stopWhen(query.state.data)) return false
           return refetchInterval
         }

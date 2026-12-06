@@ -45,6 +45,11 @@ function Policy({ view }: { view: PolicyView }) {
             Switch to enforce
           </ButtonLink>
         )}
+        {view.standing === 'enforcing' && (
+          <ButtonLink variant="outline" href={`${policyPath(view.name)}/watch`}>
+            Return to watching
+          </ButtonLink>
+        )}
       </Header>
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">{printable(view.description)}</p>
       {!view.canEnforce && view.whyNot !== undefined && <p className="m-0 max-w-[78ch] text-ink-muted">{printable(view.whyNot)}</p>}

@@ -25,7 +25,8 @@ export function createHttpClient(deps: HttpDeps = {}): ConsoleClient {
     now: deps.now ?? (() => new Date()),
     async canOperate() {
       if (heldToken()) {
-        return (await http.POST('/api/v1/session', { body: {} })).response.status === 204
+        const res = await http.POST('/api/v1/session', { body: {} })
+        if (res.response.status === 204) return true
       }
       try {
         const me = unwrap(undefined, await http.GET('/api/v1/auth/me'))

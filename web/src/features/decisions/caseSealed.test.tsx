@@ -66,4 +66,37 @@ describe('a case that cannot be sealed', () => {
     expect(panel.textContent).not.toContain('\u202E')
     expect(panel.textContent).not.toContain('\u0000')
   })
+
+  it('builds isolate-container link for hex containers and keeps Look at the lineage visible when sealed', async () => {
+    await openCase({ status: 'sealed', canSeal: false, sealed: { ...SEALED, verdict: 'approved' } })
+    const panel = screen.getByRole('region', { name: 'The seal' })
+    const execLink = within(panel).getByRole('link', { name: 'Execute response action' })
+    expect(execLink.getAttribute('href')).toContain('kind=isolate-container')
+    expect(execLink.getAttribute('href')).toContain('container=9c41d07be2a1f3c5d8e0b7a6c4f2e1d')
+    expect(within(panel).getByRole('link', { name: 'Look at the lineage' })).toHaveAttribute('href', CASE_0142.seal.lineageTo)
+  })
+
+  it('falls back to freeze-process when lineage does not carry a hex container ID', async () => {
+    await openCase({
+      status: 'sealed',
+      canSeal: false,
+      sealed: { ...SEALED, verdict: 'approved' },
+      seal: { ...CASE_0142.seal, lineageTo: '/tree/host-process?pid=52699' },
+    })
+    const panel = screen.getByRole('region', { name: 'The seal' })
+    const execLink = within(panel).getByRole('link', { name: 'Execute response action' })
+    expect(execLink.getAttribute('href')).toContain('kind=freeze-process')
+    expect(execLink.getAttribute('href')).toContain('pid=52699')
+    expect(execLink.getAttribute('href')).not.toContain('container=')
+  })
+
+  it('shows a read-only RBAC notice for an OIDC viewer on an open case', async () => {
+    const client = createFixtureClient()
+    client.auth = { me: () => Promise.resolve({ subject: 'u1', name: 'Viewer', email: 'v@example.test', role: 'viewer', source: 'oidc' }) }
+    const seal = vi.spyOn(client.desk, 'seal')
+    await renderAt('/decisions/0142', client)
+    expect(await screen.findByText(/requires the operator or admin role/i)).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(seal).not.toHaveBeenCalled()
+  })
 })

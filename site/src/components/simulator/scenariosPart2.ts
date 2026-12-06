@@ -120,12 +120,12 @@ reads: /proc/<pid>/{maps,fd,ns,exe}  |  NEVER /proc/<pid>/mem`,
   },
   {
     id: 'mcp-read-only',
-    shortTitle: '23 MCP AI Tools',
-    title: 'AI SOC Agent Investigation via 23 MCP Tools (Eyes Only, Zero Auto-Kill)',
+    shortTitle: '28 MCP AI Tools',
+    title: 'AI SOC Agent Investigation via 28 MCP Tools (Eyes Only, Zero Auto-Kill)',
     tagline: 'See how Claude, Cursor, or Codex investigate live clusters safely without ever holding the trigger.',
     audience: 'Developers & SOC Automation Teams',
     docRoute: '/reference/mcp',
-    docLabel: 'Explore all 23 MCP tools',
+    docLabel: 'Explore all 28 MCP tools',
     steps: [
       {
         index: 1,
@@ -142,8 +142,8 @@ reads: /proc/<pid>/{maps,fd,ns,exe}  |  NEVER /proc/<pid>/mem`,
         tone: 'live',
         artifactTitle: 'MCP client bridge (zero mutation token)',
         artifactCode: `ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp
-tools/list -> 23 tools registered:
-  21 strictly ReadOnlyHint=true  (ledger, fleet, kernel, memory, DFIR)
+tools/list -> 28 tools registered:
+  26 strictly ReadOnlyHint=true  (ledger, fleet, AI guard, governance, DFIR)
    2 non-enforcing proposals     (policy_propose, case_recommend)`,
         codeRef: 'internal/adapter/mcp/server.go',
       },

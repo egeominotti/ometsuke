@@ -9,6 +9,8 @@ spec:
   kprobes:
     - call: sys_chmod
       syscall: true
+      ignore:
+        callNotFound: true
       selectors:
         - matchActions:
             - action: Post
@@ -19,6 +21,13 @@ spec:
             - action: Post
     - call: sys_fchmodat
       syscall: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_fchmodat2
+      syscall: true
+      ignore:
+        callNotFound: true
       selectors:
         - matchActions:
             - action: Post

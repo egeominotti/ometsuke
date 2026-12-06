@@ -53,8 +53,12 @@ func (h *Handler) serveAgentForensics(w http.ResponseWriter, r *http.Request) {
 	if h.rejectLegacyForPQNode(w, r, authNode, domainfleet.NodeID(payload.NodeID)) {
 		return
 	}
+	if h.pq != nil && !h.pq.AllowNodeForensics(domainfleet.NodeID(payload.NodeID)) {
+		writeJSONError(w, http.StatusTooManyRequests, "node forensics rate limit exceeded")
+		return
+	}
 	if err := h.forensics.UpsertFleetForensics(r.Context(), payload); err != nil {
-		writeJSONError(w, http.StatusBadRequest, err.Error())
+		writeJSONError(w, http.StatusBadRequest, "invalid fleet forensics payload")
 		return
 	}
 	if hist, ok := h.forensics.(nodeSnapshotHistoryStore); ok && payload.NodeID != "" && !payload.Sweep.CapturedAt.IsZero() {
@@ -75,7 +79,7 @@ func (h *Handler) ServeNodesForensics(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := h.forensics.ListFleetForensics(r.Context())
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		writeJSONError(w, http.StatusInternalServerError, "failed to load fleet forensics")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"nodes": list, "count": len(list)})
@@ -93,7 +97,7 @@ func (h *Handler) ServeNodesIOCHunt(w http.ResponseWriter, r *http.Request) {
 	}
 	nodes, err := h.forensics.ListFleetForensics(r.Context())
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		writeJSONError(w, http.StatusInternalServerError, "failed to load fleet forensics")
 		return
 	}
 	q := forensics.IOCQuery{

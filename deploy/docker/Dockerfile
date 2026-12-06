@@ -13,7 +13,8 @@ ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
-    -o /out/ometsuke ./cmd/ometsuke
+    -o /out/ometsuke ./cmd/ometsuke && \
+    install -d -m 0700 -o 65532 -g 65532 /out/rootfs/var/lib/ometsuke
 
 FROM gcr.io/distroless/static-debian12:nonroot
 
@@ -23,6 +24,7 @@ LABEL org.opencontainers.image.title="Ometsuke" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=builder /out/ometsuke /usr/local/bin/ometsuke
+COPY --from=builder /out/rootfs/var/lib /var/lib
 
 USER 65532:65532
 EXPOSE 7070

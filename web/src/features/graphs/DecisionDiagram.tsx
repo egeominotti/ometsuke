@@ -46,7 +46,11 @@ function isRecorded(edge: Edge, graph: GraphTopology) {
 
 export function DecisionDiagram({ graph }: { graph: GraphTopology }) {
   const [params] = useSearchParams()
-  const [selected, choose] = useState(() => graph.nodes.find((node) => node.id === params.get('step'))?.id ?? graph.start)
+  const stepParam = params.get('step')
+  const [manual, setManual] = useState<{ forParam: string | null; id: string }>()
+  const fromParam = graph.nodes.find((node) => node.id === stepParam)?.id
+  const selected = (manual && manual.forParam === stepParam ? manual.id : undefined) ?? fromParam ?? graph.start
+  const choose = (id: string) => setManual({ forParam: stepParam, id })
   useHelpSelection({ graph_name: graph.name, graph_step: selected })
   const layout = useMemo(() => graphLayout(graph), [graph])
   const arrow = useId()

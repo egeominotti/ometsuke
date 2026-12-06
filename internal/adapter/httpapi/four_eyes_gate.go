@@ -51,12 +51,25 @@ func (s *server) fourEyesConsumer() (FourEyesConsumer, bool) {
 // approval when -require-four-eyes is enabled OR when the caller explicitly attaches
 // a four_eyes_approval_id to an enforcement/containment request.
 func (s *server) enforceFourEyesGate(ctx context.Context, kind, nodeID string, subjects []string, approvalID *string) error {
-	return s.enforceFourEyesGateWithPayload(ctx, kind, nodeID, subjects, approvalID, "")
+	return s.enforceFourEyesGateKindsWithPayload(ctx, []string{kind}, nodeID, subjects, approvalID, "")
+}
+
+// enforceFourEyesGateKinds accepts any matching kind in kinds (e.g. egress-enforce or policy-enforce).
+func (s *server) enforceFourEyesGateKinds(ctx context.Context, kinds []string, nodeID string, subjects []string, approvalID *string) error {
+	return s.enforceFourEyesGateKindsWithPayload(ctx, kinds, nodeID, subjects, approvalID, "")
 }
 
 // enforceFourEyesGateWithPayload additionally verifies that a payload-bound approval
 // matches payload's SHA-256 digest before atomically consuming the single-use seal.
 func (s *server) enforceFourEyesGateWithPayload(ctx context.Context, kind, nodeID string, subjects []string, approvalID *string, payload string) error {
+	return s.enforceFourEyesGateKindsWithPayload(ctx, []string{kind}, nodeID, subjects, approvalID, payload)
+}
+
+func (s *server) enforceFourEyesGateKindsWithPayload(ctx context.Context, kinds []string, nodeID string, subjects []string, approvalID *string, payload string) error {
+	primaryKind := ""
+	if len(kinds) > 0 {
+		primaryKind = kinds[0]
+	}
 	id := ""
 	if approvalID != nil {
 		id = strings.TrimSpace(*approvalID)
@@ -70,7 +83,7 @@ func (s *server) enforceFourEyesGateWithPayload(ctx context.Context, kind, nodeI
 			subj = subjects[0]
 		}
 		return fmt.Errorf("%w: Four-Eyes enforcement mode requires a cosigned approval ID for %s (%s); create and cosign one at POST /api/v1/seals/approvals",
-			errs.ErrSealRequired, kind, subj)
+			errs.ErrSealRequired, primaryKind, subj)
 	}
 	consumer, ok := s.fourEyesConsumer()
 	if !ok {
@@ -86,19 +99,25 @@ func (s *server) enforceFourEyesGateWithPayload(ctx context.Context, kind, nodeI
 	actor := domainauth.OperatorName(ctx, s.operator)
 	now := time.Now().UTC()
 	var lastErr error
-	for _, subj := range subjects {
-		subj = strings.TrimSpace(subj)
-		if subj == "" {
+	for _, kind := range kinds {
+		kind = strings.TrimSpace(kind)
+		if kind == "" {
 			continue
 		}
-		consumed, err := consumer.ConsumeFourEyesApproval(ctx, id, kind, subj, nodeID, actor, now)
-		if err == nil {
-			s.recordGovernanceAudit(ctx, actor, audit.Approved, audit.ActFourEyesConsume, consumed.Subject,
-				fmt.Sprintf("%s kind=%s node=%s req=%s cosign=%s crypto=%v", consumed.ID, consumed.Kind, consumed.NodeID, consumed.RequestedBy, consumed.CosignedBy, consumed.VerifiedCrypto),
-				"Atomically consumed single-use Four-Eyes approval")
-			return nil
+		for _, subj := range subjects {
+			subj = strings.TrimSpace(subj)
+			if subj == "" {
+				continue
+			}
+			consumed, err := consumer.ConsumeFourEyesApproval(ctx, id, kind, subj, nodeID, actor, now)
+			if err == nil {
+				s.recordGovernanceAudit(ctx, actor, audit.Approved, audit.ActFourEyesConsume, consumed.Subject,
+					fmt.Sprintf("%s kind=%s node=%s req=%s cosign=%s crypto=%v", consumed.ID, consumed.Kind, consumed.NodeID, consumed.RequestedBy, consumed.CosignedBy, consumed.VerifiedCrypto),
+					"Atomically consumed single-use Four-Eyes approval")
+				return nil
+			}
+			lastErr = err
 		}
-		lastErr = err
 	}
 	if lastErr != nil {
 		return lastErr

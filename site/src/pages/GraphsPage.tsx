@@ -205,12 +205,39 @@ export function GraphsPage() {
                                 <span>uncertain band</span>
                                 <span>yes &ge; {step.yesAt.toFixed(2)}</span>
                               </div>
-                              <div className="relative h-[8px] border border-border bg-surface-sunken">
-                                <div
-                                  className="absolute top-0 bottom-0 bg-warning-soft border-x border-warning"
-                                  style={{ left: `${step.noAt * 100}%`, right: `${(1 - step.yesAt) * 100}%` }}
+                              <svg
+                                viewBox="0 0 100 8"
+                                preserveAspectRatio="none"
+                                role="img"
+                                aria-label={`Threshold band: no up to ${step.noAt.toFixed(2)}, uncertain between ${step.noAt.toFixed(2)} and ${step.yesAt.toFixed(2)}, yes from ${step.yesAt.toFixed(2)}`}
+                                className="block h-[8px] w-full border border-border bg-surface-sunken"
+                              >
+                                <rect
+                                  x={step.noAt * 100}
+                                  y={0}
+                                  width={Math.max(0, (step.yesAt - step.noAt) * 100)}
+                                  height={8}
+                                  className="fill-warning-soft"
                                 />
-                              </div>
+                                <line
+                                  x1={step.noAt * 100}
+                                  y1={0}
+                                  x2={step.noAt * 100}
+                                  y2={8}
+                                  className="stroke-warning"
+                                  strokeWidth={1}
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                                <line
+                                  x1={step.yesAt * 100}
+                                  y1={0}
+                                  x2={step.yesAt * 100}
+                                  y2={8}
+                                  className="stroke-warning"
+                                  strokeWidth={1}
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                              </svg>
                             </div>
                           )}
                         </div>

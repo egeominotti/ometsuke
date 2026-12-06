@@ -233,4 +233,16 @@ describe('the sealed switch to enforce', () => {
     await renderAt(`/policies/${NAME}/watch`, client)
     expect(await screen.findByRole('heading', { level: 1, name: 'Return to watching' })).toBeInTheDocument()
   })
+
+  it('shows the required Four-Eyes subject and prefilled console link when requireFourEyes is enabled', async () => {
+    const client = createFixtureClient()
+    const preview = await client.policies.enforcePreview(NAME)
+    vi.spyOn(client.policies, 'enforcePreview').mockResolvedValue({ ...preview, requireFourEyes: true })
+    await openSwitch(client)
+    expect(screen.getByText(/Required subject: kind=policy-enforce · subject=shadow-write-guard/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open Four-Eyes console' })).toHaveAttribute(
+      'href',
+      '/governance?tab=four-eyes&kind=policy-enforce&subject=shadow-write-guard',
+    )
+  })
 })

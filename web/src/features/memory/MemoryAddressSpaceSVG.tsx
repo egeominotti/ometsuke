@@ -70,13 +70,19 @@ export function MemoryAddressSpaceSVG({ report, selectedStart, onSelectRegion }:
   const barX = 24
   const barW = 932
 
+  const minSliceW = 8
+  const reservedW = rawSegments.length * minSliceW
+  const flexW = Math.max(0, barW - reservedW)
   const barSlices = rawSegments.reduce<Array<{ id: string; label: string; kb: number; fill: string; x: number; w: number }>>(
-    (acc, seg) => {
+    (acc, seg, idx) => {
       const prev = acc[acc.length - 1]
       const x = prev ? prev.x + prev.w : barX
-      const w = segTotal > 0 ? Math.max(8, Math.round((seg.kb / segTotal) * barW)) : 0
-      const clampedW = Math.min(w, barX + barW - x)
-      if (clampedW > 0) acc.push({ ...seg, x, w: clampedW })
+      const remaining = barX + barW - x
+      const remainingMin = (rawSegments.length - 1 - idx) * minSliceW
+      const isLast = idx === rawSegments.length - 1
+      const targetW = isLast ? remaining : minSliceW + (segTotal > 0 ? Math.round((seg.kb / segTotal) * flexW) : 0)
+      const w = isLast ? Math.max(0, remaining) : Math.max(minSliceW, Math.min(targetW, remaining - remainingMin))
+      if (w > 0) acc.push({ ...seg, x, w })
       return acc
     },
     [],
@@ -168,7 +174,7 @@ export function MemoryAddressSpaceSVG({ report, selectedStart, onSelectRegion }:
                     onSelectRegion(r.start)
                   }
                 }}
-                className="cursor-pointer focus:outline-none"
+                className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <rect
                   x={x}

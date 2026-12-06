@@ -68,7 +68,12 @@ function Row({ row }: { row: AuditRow }) {
       </div>
       <div role="cell" className="flex min-w-0 flex-col">
         <span className="font-semibold">{printable(row.what)}</span>
-        <span className="overflow-hidden font-mono text-code-sm text-ellipsis whitespace-nowrap text-ink-muted">{printable(row.target)}</span>
+        <span
+          title={printable(row.target)}
+          className="overflow-hidden font-mono text-code-sm text-ellipsis whitespace-nowrap text-ink-muted"
+        >
+          {printable(row.target)}
+        </span>
       </div>
       <div role="cell" className="text-ink-muted">
         {printable(row.reason)}
@@ -90,9 +95,10 @@ function AuditTable({ rows }: { rows: AuditRow[] }) {
           <div role="columnheader">Reason given</div>
           <div role="columnheader">By</div>
         </div>
-        {rows.map((row, index) => (
-          <Row key={`${index}:${row.at}`} row={row} />
-        ))}
+        {rows.map((row, index) => {
+          const rowId = 'id' in row && (typeof row.id === 'string' || typeof row.id === 'number') ? String(row.id) : `${String(index)}:${row.at}:${row.what}:${row.target}`
+          return <Row key={rowId} row={row} />
+        })}
       </div>
     </Panel>
   )

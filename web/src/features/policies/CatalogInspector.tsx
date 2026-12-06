@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
+import { messageOf } from '@/api/hooks/loadable'
 import { useClient } from '@/api/provider'
 import { Button, ButtonLink } from '@/components/Button'
 import { DefinitionList } from '@/components/DefinitionList'
@@ -42,11 +43,11 @@ export function CatalogInspector({ policy, liveStanding }: CatalogInspectorProps
   const rows = [
     { label: 'Policy name', value: printable(policy.name), mono: true },
     { label: 'Category', value: categoryLabel(policy.category) },
-    { label: 'Kernel status', value: liveStanding ? `Active (${liveStanding})` : 'Not loaded (unproven)' },
-    { label: 'Kernel hooks', value: meta.hooks.length > 0 ? meta.hooks.join(', ') : 'TracingPolicy', mono: true },
+    { label: 'Kernel status', value: liveStanding ? `Active (${printable(liveStanding)})` : 'Not loaded (unproven)' },
+    { label: 'Kernel hooks', value: meta.hooks.length > 0 ? meta.hooks.map(printable).join(', ') : 'TracingPolicy', mono: true },
     { label: 'Hook kind', value: meta.isSyscall ? 'Syscall kprobe (syscall: true)' : 'Kernel function kprobe (syscall: false)' },
     ...(meta.targets.length > 0
-      ? [{ label: 'Matched targets', value: meta.targets.slice(0, 6).join(', ') + (meta.targets.length > 6 ? ` (+${meta.targets.length - 6} more)` : ''), mono: true }]
+      ? [{ label: 'Matched targets', value: meta.targets.slice(0, 6).map(printable).join(', ') + (meta.targets.length > 6 ? ` (+${meta.targets.length - 6} more)` : ''), mono: true }]
       : []),
   ]
 
@@ -64,7 +65,7 @@ export function CatalogInspector({ policy, liveStanding }: CatalogInspectorProps
       setTuned({ forId: policy.id, yaml: res.yaml, note: res.note })
       setBinaryInput('')
     } catch (e) {
-      setTuneError(e instanceof Error ? e.message : 'Could not update allowlist selector.')
+      setTuneError(messageOf(e))
     } finally {
       setTuneBusy(false)
     }
@@ -114,7 +115,7 @@ export function CatalogInspector({ policy, liveStanding }: CatalogInspectorProps
         )}
         {activeNote !== '' && (
           <div className="flex items-center justify-between gap-[8px] text-caption text-success">
-            <span>{activeNote}</span>
+            <span>{printable(activeNote)}</span>
             <Button variant="outline" size={28} onClick={() => setTuned(undefined)}>
               Revert
             </Button>

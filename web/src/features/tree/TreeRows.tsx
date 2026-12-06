@@ -7,7 +7,7 @@ import { SeverityTag, Tag } from '@/components/Tag'
 import { severityLook } from '@/domain/severity'
 import { clock, clockMinutes } from '@/domain/time'
 import { commandLine, printable } from '@/domain/ids'
-import type { Mark, TreeRow } from '@/domain/tree'
+import { type Mark, mergeMarks, type TreeRow } from '@/domain/tree'
 
 const FROM_PROCFS = 'from-procfs'
 // What a row needs to stay readable (ProcessTree:38-52): the indent, the elbow, the dot and their
@@ -21,9 +21,9 @@ const BASE_WIDTH = 640
 const indent = (depth: number): number => 16 + depth * 28
 
 /** The narrowest grid that shows every row's command: 640px, or what the deepest or most tagged row needs. */
-function gridWidth(rows: TreeRow[], marks: Map<string, Mark>): number {
-  return rows.reduce((wide, row) => {
-    const mark = row.kind === 'process' ? marks.get(row.process.exec_id) : undefined
+function gridWidth(rows: TreeRow[], rowMarks: (Mark | undefined)[]): number {
+  return rows.reduce((wide, row, index) => {
+    const mark = rowMarks[index]
     const tagged = mark !== undefined && (mark.severity !== 'low' || mark.gaps.includes(FROM_PROCFS))
     return Math.max(wide, indent(row.depth) + NEEDS + (tagged ? TAG_ROOM : 0))
   }, BASE_WIDTH)
@@ -89,7 +89,13 @@ interface RowProps {
  */
 function sameRow(a: TreeRow, b: TreeRow): boolean {
   if (a.kind === 'process' && b.kind === 'process') {
-    return a.process === b.process && a.depth === b.depth && a.onPath === b.onPath && a.replacedCount === b.replacedCount
+    return (
+      a.process === b.process &&
+      a.depth === b.depth &&
+      a.onPath === b.onPath &&
+      a.replacedCount === b.replacedCount &&
+      a.foldedExecIds?.length === b.foldedExecIds?.length
+    )
   }
   if (a.kind === 'runs' && b.kind === 'runs') {
     return a.depth === b.depth && a.command === b.command && a.count === b.count && a.everySeconds === b.everySeconds && a.first === b.first
@@ -197,7 +203,11 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
     }
     return { ids: list, idIndex: index }
   }, [rows])
-  const minWidth = useMemo(() => gridWidth(rows, marks), [rows, marks])
+  const rowMarks = useMemo(
+    () => rows.map((row) => (row.kind === 'process' ? mergeMarks(marks, row.foldedExecIds, row.process.exec_id) : undefined)),
+    [rows, marks],
+  )
+  const minWidth = useMemo(() => gridWidth(rows, rowMarks), [rows, rowMarks])
   // The one row Tab reaches: the selected process, else the first.
   const tabbable = selected !== undefined && idIndex.has(selected) ? selected : ids[0]
 
@@ -235,7 +245,7 @@ export function TreeRows({ rows, marks, since, selected, onSelect, footer }: Tre
           <TreeLine
             key={row.kind === 'process' ? row.process.exec_id : `runs-${String(index)}`}
             row={row}
-            mark={row.kind === 'process' ? marks.get(row.process.exec_id) : undefined}
+            mark={rowMarks[index]}
             since={since}
             selected={row.kind === 'process' && row.process.exec_id === selected}
             expanded={row.kind === 'process' && (rows[index + 1]?.depth ?? 0) > row.depth}

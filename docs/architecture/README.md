@@ -7,7 +7,7 @@ This guide describes the four-layer clean architecture implemented in Ometsuke, 
 | This file | Architectural principles, dependency rules, repository layout, automated guards |
 | [domain.md](domain.md) | Domain entities, value objects, DFIR/forensics rules, and enforced invariants |
 | [application.md](application.md) | Driven ports, use cases, and the composition root |
-| [adapters.md](adapters.md) | Driven adapters, HTTP/SSE API, 19-tool MCP server, and web console architecture |
+| [adapters.md](adapters.md) | Driven adapters, HTTP/SSE API, 28-tool MCP server, and web console architecture |
 | [runtime.md](runtime.md) | Event pipelines, seals, concurrency, DFIR/observatory boundaries, security model, failure modes |
 | [quality.md](quality.md) | Single sources of truth, test strategy, verified benchmarks, and supply-chain guarantees |
 
@@ -46,10 +46,10 @@ Adapters never import sibling adapters. Code shared by two or more adapters live
 ## 3. Repository layout
 
 ```text
-cmd/ometsuke/                 CLI entry point (serve, demo, agent, mcp-stdio, benchmark, backup-ledger, egress-*)
+cmd/ometsuke/                 CLI entry point (serve, demo, agent, mcp-stdio, benchmark, backup-ledger, verify-audit, prune-ledger, standby-sync, egress-*)
 api/openapi/                  Single source of truth for the wire contract (bundled into api/openapi.yaml)
-policies/                     108 curated monitor-first Tetragon TracingPolicy templates (7 categories)
-graphs/                       Embedded exec-in-container graph + 16 curated CEL graphs in graphs/catalog/
+policies/                     116 curated monitor-first Tetragon TracingPolicy templates (8 categories, 7 starter packs)
+graphs/                       18 decision graphs (embedded exec-in-container + 17 curated CEL graphs in graphs/catalog/)
 deploy/                       Hardened systemd unit, optional DFIR capability drop-in, Helm chart
 internal/
   domain/
@@ -69,7 +69,7 @@ internal/
     forensics/                Host DFIR sweep (taint decoder, hidden PIDs, persistence, SUID, IOC hunter, SHA-256)
     catalog/                  Curated policy/pack/graph domain metadata
     proposal/                 Non-enforcing agent policy drafts and case recommendations
-    action/                   Sealed response actions (kill-process, isolate-container)
+    action/                   Sealed response actions (freeze-process, kill-process, pause-container, isolate-container)
     alert/, defense/, egress/ Alert rules, autonomous watch profiles, workload egress allowlists
     auth/, fleet/             RBAC roles, identities, multi-host fleet node state
   app/
@@ -88,13 +88,13 @@ internal/
     hostinfo/, metrics/       Linux /proc & host DFIR probes, Tetragon Prometheus loss metrics
     sqlite/, graphfile/       WAL-bounded SQLite repositories (1 writer, 4 readers), YAML graph loader
     cel/, policyschema/       Bounded CEL engine, Tetragon JSON schema validator + binary allowlist synthesizer
-    catalog/                  Embedded loader for 108 policies, 6 starter packs, and 16 decision graphs
+    catalog/                  Embedded loader for 116 policies (8 categories), 7 starter packs, and 17 catalog decision graphs (18 total)
     judge/jev/, judge/liquid/ Pinned probability judge adapters
     llm/, screen/             Five-protocol LLM explainer and prompt-injection screener
     alertdelivery/, webhook/  Webhook, SMTP, Telegram, Slack, PagerDuty, Syslog (RFC 5424), OTLP/HTTP
     egresskernel/, egressjournal/ Local cgroup v2 outbound TCP firewall attachment and journal
     auth/, fleethttp/, fleetagent/, response/ OIDC/token auth, fleet hub/agent, sealed host response adapter
-    httpapi/, mcp/, web/      Generated strict HTTP/SSE API, 19-tool MCP server, embedded React console
+    httpapi/, mcp/, web/      Generated strict HTTP/SSE API, 28-tool MCP server, embedded React console
   bootstrap/                  Config loading, validation, dependency wiring, graceful lifecycle
   archtest/                   Automated layer-dependency and 300-line file-length enforcement
 web/                          React 19 + TypeScript 6 + Vite 8 + Bun console, visual checks, Playwright E2E

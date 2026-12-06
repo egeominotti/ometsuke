@@ -175,3 +175,33 @@ it('configures Slack, PagerDuty, Syslog and OTLP channels without echoing creden
 
   expect(JSON.stringify(await client.alerts.read())).not.toMatch(/secret-slack/)
 })
+
+it('explicitly clears saved SMTP and OTLP credentials when requested', async () => {
+  const user = userEvent.setup()
+  const client = createFixtureClient()
+  const updateChannel = vi.spyOn(client.alerts, 'updateChannel')
+  await renderAt('/alerts', client)
+
+  await user.click(await screen.findByRole('button', { name: /Email.*Off/i }))
+  await user.type(screen.getByLabelText('SMTP host'), 'mail.example.test')
+  await user.type(screen.getByLabelText('From address'), 'sender@example.test')
+  await user.type(screen.getByLabelText('To address'), 'receiver@example.test')
+  await user.type(screen.getByLabelText('SMTP username'), 'old-user')
+  await user.type(screen.getByLabelText('SMTP password'), 'old-pass')
+  await user.click(screen.getByRole('button', { name: 'Save email settings' }))
+  await screen.findByText('Email settings saved.')
+
+  await user.click(screen.getByLabelText('Clear saved SMTP username and password'))
+  await user.click(screen.getByRole('button', { name: 'Save email settings' }))
+  expect(updateChannel).toHaveBeenLastCalledWith('email', expect.objectContaining({ smtp_user: '', smtp_password: '' }))
+
+  await user.click(screen.getByRole('button', { name: /OTLP.*Off/i }))
+  await user.type(screen.getByLabelText('OTLP/HTTP logs endpoint'), 'https://otel.example.test/v1/logs')
+  await user.type(screen.getByLabelText('Bearer token (optional)'), 'old-token')
+  await user.click(screen.getByRole('button', { name: 'Save OTLP settings' }))
+  await screen.findByText('OTLP settings saved.')
+
+  await user.click(screen.getByLabelText('Clear saved bearer token'))
+  await user.click(screen.getByRole('button', { name: 'Save OTLP settings' }))
+  expect(updateChannel).toHaveBeenLastCalledWith('otlp', expect.objectContaining({ otlp_bearer_token: '' }))
+})

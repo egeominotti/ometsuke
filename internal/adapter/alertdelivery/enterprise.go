@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -90,7 +91,7 @@ func (s *Sink) sendOTLP(ctx context.Context, d alert.Destination, n alert.Notifi
 
 func (s *Sink) sendSyslog(ctx context.Context, d alert.Destination, n alert.Notification) error {
 	addr := net.JoinHostPort(d.SyslogHost, strconv.Itoa(d.SyslogPort))
-	dialer := &net.Dialer{Timeout: deliveryTimeout}
+	dialer := serviceurl.SafeDialer(deliveryTimeout)
 	var conn net.Conn
 	var err error
 	if d.SyslogTLS {

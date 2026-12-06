@@ -147,11 +147,15 @@ export function DeliverySettings({ view }: { view: View }) {
         if (document.activeElement === document.body) channelButton.current?.focus()
       })
       void cache.invalidateQueries({ queryKey })
+      void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (failure) {
       if (failure instanceof ProblemError && failure.problem.status === 409) {
         setConflict(true)
         void cache.invalidateQueries({ queryKey })
-      } else setError(messageOf(failure))
+      } else {
+        if (failure instanceof ProblemError && failure.problem.status === 403) void access.refetch()
+        setError(messageOf(failure))
+      }
     } finally {
       inFlight.current = false
       setBusy(false)

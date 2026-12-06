@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -11,30 +12,35 @@ import (
 // CountWatchlist returns the total count of persistent IOC watchlist items without loading rows.
 func (s *Store) CountWatchlist(ctx context.Context) (int, error) {
 	var n int
-	err := s.reads.QueryRowContext(ctx, `SELECT COUNT(*) FROM ioc_watchlist`).Scan(&n)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM ioc_watchlist`).Scan(&n)
+	})
 	return n, err
 }
 
 // ListWatchlist returns all operator-managed persistent IOC indicators.
 func (s *Store) ListWatchlist(ctx context.Context) ([]forensics.WatchlistItem, error) {
-	rows, err := s.reads.QueryContext(ctx,
-		`SELECT id, kind, value, label, severity, mitre, source, created_at
-		 FROM ioc_watchlist ORDER BY id DESC LIMIT 1000`)
-	if err != nil {
-		return nil, fmt.Errorf("list ioc watchlist: %w", err)
-	}
-	defer rows.Close()
 	out := []forensics.WatchlistItem{}
-	for rows.Next() {
-		var it forensics.WatchlistItem
-		var at int64
-		if err := rows.Scan(&it.ID, &it.Kind, &it.Value, &it.Label, &it.Severity, &it.MITRE, &it.Source, &at); err != nil {
-			return nil, err
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx,
+			`SELECT id, kind, value, label, severity, mitre, source, created_at
+			 FROM ioc_watchlist ORDER BY id DESC LIMIT 1000`)
+		if err != nil {
+			return fmt.Errorf("list ioc watchlist: %w", err)
 		}
-		it.CreatedAt = time.Unix(0, at).UTC()
-		out = append(out, it)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			var it forensics.WatchlistItem
+			var at int64
+			if err := rows.Scan(&it.ID, &it.Kind, &it.Value, &it.Label, &it.Severity, &it.MITRE, &it.Source, &at); err != nil {
+				return err
+			}
+			it.CreatedAt = time.Unix(0, at).UTC()
+			out = append(out, it)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // UpsertWatchlist validates and stores one or more persistent IOC indicators.
@@ -55,6 +61,7 @@ func (s *Store) UpsertWatchlist(ctx context.Context, items []forensics.Watchlist
 		if !it.CreatedAt.IsZero() {
 			at = it.CreatedAt.UTC()
 		}
+		var createdNs int64
 		err = tx.QueryRowContext(ctx,
 			`INSERT INTO ioc_watchlist (kind, value, label, severity, mitre, source, created_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -62,11 +69,11 @@ func (s *Store) UpsertWatchlist(ctx context.Context, items []forensics.Watchlist
 			   label=excluded.label, severity=excluded.severity, mitre=excluded.mitre, source=excluded.source
 			 RETURNING id, created_at`,
 			it.Kind, it.Value, it.Label, it.Severity, it.MITRE, it.Source, at.UnixNano(),
-		).Scan(&it.ID, new(int64))
+		).Scan(&it.ID, &createdNs)
 		if err != nil {
 			return nil, fmt.Errorf("upsert ioc %s=%s: %w", it.Kind, it.Value, err)
 		}
-		it.CreatedAt = at
+		it.CreatedAt = time.Unix(0, createdNs).UTC()
 		saved = append(saved, it)
 	}
 	if err := tx.Commit(); err != nil {

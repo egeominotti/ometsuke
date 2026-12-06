@@ -77,7 +77,8 @@ func (s *server) handleAuditVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	rep, err := s.enterprise.VerifyAuditChain(r.Context())
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "verify audit chain failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to verify audit chain.")
 		return
 	}
 	writeEnterpriseJSON(w, http.StatusOK, rep)
@@ -116,7 +117,8 @@ func (s *server) handleForensicsHistory(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "list forensics history failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to load forensics snapshot history.")
 		return
 	}
 	writeEnterpriseJSON(w, http.StatusOK, map[string]any{"dfir": dfirList, "hardening": hardList})
@@ -139,7 +141,8 @@ func (s *server) handleForensicsSnapshot(w http.ResponseWriter, r *http.Request)
 	host, _ := os.Hostname()
 	entries, _, err := s.memoryLedgerContext(ctx)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(ctx, "read ledger for forensics snapshot failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to read ledger context.")
 		return
 	}
 	prev, _ := s.enterprise.LatestDFIRSnapshot(ctx)
@@ -147,7 +150,8 @@ func (s *server) handleForensicsSnapshot(w http.ResponseWriter, r *http.Request)
 	diff := forensics.DiffSweeps(prev, curr)
 	meta, err := s.enterprise.SaveDFIRSnapshot(ctx, curr)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(ctx, "save forensics snapshot failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to save forensics snapshot.")
 		return
 	}
 	var hMeta forensics.HardeningSnapshotMeta
@@ -195,20 +199,20 @@ func (s *server) handleForensicsDNS(w http.ResponseWriter, r *http.Request) {
 	}
 	allowedNodes, scoped := s.allowedNodeSet(r.Context())
 	var entries []ledger.Entry
-	if nodeFilter != "" && s.viewer != nil {
-		page, err := s.viewer.Entries(r.Context(), ledger.Query{Node: nodeFilter, Limit: ledger.MaxLimit})
+	if s.viewer != nil {
+		q := ledger.Query{Limit: ledger.MaxLimit}
+		if nodeFilter != "" {
+			q.Node = nodeFilter
+		} else if scoped {
+			q.AllowedNodes = allowedNodesList(allowedNodes)
+		}
+		page, err := s.viewer.Entries(r.Context(), q)
 		if err != nil {
-			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			s.log.ErrorContext(r.Context(), "read ledger for dns forensics failed", "err", err)
+			writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to read DNS telemetry.")
 			return
 		}
 		entries = page.Entries
-	} else {
-		var err error
-		entries, _, err = s.memoryLedgerContext(r.Context())
-		if err != nil {
-			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
-			return
-		}
 	}
 	agg := map[string]*firewallmap.DNSObservation{}
 	for _, e := range entries {

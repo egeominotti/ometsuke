@@ -45,8 +45,11 @@ EOF
 cat > "$STAGE/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
+if ! getent group ometsuke >/dev/null 2>&1; then
+  groupadd --system ometsuke || true
+fi
 if ! id -u ometsuke >/dev/null 2>&1; then
-  useradd --system --home-dir /var/lib/ometsuke --shell /usr/sbin/nologin ometsuke || true
+  useradd --system --gid ometsuke --home-dir /var/lib/ometsuke --shell /usr/sbin/nologin ometsuke || true
 fi
 install -d -m 0700 -o ometsuke -g ometsuke /var/lib/ometsuke
 if command -v systemctl >/dev/null 2>&1; then

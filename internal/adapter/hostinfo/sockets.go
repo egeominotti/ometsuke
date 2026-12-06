@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	maxLiveSockets = 4096
-	socketCacheTTL = 1 * time.Second
+	maxListenSockets      = 2048
+	maxEstablishedSockets = 2048
+	socketCacheTTL        = 1 * time.Second
 )
 
 var (
@@ -54,6 +55,7 @@ func slicesCloneSockets(in []firewallmap.SocketInfo) []firewallmap.SocketInfo {
 func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 	var out []firewallmap.SocketInfo
 	foundAny := false
+	listens, estabs := 0, 0
 	for _, src := range []struct {
 		rel, proto string
 		v6         bool
@@ -76,11 +78,23 @@ func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 				first = false
 				continue
 			}
-			if len(out) >= maxLiveSockets {
+			if listens >= maxListenSockets && estabs >= maxEstablishedSockets {
 				break
 			}
 			fields := strings.Fields(sc.Text())
 			if len(fields) < 4 {
+				continue
+			}
+			state := procNetState(fields[3], src.proto)
+			if state == "LISTEN" {
+				if listens >= maxListenSockets {
+					continue
+				}
+			} else if state == "ESTABLISHED" {
+				if estabs >= maxEstablishedSockets {
+					continue
+				}
+			} else {
 				continue
 			}
 			lAddr, lPort, ok1 := parseProcNetAddr(fields[1], src.v6)
@@ -88,9 +102,10 @@ func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 			if !ok1 || !ok2 {
 				continue
 			}
-			state := procNetState(fields[3], src.proto)
-			if state != "LISTEN" && state != "ESTABLISHED" {
-				continue
+			if state == "LISTEN" {
+				listens++
+			} else {
+				estabs++
 			}
 			scope := "loopback"
 			if lAddr == "0.0.0.0" || lAddr == "::" || (!strings.HasPrefix(lAddr, "127.") && lAddr != "::1") {
@@ -107,7 +122,7 @@ func ReadLiveSocketsFrom(procRoot string) ([]firewallmap.SocketInfo, bool) {
 			})
 		}
 		_ = f.Close()
-		if len(out) >= maxLiveSockets {
+		if listens >= maxListenSockets && estabs >= maxEstablishedSockets {
 			break
 		}
 	}

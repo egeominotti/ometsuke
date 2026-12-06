@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -26,6 +27,7 @@ func New() *Sink {
 		telegramOrigin: "https://" + alert.TelegramHost,
 		client: &http.Client{
 			Timeout:       deliveryTimeout,
+			Transport:     serviceurl.NewTransport(),
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}

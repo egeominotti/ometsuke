@@ -71,6 +71,8 @@ export function destClassMeta(destClass: string): { label: string; tone: Tone } 
       return { label: 'external', tone: 'live' }
     case 'loopback':
       return { label: 'loopback', tone: 'success' }
+    case 'kernel-sock':
+      return { label: 'kernel socket', tone: 'info' }
     default:
       return { label: 'private LAN', tone: 'info' }
   }

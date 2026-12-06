@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { enterpriseApi } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
 import { useActiveNode } from '@/api/nodeScope'
 import { Button } from '@/components/Button'
 import { Select } from '@/components/Field'
@@ -13,23 +14,37 @@ import { daySecond } from '@/domain/time'
 export function ForensicsBaselinePanel() {
   const qc = useQueryClient()
   const activeNode = useActiveNode()
-  const [fromId, setFromId] = useState('')
-  const [toId, setToId] = useState('')
+  const [selection, setSelection] = useState<{ node: string | null; from: string; to: string }>({
+    node: activeNode,
+    from: '',
+    to: '',
+  })
+  const fromId = selection.node === activeNode ? selection.from : ''
+  const toId = selection.node === activeNode ? selection.to : ''
+  const setFromId = (from: string) => setSelection((prev) => ({ node: activeNode, from, to: prev.node === activeNode ? prev.to : '' }))
+  const setToId = (to: string) => setSelection((prev) => ({ node: activeNode, from: prev.node === activeNode ? prev.from : '', to }))
   const copyHash = useCopy()
 
-  const auditQuery = useQuery({ queryKey: ['enterprise', 'audit-verify'], queryFn: () => enterpriseApi.verifyAudit(), retry: false })
+  const auditQuery = useQuery({
+    queryKey: ['enterprise', 'audit-verify'],
+    queryFn: ({ signal }) => enterpriseApi.verifyAudit(signal),
+    retry: false,
+  })
   const diffQuery = useQuery({
     queryKey: ['enterprise', 'dfir-diff', activeNode ?? 'local', fromId, toId],
-    queryFn: () =>
-      enterpriseApi.forensicsDiff({
-        ...(fromId !== '' ? { from: Number(fromId) } : {}),
-        ...(toId !== '' ? { to: Number(toId) } : {}),
-      }),
+    queryFn: ({ signal }) =>
+      enterpriseApi.forensicsDiff(
+        {
+          ...(fromId !== '' ? { from: Number(fromId) } : {}),
+          ...(toId !== '' ? { to: Number(toId) } : {}),
+        },
+        signal,
+      ),
     retry: false,
   })
   const histQuery = useQuery({
     queryKey: ['enterprise', 'dfir-history', activeNode ?? 'local'],
-    queryFn: () => enterpriseApi.forensicsHistory(),
+    queryFn: ({ signal }) => enterpriseApi.forensicsHistory(signal),
     retry: false,
   })
 
@@ -59,10 +74,10 @@ export function ForensicsBaselinePanel() {
           </div>
           {auditQuery.isError ? (
             <p role="alert" className="m-0 text-caption text-danger">
-              {auditQuery.error instanceof Error ? auditQuery.error.message : 'Could not verify audit chain.'}
+              {printable(messageOf(auditQuery.error))}
             </p>
           ) : (
-            <p className="m-0 text-body text-ink">{chain?.reason ?? 'Verifying append-only audit log integrity…'}</p>
+            <p className="m-0 text-body text-ink">{chain?.reason ? printable(chain.reason) : 'Verifying append-only audit log integrity…'}</p>
           )}
           {chain !== undefined && (
             <div className="flex flex-wrap items-center justify-between gap-[8px] font-mono text-code-sm text-ink-muted">
@@ -85,10 +100,10 @@ export function ForensicsBaselinePanel() {
           </div>
           {diffQuery.isError ? (
             <p role="alert" className="m-0 text-caption text-danger">
-              {diffQuery.error instanceof Error ? diffQuery.error.message : 'Could not compute DFIR baseline diff.'}
+              {printable(messageOf(diffQuery.error))}
             </p>
           ) : (
-            <p className="m-0 text-body text-ink">{diff?.summary ?? 'Comparing host state with stored baseline…'}</p>
+            <p className="m-0 text-body text-ink">{diff?.summary ? printable(diff.summary) : 'Comparing host state with stored baseline…'}</p>
           )}
           {(history?.dfir.length ?? 0) > 0 && (
             <div className="flex flex-wrap items-center gap-[8px]">
@@ -125,7 +140,7 @@ export function ForensicsBaselinePanel() {
           )}
           {saveMut.isError && (
             <p role="alert" className="m-0 text-caption text-danger">
-              {saveMut.error instanceof Error ? saveMut.error.message : 'Could not save baseline snapshot.'}
+              {printable(messageOf(saveMut.error))}
             </p>
           )}
         </Panel>
@@ -147,8 +162,14 @@ export function ForensicsBaselinePanel() {
             {diff.added_suid.map((s, i) => (
               <li key={`as-${String(i)}`}>{`+ SUID ${printable(s.path)} (${printable(s.mode)})`}</li>
             ))}
+            {diff.removed_suid.map((s, i) => (
+              <li key={`rs-${String(i)}`}>{`- SUID ${printable(s.path)} (${printable(s.mode)})`}</li>
+            ))}
             {diff.added_suspicious_modules.map((m) => (
               <li key={`mod-${m}`}>{`+ suspicious kernel module ${printable(m)}`}</li>
+            ))}
+            {(diff.removed_suspicious_modules ?? []).map((m) => (
+              <li key={`rmod-${m}`}>{`- suspicious kernel module ${printable(m)}`}</li>
             ))}
             {diff.new_hidden_pids.map((pid) => (
               <li key={`pid-${String(pid)}`}>{`+ hidden PID ${String(pid)}`}</li>
@@ -163,7 +184,7 @@ export function ForensicsBaselinePanel() {
         </div>
         {histQuery.isError ? (
           <div role="alert" className="p-[16px] text-caption text-danger">
-            {histQuery.error instanceof Error ? histQuery.error.message : 'Could not load snapshot history.'}
+            {printable(messageOf(histQuery.error))}
           </div>
         ) : (history?.dfir.length ?? 0) === 0 ? (
           <div className="p-[16px] text-body text-ink-muted">

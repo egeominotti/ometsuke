@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/egeominotti/ometsuke/internal/adapter/mcp/protocol"
 	"github.com/egeominotti/ometsuke/internal/adapter/shared/apitypes"
@@ -62,7 +63,7 @@ func screenValue(v any, sensitive bool, fieldNames map[string]bool) any {
 			return disclosure.Redacted
 		}
 		clean, _ := disclosure.Redact(x)
-		return clean
+		return escapeInvisible(clean)
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, value := range x {
@@ -123,4 +124,28 @@ func screenList(list []any, sensitive bool, fieldNames map[string]bool) []any {
 		}
 	}
 	return list
+}
+
+// escapeInvisible replaces Unicode format/bidi/tag-block control runes with \uXXXX
+// escapes so hidden prompt-injection payloads cannot reach MCP LLM clients verbatim.
+func escapeInvisible(s string) string {
+	if !strings.ContainsFunc(s, disclosure.Invisible) {
+		return s
+	}
+	var out strings.Builder
+	out.Grow(len(s) + 16)
+	for _, r := range s {
+		if !disclosure.Invisible(r) {
+			out.WriteRune(r)
+			continue
+		}
+		if r > 0xffff {
+			hi, lo := utf16.EncodeRune(r)
+			out.WriteString(`\u` + strconv.FormatUint(uint64(hi)|0x10000, 16)[1:])
+			out.WriteString(`\u` + strconv.FormatUint(uint64(lo)|0x10000, 16)[1:])
+			continue
+		}
+		out.WriteString(`\u` + strconv.FormatUint(uint64(r)|0x10000, 16)[1:])
+	}
+	return out.String()
 }

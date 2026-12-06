@@ -96,11 +96,15 @@ func forwardEventStream(ctx context.Context, src port.EventSource, pq *fleetagen
 		<-done
 	}()
 	batch := make([]ledger.Entry, 0, batchLimit)
-	flush := func(flushCtx context.Context) {
+	var retryAfter time.Time
+	retryBackoff := time.Second
+	flush := func(flushCtx context.Context, force bool) {
 		if len(batch) == 0 {
 			return
 		}
-		ring.add(batch)
+		if !force && !retryAfter.IsZero() && time.Now().Before(retryAfter) {
+			return
+		}
 		var err error
 		if pq != nil {
 			err = pq.ForwardEntries(flushCtx, batch, nil)
@@ -108,18 +112,22 @@ func forwardEventStream(ctx context.Context, src port.EventSource, pq *fleetagen
 			err = legacy.ForwardEntries(flushCtx, batch)
 		}
 		if err != nil {
-			log.Warn("fleet forward failed; retaining bounded batch for retry", "count", len(batch), "err", err)
+			log.Warn("fleet forward failed; retaining bounded batch for retry", "count", len(batch), "retry_in", retryBackoff, "err", err)
+			retryAfter = time.Now().Add(retryBackoff)
+			retryBackoff = min(retryBackoff*2, 30*time.Second)
 			if len(batch) > maxRetryQueue {
 				batch = append(batch[:0], batch[len(batch)-maxRetryQueue:]...)
 			}
 			return
 		}
+		retryAfter = time.Time{}
+		retryBackoff = time.Second
 		batch = batch[:0]
 	}
 	shutdownFlush := func() {
 		fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancel()
-		flush(fctx)
+		flush(fctx, true)
 	}
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
@@ -129,19 +137,20 @@ func forwardEventStream(ctx context.Context, src port.EventSource, pq *fleetagen
 			shutdownFlush()
 			return nil
 		case <-tick.C:
-			flush(ctx)
+			flush(ctx, false)
 		case it, ok := <-ch:
 			if !ok {
-				flush(ctx)
+				flush(ctx, true)
 				return nil
 			}
 			if it.err != nil {
-				flush(ctx)
+				flush(ctx, true)
 				return it.err
 			}
+			ring.add([]ledger.Entry{it.entry})
 			batch = append(batch, it.entry)
 			if len(batch) >= batchLimit {
-				flush(ctx)
+				flush(ctx, false)
 			}
 		}
 	}

@@ -168,6 +168,7 @@ type server struct {
 	operator        string
 	requireFourEyes bool
 	wormPusher      WORMPusher
+	metricsChain    metricsChainCache
 }
 
 var _ apitypes.StrictServerInterface = (*server)(nil)

@@ -94,6 +94,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 		case <-s.shutdown:
 			return
 		case <-ping.C:
+			if scoped {
+				allowedNodes, scoped = s.allowedNodeSet(r.Context())
+			}
 			msg = []byte(": ping\n\n")
 		case e, ok := <-sub.C():
 			if !ok {

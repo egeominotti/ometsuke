@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router'
 import type { LiveStatus } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { containerKeysFor } from '@/api/hooks/useContainerFreshness'
@@ -39,9 +40,20 @@ function containerWords(id: string, containers: S['Container'][]): string {
   return printable(name === '' ? shortContainerId(id) : name)
 }
 
-function Row({ entry, containers }: { entry: S['Entry']; containers: S['Container'][] }) {
+function Row({ entry, containers, onOpen }: { entry: S['Entry']; containers: S['Container'][]; onOpen: (id: string) => void }) {
   return (
-    <div role="row" className={`${GRID} min-h-[32px] items-center px-[16px]`}>
+    <div
+      role="row"
+      tabIndex={0}
+      onClick={() => onOpen(entry.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpen(entry.id)
+        }
+      }}
+      className={`${GRID} min-h-[32px] cursor-pointer items-center px-[16px] hover:bg-surface-sunken`}
+    >
       <div role="cell" className={`${SMALL_MONO} text-ink-muted`}>
         {printable(clock(entry.at))}
       </div>
@@ -72,13 +84,14 @@ function Row({ entry, containers }: { entry: S['Entry']; containers: S['Containe
 }
 
 /** Latest entries (Main:128-149): the six newest rows of the ledger, live, with a link to all of them. */
-export function LatestEntries({ realtime = false }: { realtime?: boolean }) {
+export function LatestEntries({ realtime = false, windowSeconds }: { realtime?: boolean; windowSeconds?: number }) {
+  const navigate = useNavigate()
   const containers = useContainers()
   const listed = containers.status === 'ready' ? containers.data : undefined
   // A live entry of a container not listed yet reads the containers again, so its name comes.
   const learn = useStaleOn((entry) => {
     const keys = containerKeysFor(entry, listed)
-    if (realtime) keys.push(liveDensityKey)
+    if (realtime) keys.push(liveDensityKey(windowSeconds))
     return keys
   })
   const ledger = useLedger(ALL, { limit: LATEST, onEntry: learn })
@@ -101,7 +114,7 @@ export function LatestEntries({ realtime = false }: { realtime?: boolean }) {
         <Panel scroll label="Table of the latest entries">
           <div role="table" aria-label="Latest entries" className="min-w-[820px] tabular-nums">
             {ledger.rows.map((entry) => (
-              <Row key={entry.id} entry={entry} containers={named} />
+              <Row key={entry.id} entry={entry} containers={named} onOpen={(id) => void navigate(`/events?entry=${encodeURIComponent(id)}`)} />
             ))}
           </div>
           {ledger.message !== undefined && (

@@ -36,9 +36,23 @@ func (s *HubSecurity) VerifyAgentEnvelope(ctx context.Context, rawToken, ctxLabe
 	return cred, nil
 }
 
+type pqHistoryStore interface {
+	HasPQCredForNode(ctx context.Context, nodeID domainfleet.NodeID) (bool, error)
+}
+
 // LookupNodeCred returns the active Post-Quantum credential for nodeID.
 func (s *HubSecurity) LookupNodeCred(ctx context.Context, nodeID domainfleet.NodeID) (domainfleet.NodeCredential, bool, error) {
 	return s.store.LookupActiveCredByNode(ctx, nodeID)
+}
+
+// HasPQCredHistory reports whether nodeID has ever been enrolled with PQ credentials
+// (including revoked nodes) so legacy shared tokens cannot impersonate revoked PQ nodes.
+func (s *HubSecurity) HasPQCredHistory(ctx context.Context, nodeID domainfleet.NodeID) (bool, error) {
+	if hs, ok := s.store.(pqHistoryStore); ok {
+		return hs.HasPQCredForNode(ctx, nodeID)
+	}
+	_, active, err := s.store.LookupActiveCredByNode(ctx, nodeID)
+	return active, err
 }
 
 // RecordTLSKex updates the observed TLS 1.3 negotiated curve for nodeID.

@@ -144,7 +144,7 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
                   onSelectPid(u.pid)
                 }
               }}
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <rect
                 x={24}
@@ -191,7 +191,7 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
                     onSelectPid(h.pids[0])
                   }
                 }}
-                className="cursor-pointer focus:outline-none"
+                className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <rect
                   x={372}
@@ -209,7 +209,7 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
                   {truncate(h.hook, 28)}
                 </text>
                 <text x={400} y={y + 28} className="fill-ink-muted font-mono text-[10px]">
-                  {`→ kernel:${h.subsystem} · ${String(h.pids.length)} pid(s)`}
+                  {`→ kernel:${printable(h.subsystem)} · ${String(h.pids.length)} pid(s)`}
                 </text>
                 <text x={646} y={y + 21} textAnchor="end" className="fill-live font-mono text-[11px] font-semibold">
                   {`${String(h.hits)}x`}
@@ -236,12 +236,12 @@ export function KernelTopologySVG({ snapshot, selectedPid, onSelectPid, onSelect
                   onSelectSubsystem(sub)
                 }
               }}
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <rect x={730} y={y} width={286} height={34} className="fill-bg stroke-border" strokeWidth={1} />
               <rect x={730} y={y} width={4} height={34} className={hookHits > 0 ? 'fill-warning' : 'fill-border-strong'} />
               <text x={742} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">
-                {`kernel:${sub}`}
+                {`kernel:${printable(sub)}`}
               </text>
               <text x={742} y={y + 28} className="fill-ink-muted font-mono text-[10px]">
                 {`${String(count)} ring-0 kernel thread(s)`}

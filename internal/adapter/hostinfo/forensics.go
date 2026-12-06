@@ -37,7 +37,7 @@ func RunForensicsSweepFrom(rootFS, procRoot string, observedPIDs []uint32) foren
 	}
 
 	// Cross-view hidden PID detection: probe observed PIDs missing from /proc readdir.
-	// Filter out non-leader Linux thread IDs (Tgid != pid) and processes spawned after the first readdir.
+	// Filter out non-leader Linux threads (Tgid != pid) and short-lived processes.
 	checked := len(raw.ProcDirPIDs)
 	seenProbe := make(map[uint32]bool)
 	var candidates []uint32
@@ -49,17 +49,19 @@ func RunForensicsSweepFrom(rootFS, procRoot string, observedPIDs []uint32) foren
 		checked++
 		pidDir := filepath.Join(procRoot, strconv.FormatUint(uint64(pid), 10))
 		if _, err := os.Stat(filepath.Join(pidDir, "stat")); err == nil {
-			if isNonLeaderThread(filepath.Join(pidDir, "status"), pid) {
-				continue
+			if isLeader, exists := isLeaderProcess(filepath.Join(pidDir, "status"), pid); exists && isLeader {
+				candidates = append(candidates, pid)
 			}
-			candidates = append(candidates, pid)
 		}
 	}
 	if len(candidates) > 0 {
 		recheck := readProcDirPIDs(procRoot)
 		for _, pid := range candidates {
+			pidDir := filepath.Join(procRoot, strconv.FormatUint(uint64(pid), 10))
 			if !recheck[pid] {
-				raw.DirectProbePIDs = append(raw.DirectProbePIDs, pid)
+				if _, err := os.Stat(filepath.Join(pidDir, "stat")); err == nil {
+					raw.DirectProbePIDs = append(raw.DirectProbePIDs, pid)
+				}
 			}
 		}
 	}
@@ -140,9 +142,8 @@ func scanPersistence(rootFS string) []forensics.PersistenceArtifact {
 			if strings.Contains(strings.ToLower(line), "command=") {
 				hasCmd = true
 			}
-			fields := strings.Fields(line)
-			if len(fields) > 0 && len(types) < 4 {
-				types = append(types, fields[0])
+			if kt := extractSSHKeyType(line); kt != "" && len(types) < 4 {
+				types = append(types, kt)
 			}
 		}
 		if keyCount > 0 {
@@ -254,47 +255,4 @@ func scanSUIDBinaries(rootFS string) []forensics.SUIDBinary {
 		}
 	}
 	return out
-}
-
-func readProcDirPIDs(procRoot string) map[uint32]bool {
-	out := make(map[uint32]bool)
-	entries, err := os.ReadDir(procRoot)
-	if err != nil {
-		return out
-	}
-	for _, e := range entries {
-		if e.IsDir() {
-			if pid, err := strconv.ParseUint(e.Name(), 10, 32); err == nil && pid > 0 {
-				out[uint32(pid)] = true
-			}
-		}
-	}
-	return out
-}
-
-func isNonLeaderThread(statusPath string, pid uint32) bool {
-	b, err := os.ReadFile(statusPath)
-	if err != nil {
-		return false
-	}
-	for line := range strings.SplitSeq(string(b), "\n") {
-		if strings.HasPrefix(line, "Tgid:") {
-			if fields := strings.Fields(line); len(fields) >= 2 {
-				if tgid, err := strconv.ParseUint(fields[1], 10, 32); err == nil && tgid > 0 {
-					return uint32(tgid) != pid
-				}
-			}
-			return false
-		}
-	}
-	return false
-}
-
-func truncateLine(s string, maxLen int) string {
-	s = strings.ReplaceAll(s, "\n", " ; ")
-	r := []rune(s)
-	if len(r) > maxLen && maxLen > 1 {
-		return string(r[:maxLen-1]) + "…"
-	}
-	return s
 }

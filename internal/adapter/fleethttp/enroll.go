@@ -79,17 +79,17 @@ func (h *Handler) serveRotate(w http.ResponseWriter, r *http.Request) {
 }
 
 // rejectLegacyForPQNode prevents a holder of the legacy shared node token from
-// impersonating a node that is already enrolled with Post-Quantum credentials.
+// impersonating a node that is (or was ever) enrolled with Post-Quantum credentials.
 func (h *Handler) rejectLegacyForPQNode(w http.ResponseWriter, r *http.Request, authNode, targetNode domainfleet.NodeID) bool {
 	if authNode != "" || h.pq == nil || targetNode == "" {
 		return false
 	}
-	_, active, err := h.pq.LookupNodeCred(r.Context(), targetNode)
+	hasPQ, err := h.pq.HasPQCredHistory(r.Context(), targetNode)
 	if err != nil {
 		writeJSONError(w, http.StatusServiceUnavailable, "failed to verify node Post-Quantum credential state")
 		return true
 	}
-	if active {
+	if hasPQ {
 		writeJSONError(w, http.StatusUnauthorized, "node requires Post-Quantum signed envelope authentication")
 		return true
 	}
@@ -110,6 +110,10 @@ func (h *Handler) verifyPQRequest(w http.ResponseWriter, r *http.Request, ctxLab
 	var env pqc.SignedEnvelope
 	if err := decodeJSON(r, &env); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "invalid signed envelope")
+		return domainfleet.NodeCredential{}, nil, false
+	}
+	if env.NodeID != "" && !h.pq.AllowNodeRPC(domainfleet.NodeID(env.NodeID)) {
+		writeJSONError(w, http.StatusTooManyRequests, "node request rate limit exceeded")
 		return domainfleet.NodeCredential{}, nil, false
 	}
 	cred, err := h.pq.VerifyAgentEnvelope(r.Context(), tok, ctxLabel, env)
@@ -143,6 +147,10 @@ func (h *Handler) decodeAgentPayload(w http.ResponseWriter, r *http.Request, ctx
 		var env pqc.SignedEnvelope
 		if err := json.Unmarshal(body, &env); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid pq envelope")
+			return "", nil, false
+		}
+		if env.NodeID != "" && !h.pq.AllowNodeRPC(domainfleet.NodeID(env.NodeID)) {
+			writeJSONError(w, http.StatusTooManyRequests, "node request rate limit exceeded")
 			return "", nil, false
 		}
 		cred, err := h.pq.VerifyAgentEnvelope(r.Context(), tok, ctxLabel, env)

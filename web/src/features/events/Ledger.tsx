@@ -71,11 +71,19 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
   // A row that took the selection from the keyboard takes the focus once it is drawn.
   useEffect(() => {
     const id = focusNext.current
-    const element = id === undefined ? undefined : elements.current.get(id)
+    if (id === undefined) return
+    const element = elements.current.get(id)
     if (element !== undefined) {
       element.focus()
       focusNext.current = undefined
+    } else if (!rows.some((r) => r.id === id)) {
+      focusNext.current = undefined
     }
+  })
+
+  const latest = useRef({ rows, onSelect, virtualizer })
+  useEffect(() => {
+    latest.current = { rows, onSelect, virtualizer }
   })
 
   const register = useCallback((id: string, element: HTMLDivElement | null) => {
@@ -83,20 +91,21 @@ export function Ledger({ entries, selected, onSelect, hasOlder, loadOlder, foote
     else elements.current.set(id, element)
   }, [])
 
-  const onKey = (event: KeyboardEvent<HTMLDivElement>, id: string) => {
+  const onKey = useCallback((event: KeyboardEvent<HTMLDivElement>, id: string) => {
     const step = gridMove(event.key)
     if (step === undefined) return
     event.preventDefault()
+    const { rows: currentRows, onSelect: selectRow, virtualizer: currentVirt } = latest.current
     const index = step(
-      rows.findIndex((r) => r.id === id),
-      rows.length - 1,
+      currentRows.findIndex((r) => r.id === id),
+      currentRows.length - 1,
     )
-    const target = rows[index]
-    if (target === undefined) return
+    const target = currentRows[index]
+    if (target === undefined || target.id === id) return
     focusNext.current = target.id
-    virtualizer.scrollToIndex(index)
-    onSelect(target.id)
-  }
+    currentVirt.scrollToIndex(index)
+    selectRow(target.id)
+  }, [])
 
   // Spacers stand for the rows not drawn, before each drawn row that does not follow the last one.
   const total = virtualizer.getTotalSize()

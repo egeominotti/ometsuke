@@ -1,10 +1,13 @@
 package sqlite
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"time"
 
@@ -74,7 +77,75 @@ func (l auditLog) ExportPage(ctx context.Context, through int64, after *audit.Re
 
 // VerifyAuditChain streams the audit log in ascending ID order and verifies its SHA-256 hash chain in O(1) memory.
 func (s *Store) VerifyAuditChain(ctx context.Context) (audit.ChainReport, error) {
-	return verifyAuditChainDB(ctx, s.reads)
+	var rep audit.ChainReport
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		var vErr error
+		rep, vErr = verifyAuditChainQuerier(ctx, conn)
+		return vErr
+	})
+	return rep, err
+}
+
+// ExportAndVerifyAuditJSONL streams every audit record in one read-only SQLite snapshot
+// ordered by id ASC, writing canonical JSONL to w while simultaneously verifying the
+// SHA-256 hash chain so exported WORM archives and chain proofs are atomically consistent.
+func (s *Store) ExportAndVerifyAuditJSONL(ctx context.Context, w io.Writer) (audit.ChainReport, int, error) {
+	type exportLine struct {
+		ID           int64     `json:"id"`
+		At           time.Time `json:"at"`
+		ActorKind    string    `json:"actor_kind"`
+		ActorName    string    `json:"actor_name"`
+		Verdict      string    `json:"verdict"`
+		Action       string    `json:"action"`
+		Subject      string    `json:"subject"`
+		Detail       string    `json:"detail"`
+		Reason       string    `json:"reason"`
+		ReasonSource string    `json:"reason_source"`
+	}
+	var rep audit.ChainReport
+	var count int
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		tx, err := conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return fmt.Errorf("begin audit export tx: %w", err)
+		}
+		defer tx.Rollback() //nolint:errcheck
+		rows, err := tx.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
+		if err != nil {
+			return fmt.Errorf("export audit chain: %w", err)
+		}
+		defer rows.Close()
+		bw := bufio.NewWriter(w)
+		enc := json.NewEncoder(bw)
+		v := audit.NewChainVerifier()
+		for rows.Next() {
+			r, err := scanRecord(rows)
+			if err != nil {
+				return err
+			}
+			if !v.Feed(r) {
+				rep = v.Report()
+				return nil
+			}
+			if err := enc.Encode(exportLine{
+				ID: r.ID, At: r.At.UTC(), ActorKind: string(r.Actor.Kind), ActorName: r.Actor.Name,
+				Verdict: string(r.Verdict), Action: string(r.Action), Subject: r.Subject,
+				Detail: r.Detail, Reason: r.Reason, ReasonSource: string(r.Source),
+			}); err != nil {
+				return fmt.Errorf("write audit export: %w", err)
+			}
+			count++
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("export audit chain: %w", err)
+		}
+		if err := bw.Flush(); err != nil {
+			return fmt.Errorf("flush audit export: %w", err)
+		}
+		rep = v.Report()
+		return nil
+	})
+	return rep, count, err
 }
 
 // VerifyAuditChainFile opens path read-only (no migrations or writer lock) and verifies its audit hash chain.
@@ -85,11 +156,13 @@ func VerifyAuditChainFile(ctx context.Context, path string) (audit.ChainReport, 
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	return verifyAuditChainDB(ctx, db)
+	return verifyAuditChainQuerier(ctx, db)
 }
 
-func verifyAuditChainDB(ctx context.Context, db *sql.DB) (audit.ChainReport, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
+func verifyAuditChainQuerier(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}) (audit.ChainReport, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+auditColumns+` FROM audit ORDER BY id ASC`)
 	if err != nil {
 		return audit.ChainReport{}, fmt.Errorf("verify audit chain: %w", err)
 	}

@@ -243,6 +243,13 @@ describe('one policy', () => {
     expect(pre.querySelector('script, b')).toBeNull()
   })
 
+  it('offers Return to watching when a policy is enforcing', async () => {
+    const client = createFixtureClient()
+    vi.spyOn(client.policies, 'policy').mockResolvedValue({ ...SHADOW_POLICY, standing: 'enforcing', canEnforce: false, whyNot: 'It already enforces.' })
+    await openPolicy(client)
+    expect(screen.getByRole('link', { name: 'Return to watching' })).toHaveAttribute('href', '/policies/shadow-write-guard/watch')
+  })
+
   it('says a policy that does not exist was not found', async () => {
     await renderAt('/policies/nothing-here', createFixtureClient())
     expect(await screen.findByRole('alert')).toHaveTextContent('Not found')

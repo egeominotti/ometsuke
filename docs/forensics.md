@@ -17,10 +17,10 @@ flowchart LR
     df["forensics\nTaint, Hidden PIDs, Persistence,\nSUID, Multi-Pillar IOC Hunter"]
     hd["hardening\nCIS/KSPP posture"]
   end
-  subgraph views["Console Views, Exports & 22 MCP Tools"]
+  subgraph views["Console Views, Exports & 28 MCP Tools"]
     ui["/kernel-live · /protection/egress/live\n/memory · /forensics · /policies/hardening"]
     ex["JSON · Markdown IR · STIX 2.1\nSARIF 2.1.0 · Signed .tar.gz Bundle"]
-    mcp["/mcp (20 read-only + 2 proposal)"]
+    mcp["/mcp (26 read-only + 2 proposal)"]
   end
   t --> km & fw & mm & df
   p --> km & mm & df
@@ -110,4 +110,4 @@ sudo systemctl daemon-reload && sudo systemctl restart ometsuke.service
 1. Start in **Kernel live** (`/kernel-live`) or **Firewall live** (`/protection/egress/live`) to spot anomalous eBPF hook spikes or flagged outbound connections (`cloud IMDS`, `C2 / Stratum`, `SSH lateral`).
 2. Pivot straight from a suspicious Ring 3 process into **Memory forensics** (`/memory/:pid`) to inspect its VMA layout, executable SHA-256, W^X violations, open FDs, and container namespace isolation.
 3. Open **DFIR sweep** (`/forensics`) to verify kernel taint, hidden PIDs, persistence vectors, and SUID surface, then run a custom **IOC hunter** query across the whole host using the observed SHA-256 or destination IP.
-4. Export the sealed **STIX 2.1 / SARIF / Markdown IR** bundle, and load any required monitor-first TracingPolicy from the **108-template Policy catalog** (`/policies/load?catalog=1`) with an explicit human seal.
+4. Export the sealed **STIX 2.1 / SARIF / Markdown IR** bundle, and load any required monitor-first TracingPolicy from the **116-template Policy catalog** (8 categories, 7 starter packs at `/policies/load?catalog=1`) with an explicit human seal.

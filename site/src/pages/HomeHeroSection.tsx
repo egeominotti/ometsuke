@@ -19,7 +19,7 @@ export function HomeHeroSection() {
         </div>
         <div className="flex flex-wrap items-center gap-[10px]">
           <a href="#formal-proofs" className="text-success hover:text-ink">
-            TLC 2.19: 1,931,648 STATES · 0 ERR
+            TLC 2.19: 1,936,802 STATES · 0 ERR
           </a>
           <span className="hidden text-border-strong md:inline">·</span>
           <a href="#enterprise-pilot" className="hidden text-warning hover:text-ink md:inline">

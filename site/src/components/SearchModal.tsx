@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { UNIFIED_SEARCH, type SearchRecord } from '@/data/content'
+import { ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, UNIFIED_SEARCH, type SearchRecord } from '@/data/content'
 import { SearchIcon } from '@/generated/icons'
 import { cx, Tag, type TagTone } from './Primitives'
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 interface SearchModalProps {
   open: boolean
@@ -22,15 +25,62 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
   const navigate = useNavigate()
 
   useEffect(() => {
     if (open) {
+      wasOpenRef.current = true
+      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setQuery('')
       setSelected(0)
-      window.setTimeout(() => inputRef.current?.focus(), 10)
+      const timer = window.setTimeout(() => inputRef.current?.focus(), 10)
+      return () => window.clearTimeout(timer)
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false
+      const trigger = previousFocusRef.current
+      previousFocusRef.current = null
+      if (trigger && trigger.isConnected) {
+        trigger.focus()
+      }
     }
   }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const dialog = dialogRef.current
+      if (!dialog) return
+      const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      if (focusables.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey) {
+        if (active === first || !dialog.contains(active)) {
+          e.preventDefault()
+          last.focus()
+        }
+      } else if (active === last || !dialog.contains(active)) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -73,6 +123,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="w-full max-w-[680px] border border-border-strong bg-surface shadow-overlay corner-ticks"
         onClick={(e) => e.stopPropagation()}
       >
@@ -81,6 +132,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
           <input
             ref={inputRef}
             type="text"
+            aria-label="Search documentation, policies, graphs, and API"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -96,7 +148,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                 go(results[selected])
               }
             }}
-            placeholder="Search guides, 108 policies, 17 graphs, HTTP endpoints, 23 MCP tools..."
+            placeholder={`Search guides, ${ALL_POLICIES.length} policies, ${ALL_GRAPHS.length} graphs, HTTP endpoints, ${ALL_MCP_TOOLS.length} MCP tools...`}
             className="w-full border-0 bg-transparent text-body text-ink outline-none placeholder:text-ink-muted"
           />
           <button

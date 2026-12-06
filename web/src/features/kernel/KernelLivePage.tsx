@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { isPermanentError } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
 import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -8,16 +10,15 @@ import { Button } from '@/components/Button'
 import { cx } from '@/components/cx'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
-import { Rail } from '@/components/Rail'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 import { KernelNodeInspector } from './KernelNodeInspector'
-import { KernelBridgesTable, KernelModulesTable } from './KernelTables'
+import { KernelBridgesTable, KernelModulesTable, KernelProcessTable } from './KernelTables'
 import { KernelTopologySVG } from './KernelTopologySVG'
-import { buildProcessTree, depthIndentClass, formatRSS, stateLabel } from './kernelTree'
+import { buildProcessTree } from './kernelTree'
 
 type ViewTab = 'all' | 'kernel' | 'user' | 'bridges' | 'modules'
 
@@ -39,14 +40,15 @@ export function KernelLivePage() {
   const snapQuery = useQuery({
     queryKey: ['kernel', 'live', activeNode ?? 'local'],
     queryFn: () => client.kernelLive.snapshot(),
-    refetchInterval: paused ? false : 2000,
+    retry: (count, err) => !isPermanentError(err) && count < 1,
+    refetchInterval: (q) => (paused || isPermanentError(q.state.error) ? false : 2000),
   })
 
   useEffect(() => {
     if (paused) return
     const sub = client.ledger.stream({
       onEntry(entry) {
-        if (activeNode && entry.node && entry.node !== activeNode) return
+        if (activeNode && entry.node !== activeNode) return
         const label = `${entry.process.binary || 'proc'} (${String(entry.process.pid)}) · ${entry.hook || entry.kind}`
         setTickerState((prev) => ({
           node: activeNode,
@@ -100,7 +102,7 @@ export function KernelLivePage() {
       {snapQuery.isLoading && <StatePanel state="loading">Reading live kernel and user space topology</StatePanel>}
       {snapQuery.isError && (
         <StatePanel state="error" onRetry={() => void snapQuery.refetch()}>
-          {snapQuery.error instanceof Error ? snapQuery.error.message : 'Could not read kernel live snapshot.'}
+          {printable(messageOf(snapQuery.error))}
         </StatePanel>
       )}
 
@@ -145,9 +147,13 @@ export function KernelLivePage() {
           <KernelTopologySVG
             snapshot={snap}
             selectedPid={selectedNode?.pid}
-            onSelectPid={(pid) => setSelectedPid(pid)}
+            onSelectPid={(pid) => {
+              setSelectedPid(pid)
+              setTab('all')
+            }}
             onSelectSubsystem={(sub) => {
               setTab('kernel')
+              setOnlyHooked(false)
               setQuery(sub)
             }}
           />
@@ -225,71 +231,7 @@ export function KernelLivePage() {
             />
           ) : (
             <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_420px]">
-              <Panel as="section" aria-label="Live kernel and user space process tree" className="min-w-0">
-                <div className="grid grid-cols-[12px_72px_minmax(0,1fr)_96px_88px] items-center gap-x-[10px] bg-surface-sunken px-[14px] py-[8px] text-label text-ink-muted uppercase">
-                  <div>
-                    <span className="sr-only">Ring</span>
-                  </div>
-                  <div>PID</div>
-                  <div>Process lineage &amp; hooks</div>
-                  <div>Space</div>
-                  <div className="text-right">Memory</div>
-                </div>
-                <div className="max-h-[720px] overflow-y-auto">
-                  {rows.length === 0 ? (
-                    <p className="m-0 px-[16px] py-[18px] text-caption text-ink-muted">
-                      No matching kernel threads or user-space processes in this view.
-                    </p>
-                  ) : (
-                    rows.map(({ node, depth, childCount }) => {
-                    const selected = selectedNode?.pid === node.pid
-                    const st = stateLabel(node.state)
-                    return (
-                      <div
-                        key={node.pid}
-                        className={cx(
-                          'grid grid-cols-[12px_72px_minmax(0,1fr)_96px_88px] items-center gap-x-[10px] border-t border-border px-[14px] py-[9px] transition-colors',
-                          selected ? 'bg-surface-raised' : 'hover:bg-surface-sunken',
-                        )}
-                      >
-                        <Rail tone={selected ? 'live' : node.recent_events > 0 ? 'warning' : node.space === 'kernel' ? 'warning' : 'success'} strong={selected} />
-                        <span className="font-mono text-code-sm text-ink-muted">{String(node.pid)}</span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPid(node.pid)}
-                          aria-pressed={selected}
-                          className={cx('flex min-w-0 cursor-pointer flex-col items-start gap-[3px] border-0 bg-transparent p-0 text-left', depthIndentClass(depth))}
-                        >
-                          <div className="flex flex-wrap items-center gap-[6px]">
-                            <span className="font-mono text-code-sm font-semibold text-ink">
-                              {depth > 0 ? '└ ' : ''}
-                              {printable(node.name)}
-                            </span>
-                            <Tag tone={st.tone}>{printable(node.subsystem)}</Tag>
-                            {childCount > 0 && (
-                              <span className="font-mono text-code-sm text-ink-muted">{`(${String(childCount)})`}</span>
-                            )}
-                            {node.active_hooks.slice(0, 2).map((h) => (
-                              <span key={h} className="border border-warning bg-surface-sunken px-[5px] py-[1px] font-mono text-code-sm text-warning">
-                                {printable(h)}
-                              </span>
-                            ))}
-                          </div>
-                          {node.container !== '' && (
-                            <span className="font-mono text-code-sm text-live">{`container: ${printable(node.container)}`}</span>
-                          )}
-                        </button>
-                        <div>
-                          <Tag tone={node.space === 'kernel' ? 'warning' : 'live'}>{node.space === 'kernel' ? 'Ring 0' : 'Ring 3'}</Tag>
-                        </div>
-                        <span className="text-right font-mono text-code-sm text-ink-muted">{formatRSS(node.rss_kb, node.space)}</span>
-                      </div>
-                    )
-                  })
-                  )}
-                </div>
-              </Panel>
-
+              <KernelProcessTable rows={rows} selectedPid={selectedNode?.pid} onSelectPid={(pid) => setSelectedPid(pid)} />
               <KernelNodeInspector node={selectedNode} allNodes={allNodes} bridges={snap.bridges} onSelectPid={(pid) => setSelectedPid(pid)} />
             </div>
           )}

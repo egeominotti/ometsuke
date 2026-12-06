@@ -6,7 +6,37 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/egeominotti/ometsuke/internal/domain/audit"
 )
+
+const metricsChainTTL = 30 * time.Second
+
+type metricsChainCache struct {
+	mu  sync.Mutex
+	at  time.Time
+	rep audit.ChainReport
+}
+
+func (s *server) cachedAuditChain(ctx context.Context) (audit.ChainReport, error) {
+	s.metricsChain.mu.Lock()
+	if !s.metricsChain.at.IsZero() && time.Since(s.metricsChain.at) < metricsChainTTL {
+		rep := s.metricsChain.rep
+		s.metricsChain.mu.Unlock()
+		return rep, nil
+	}
+	s.metricsChain.mu.Unlock()
+	rep, err := s.enterprise.VerifyAuditChain(ctx)
+	if err != nil {
+		return audit.ChainReport{}, err
+	}
+	s.metricsChain.mu.Lock()
+	s.metricsChain.rep = rep
+	s.metricsChain.at = time.Now()
+	s.metricsChain.mu.Unlock()
+	return rep, nil
+}
 
 type metricsFastReader interface {
 	CountWatchlist(ctx context.Context) (int, error)
@@ -78,7 +108,7 @@ func (s *server) handlePromMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.enterprise != nil {
 		wg.Go(func() {
-			if chain, err := s.enterprise.VerifyAuditChain(ctx); err == nil {
+			if chain, err := s.cachedAuditChain(ctx); err == nil {
 				if chain.Valid {
 					chainValid = 1.0
 				}

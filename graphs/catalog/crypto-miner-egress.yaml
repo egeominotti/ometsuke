@@ -17,7 +17,7 @@ steps:
   overlay-check:
     kind: read
     ask: Was the binary dropped in a writable path or container overlay layer?
-    expr: process.binary.startsWith("/tmp/") || process.binary.startsWith("/dev/shm/") || (image.changes_known && image.added_files.exists(p, p == process.binary))
+    expr: process.binary.startsWith("/tmp/") || process.binary.startsWith("/var/tmp/") || process.binary.startsWith("/dev/shm/") || entries.exists(e, e.kind == "kprobe" && e.policy == "ometsuke-writable-path-exec") || (image.changes_known && image.added_files.exists(p, p == process.binary))
     yes: propose-kill
     no: to-a-person
     says: {yes: dropped miner binary, no: image binary needs review}

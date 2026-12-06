@@ -61,7 +61,8 @@ func (s *server) handleNodesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := s.fleetSvc.QueryNodesPage(r.Context(), q, tunnels)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "query fleet nodes page failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to query fleet nodes.")
 		return
 	}
 	writeEnterpriseJSON(w, http.StatusOK, s.filterNodesPageByScope(r.Context(), page))
@@ -74,7 +75,8 @@ func (s *server) handleListTokens(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := s.fleetPQ.ListEnrollmentTokens(r.Context())
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "list enrollment tokens failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to list enrollment tokens.")
 		return
 	}
 	list = filterTokensByScope(r.Context(), list)
@@ -122,7 +124,17 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		return uerr == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && !strings.ContainsAny(raw, badShell)
 	}
 	hubURL := strings.TrimRight(strings.TrimSpace(body.HubURL), "/")
-	if hubURL != "" && !validHubURL(hubURL) {
+	if hubURL == "" {
+		hubURL = strings.TrimRight(s.hubPublicURL, "/")
+	}
+	if hubURL == "" {
+		scheme := "https"
+		if r.TLS == nil && loopbackHost(r.Host) {
+			scheme = "http"
+		}
+		hubURL = scheme + "://" + r.Host
+	}
+	if !validHubURL(hubURL) {
 		writeEnterpriseErr(w, http.StatusBadRequest, "hub_url must be a valid http:// or https:// URL without shell metacharacters")
 		return
 	}
@@ -143,20 +155,6 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if hubURL == "" {
-		hubURL = strings.TrimRight(s.hubPublicURL, "/")
-	}
-	if hubURL == "" {
-		scheme := "https"
-		if r.TLS == nil && loopbackHost(r.Host) {
-			scheme = "http"
-		}
-		hubURL = scheme + "://" + r.Host
-	}
-	if !validHubURL(hubURL) {
-		writeEnterpriseErr(w, http.StatusBadRequest, "resolved hub URL is invalid or contains unsafe characters")
-		return
-	}
 	installURL := hubURL + "/api/v1/fleet/install.sh?token=" + url.QueryEscape(rawTok)
 	if cluster != "" {
 		installURL += "&cluster=" + url.QueryEscape(cluster)
@@ -168,9 +166,9 @@ func (s *server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 	if body.InsecureAllowHTTP || strings.HasPrefix(hubURL, "http://") {
 		extra += " --insecure-allow-http"
 	}
-	cmd := "curl -fsSL '" + installURL + "' | sudo sh"
+	cmd := "curl -fsS '" + installURL + "' | sudo sh"
 	if extra != "" {
-		cmd = "curl -fsSL '" + installURL + "' | sudo sh -s --" + extra
+		cmd = "curl -fsS '" + installURL + "' | sudo sh -s --" + extra
 	}
 	s.recordFleetAudit(r.Context(), op, audit.ActFleetToken, "token:"+strconv.FormatInt(meta.ID, 10), "created "+meta.Label, "Minted Post-Quantum fleet enrollment token")
 	writeEnterpriseJSON(w, http.StatusCreated, map[string]any{
@@ -199,7 +197,8 @@ func (s *server) handleRevokeToken(w http.ResponseWriter, r *http.Request) {
 			writeEnterpriseErr(w, http.StatusNotFound, "token not found or already revoked")
 			return
 		}
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "revoke enrollment token failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to revoke enrollment token.")
 		return
 	}
 	op := domainauth.OperatorName(r.Context(), s.operator)

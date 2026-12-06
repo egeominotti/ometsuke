@@ -1,10 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { governanceApi } from '@/api/governance'
+import { messageOf } from '@/api/hooks/loadable'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
+import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { usePending } from '@/api/hooks/usePending'
 import { Button, ButtonDownload } from '@/components/Button'
 import { Field, Select, TextInput } from '@/components/Field'
 import { Panel } from '@/components/Panel'
+import { StatePanel } from '@/components/StatePanel'
 import { Tag } from '@/components/Tag'
 import { useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
@@ -20,6 +24,9 @@ const FALLBACK_PACKS = [
 ]
 
 export function GitOpsWormPanel() {
+  const access = useOperatorAccess()
+  const auth = useAuthIdentity()
+  const canAdmin = access.data === true && auth.canAdmin
   const packsView = usePending(['catalog', 'packs'], (c) => c.catalog.packs())
   const packs =
     packsView.status === 'ready' && packsView.data.length > 0
@@ -51,16 +58,18 @@ export function GitOpsWormPanel() {
 
   const q = useQuery({
     queryKey: ['governance', 'gitops', pack, debounced.cluster, debounced.namespace, debounced.repo],
-    queryFn: () => governanceApi.gitopsExport(pack, debounced.cluster, debounced.namespace, debounced.repo || undefined),
+    queryFn: ({ signal }) =>
+      governanceApi.gitopsExport(pack, debounced.cluster, debounced.namespace, debounced.repo || undefined, signal),
     retry: false,
   })
   const wormQ = useQuery({
     queryKey: ['governance', 'worm-status'],
-    queryFn: () => governanceApi.wormStatus(),
+    queryFn: ({ signal }) => governanceApi.wormStatus(signal),
     retry: false,
   })
 
   async function onPushWorm() {
+    if (!canAdmin || pushBusy) return
     setPushResult(null)
     setPushBusy(true)
     try {
@@ -71,7 +80,7 @@ export function GitOpsWormPanel() {
       })
       await wormQ.refetch()
     } catch (ex) {
-      setPushResult({ ok: false, text: ex instanceof Error ? ex.message : String(ex) })
+      setPushResult({ ok: false, text: messageOf(ex) })
     } finally {
       setPushBusy(false)
     }
@@ -87,8 +96,12 @@ export function GitOpsWormPanel() {
           <div className="flex flex-col gap-[4px]">
             <div className="flex flex-wrap items-center gap-[8px]">
               <Tag tone="success">Ed25519-Signed WORM Audit Archive</Tag>
-              {wormQ.data?.configured ? (
-                <Tag tone="live">{`S3 Object Lock: ${printable(wormQ.data.bucket ?? '')} (${wormQ.data.lock_mode ?? 'COMPLIANCE'})`}</Tag>
+              {wormQ.isLoading ? (
+                <Tag tone="info">Checking S3 Object Lock…</Tag>
+              ) : wormQ.isError ? (
+                <Tag tone="danger">S3 Object Lock status unavailable</Tag>
+              ) : wormQ.data?.configured ? (
+                <Tag tone="live">{`S3 Object Lock: ${printable(wormQ.data.bucket ?? '')} (${printable(wormQ.data.lock_mode ?? 'COMPLIANCE')})`}</Tag>
               ) : (
                 <Tag tone="info">S3 Object Lock push not configured</Tag>
               )}
@@ -100,7 +113,7 @@ export function GitOpsWormPanel() {
           </div>
           <div className="flex flex-wrap items-center gap-[8px]">
             {wormQ.data?.configured && (
-              <Button variant="outline" disabled={pushBusy} onClick={() => void onPushWorm()}>
+              <Button variant="outline" disabled={!canAdmin || pushBusy} onClick={() => void onPushWorm()}>
                 {pushBusy ? 'Uploading…' : 'Push WORM to S3 now'}
               </Button>
             )}
@@ -109,6 +122,14 @@ export function GitOpsWormPanel() {
             </ButtonDownload>
           </div>
         </div>
+        {wormQ.data?.configured && !canAdmin && (
+          <span className="text-caption text-ink-muted">Pushing WORM archives to S3 requires admin operator access.</span>
+        )}
+        {wormQ.isError && (
+          <span role="alert" className="font-mono text-caption text-danger">
+            {`Could not load S3 Object Lock status: ${printable(messageOf(wormQ.error))}`}
+          </span>
+        )}
         {wormQ.data?.last_object_key && (
           <span className="font-mono text-caption text-ink-muted">
             {`Last S3 Object Lock upload (#${String(wormQ.data.push_count ?? 0)}): ${printable(wormQ.data.last_object_key)} · ETag ${printable(wormQ.data.last_etag ?? '')}`}
@@ -159,9 +180,10 @@ export function GitOpsWormPanel() {
           </div>
         </div>
 
+        {q.isLoading && <StatePanel state="loading">Generating deterministic GitOps manifests</StatePanel>}
         {q.isError && (
           <p role="alert" className="m-0 text-caption text-danger">
-            {q.error.message}
+            {printable(messageOf(q.error))}
           </p>
         )}
         {q.data && (

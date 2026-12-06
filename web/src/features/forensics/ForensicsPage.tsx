@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { enterpriseApi } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
 import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -84,7 +85,7 @@ export function ForensicsPage() {
       {sweepQuery.isLoading && <StatePanel state="loading">Running read-only Linux DFIR sweep across kernel, persistence and SUID surfaces</StatePanel>}
       {sweepQuery.isError && (
         <StatePanel state="error" onRetry={() => void sweepQuery.refetch()}>
-          {sweepQuery.error instanceof Error ? sweepQuery.error.message : 'Could not run host DFIR sweep.'}
+          {printable(messageOf(sweepQuery.error))}
         </StatePanel>
       )}
 
@@ -185,7 +186,7 @@ export function ForensicsPage() {
             <ForensicsIOCHunter
               initial={iocParams}
               result={iocQuery.data}
-              error={iocQuery.isError ? (iocQuery.error instanceof Error ? iocQuery.error.message : 'IOC hunt failed.') : undefined}
+              error={iocQuery.isError ? printable(messageOf(iocQuery.error)) : undefined}
               isFetching={iocQuery.isFetching}
               onRunHunt={(next) => {
                 setIocParams(next)

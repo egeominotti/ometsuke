@@ -9,6 +9,20 @@ spec:
   kprobes:
     - call: sys_chown
       syscall: true
+      ignore:
+        callNotFound: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_lchown
+      syscall: true
+      ignore:
+        callNotFound: true
+      selectors:
+        - matchActions:
+            - action: Post
+    - call: sys_fchown
+      syscall: true
       selectors:
         - matchActions:
             - action: Post

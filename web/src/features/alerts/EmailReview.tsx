@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { ProblemError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { messageOf } from '@/api/hooks/loadable'
+import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { Button } from '@/components/Button'
@@ -24,7 +26,9 @@ export function EmailReview({
   const client = useClient()
   const cache = useQueryClient()
   const access = useOperatorAccess()
+  const auth = useAuthIdentity()
   const [outcome, setOutcome] = useState<'delivered' | 'failed'>()
+  const [feedback, setFeedback] = useState('')
   const resolution = useMutation({
     mutationFn: (choice: Outcome) =>
       client.alerts.resolveEmail(id, {
@@ -32,9 +36,20 @@ export function EmailReview({
         expected_revision: settings.revision,
         resolution: choice,
       }),
+    onMutate: () => setFeedback(''),
+    onSuccess: (_data, choice) => {
+      setFeedback(choice === 'retry' ? 'Email re-queued for delivery.' : 'Email relay outcome recorded.')
+      void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
+    },
+    onError: (err) => {
+      if (err instanceof ProblemError && err.problem.status === 403) void access.refetch()
+    },
     onSettled: () => cache.invalidateQueries({ queryKey: ['pending', 'alerts'] }),
   })
-  const locked = access.data !== true || access.isError || resolution.isPending
+  const viewerBlocked = auth.authenticated && !auth.canOperate
+  const loopbackBlocked = !auth.authenticated && access.data === false
+  const canOperate = access.data === true && !access.isError && !viewerBlocked
+  const locked = !canOperate || resolution.isPending
   const canRetry = settings.enabled && receipt.attempt_revision === settings.revision
 
   return (
@@ -48,6 +63,14 @@ export function EmailReview({
     >
       <p className="m-0">Check the relay log for this Message-ID. Automatic retries are paused.</p>
       {showMessageID && <code className="max-w-full font-mono text-code-sm wrap-anywhere">{printable(receipt.message_id ?? '')}</code>}
+      {viewerBlocked && (
+        <p className="m-0 text-caption text-ink-muted">
+          {`Reconciling email delivery requires the operator or admin role (current role: ${printable(auth.identity.role)}).`}
+        </p>
+      )}
+      {loopbackBlocked && (
+        <p className="m-0 text-caption text-ink-muted">{`To reconcile email delivery, use operator access. ${OPEN_THE_LINK}`}</p>
+      )}
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-[8px] border-0 p-0">
         <legend className="mb-[4px] text-label text-ink-muted uppercase">Relay outcome</legend>
         <label className="flex items-baseline gap-[8px]">
@@ -72,6 +95,16 @@ export function EmailReview({
         </label>
       </fieldset>
       {!canRetry && <p className="m-0 text-caption text-ink-muted">Sending again requires the original email settings to be active.</p>}
+      {resolution.isPending && (
+        <p role="status" className="m-0 text-caption text-ink-muted">
+          Recording relay outcome…
+        </p>
+      )}
+      {feedback && !resolution.isPending && (
+        <p role="status" className="m-0 text-caption text-success">
+          {feedback}
+        </p>
+      )}
       {resolution.isError && (
         <p role="alert" className="m-0 text-warning">
           {messageOf(resolution.error)}

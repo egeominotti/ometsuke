@@ -21,6 +21,10 @@ export function useCopy(): { said: string; copy: (text: string) => void } {
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => setSaid(''), SAID_FOR)
     }
+    if (!canCopy()) {
+      say('Could not copy')
+      return
+    }
     navigator.clipboard.writeText(text).then(
       () => say('Copied'),
       () => say('Could not copy'),

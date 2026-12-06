@@ -170,7 +170,7 @@ export function FirewallTopologySVG({
             const statText = w.blocked > 0 ? `${String(w.blocked)} blk` : w.flagged > 0 ? `${String(w.flagged)} flg` : `${String(w.flows)} hits`
             const statFill = w.blocked > 0 ? 'fill-danger' : w.flagged > 0 ? 'fill-warning' : 'fill-ink-muted'
             return (
-              <g key={`wl-${w.key}`} role="button" tabIndex={0} onClick={() => onSelectWorkload(w.name)} onKeyDown={activateKey(() => onSelectWorkload(w.name))} className="cursor-pointer focus:outline-none">
+              <g key={`wl-${w.key}`} role="button" tabIndex={0} onClick={() => onSelectWorkload(w.name)} onKeyDown={activateKey(() => onSelectWorkload(w.name))} className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                 <rect x={24} y={y} width={272} height={36} className="fill-bg stroke-border" strokeWidth={1} />
                 <rect x={24} y={y} width={4} height={36} className={rail} />
                 <text x={36} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">
@@ -198,7 +198,7 @@ export function FirewallTopologySVG({
             const selected = f.id === selectedFlowId
             const v = verdictMeta(f.verdict)
             return (
-              <g key={`gate-${f.id}`} role="button" tabIndex={0} onClick={() => onSelectFlow(f)} onKeyDown={activateKey(() => onSelectFlow(f))} className="cursor-pointer focus:outline-none">
+              <g key={`gate-${f.id}`} role="button" tabIndex={0} onClick={() => onSelectFlow(f)} onKeyDown={activateKey(() => onSelectFlow(f))} className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                 <rect x={368} y={y} width={298} height={36} className={selected ? 'fill-surface-raised stroke-live' : 'fill-surface stroke-border-strong'} strokeWidth={selected ? 1.8 : 1} />
                 <polygon
                   points={`${String(383)},${String(y + 11)} ${String(390)},${String(y + 18)} ${String(383)},${String(y + 25)} ${String(376)},${String(y + 18)}`}
@@ -225,7 +225,7 @@ export function FirewallTopologySVG({
               const v = verdictMeta(d.verdict)
               const cls = destClassMeta(d.destClass)
               return (
-                <g key={`dst-${d.key}`} role="button" tabIndex={0} onClick={() => onSelectDestClass(d.destClass)} onKeyDown={activateKey(() => onSelectDestClass(d.destClass))} className="cursor-pointer focus:outline-none">
+                <g key={`dst-${d.key}`} role="button" tabIndex={0} onClick={() => onSelectDestClass(d.destClass)} onKeyDown={activateKey(() => onSelectDestClass(d.destClass))} className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                   <rect x={738} y={y} width={278} height={36} className="fill-bg stroke-border" strokeWidth={1} />
                   <rect x={738} y={y} width={4} height={36} className={v.fill} />
                   <text x={750} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">
@@ -244,14 +244,14 @@ export function FirewallTopologySVG({
               const y = topY + idx * rowH
               const exposed = l.scope === 'exposed'
               return (
-                <g key={`lis-${l.protocol}-${l.local_addr}-${String(l.local_port)}`}>
+                <g key={`lis-${l.protocol}-${l.local_addr}-${String(l.local_port)}-${String(idx)}`}>
                   <rect x={738} y={y} width={278} height={36} className="fill-bg stroke-border" strokeWidth={1} />
                   <rect x={738} y={y} width={4} height={36} className={exposed ? 'fill-warning' : 'fill-success'} />
                   <text x={750} y={y + 15} className="fill-ink font-mono text-[12px] font-semibold">
                     {truncate(formatEndpoint(l.local_addr, l.local_port), 24)}
                   </text>
                   <text x={750} y={y + 29} className="fill-ink-muted font-mono text-[10px]">
-                    {`${l.protocol.toUpperCase()} LISTEN · ${l.scope}`}
+                    {`${printable(l.protocol.toUpperCase())} LISTEN · ${printable(l.scope)}`}
                   </text>
                 </g>
               )

@@ -109,8 +109,8 @@ func (r *Runner) Start(ctx context.Context, req JobRequest) (Job, error) {
 	const badInstallURL = " \t\r\n'\"`$;|#<>()\\"
 	installURL := strings.TrimSpace(req.InstallURL)
 	u, uerr := url.Parse(installURL)
-	if uerr != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || strings.ContainsAny(installURL, badInstallURL) {
-		return Job{}, errors.New("invalid install URL")
+	if uerr != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "/api/v1/fleet/install.sh" || strings.ContainsAny(installURL, badInstallURL) {
+		return Job{}, errors.New("invalid install URL: must point to /api/v1/fleet/install.sh")
 	}
 	jumpHost := strings.TrimSpace(req.JumpHost)
 	if jumpHost != "" {
@@ -241,11 +241,12 @@ func (r *Runner) runJob(ctx context.Context, job *Job, targets []Target, opts Ex
 			hctx, cancel := context.WithTimeout(ctx, perHostTimeout)
 			out, err := r.execFn(hctx, t, opts)
 			cancel()
+			out = redactEnrollTokens(out)
 			if len(out) > maxOutputBytes {
 				out = out[len(out)-maxOutputBytes:]
 			}
 			if err != nil {
-				r.updateHost(job, idx, "failed", out, err.Error())
+				r.updateHost(job, idx, "failed", out, redactEnrollTokens(err.Error()))
 				return
 			}
 			r.updateHost(job, idx, "enrolled", out, "")

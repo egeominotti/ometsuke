@@ -67,6 +67,9 @@ func (s *Store) PruneLedgerBefore(ctx context.Context, cutoff time.Time, archive
 		}
 	}
 
+	if err := tx.Commit(); err != nil {
+		return PruneResult{}, fmt.Errorf("commit prune tx: %w", err)
+	}
 	if archivePath != "" {
 		if err := os.Link(tmpArchive, archivePath); err != nil {
 			return PruneResult{}, fmt.Errorf("publish ledger archive %s: %w", archivePath, err)
@@ -74,12 +77,7 @@ func (s *Store) PruneLedgerBefore(ctx context.Context, cutoff time.Time, archive
 		_ = os.Remove(tmpArchive)
 		tmpArchive = ""
 	}
-
-	if err := tx.Commit(); err != nil {
-		return PruneResult{}, fmt.Errorf("commit prune tx: %w", err)
-	}
 	if res.DeletedCount > 0 {
-		_, _ = s.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
 		s.wal.committed()
 	}
 	return res, nil

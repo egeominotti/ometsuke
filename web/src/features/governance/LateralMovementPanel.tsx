@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { isPermanentError } from '@/api/enterprise'
 import { governanceApi } from '@/api/governance'
+import { messageOf } from '@/api/hooks/loadable'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Select } from '@/components/Field'
@@ -21,8 +23,8 @@ export function LateralMovementPanel() {
   const [windowSec, setWindowSec] = useState(3600)
   const q = useQuery({
     queryKey: ['governance', 'lateral-movement', windowSec],
-    queryFn: () => governanceApi.lateralMovement(windowSec),
-    refetchInterval: 15_000,
+    queryFn: ({ signal }) => governanceApi.lateralMovement(windowSec, signal),
+    refetchInterval: (query) => (isPermanentError(query.state.error) ? false : 15_000),
     retry: false,
   })
 
@@ -30,7 +32,7 @@ export function LateralMovementPanel() {
   if (q.isError) {
     return (
       <StatePanel state="error" onRetry={() => void q.refetch()}>
-        {q.error.message}
+        {printable(messageOf(q.error))}
       </StatePanel>
     )
   }

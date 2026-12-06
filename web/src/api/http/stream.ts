@@ -1,6 +1,6 @@
 import type { components } from '../generated/schema'
 import type { LiveStatus, StreamHandlers } from '../client'
-import { getActiveNode, subscribeActiveNode } from '../nodeScope'
+import { getActiveNode, isHubWideRoute, subscribeActiveNode } from '../nodeScope'
 import { isEntry } from './entryShape'
 
 type Entry = components['schemas']['Entry']
@@ -84,7 +84,8 @@ export function openLedgerStream(open: (url: string) => EventSource, h: StreamHa
   const connect = (): void => {
     reopen = undefined
     if (stopped) return
-    const activeNode = url === URL ? getActiveNode() : null
+    const pathname = globalThis.location?.pathname ?? ''
+    const activeNode = url === URL && !isHubWideRoute(pathname) ? getActiveNode() : null
     const targetUrl = activeNode ? `${url}?node=${encodeURIComponent(activeNode)}` : url
     const current = open(targetUrl)
     source = current

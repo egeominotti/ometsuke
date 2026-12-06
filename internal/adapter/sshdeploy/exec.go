@@ -37,11 +37,34 @@ func writeEphemeralKey(privateKey string) (string, error) {
 }
 
 func wipeAndRemove(path string) {
-	if info, err := os.Stat(path); err == nil && info.Size() > 0 && info.Size() < 1<<20 {
-		zeros := make([]byte, info.Size())
-		_ = os.WriteFile(path, zeros, 0o600)
+	if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		if info, err := f.Stat(); err == nil && info.Size() > 0 && info.Size() < 1<<20 {
+			zeros := make([]byte, info.Size())
+			_, _ = f.WriteAt(zeros, 0)
+			_ = f.Sync()
+		}
+		_ = f.Close()
 	}
 	_ = os.Remove(path)
+}
+
+func redactEnrollTokens(s string) string {
+	for {
+		idx := strings.Index(s, "omk_enr_")
+		if idx < 0 {
+			return s
+		}
+		end := idx + len("omk_enr_")
+		for end < len(s) {
+			c := s[end]
+			if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' {
+				end++
+				continue
+			}
+			break
+		}
+		s = s[:idx] + "omk_enr_[REDACTED]" + s[end:]
+	}
 }
 
 // tailBuffer bounds captured command stdout/stderr in memory to limit bytes.
@@ -69,13 +92,17 @@ func (b *tailBuffer) Write(p []byte) (int, error) {
 
 func defaultOpenSSHExec(ctx context.Context, t Target, opts ExecOpts) (string, error) {
 	args := []string{
+		"-F", "/dev/null",
 		"-o", "BatchMode=yes",
+		"-o", "IdentitiesOnly=yes",
+		"-o", "IdentityAgent=none",
 		"-o", "StrictHostKeyChecking=accept-new",
+		"-o", "UserKnownHostsFile=/dev/null",
 		"-o", "ConnectTimeout=15",
 		"-p", strconv.Itoa(t.Port),
 	}
 	if opts.KeyPath != "" {
-		args = append(args, "-i", opts.KeyPath, "-o", "IdentitiesOnly=yes")
+		args = append(args, "-i", opts.KeyPath)
 	}
 	if opts.JumpHost != "" {
 		args = append(args, "-J", opts.JumpHost)
@@ -89,7 +116,7 @@ func defaultOpenSSHExec(ctx context.Context, t Target, opts ExecOpts) (string, e
 	if t.User == "root" {
 		shCmd = "sh -s -- " + extra
 	}
-	remoteCmd := fmt.Sprintf("curl -fsSL%s '%s' | %s", curlCA, opts.InstallURL, shCmd)
+	remoteCmd := fmt.Sprintf("curl -fsS%s '%s' | %s", curlCA, opts.InstallURL, shCmd)
 	args = append(args, "--", t.User+"@"+t.Host, remoteCmd)
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	buf := &tailBuffer{limit: maxOutputBytes}

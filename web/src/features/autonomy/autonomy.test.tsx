@@ -75,4 +75,41 @@ it('refreshes topbar instruments after changing autonomous delegation', async ()
   await userEvent.click(screen.getByRole('button', { name: 'Start investigation' }))
   await screen.findByRole('heading', { name: 'Observing the directory' })
   expect(instruments).toHaveBeenCalled()
+  expect(screen.getByText(/Started monitored investigation/)).toHaveAttribute('role', 'status')
+})
+
+it('preserves unsaved form state on transient poll error and keeps conflict when reload fails', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const client = createFixtureClient()
+    const initial = await client.autonomy.read()
+    let reads = 0
+    vi.spyOn(client.autonomy, 'read').mockImplementation(() => {
+      reads++
+      if (reads === 1) return Promise.resolve(initial)
+      return Promise.reject(new Error('transient'))
+    })
+    vi.spyOn(client.autonomy, 'update').mockRejectedValue(new ProblemError({ status: 409, title: 'Delegation changed' }))
+    await renderAt('/protection/autonomous', client)
+    const dir = await screen.findByLabelText('Directory to protect')
+    fireEvent.change(dir, { target: { value: '/tmp/persist' } })
+    fireEvent.change(screen.getByLabelText('Type the directory again to confirm'), { target: { value: '/tmp/persist' } })
+    fireEvent.change(screen.getByLabelText('Reason for this delegation'), { target: { value: 'Keep input.' } })
+    await vi.advanceTimersByTimeAsync(5_100)
+    expect(screen.getByLabelText('Directory to protect')).toHaveValue('/tmp/persist')
+    await userEvent.click(screen.getByRole('button', { name: 'Start investigation' }))
+    const reload = await screen.findByRole('button', { name: 'Reload current delegation' })
+    await userEvent.click(reload)
+    expect(screen.getByRole('button', { name: 'Reload current delegation' })).toBeVisible()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('shows OIDC viewer RBAC message on autonomous investigation controls', async () => {
+  const client = createFixtureClient()
+  client.auth = { me: () => Promise.resolve({ subject: 'u1', name: 'Viewer', email: 'v@example.test', role: 'viewer', source: 'oidc' }) }
+  await renderAt('/protection/autonomous', client)
+  expect(await screen.findByText(/requires the operator or admin role/i)).toBeVisible()
+  expect(screen.queryByText(/open the operator link/i)).toBeNull()
 })

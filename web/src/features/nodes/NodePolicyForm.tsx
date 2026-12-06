@@ -6,6 +6,7 @@ import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { usePending } from '@/api/hooks/usePending'
 import { useClient } from '@/api/provider'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Field, Select, TextArea, TextInput } from '@/components/Field'
 import { Panel } from '@/components/Panel'
@@ -77,8 +78,9 @@ export function NodePolicyForm({ selectedNodeId }: NodePolicyFormProps) {
       setReason('')
       setFourEyesId('')
       void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
+      void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (failure) {
-      setError(messageOf(failure))
+      setError(printable(messageOf(failure)))
     } finally {
       setBusy(false)
     }
@@ -168,6 +170,19 @@ export function NodePolicyForm({ selectedNodeId }: NodePolicyFormProps) {
                 placeholder="seal-..."
                 required={needsFourEyes}
               />
+              <span className="font-mono text-caption text-ink-muted">
+                {`Required subject: kind=policy-enforce · subject=${printable(name.trim() || '<policy>')} · node=${target === 'all' ? '(all)' : printable(target)} — `}
+                <AppLink
+                  href={`/governance?${new URLSearchParams({
+                    tab: 'four-eyes',
+                    kind: 'policy-enforce',
+                    ...(name.trim() !== '' ? { subject: name.trim() } : {}),
+                    ...(target !== 'all' ? { node: target } : {}),
+                  }).toString()}`}
+                >
+                  Open Four-Eyes console
+                </AppLink>
+              </span>
             </Field>
           )}
         </fieldset>

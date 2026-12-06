@@ -105,13 +105,18 @@ export function SelectedProcess(props: SelectedProcessProps) {
         <ButtonLink variant="outline" href={process.container_id === '' ? '/events' : `/events?container=${encodeURIComponent(process.container_id)}`}>
           Its entries in the ledger
         </ButtonLink>
+        {process.exited === null && (
+          <ButtonLink variant="outline" href={`/memory/${encodeURIComponent(String(process.pid))}`}>
+            Memory
+          </ButtonLink>
+        )}
         <ButtonLink
           variant="outline"
           href={
             '/actions/execute?' +
             new URLSearchParams({
-              kind: 'kill-process',
-              pid: String(process.pid),
+              kind: process.exited !== null && process.container_id !== '' ? 'isolate-container' : 'kill-process',
+              ...(process.exited === null ? { pid: String(process.pid) } : {}),
               ...(process.container_id === '' ? {} : { container: process.container_id }),
             }).toString()
           }

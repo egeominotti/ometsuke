@@ -41,7 +41,7 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
 
   const tokensQuery = useQuery({
     queryKey: ['fleet', 'tokens'],
-    queryFn: () => fleetAdminApi.listTokens(),
+    queryFn: ({ signal }) => fleetAdminApi.listTokens(signal),
     retry: false,
   })
 
@@ -63,7 +63,7 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
       setCreated(res)
       void cache.invalidateQueries({ queryKey: ['fleet', 'tokens'] })
     } catch (failure) {
-      setError(messageOf(failure))
+      setError(printable(messageOf(failure)))
     } finally {
       setBusy(false)
     }
@@ -76,12 +76,12 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
       setConfirmRevokeId(null)
       void cache.invalidateQueries({ queryKey: ['fleet', 'tokens'] })
     } catch (failure) {
-      setError(messageOf(failure))
+      setError(printable(messageOf(failure)))
     }
   }
 
   const tokens = tokensQuery.data?.tokens ?? []
-  const sshAllowed = tokensQuery.data?.ssh_deploy_allowed ?? true
+  const sshAllowed = tokensQuery.data?.ssh_deploy_allowed ?? false
 
   return (
     <Panel as="section" ticks aria-label="Add remote node" className="flex flex-col gap-[14px] p-[20px]">
@@ -115,7 +115,9 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
         >
           Ephemeral SSH push
         </Button>
-        {!sshAllowed && <span className="text-caption text-ink-muted">SSH push disabled on hub (-allow-ssh-deploy=false).</span>}
+        {!tokensQuery.isPending && !sshAllowed && (
+          <span className="text-caption text-ink-muted">SSH push disabled on hub (-allow-ssh-deploy=false).</span>
+        )}
       </div>
 
       {!canAdmin && (
@@ -124,8 +126,7 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
         </p>
       )}
 
-      {tab === 'install' && (
-        <div className="flex flex-col gap-[14px]">
+      <div className={tab === 'install' ? 'flex flex-col gap-[14px]' : 'hidden'}>
           <form onSubmit={(e) => void generateToken(e)} className="flex flex-col items-start gap-[12px]">
             <fieldset disabled={!canAdmin || busy} className="m-0 grid w-full max-w-[760px] gap-[12px] border-0 p-0 sm:grid-cols-3">
               <Field htmlFor="pq-tok-label" label="Token label">
@@ -202,7 +203,7 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
           {tokensQuery.isPending && <span className="text-caption text-ink-muted">Loading enrollment tokens…</span>}
           {tokensQuery.isError && (
             <span role="alert" className="text-caption text-danger">
-              {`Failed to load enrollment tokens: ${messageOf(tokensQuery.error)}`}
+              {`Failed to load enrollment tokens: ${printable(messageOf(tokensQuery.error))}`}
             </span>
           )}
 
@@ -251,21 +252,20 @@ export function AddNodePanel({ onClose }: AddNodePanelProps) {
               </table>
             </div>
           )}
-        </div>
-      )}
+      </div>
 
-      {tab === 'ssh' && (
+      <div className={tab === 'ssh' ? '' : 'hidden'}>
         <SSHDeployForm
           canAdmin={canAdmin}
           initialInstallUrl={created?.install_url ?? ''}
           allowRemoteActions={allowActions}
           onError={setError}
         />
-      )}
+      </div>
 
       {error && (
         <p role="alert" className="m-0 text-danger">
-          {error}
+          {printable(error)}
         </p>
       )}
     </Panel>

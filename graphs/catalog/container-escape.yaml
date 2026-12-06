@@ -1,6 +1,6 @@
 graph: container-escape
 revision: 1
-about: Detects container processes accessing host escape vectors such as docker.sock or core_pattern.
+about: Detects container processes accessing host escape vectors (docker.sock, core_pattern) or manipulating namespaces (setns/unshare).
 judge: {name: jev, version: jev-1.14.0}
 enter:
   when: event.kind == "kprobe" && process.container_id != ""
@@ -9,15 +9,15 @@ start: escape-policy
 steps:
   escape-policy:
     kind: read
-    ask: Did the container trigger the container-escape watch policy?
-    expr: event.policy == "ometsuke-container-escape"
+    ask: Did the container trigger a container-escape or namespace-escape watch policy?
+    expr: event.policy == "ometsuke-container-escape" || event.policy == "ometsuke-namespace-escape"
     yes: assess-escape
     no: close
-    says: {yes: touched host escape vector, no: not an escape indicator}
+    says: {yes: escape vector or namespace syscall, no: not an escape indicator}
   assess-escape:
     kind: judged
     ask: Does this activity represent a container escape attempt?
-    proposition: Within the entries shown, a containerized process attempted to access a host runtime socket, kernel core_pattern or host scheduler to break out of container isolation.
+    proposition: Within the entries shown, a containerized process attempted to access a host runtime socket, kernel core_pattern, host scheduler, or namespace manipulation syscall (setns/unshare) to break out of container isolation.
     evidence: {scope: process-tree, window: 60s, max_entries: 40}
     no_at: 0.10
     yes_at: 0.80

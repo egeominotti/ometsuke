@@ -175,6 +175,16 @@ func (s *Store) Read(ctx context.Context, fn func(port.Repos) error) error {
 	})
 }
 
+// readConn runs fn with a WAL-gated reader connection so walKeeper checkpoints can drain readers cleanly.
+func (s *Store) readConn(ctx context.Context, fn func(*sql.Conn) error) error {
+	conn, err := s.reader(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return s.wal.read(ctx, func() error { return fn(conn) })
+}
+
 // Reserve the connection before entering the WAL gate so queued requests
 // do not count as active snapshots during a checkpoint.
 func (s *Store) reader(ctx context.Context) (*sql.Conn, error) {

@@ -38,10 +38,18 @@ export function Endpoint({ service, url, setURL, required = true }: {
   )
 }
 
+function safeHostname(url: string): string | undefined {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return undefined
+  }
+}
+
 export function Credential({ service, url, configured, changed, choice, choose }: {
   service: Service; url: string; configured: boolean; changed: boolean; choice: KeyChoice; choose: (value: KeyChoice) => void
 }) {
-  const host = URL.parse(url)?.hostname
+  const host = safeHostname(url)
   const localModel = service === 'llm' && (host === 'localhost' || host === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(host ?? ''))
   const label = serviceNames[service]
   const needsKey = configured && changed && choice === 'keep'

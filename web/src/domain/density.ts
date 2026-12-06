@@ -70,7 +70,9 @@ export function densityColumns(d: Density): DensityColumns {
 /** The strip's axis: the start of the window, the two thirds between, and its end in UTC. */
 export function axisLabels(d: Density): [string, string, string, string] {
   const from = new Date(d.from).getTime()
-  const span = new Date(d.until).getTime() - from
+  const until = new Date(d.until).getTime()
+  const span = until - from
+  if (!Number.isFinite(from) || !Number.isFinite(span)) return ['—', '—', '—', '—']
   const stamp = span <= 60_000 ? (iso: string) => clockSeconds(iso).slice(0, -1) : clockMinutes
   const at = (share: number) => stamp(new Date(from + span * share).toISOString())
   return [at(0), at(1 / 3), at(2 / 3), `${stamp(d.until)} UTC`]

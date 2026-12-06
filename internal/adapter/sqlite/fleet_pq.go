@@ -35,32 +35,39 @@ func (s *Store) CreateEnrollmentToken(ctx context.Context, tok domainfleet.Enrol
 
 // ListEnrollmentTokens returns enrollment token metadata (never secrets).
 func (s *Store) ListEnrollmentTokens(ctx context.Context) ([]domainfleet.EnrollmentToken, error) {
-	rows, err := s.reads.QueryContext(ctx, `
-		SELECT id, token_hash, label, cluster, labels_json, max_uses, uses_count, expires_at, created_by, created_at, revoked_at
-		FROM fleet_enrollment_tokens ORDER BY created_at DESC, id DESC LIMIT 200
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	out := []domainfleet.EnrollmentToken{}
-	for rows.Next() {
-		tok, err := scanEnrollmentToken(rows)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, `
+			SELECT id, token_hash, label, cluster, labels_json, max_uses, uses_count, expires_at, created_by, created_at, revoked_at
+			FROM fleet_enrollment_tokens ORDER BY created_at DESC, id DESC LIMIT 200
+		`)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, tok)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			tok, err := scanEnrollmentToken(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, tok)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // LookupActiveEnrollmentToken checks whether tokenHash matches an active, unexpired token.
 func (s *Store) LookupActiveEnrollmentToken(ctx context.Context, tokenHash string, now time.Time) (domainfleet.EnrollmentToken, bool, error) {
-	row := s.reads.QueryRowContext(ctx, `
-		SELECT id, token_hash, label, cluster, labels_json, max_uses, uses_count, expires_at, created_by, created_at, revoked_at
-		FROM fleet_enrollment_tokens WHERE token_hash = ?
-	`, tokenHash)
-	tok, err := scanEnrollmentToken(row)
+	var tok domainfleet.EnrollmentToken
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		var scanErr error
+		tok, scanErr = scanEnrollmentToken(conn.QueryRowContext(ctx, `
+			SELECT id, token_hash, label, cluster, labels_json, max_uses, uses_count, expires_at, created_by, created_at, revoked_at
+			FROM fleet_enrollment_tokens WHERE token_hash = ?
+		`, tokenHash))
+		return scanErr
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return domainfleet.EnrollmentToken{}, false, nil
 	}
@@ -179,40 +186,40 @@ func (s *Store) LookupActiveCredByTokenHash(ctx context.Context, tokenHash strin
 	return s.lookupCred(ctx, `SELECT id, node_id, token_hash, pub_ed25519, pub_mldsa65, pub_hpke, crypto_suite, tls_kex, agent_version, allow_remote_actions, enrolled_at, rotated_at, revoked_at FROM fleet_node_credentials WHERE token_hash = ? AND revoked_at IS NULL`, tokenHash)
 }
 
-// UpdateNodeTLSKex records the negotiated TLS 1.3 key-exchange curve (e.g. X25519MLKEM768) for an active node.
+// UpdateNodeTLSKex records the negotiated TLS 1.3 key-exchange curve for an active node.
 func (s *Store) UpdateNodeTLSKex(ctx context.Context, nodeID domainfleet.NodeID, tlsKex string) error {
 	if tlsKex == "" {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE fleet_node_credentials SET tls_kex = ? WHERE node_id = ? AND revoked_at IS NULL AND tls_kex != ?`, tlsKex, string(nodeID), tlsKex)
+	res, err := s.db.ExecContext(ctx, `UPDATE fleet_node_credentials SET tls_kex = ? WHERE node_id = ? AND revoked_at IS NULL AND tls_kex != ?`, tlsKex, string(nodeID), tlsKex)
+	if err == nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			s.wal.committed()
+		}
+	}
 	return err
 }
 
-// RotateNodeCred atomically replaces the active bearer hash and PQ public keys
-// for nodeID using a Compare-And-Swap on expectedTokenHash so concurrent stale
-// rotation attempts fail with errs.ErrConflict (preserving PQKeyRotation.tla).
+// RotateNodeCred atomically replaces active credentials using CAS on expectedTokenHash.
 func (s *Store) RotateNodeCred(ctx context.Context, nodeID domainfleet.NodeID, expectedTokenHash, newTokenHash string, newPub pqc.PublicIdentity, now time.Time) error {
 	if err := newPub.Check(); err != nil {
 		return err
 	}
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE fleet_node_credentials
-		SET token_hash = ?, pub_ed25519 = ?, pub_mldsa65 = ?, pub_hpke = ?, rotated_at = ?
-		WHERE node_id = ? AND token_hash = ? AND revoked_at IS NULL
-	`, newTokenHash, newPub.Ed25519, newPub.MLDSA65, newPub.HPKE, now.UTC().UnixNano(), string(nodeID), expectedTokenHash)
+		UPDATE fleet_node_credentials SET token_hash = ?, pub_ed25519 = ?, pub_mldsa65 = ?, pub_hpke = ?, rotated_at = ?
+		WHERE node_id = ? AND token_hash = ? AND revoked_at IS NULL`,
+		newTokenHash, newPub.Ed25519, newPub.MLDSA65, newPub.HPKE, now.UTC().UnixNano(), string(nodeID), expectedTokenHash)
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
+	if n, _ := res.RowsAffected(); n == 0 {
 		return errs.ErrConflict
 	}
 	s.wal.committed()
 	return nil
 }
 
-// RevokeAndDeleteNode revokes active credentials (keeping a tombstone), removes the node
-// and node-specific policy/forensics rows, and preserves all historical ledger entries.
+// RevokeAndDeleteNode revokes active credentials (tombstone) and removes the node's live rows.
 func (s *Store) RevokeAndDeleteNode(ctx context.Context, nodeID domainfleet.NodeID, now time.Time) error {
 	if err := domainfleet.ValidateNodeID(nodeID); err != nil {
 		return err
@@ -235,8 +242,7 @@ func (s *Store) RevokeAndDeleteNode(ctx context.Context, nodeID domainfleet.Node
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
+	if n, _ := res.RowsAffected(); n == 0 {
 		return errs.ErrNotFound
 	}
 	if err := tx.Commit(); err != nil {
@@ -247,13 +253,14 @@ func (s *Store) RevokeAndDeleteNode(ctx context.Context, nodeID domainfleet.Node
 }
 
 func (s *Store) lookupCred(ctx context.Context, query string, arg any) (domainfleet.NodeCredential, bool, error) {
-	row := s.reads.QueryRowContext(ctx, query, arg)
 	var c domainfleet.NodeCredential
 	var nid string
 	var allowInt int
 	var enrolledNs int64
 	var rotatedNs, revokedNs sql.NullInt64
-	err := row.Scan(&c.ID, &nid, &c.TokenHash, &c.Public.Ed25519, &c.Public.MLDSA65, &c.Public.HPKE, &c.CryptoSuite, &c.TLSKex, &c.AgentVersion, &allowInt, &enrolledNs, &rotatedNs, &revokedNs)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, query, arg).Scan(&c.ID, &nid, &c.TokenHash, &c.Public.Ed25519, &c.Public.MLDSA65, &c.Public.HPKE, &c.CryptoSuite, &c.TLSKex, &c.AgentVersion, &allowInt, &enrolledNs, &rotatedNs, &revokedNs)
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return domainfleet.NodeCredential{}, false, nil
 	}

@@ -14,6 +14,9 @@ describe('Curated policy, hardening, graph and timeline workbenches', () => {
     await userEvent.type(screen.getByLabelText('Allowlist benign binary path'), '/usr/sbin/sshd')
     await userEvent.click(screen.getByRole('button', { name: 'Allowlist binary' }))
     expect(await screen.findByText(/Prepended fail-closed matchBinaries In \+ NoPost allowlist/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Allowlist benign binary path'), '/usr/bin/draft')
+    await userEvent.click(screen.getByRole('button', { name: /Anomalous egress/ }))
+    expect(screen.getByLabelText('Allowlist benign binary path')).toHaveValue('')
   })
 
   it('shows the dedicated kernel hardening section with CIS/KSPP posture audit on /policies/hardening', async () => {
@@ -21,6 +24,7 @@ describe('Curated policy, hardening, graph and timeline workbenches', () => {
     expect(await screen.findByRole('heading', { name: 'Kernel hardening' })).toBeInTheDocument()
     expect(await screen.findByText('Host sysctl & LSM posture audit')).toBeInTheDocument()
     expect(screen.getByText('kernel.kptr_restrict')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 kernel hardening controls across 1 defense layer.')).toBeInTheDocument()
   })
 
   it('lists curated decision graph templates with MITRE techniques on /graphs/catalog', async () => {

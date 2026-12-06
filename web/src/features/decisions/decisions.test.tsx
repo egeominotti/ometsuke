@@ -57,6 +57,11 @@ describe('the Decisions screen', () => {
     for (const seal of within(sealedTable()).getAllByRole('img')) expect(seal).toHaveAttribute('data-size', '30')
     expect(within(rows[0] as HTMLElement).getByText('24 Nov 22:18Z')).toBeInTheDocument()
     expect(within(rows[0] as HTMLElement).getByText('Not expected in a database container.')).toBeInTheDocument()
+    expect(within(rows[0] as HTMLElement).getByRole('link', { name: '0140' })).toHaveAttribute('href', '/decisions/0140')
+    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'A package manager ran inside payments-db' })).toHaveAttribute(
+      'href',
+      '/decisions/0140',
+    )
     expect(screen.getByRole('link', { name: 'Full audit log' })).toHaveAttribute('href', '/audit')
     const legend = screen.getByText(/The audit log records/)
     expect(within(legend).getByText('✓')).toHaveAttribute('aria-hidden', 'true')

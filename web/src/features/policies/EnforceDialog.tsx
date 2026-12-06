@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { requireReason, useSeal } from '@/api/hooks/useSeal'
 import type { EnforceView } from '@/api/pending/policies'
 import { useClient } from '@/api/provider'
+import { AppLink } from '@/components/AppLink'
 import { Button, ButtonLink } from '@/components/Button'
 import { Field, TextArea, TextInput } from '@/components/Field'
 import { Notice } from '@/components/Notice'
@@ -233,9 +234,17 @@ export function SealedSwitch({
             autoComplete="off"
             value={approvalId}
             aria-invalid={fourEyesProblem !== undefined ? true : undefined}
-            aria-describedby={fourEyesProblem !== undefined ? `${FOUR_EYES_ID}-problem` : undefined}
+            aria-describedby={fourEyesProblem !== undefined ? `${FOUR_EYES_ID}-problem` : `${FOUR_EYES_ID}-hint`}
             onChange={(event) => setApprovalId(event.target.value)}
           />
+          <span id={`${FOUR_EYES_ID}-hint`} className="font-mono text-caption text-ink-muted">
+            {`Required subject: kind=policy-enforce · subject=${name} — `}
+            <AppLink
+              href={`/governance?${new URLSearchParams({ tab: 'four-eyes', kind: 'policy-enforce', subject: view.name }).toString()}`}
+            >
+              Open Four-Eyes console
+            </AppLink>
+          </span>
           {fourEyesProblem !== undefined && <SealAlert id={`${FOUR_EYES_ID}-problem`} message={fourEyesProblem.message} />}
         </Field>
       )}

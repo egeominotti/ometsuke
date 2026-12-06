@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ApproveTarget } from './ApproveTarget'
 import type { components } from '@/api/generated/schema'
 import { AppLink } from '@/components/AppLink'
@@ -22,8 +23,10 @@ function Fact({ label, value, to }: { label: string; value: string; to?: string 
 const list = 'm-0 flex flex-wrap gap-x-[32px] gap-y-[12px]'
 
 export function AutonomyStatus({ view, reload, current }: { view: AutonomyView; reload: () => Promise<string>; current: boolean }) {
+  const [confirmation, setConfirmation] = useState('')
   return <Panel as="section" aria-label="Investigation status" className="flex min-w-0 flex-col items-start gap-[12px] p-[20px]">
     <h2 className="m-0 text-subtitle">{headings[view.state]}</h2>
+    {confirmation && <p role="status" className="m-0 text-success">{confirmation}</p>}
     {view.detail && <p className="m-0">{printable(view.detail)}</p>}
     <dl className={list}>
       <Fact label="Agent connection" value={view.agent_connected ? 'Connected' : 'Disconnected'} />
@@ -46,7 +49,7 @@ export function AutonomyStatus({ view, reload, current }: { view: AutonomyView; 
         <Fact label="Enforcement policy" value={target.enforcement_policy} to={policyPath(target.enforcement_policy)} />
       </dl>
       {target.state === 'review' && current && view.state !== 'paused' && view.state !== 'cleanup' && view.state !== 'off' &&
-        <ApproveTarget view={view} path={target.target} reload={reload} />}
+        <ApproveTarget view={view} path={target.target} reload={reload} onApproved={setConfirmation} />}
     </section>)}
   </Panel>
 }

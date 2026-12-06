@@ -56,7 +56,7 @@ func (s *server) GetFirewallLive(ctx context.Context, _ apitypes.GetFirewallLive
 			names[c.ID] = c.Name
 		}
 	}
-	snap := firewallmap.BuildSnapshot(now, host, live, sockets, gates, page.Entries, names)
+	snap := firewallmap.BuildSnapshot(now, host, live, sockets, gates, s.filterLocalEntries(ctx, page.Entries), names)
 	return firewallLiveToAPI(snap), nil
 }
 

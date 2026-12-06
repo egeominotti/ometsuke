@@ -162,7 +162,7 @@ row_hash:  SHA256(prev_hash || fields) = 7b9e4f...a041`,
         toNode: 'ebpf',
         packetLabel: 'SHA-256 + SETFACL',
         tone: 'success',
-        artifactTitle: 'Verified Debian 13 Proxmox node install log',
+        artifactTitle: 'Verified Debian 13 Linux 6.12 Lab node install log',
         artifactCode: `[ometsuke] Verified binary SHA-256: 71a88435...6664b9
 setfacl -m u:ometsuke-agent:rw,g:ometsuke-agent:rw \\
   /var/run/tetragon/tetragon.sock

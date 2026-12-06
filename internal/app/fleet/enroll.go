@@ -79,13 +79,15 @@ type RotateInput struct {
 // HubSecurity coordinates Post-Quantum enrollment, composite envelope verification,
 // HPKE RPC sealing, automatic key rotation, rate limiting, and instant revocation.
 type HubSecurity struct {
-	hubID         *pqc.Identity
-	store         PQStore
-	broker        *Broker
-	nonces        *pqc.NonceCache
-	enrollLimiter *RateLimiter
-	ingestLimiter *RateLimiter
-	now           func() time.Time
+	hubID            *pqc.Identity
+	store            PQStore
+	broker           *Broker
+	nonces           *pqc.NonceCache
+	enrollLimiter    *RateLimiter
+	ingestLimiter    *RateLimiter
+	rpcLimiter       *RateLimiter
+	forensicsLimiter *RateLimiter
+	now              func() time.Time
 }
 
 // NewHubSecurity creates a HubSecurity controller.
@@ -94,13 +96,15 @@ func NewHubSecurity(hubID *pqc.Identity, store PQStore, broker *Broker, now func
 		now = time.Now
 	}
 	return &HubSecurity{
-		hubID:         hubID,
-		store:         store,
-		broker:        broker,
-		nonces:        pqc.NewNonceCache(2*time.Minute, 200_000),
-		enrollLimiter: NewRateLimiter(15, time.Minute),
-		ingestLimiter: NewRateLimiter(300, time.Minute),
-		now:           now,
+		hubID:            hubID,
+		store:            store,
+		broker:           broker,
+		nonces:           pqc.NewNonceCache(2*time.Minute, 200_000),
+		enrollLimiter:    NewRateLimiter(15, time.Minute),
+		ingestLimiter:    NewRateLimiter(300, time.Minute),
+		rpcLimiter:       NewRateLimiter(600, time.Minute),
+		forensicsLimiter: NewRateLimiter(12, time.Minute),
+		now:              now,
 	}
 }
 
@@ -113,6 +117,16 @@ func (s *HubSecurity) AllowEnrollIP(ip string) bool { return s.enrollLimiter.All
 // AllowNodeIngest checks the per-node ingest rate limit.
 func (s *HubSecurity) AllowNodeIngest(nodeID domainfleet.NodeID) bool {
 	return s.ingestLimiter.Allow(string(nodeID), s.now())
+}
+
+// AllowNodeRPC checks the per-node authenticated control/RPC request rate limit.
+func (s *HubSecurity) AllowNodeRPC(nodeID domainfleet.NodeID) bool {
+	return s.rpcLimiter.Allow(string(nodeID), s.now())
+}
+
+// AllowNodeForensics checks the per-node DFIR snapshot upload rate limit.
+func (s *HubSecurity) AllowNodeForensics(nodeID domainfleet.NodeID) bool {
+	return s.forensicsLimiter.Allow(string(nodeID), s.now())
 }
 
 // CreateEnrollmentToken mints a 256-bit enrollment token and stores only its SHA3-256 hash.

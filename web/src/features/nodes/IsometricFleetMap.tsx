@@ -142,11 +142,19 @@ export function IsometricFleetMap({ nodes, lateralEdges = [], selectedId, active
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b))
   }, [slice])
 
+  const clusterCount = useMemo(() => {
+    const set = new Set<string>()
+    for (const n of nodes) {
+      set.add(n.cluster && n.cluster.trim() !== '' ? n.cluster : 'standalone')
+    }
+    return set.size
+  }, [nodes])
+
   const tunnelCount = useMemo(() => nodes.filter((n) => n.tunnel_live).length, [nodes])
 
   return (
     <Panel as="section" aria-label="Isometric fleet topology" className="min-w-0 flex-[3_1_520px] overflow-hidden">
-      <HubTopologyVector clusterCount={groups.length} totalNodes={nodes.length} tunnelCount={tunnelCount} />
+      <HubTopologyVector clusterCount={clusterCount} totalNodes={nodes.length} tunnelCount={tunnelCount} />
 
       {lateralEdges.length > 0 && (
         <div className="flex flex-col gap-[6px] border-b border-danger bg-danger-soft px-[16px] py-[10px]">

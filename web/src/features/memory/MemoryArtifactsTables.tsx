@@ -123,29 +123,38 @@ export function downloadProcessForensics(report: ProcessMemoryReport, format: 'j
     mime = 'application/json;charset=utf-8'
     ext = 'json'
   } else {
+    const mdCode = (raw: string) => printable(raw).replace(/`/g, '\\`')
     const lines = [
-      `# Ometsuke Process Forensics Dossier — ${report.name} (PID ${String(report.pid)})`,
+      `# Ometsuke Process Forensics Dossier — ${printable(report.name)} (PID ${String(report.pid)})`,
       '',
-      `- **Captured at:** ${report.captured_at}`,
-      `- **Host:** ${report.hostname}`,
-      `- **Binary:** \`${report.binary}\`${report.exe_deleted ? ' **(DELETED ON DISK)**' : ''}`,
-      `- **Executable SHA-256:** \`${report.exe_sha256 || 'unavailable'}\``,
-      `- **Risk score:** ${String(report.anomaly_score)}/100 (${report.top_severity})`,
+      `- **Captured at:** ${printable(report.captured_at)}`,
+      `- **Host:** ${printable(report.hostname)}`,
+      `- **Binary:** \`${mdCode(report.binary)}\`${report.exe_deleted ? ' **(DELETED ON DISK)**' : ''}`,
+      `- **Executable SHA-256:** \`${mdCode(report.exe_sha256 || 'unavailable')}\``,
+      `- **Risk score:** ${String(report.anomaly_score)}/100 (${printable(report.top_severity)})`,
       `- **Memory:** RSS ${formatMemKB(report.totals.rss_kb)} · PSS ${formatMemKB(report.totals.pss_kb)} · VmSize ${formatMemKB(report.totals.vm_size_kb)} · Anon ${formatMemKB(report.totals.anon_kb)}`,
-      `- **Hardening:** Seccomp=${String(report.totals.seccomp_mode)} · NoNewPrivs=${String(report.totals.no_new_privs)} · CapEff=\`${report.totals.cap_eff}\``,
+      `- **Hardening:** Seccomp=${String(report.totals.seccomp_mode)} · NoNewPrivs=${String(report.totals.no_new_privs)} · CapEff=\`${mdCode(report.totals.cap_eff)}\``,
       '',
       `## Findings (${String(report.findings.length)})`,
       ...(report.findings.length === 0
         ? ['- None detected.']
-        : report.findings.map((f) => `- **[${f.severity.toUpperCase()}] [${f.mitre}] ${f.title}** — ${f.detail}`)),
+        : report.findings.map((f) => `- **[${printable(f.severity).toUpperCase()}] [${printable(f.mitre)}] ${printable(f.title)}** — ${printable(f.detail)}`)),
       '',
       `## Flagged VMA Regions`,
       ...report.regions
         .filter((r) => r.flags.length > 0)
-        .map((r) => `- \`0x${r.start}-0x${r.end}\` \`${r.perms}\` (${formatMemKB(r.size_kb)}) [${r.flags.join(', ')}] \`${r.pathname || '[anon]'}\``),
+        .map(
+          (r) =>
+            `- \`0x${mdCode(r.start)}-0x${mdCode(r.end)}\` \`${mdCode(r.perms)}\` (${formatMemKB(r.size_kb)}) [${r.flags.map(printable).join(', ')}] \`${mdCode(r.pathname || '[anon]')}\``,
+        ),
       '',
       `## Open File Descriptors (${String(report.open_fds.length)})`,
-      ...report.open_fds.slice(0, 40).map((fd) => `- FD ${String(fd.fd)} [${fd.kind}] \`${fd.target}\`${fd.suspicious ? ' — SUSPICIOUS: ' + fd.reason : ''}`),
+      ...report.open_fds
+        .slice(0, 40)
+        .map(
+          (fd) =>
+            `- FD ${String(fd.fd)} [${printable(fd.kind)}] \`${mdCode(fd.target)}\`${fd.suspicious ? ' — SUSPICIOUS: ' + printable(fd.reason) : ''}`,
+        ),
       '',
     ]
     content = lines.join('\n')
@@ -157,6 +166,8 @@ export function downloadProcessForensics(report: ProcessMemoryReport, format: 'j
   const a = document.createElement('a')
   a.href = url
   a.download = `ometsuke-forensics-pid-${String(report.pid)}.${ext}`
+  document.body.appendChild(a)
   a.click()
+  a.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

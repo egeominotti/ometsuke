@@ -81,7 +81,7 @@ export function Shell({ variant = 'page', children }: { variant?: 'page' | 'dial
       </a>
       <Topbar />
       <div className="flex grow flex-wrap">
-        <div className="max-w-[232px] flex-[1_0_232px] border-r border-border bg-surface max-md:max-w-none max-md:border-r-0 max-md:border-b">
+        <div className="max-w-[232px] flex-[1_0_232px] border-r border-border bg-surface max-[791px]:max-w-none max-[791px]:border-r-0 max-[791px]:border-b">
           <Sidebar />
         </div>
         <main

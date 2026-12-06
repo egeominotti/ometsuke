@@ -1,12 +1,12 @@
 # Formal Verification with TLA+ and TLC
 
-This directory holds **6 formal [TLA+](https://lamport.azurewebsites.net/tla/tla.html) specifications** covering Ometsuke's security-critical concurrent and distributed protocols, exhaustively model-checked with **TLC 2.19** (`tla2tools.jar` v1.7.4, **1,931,648 states generated · 279,404 distinct states · 0 errors**).
+This directory holds **6 formal [TLA+](https://lamport.azurewebsites.net/tla/tla.html) specifications** covering Ometsuke's security-critical concurrent and distributed protocols, exhaustively model-checked with **TLC 2.19** (`tla2tools.jar` v1.7.4, **1,936,802 states generated · 280,622 distinct states · 0 errors**).
 
 ## Specifications
 
 | Specification | Maps to Implementation | States (Generated / Distinct) | Key Safety & Temporal Properties Checked |
 |---|---|---:|---|
-| [`FourEyesSeal.tla`](FourEyesSeal.tla) | `internal/domain/seal/foureyes.go`, `internal/adapter/sqlite/seals.go` | `29,768` / `7,228` | `NoSelfApproval`, `EnforceRequiresCryptoDualSeal`, `NoExpiredSeal`, `TerminalImmutability`, `AuditMonotonicity`, liveness `EventuallyResolved` |
+| [`FourEyesSeal.tla`](FourEyesSeal.tla) | `internal/domain/seal/foureyes.go`, `internal/adapter/sqlite/seals.go` | `34,922` / `8,446` | `NoSelfApproval`, `EnforceRequiresCryptoDualSeal`, `NoExpiredSeal`, `TerminalImmutability`, `AuditMonotonicity`, liveness `EventuallyResolved` |
 | [`ZeroAutoEnforce.tla`](ZeroAutoEnforce.tla) | `internal/app/fleet/rollout.go`, `internal/domain/decision/` | `1,367,937` / `161,904` | `ZeroAutoEnforceInvariant` under adversarial AI/MCP agents & out-of-order/duplicated fleet sync, `DesiredEnforceRequiresHumanSeal`, `MonotonicPolicyRevision` |
 | [`PQFleetEnrollment.tla`](PQFleetEnrollment.tla) | `internal/adapter/sqlite/fleet_pq.go`, `internal/app/fleet/` | `299,130` / `53,363` | `SingleUseTokenEnforcement`, `NoAttackerHijack`, `RevokedNodeExcluded`, `NonceReplayIntegrity` |
 | [`AuditHashChain.tla`](AuditHashChain.tla) | `internal/domain/audit/`, `internal/adapter/httpapi/compliance_gitops.go` | `84,767` / `33,907` | `UntamperedChainAlwaysValid`, `TamperAlwaysDetected` (zero silent corruption), `WORMNeverCertifiesTamperedChain` |

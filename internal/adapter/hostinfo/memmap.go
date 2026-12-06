@@ -3,15 +3,48 @@ package hostinfo
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/egeominotti/ometsuke/internal/domain/memmap"
 )
 
-// ScanHostMemory scans all live Linux Ring 3 processes from /proc without ever reading /proc/<pid>/mem.
+const memCacheTTL = 1 * time.Second
+
+var (
+	memCacheMu   sync.Mutex
+	memCacheAt   time.Time
+	memCacheData []memmap.RawProcess
+	memCacheLive bool
+)
+
+// ScanHostMemory scans all live Linux Ring 3 processes from /proc without ever reading /proc/<pid>/mem,
+// coalescing rapid polls with a short 1-second TTL cache to avoid repeated mmap_lock contention.
 func ScanHostMemory() ([]memmap.RawProcess, bool) {
-	return ScanHostMemoryFrom("/proc")
+	memCacheMu.Lock()
+	defer memCacheMu.Unlock()
+	if !memCacheAt.IsZero() && time.Since(memCacheAt) < memCacheTTL {
+		return cloneRawProcesses(memCacheData), memCacheLive
+	}
+	procs, live := ScanHostMemoryFrom("/proc")
+	memCacheData = procs
+	memCacheLive = live
+	memCacheAt = time.Now()
+	return cloneRawProcesses(procs), live
+}
+
+func cloneRawProcesses(in []memmap.RawProcess) []memmap.RawProcess {
+	if len(in) == 0 {
+		return nil
+	}
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].Regions = slices.Clone(out[i].Regions)
+	}
+	return out
 }
 
 // ScanHostMemoryFrom scans Ring 3 process VMA metadata from procRoot (injectable for tests).

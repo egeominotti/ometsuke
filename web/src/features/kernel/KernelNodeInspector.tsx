@@ -4,6 +4,7 @@ import { Button, ButtonLink } from '@/components/Button'
 import { DefinitionList } from '@/components/DefinitionList'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
+import { useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
 import { type KernelHookBridge, type KernelProcessNode, formatRSS, stateLabel } from './kernelTree'
 
@@ -17,6 +18,7 @@ export interface KernelNodeInspectorProps {
 /** Sticky corner-ticked inspector for a selected kernel-space thread or user-space process. */
 export function KernelNodeInspector({ node, allNodes, bridges, onSelectPid }: KernelNodeInspectorProps) {
   const activeNode = useActiveNode()
+  const copyProc = useCopy()
   if (node === undefined) {
     return (
       <Panel as="aside" aria-label="Selected process inspector" className="p-[20px]">
@@ -64,6 +66,13 @@ export function KernelNodeInspector({ node, allNodes, bridges, onSelectPid }: Ke
               Freeze (SIGSTOP)
             </ButtonLink>
           )}
+          <Button
+            variant="outline"
+            size={28}
+            onClick={() => copyProc.copy(node.cmdline ? `PID ${String(node.pid)}: ${node.cmdline}` : `PID ${String(node.pid)}: ${node.binary}`)}
+          >
+            {copyProc.said || 'Copy PID / cmd'}
+          </Button>
           {node.container_id !== '' && (
             <AppLink href={'/tree/' + encodeURIComponent(node.container_id)} className="text-caption">
               {`Open container process tree (${printable(node.container || node.container_id)})`}

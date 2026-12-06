@@ -84,7 +84,7 @@ function buildRoutes(): RouteMeta[] {
     {
       route: '/reference/api',
       title: `HTTP API Reference (${endpointCount}) | Ometsuke`,
-      description: `OpenAPI 3.1 reference (${endpointCount} endpoints).`,
+      description: `OpenAPI 3.0.3 reference (${endpointCount} endpoints).`,
     },
     {
       route: '/reference/mcp',

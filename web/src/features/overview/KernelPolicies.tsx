@@ -6,6 +6,7 @@ import { NotAvailableInline } from '@/components/NotAvailable'
 import { Panel } from '@/components/Panel'
 import { PolicyBlock } from '@/components/PolicyBlock'
 import { StatePanel } from '@/components/StatePanel'
+import { InlineRetry } from '@/components/TextButton'
 import { printable } from '@/domain/ids'
 import { SectionHead } from './SectionHead'
 
@@ -53,6 +54,12 @@ function Rows({ policies }: { policies: Loadable<PoliciesOverview> }) {
         </AppLink>
       ))}
       <div className="px-[16px] py-[10px] text-caption text-ink-muted">A solid block is enforcing. An outline is watching only.</div>
+      {policies.failure !== undefined && (
+        <div role="alert" className="flex flex-wrap items-center gap-[10px] border-t border-border px-[16px] py-[8px] text-caption text-danger">
+          <span>{policies.failure.message}</span>
+          <InlineRetry onRetry={() => policies.failure?.retry()} />
+        </div>
+      )}
     </Panel>
   )
 }

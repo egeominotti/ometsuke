@@ -18,7 +18,7 @@ import { StatePanel } from '@/components/StatePanel'
 import { InlineRetry } from '@/components/TextButton'
 import { findContainer, printable, shortContainerId } from '@/domain/ids'
 import { clockMinutes } from '@/domain/time'
-import { earliestObserved, flatten, marks } from '@/domain/tree'
+import { earliestObserved, flatten, marks, mergeMarks } from '@/domain/tree'
 import { SelectedProcess } from './SelectedProcess'
 import { TreeFooter, TreeRows } from './TreeRows'
 
@@ -108,8 +108,16 @@ function TreeBody({ container, name, entries }: { container: string; name: strin
   const insight = usePending(['desk', 'process', selected ?? ''], (c) => c.desk.forProcess(selected as string), process !== undefined)
   const since = useMemo(() => (treeData === undefined ? undefined : earliestObserved(treeData, found)), [treeData, found])
   const unobserved = useMemo(
-    () => rows.some((r) => r.kind === 'process' && found.get(r.process.exec_id)?.gaps.includes('from-procfs') === true),
+    () =>
+      rows.some(
+        (r) =>
+          r.kind === 'process' && mergeMarks(found, r.foldedExecIds, r.process.exec_id)?.gaps.includes('from-procfs') === true,
+      ),
     [rows, found],
+  )
+  const selectedMark = useMemo(
+    () => (row?.kind === 'process' ? mergeMarks(found, row.foldedExecIds, row.process.exec_id) : undefined),
+    [found, row],
   )
 
   // The marks are part of the picture: the tree waits for its entries, but shows itself without them when they fail.
@@ -134,10 +142,18 @@ function TreeBody({ container, name, entries }: { container: string; name: strin
   const footer: ReactNode[] = []
   if (tree.data.truncated) footer.push(<span key="tree">{TRUNCATED_TREE}</span>)
   if (entries.truncated) footer.push(<span key="entries">{TRUNCATED_ENTRIES}</span>)
-  if (entries.status === 'error') {
+  if (tree.failure !== undefined) {
+    footer.push(
+      <span key="tree-failure" role="alert" className="text-danger">
+        {tree.failure.message}
+      </span>,
+      <InlineRetry key="tree-retry" onRetry={() => tree.failure?.retry()} />,
+    )
+  }
+  if (entries.status === 'error' || (entries.status === 'ready' && entries.message !== undefined)) {
     footer.push(
       <span key="marks" role="alert" className="text-danger">
-        {NO_MARKS}
+        {entries.status === 'error' ? NO_MARKS : entries.message}
       </span>,
       <InlineRetry key="retry" onRetry={() => entries.retry()} />,
     )
@@ -180,7 +196,7 @@ function TreeBody({ container, name, entries }: { container: string; name: strin
           process={process}
           depth={row?.depth ?? 0}
           parent={parent?.kind === 'process' ? parent.process : undefined}
-          mark={process === undefined ? undefined : found.get(process.exec_id)}
+          mark={selectedMark}
           insight={insight}
         />
       </div>

@@ -12,6 +12,15 @@ describe('the evidence of a case', () => {
     await screen.findByRole('img', { name: GAUGE })
     expect(screen.getByRole('region', { name: 'Table of the evidence' })).toHaveAttribute('tabindex', '0')
   })
+
+  it('shows a clear empty state when a case has no supporting ledger entries', async () => {
+    const client = createFixtureClient()
+    const base = await client.desk.case('0142')
+    vi.spyOn(client.desk, 'case').mockResolvedValue({ ...base, evidence: [] })
+    await renderAt('/decisions/0142', client)
+    expect(await screen.findByText('No supporting ledger entries were recorded for this case.')).toBeVisible()
+    expect(screen.queryByRole('table', { name: 'Evidence' })).toBeNull()
+  })
 })
 
 describe('asking the language model about a case', () => {
@@ -60,5 +69,17 @@ describe('asking the language model about a case', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('invalidates the case query after asking a question on a sealed case', async () => {
+    const client = createFixtureClient()
+    const base = await client.desk.case('0142')
+    const caseSpy = vi.spyOn(client.desk, 'case').mockResolvedValue({ ...base, status: 'sealed', canSeal: false })
+    await renderAt('/decisions/0142', client)
+    await screen.findByRole('img', { name: GAUGE })
+    const readsBefore = caseSpy.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByText(/No other program was started from \/tmp/)
+    expect(caseSpy.mock.calls.length).toBeGreaterThan(readsBefore)
   })
 })

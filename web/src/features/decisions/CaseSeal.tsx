@@ -1,5 +1,8 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { OPEN_THE_LINK } from '@/api/hooks/loadable'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
+import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { requireReason, useSeal } from '@/api/hooks/useSeal'
 import type { CaseView, RecordedSeal } from '@/api/pending/desk'
 import { useClient } from '@/api/provider'
@@ -36,11 +39,14 @@ function recordedWords(status: string, sealed: RecordedSeal | undefined): string
   return `${verdict} by ${printable(sealed.by)}, ${dayMinute(sealed.at)}`
 }
 
+const CONTAINER_ID_RE = /^[a-f0-9]{12,64}$/iu
+
 function actionHref(view: CaseView): string {
   const params = new URLSearchParams({ case_id: view.id })
-  const pid = view.evidence.find((row) => row.pid !== undefined)?.pid
+  const pid = view.evidence.find((row) => row.pid !== undefined && row.pid >= 2)?.pid
   if (pid !== undefined) params.set('pid', String(pid))
   const match = /^\/tree\/([^/?]+)/.exec(view.seal.lineageTo)
+  let validContainer = false
   if (match?.[1]) {
     let decoded = match[1]
     try {
@@ -48,8 +54,14 @@ function actionHref(view: CaseView): string {
     } catch {
       // Keep raw segment if malformed percent-encoding.
     }
-    params.set('container', decoded)
-    params.set('kind', 'isolate-container')
+    if (CONTAINER_ID_RE.test(decoded)) {
+      params.set('container', decoded)
+      params.set('kind', 'isolate-container')
+      validContainer = true
+    }
+  }
+  if (!validContainer && pid !== undefined) {
+    params.set('kind', 'freeze-process')
   }
   return `/actions/execute?${params.toString()}`
 }
@@ -85,6 +97,13 @@ function Recorded({ view }: { view: CaseView }) {
           Draft unproven policy
         </ButtonLink>
       </div>
+      {view.seal.lineageTo !== '' && (
+        <div className="flex flex-wrap gap-[16px]">
+          <AppLink href={view.seal.lineageTo} className="text-[13px] leading-5">
+            Look at the lineage
+          </AppLink>
+        </div>
+      )}
     </Panel>
   )
 }
@@ -97,18 +116,25 @@ function Recorded({ view }: { view: CaseView }) {
 function OpenSeal({ view }: { view: CaseView }) {
   const client = useClient()
   const navigate = useNavigate()
+  const access = useOperatorAccess()
+  const auth = useAuthIdentity()
   const field = useRef<HTMLTextAreaElement>(null)
   const [reason, setReason] = useState(view.seal.reasonDraft)
   const sealing = useSeal<'reason'>({ invalidate: [['pending', 'desk'], ['pending', 'audit'], ['instruments']] })
   const busy = sealing.busy
+  const viewerBlocked = auth.authenticated && !auth.canOperate
+  const loopbackBlocked = !auth.authenticated && access.data === false
+  const readOnly = viewerBlocked || loopbackBlocked
   const reasonProblem = sealing.problemOf('reason')
 
-  const seal = (verdict: Verdict) =>
+  const seal = (verdict: Verdict) => {
+    if (readOnly) return
     sealing.run(
       [requireReason(reason, field)],
       () => client.desk.seal(view.id, verdict, reason.trim()),
       () => void navigate('/audit', { state: { sealed: { what: `Case ${view.id}`, verdict } } }),
     )
+  }
 
   return (
     <Panel as="section" ticks aria-label="Your decision" aria-busy={busy ? true : undefined} className="flex min-w-0 flex-[2_1_360px] flex-col gap-[14px] p-[20px]">
@@ -119,6 +145,12 @@ function OpenSeal({ view }: { view: CaseView }) {
         </div>
         <Seal verdict="owed" size={64} className="shrink-0" />
       </div>
+      {viewerBlocked && (
+        <p className="m-0 text-caption text-ink-muted">
+          {`Sealing a case requires the operator or admin role (current role: ${printable(auth.identity.role)}).`}
+        </p>
+      )}
+      {loopbackBlocked && <p className="m-0 text-caption text-ink-muted">{`To seal a case, use operator access. ${OPEN_THE_LINK}`}</p>}
       <Field label="Reason, kept in the audit log" htmlFor="case-reason">
         <TextArea
           ref={field}
@@ -133,10 +165,10 @@ function OpenSeal({ view }: { view: CaseView }) {
       </Field>
       {/* While the seal is recorded the buttons keep the focus but do nothing (aria-disabled, not disabled). */}
       <div className="flex flex-wrap gap-[8px]">
-        <Button variant="primary" seal="approved" aria-disabled={busy ? true : undefined} onClick={() => seal('approved')}>
+        <Button variant="primary" seal="approved" aria-disabled={busy || readOnly ? true : undefined} onClick={() => seal('approved')}>
           {printable(view.seal.approveLabel)}
         </Button>
-        <Button variant="outline" seal="rejected" aria-disabled={busy ? true : undefined} onClick={() => seal('rejected')}>
+        <Button variant="outline" seal="rejected" aria-disabled={busy || readOnly ? true : undefined} onClick={() => seal('rejected')}>
           Reject
         </Button>
       </div>

@@ -30,6 +30,11 @@ function ExecId({ text, full }: { text: string; full: string }) {
       >
         {text}
       </button>
+      {said !== '' && (
+        <span aria-hidden="true" className="ml-[8px] font-sans text-caption text-live">
+          {said}
+        </span>
+      )}
       <span role="status" className="sr-only">
         {said}
       </span>

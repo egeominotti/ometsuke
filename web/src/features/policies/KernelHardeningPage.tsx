@@ -83,6 +83,21 @@ export function KernelHardeningPage() {
       : []
 
   const activePolicy = hardeningPolicies.find((p) => p.id === selectedId) ?? hardeningPolicies[0]
+  const visibleLayers = [
+    ...LAYERS,
+    {
+      id: 'other-controls',
+      title: 'Other kernel hardening controls',
+      subtitle: 'Additional monitor-first kernel hardening policies.',
+      ids: new Set(
+        hardeningPolicies
+          .filter((p) => !LAYERS.some((l) => l.ids.has(p.id)))
+          .map((p) => p.id),
+      ),
+    },
+  ]
+    .map((layer) => ({ ...layer, items: hardeningPolicies.filter((p) => layer.ids.has(p.id)) }))
+    .filter((layer) => layer.items.length > 0)
 
   return (
     <>
@@ -95,6 +110,12 @@ export function KernelHardeningPage() {
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px]">
         Monitor-first Tetragon TracingPolicies and read-only CIS/KSPP posture checks protecting the Linux kernel attack surface.
       </p>
+      {activeNode !== null && (
+        <p className="m-0 text-caption text-ink-muted">
+          {`Showing posture and loaded status for node ${printable(activeNode)}. Loading a policy from this catalog loads onto the local hub; assign policies to remote nodes from `}
+          <AppLink href="/nodes">Nodes</AppLink>.
+        </p>
+      )}
 
       {health.status === 'ready' && (
         <Panel as="section" aria-label="Host kernel readiness" className="flex flex-col gap-[12px] p-[18px]">
@@ -131,7 +152,7 @@ export function KernelHardeningPage() {
         <div className="flex flex-col gap-[16px]">
           <Panel className="flex flex-wrap items-center justify-between gap-[12px] p-[14px]">
             <span className="font-mono text-code-sm text-ink-muted">
-              {`Showing ${hardeningPolicies.length} kernel hardening controls across ${LAYERS.length} defense layers.`}
+              {`Showing ${hardeningPolicies.length} kernel hardening controls across ${visibleLayers.length} defense ${visibleLayers.length === 1 ? 'layer' : 'layers'}.`}
             </span>
             <label className="flex items-center gap-[8px] text-caption text-ink-muted">
               <span className="sr-only">Filter kernel hardening policies</span>
@@ -141,7 +162,7 @@ export function KernelHardeningPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search sysctl, io_uring, bpf, kexec"
                 aria-label="Filter kernel hardening policies"
-                className="h-[34px] w-[260px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
+                className="h-[34px] w-[260px] max-w-full rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
               />
             </label>
           </Panel>
@@ -151,21 +172,8 @@ export function KernelHardeningPage() {
           ) : (
             <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_440px]">
               <div className="flex min-w-0 flex-col gap-[16px]">
-                {[
-                  ...LAYERS,
-                  {
-                    id: 'other-controls',
-                    title: 'Other kernel hardening controls',
-                    subtitle: 'Additional monitor-first kernel hardening policies.',
-                    ids: new Set(
-                      hardeningPolicies
-                        .filter((p) => !LAYERS.some((l) => l.ids.has(p.id)))
-                        .map((p) => p.id),
-                    ),
-                  },
-                ].map((layer) => {
-                  const items = hardeningPolicies.filter((p) => layer.ids.has(p.id))
-                  if (items.length === 0) return null
+                {visibleLayers.map((layer) => {
+                  const items = layer.items
                   return (
                     <section key={layer.id} aria-label={layer.title} className="flex flex-col gap-[8px]">
                       <div className="flex flex-col gap-[2px]">
@@ -226,7 +234,7 @@ export function KernelHardeningPage() {
                 })}
               </div>
 
-              <CatalogInspector policy={activePolicy} liveStanding={activePolicy ? standingByName.get(activePolicy.name) : undefined} />
+              <CatalogInspector key={activePolicy?.id ?? 'none'} policy={activePolicy} liveStanding={activePolicy ? standingByName.get(activePolicy.name) : undefined} />
             </div>
           )}
         </div>

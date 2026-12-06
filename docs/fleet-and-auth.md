@@ -73,7 +73,10 @@ Enable `-allow-ssh-deploy` on non-loopback hubs (loopback hubs allow admin SSH p
 - **Hub flags:** `-agent-binaries <dir>` (serves `ometsuke-linux-{amd64,arm64}` with `X-Ometsuke-SHA256`), `-hub-public-url <https://...>`, `-allow-ssh-deploy`. Hub persists its Post-Quantum identity at `0600 <data>/fleet-hub.key`.
 - **Agent CLI:** `ometsuke agent enroll -hub <https://...> -token <tok> [-cluster ...] [-credentials ...] [-hub-ca ...]` and `ometsuke agent -credentials <path> [-allow-remote-actions=false]`.
 - **Live remote inspection (`?node=<id>`):** Select any node in `/nodes` (Table or **Isometric 3D Fleet Map**) and click **Inspect live** to proxy `/kernel-live`, `/protection/egress/live`, `/memory`, `/forensics`, `/policies/hardening`, `/policies`, and `/events` live over that node's outbound PQ reverse tunnel.
-- **Admin endpoints (`PermAdmin`):** `GET /api/v1/nodes/page` (cursor-paginated + fleet summary + `tls_kex` + `tunnel_live`), `GET/POST/DELETE /api/v1/nodes/tokens`, `POST/GET /api/v1/nodes/ssh-deploy`, `DELETE /api/v1/nodes/{id}`, `GET/POST /api/v1/nodes/{id}/policies`, `GET /api/v1/nodes/forensics`, `GET /api/v1/nodes/ioc-hunt`, and `POST /api/v1/nodes/{id}/actions` (`PermSeal`, refused unless node opted in with `-allow-remote-actions`).
+- **RBAC permissions for fleet endpoints:**
+  - `PermRead` (`viewer`+): `GET /api/v1/nodes/page` (cursor-paginated + fleet summary + `tls_kex` + `tunnel_live`), `GET /api/v1/nodes/{id}/policies`, `GET /api/v1/nodes/forensics`, `GET /api/v1/nodes/ioc-hunt`, and `GET /api/v1/nodes/lateral-movement` (all filtered by tenant cluster scope).
+  - `PermSeal` (`operator`+): `POST /api/v1/nodes/{id}/actions` (refused unless the node opted in with `-allow-remote-actions`; Four-Eyes gated when `-require-four-eyes` is enabled).
+  - `PermAdmin` (`admin`): `GET/POST/DELETE /api/v1/nodes/tokens`, `POST/GET /api/v1/nodes/ssh-deploy`, `DELETE /api/v1/nodes/{id}`, `POST /api/v1/nodes/{id}/policies`, `POST /api/v1/nodes/policy-rollout`, and `GET /api/v1/admin/*`.
 
 ### Turnkey Installers & Packaging
 
@@ -83,8 +86,8 @@ Enable `-allow-ssh-deploy` on non-loopback hubs (loopback hubs allow admin SSH p
 
 ## 3. Curated Detection Catalog & Section 7 Benchmarks
 
-- **Policies (`policies/`):** `ometsuke-reverse-shell`, `ometsuke-credential-theft`, `ometsuke-crypto-miner`, `ometsuke-container-escape`, `ometsuke-anomalous-egress`. Every policy defaults to `policy-mode: monitor`, passes Tetragon v1.8.0 schema validation, and remains unproven until loaded on a Linux kernel.
-- **Decision Graphs (`graphs/catalog/`):** `reverse-shell.yaml`, `credential-theft.yaml`, `container-escape.yaml`, `anomalous-egress.yaml` (compiled against `cel-go`).
+- **Policies (`policies/`):** **116 curated monitor-first TracingPolicies** across **8 categories** and **7 starter packs** (including `ometsuke-reverse-shell`, `ometsuke-credential-theft`, `ometsuke-crypto-miner`, `ometsuke-container-escape`, `ometsuke-anomalous-egress`, and the `ai-agent-runtime-guard` pack). Every policy defaults to `policy-mode: monitor`, passes Tetragon v1.8.0 schema validation, and remains unproven until loaded on a Linux kernel.
+- **Decision Graphs (`graphs/catalog/`):** **18 decision graphs** (**17 curated catalog templates** in `graphs/catalog/`, including `reverse-shell.yaml`, `credential-theft.yaml`, `container-escape.yaml`, `anomalous-egress.yaml`, and `ai-agent-hijack.yaml`, plus the embedded `exec-in-container` graph, compiled against `cel-go`).
 - **Benchmark Harness:**
 
 ```sh
@@ -96,4 +99,4 @@ ometsuke benchmark -corpus my.json   # Evaluate a custom labeled scenario corpus
 ## 4. Enterprise Alert Channels, SIEM Export & Sealed Actions (E-7)
 
 - **Delivery channels (`internal/adapter/alertdelivery`):** Webhook, SMTP email, Telegram, **Slack** (Block Kit webhook), **PagerDuty** (Events API v2), **Syslog RFC 5424** (TCP/TLS), and **OTLP/HTTP** (`/v1/logs`).
-- **Sealed response actions (`internal/domain/action`, `internal/adapter/response`, `internal/adapter/cri`):** `kill-process`, `pause-container` (via Docker or CRI `containerd`/`CRI-O` socket configured by `-cri`), and `isolate-container` (disconnects container networks via Docker Unix socket). Every execution strictly requires an approved human `audit.Seal` and refuses PID 0, PID 1, or Ometsuke's own PID.
+- **Sealed response actions (`internal/domain/action`, `internal/adapter/response`, `internal/adapter/cri`):** `freeze-process` (non-destructive `SIGSTOP` freeze in RAM for forensic inspection), `kill-process`, `pause-container` (via Docker or CRI `containerd`/`CRI-O` socket configured by `-cri`), and `isolate-container` (disconnects container networks via Docker Unix socket). Every execution strictly requires an approved human `audit.Seal` and refuses PID 0, PID 1, or Ometsuke's own PID.

@@ -8,6 +8,9 @@ import (
 )
 
 func (s *server) GetSettings(ctx context.Context, _ apitypes.GetSettingsRequestObject) (apitypes.GetSettingsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids reading global hub settings"); err != nil {
+		return nil, err
+	}
 	var v settings.View
 	if s.settings != nil {
 		v = s.settings.View(ctx)

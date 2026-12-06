@@ -30,12 +30,23 @@ func ReadKernelLive() kernelmap.Snapshot {
 	kernelCacheMu.Lock()
 	defer kernelCacheMu.Unlock()
 	if !kernelCacheAt.IsZero() && time.Since(kernelCacheAt) < kernelCacheTTL {
-		return kernelCacheSnap
+		return cloneKernelSnapshot(kernelCacheSnap)
 	}
 	snap := ReadKernelLiveFrom("/proc")
 	kernelCacheSnap = snap
 	kernelCacheAt = time.Now()
-	return snap
+	return cloneKernelSnapshot(snap)
+}
+
+func cloneKernelSnapshot(s kernelmap.Snapshot) kernelmap.Snapshot {
+	s.KernelNodes = slices.Clone(s.KernelNodes)
+	s.UserNodes = slices.Clone(s.UserNodes)
+	for i := range s.UserNodes {
+		s.UserNodes[i].ActiveHooks = slices.Clone(s.UserNodes[i].ActiveHooks)
+	}
+	s.Bridges = slices.Clone(s.Bridges)
+	s.Modules = slices.Clone(s.Modules)
+	return s
 }
 
 // ReadKernelLiveFrom reads a kernelmap.Snapshot from procRoot (injectable for deterministic tests).
@@ -225,10 +236,15 @@ func readProcContainer(path string) string {
 					rest = rest[:dot]
 				}
 				if len(rest) >= 12 && isHex(rest[:12]) {
-					if len(rest) > 31 {
-						return rest[:31]
-					}
-					return rest
+					return rest[:min(len(rest), 31)]
+				}
+			}
+		}
+		if strings.Contains(line, "kubepods") {
+			if idx := strings.LastIndexByte(line, '/'); idx >= 0 {
+				seg := strings.TrimSpace(line[idx+1:])
+				if len(seg) == 64 && isHex(seg) {
+					return seg[:31]
 				}
 			}
 		}

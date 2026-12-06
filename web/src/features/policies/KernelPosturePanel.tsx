@@ -96,7 +96,7 @@ export function KernelPosturePanel() {
                 <Tag tone={statusTone(check.status)}>{printable(check.status)}</Tag>
               </div>
               <div role="cell" className="flex min-w-0 items-center justify-between gap-[8px]">
-                <span className="truncate font-mono text-code-sm text-ink-muted" title={check.remediation}>
+                <span className="truncate font-mono text-code-sm text-ink-muted" title={printable(check.remediation)}>
                   {printable(check.remediation)}
                 </span>
                 {canCopy() && check.status === 'exposed' && (

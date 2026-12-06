@@ -55,7 +55,7 @@ export function OverviewPage() {
         <Desk />
         <KernelPolicies />
       </div>
-      <LatestEntries realtime={realtime} />
+      <LatestEntries realtime={realtime} windowSeconds={windowSeconds} />
     </>
   )
 }

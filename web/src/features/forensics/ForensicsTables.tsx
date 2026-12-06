@@ -81,7 +81,13 @@ export function PersistenceTable({ items, needle }: { items: PersistenceItem[]; 
 }
 
 export function SUIDTable({ items, needle }: { items: SUIDItem[]; needle: string }) {
-  const rows = items.filter((b) => needle === '' || b.path.toLowerCase().includes(needle) || b.reason.toLowerCase().includes(needle))
+  const rows = items.filter(
+    (b) =>
+      needle === '' ||
+      b.path.toLowerCase().includes(needle) ||
+      b.reason.toLowerCase().includes(needle) ||
+      b.mitre.toLowerCase().includes(needle),
+  )
   return (
     <Panel as="section" scroll label="SUID and SGID privilege escalation surface">
       <div role="table" aria-label="SUID and SGID privilege escalation surface" className="min-w-[680px]">
@@ -224,36 +230,46 @@ export function downloadHostForensics(sweep: HostForensicsSweep, format: 'json' 
     mime = 'application/json;charset=utf-8'
     ext = 'json'
   } else {
+    const mdCode = (raw: string) => printable(raw).replace(/`/g, '\\`')
     const lines = [
-      `# Ometsuke Host DFIR Sweep Report — ${sweep.hostname}`,
+      `# Ometsuke Host DFIR Sweep Report — ${printable(sweep.hostname)}`,
       '',
-      `- **Captured at:** ${sweep.captured_at}`,
-      `- **Kernel:** Linux ${sweep.kernel_release}`,
-      `- **Risk score:** ${String(sweep.risk_score)}/100 (${sweep.overall_severity})`,
-      `- **Chain-of-Custody SHA-256:** \`${sweep.chain_hash_sha256}\``,
-      `- **Kernel taint mask:** ${String(sweep.taint.raw_mask)} (${sweep.taint.flags.map((f) => f.letter + ':' + f.name).join(', ') || 'clean'})`,
-      `- **Hidden PIDs:** ${sweep.hidden_pids.detail}`,
+      `- **Captured at:** ${printable(sweep.captured_at)}`,
+      `- **Kernel:** Linux ${printable(sweep.kernel_release)}`,
+      `- **Risk score:** ${String(sweep.risk_score)}/100 (${printable(sweep.overall_severity)})`,
+      `- **Chain-of-Custody SHA-256:** \`${mdCode(sweep.chain_hash_sha256)}\``,
+      `- **Kernel taint mask:** ${String(sweep.taint.raw_mask)} (${sweep.taint.flags.map((f) => printable(f.letter) + ':' + printable(f.name)).join(', ') || 'clean'})`,
+      `- **Hidden PIDs:** ${printable(sweep.hidden_pids.detail)}`,
       '',
       `## Flagged Persistence Artifacts`,
       ...sweep.persistence
         .filter((p) => p.suspicious)
-        .map((p) => `- **[${p.severity.toUpperCase()}] [${p.mitre}] \`${p.path}\`** — ${p.reason} (\`${p.detail}\`)`),
+        .map(
+          (p) =>
+            `- **[${printable(p.severity).toUpperCase()}] [${printable(p.mitre)}] \`${mdCode(p.path)}\`** — ${printable(p.reason)} (\`${mdCode(p.detail)}\`)`,
+        ),
       '',
       `## Flagged SUID / SGID Binaries`,
       ...sweep.suid_binaries
         .filter((s) => s.suspicious)
-        .map((s) => `- **[${s.severity.toUpperCase()}] [${s.mitre}] \`${s.path}\` (${s.mode})** — ${s.reason}`),
+        .map(
+          (s) =>
+            `- **[${printable(s.severity).toUpperCase()}] [${printable(s.mitre)}] \`${mdCode(s.path)}\` (${printable(s.mode)})** — ${printable(s.reason)}`,
+        ),
       '',
     ]
     content = lines.join('\n')
     mime = 'text/markdown;charset=utf-8'
     ext = 'md'
   }
+  const safeHost = (sweep.hostname || 'host').replace(/[^a-zA-Z0-9._-]/g, '_') || 'host'
   const blob = new Blob([content], { type: mime })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `ometsuke-dfir-sweep-${sweep.hostname || 'host'}.${ext}`
+  a.download = `ometsuke-dfir-sweep-${safeHost}.${ext}`
+  document.body.appendChild(a)
   a.click()
+  a.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

@@ -164,13 +164,16 @@ func listFilter(q ledger.Query) (string, []any) {
 		args = append(args, q.Policy)
 	}
 	if q.Node != "" {
-		conds = append(conds, "node = ?")
+		conds = append(conds, "node <> ''", "node = ?")
 		args = append(args, q.Node)
 	}
 	if q.AllowedNodes != nil {
 		if len(q.AllowedNodes) == 0 {
 			conds = append(conds, "1 = 0")
 		} else {
+			if !slices.Contains(q.AllowedNodes, "") {
+				conds = append(conds, "node <> ''")
+			}
 			marks := strings.TrimSuffix(strings.Repeat("?, ", len(q.AllowedNodes)), ", ")
 			conds = append(conds, "node IN ("+marks+")")
 			for _, n := range q.AllowedNodes {

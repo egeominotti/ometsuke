@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { type RolloutResult, governanceApi } from '@/api/governance'
+import { messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { usePending } from '@/api/hooks/usePending'
@@ -59,7 +60,7 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
       void cache.invalidateQueries({ queryKey: ['fleet', 'page'] })
       void cache.invalidateQueries({ queryKey: ['pending', 'audit'] })
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : String(ex))
+      setErr(printable(messageOf(ex)))
     } finally {
       setBusy(false)
     }
@@ -89,7 +90,7 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
           </Select>
         </Field>
         <Field htmlFor="rollout-cluster" label="Cluster scope">
-          <Select id="rollout-cluster" value={cluster} onChange={(e) => setCluster(e.currentTarget.value)}>
+          <Select id="rollout-cluster" value={cluster} disabled={!canAdmin || busy} onChange={(e) => setCluster(e.currentTarget.value)}>
             <option value="">All clusters</option>
             {clusters.map((c) => (
               <option key={c} value={c}>
@@ -99,10 +100,26 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
           </Select>
         </Field>
         <Field htmlFor="rollout-canary" label="Canary percentage (1–100%)">
-          <TextInput id="rollout-canary" mono type="number" min={1} max={100} value={canary} onChange={(e) => setCanary(e.currentTarget.value)} />
+          <TextInput
+            id="rollout-canary"
+            mono
+            type="number"
+            min={1}
+            max={100}
+            value={canary}
+            disabled={!canAdmin || busy}
+            onChange={(e) => setCanary(e.currentTarget.value)}
+          />
         </Field>
         <Field htmlFor="rollout-reason" label="Audit reason">
-          <TextInput id="rollout-reason" value={reason} placeholder="Stage AI guard canary…" onChange={(e) => setReason(e.currentTarget.value)} required />
+          <TextInput
+            id="rollout-reason"
+            value={reason}
+            disabled={!canAdmin || busy}
+            placeholder="Stage AI guard canary…"
+            onChange={(e) => setReason(e.currentTarget.value)}
+            required
+          />
         </Field>
         <div className="md:col-span-4 flex flex-wrap items-center gap-[10px]">
           <Button type="submit" variant="primary" size={28} disabled={!canAdmin || busy}>
@@ -110,12 +127,16 @@ export function FleetRolloutPanel({ clusters }: { clusters: string[] }) {
           </Button>
           {err !== '' && (
             <span role="alert" className="text-caption text-danger">
-              {err}
+              {printable(err)}
             </span>
           )}
           {result && (
             <span className="font-mono text-caption text-success">
-              {`Staged ${String(result.assignments)} assignments across ${String(result.targeted_nodes)}/${String(result.eligible_nodes)} nodes (${String(result.canary_percent)}% canary, mode=${result.mode})${result.nodes?.length ? `: ${result.nodes.map(printable).join(', ')}` : ''}`}
+              {(() => {
+                const targeted = (result.nodes ?? []).filter((n) => n.canary_selected)
+                const list = targeted.map((n) => printable(n.node_id)).join(', ')
+                return `Staged ${String(result.assignments)} assignments across ${String(result.targeted_nodes)}/${String(result.eligible_nodes)} nodes (${String(result.canary_percent)}% canary, mode=${printable(result.mode)})${list ? `: ${list}` : ''}`
+              })()}
             </span>
           )}
         </div>

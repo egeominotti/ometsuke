@@ -184,12 +184,13 @@ function parseMcpTools(): { preface: string; tools: McpToolItem[] } {
       const args =
         structName === 'ListEntriesParams'
           ? [
-              { name: 'limit', type: 'int (1..100)', required: false },
-              { name: 'before', type: 'string (cursor)', required: false },
+              { name: 'kind', type: 'string[]', required: false },
+              { name: 'min_severity', type: 'string', required: false },
+              { name: 'node', type: 'string', required: false },
               { name: 'container', type: 'string', required: false },
               { name: 'policy', type: 'string', required: false },
-              { name: 'severity', type: 'string', required: false },
-              { name: 'q', type: 'string', required: false },
+              { name: 'before', type: 'string (cursor)', required: false },
+              { name: 'limit', type: 'int (1..100)', required: false },
             ]
           : (structFields.get(structName) ?? [])
       tools.push({

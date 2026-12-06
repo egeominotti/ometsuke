@@ -35,11 +35,12 @@ function Instrument({ to, label, tone, children }: { to: string; label: string; 
   )
 }
 
-function Readings({ instruments, loading }: { instruments: Instruments; loading: boolean }) {
+function Readings({ instruments, loading, scoped }: { instruments: Instruments; loading: boolean; scoped: boolean }) {
   const { tetragon, lost, enforcing, budget } = instruments
+  const suffix = scoped ? ' (hub)' : ''
   return (
     <>
-      <Instrument to="/health" label="Tetragon">
+      <Instrument to="/health" label={`Tetragon${suffix}`}>
         <Value
           loading={loading}
           className="flex items-center gap-[6px]"
@@ -53,13 +54,13 @@ function Readings({ instruments, loading }: { instruments: Instruments; loading:
           }
         />
       </Instrument>
-      <Instrument to="/health" label="Events lost" tone={lost && textTone(lost.tone)}>
+      <Instrument to="/health" label={`Events lost${suffix}`} tone={lost && textTone(lost.tone)}>
         <Value loading={loading} className="font-medium" value={lost?.text} />
       </Instrument>
-      <Instrument to="/policies" label="Enforcing">
+      <Instrument to="/policies" label={`Enforcing${suffix}`}>
         <Value loading={loading} value={enforcing} />
       </Instrument>
-      <Instrument to="/settings" label="Judgment budget">
+      <Instrument to="/settings" label={`Judgment budget${suffix}`}>
         <Value loading={loading} value={budget} />
       </Instrument>
     </>
@@ -90,7 +91,7 @@ export function Topbar() {
         )}
       </div>
       <div className="grow" />
-      <Readings instruments={instruments} loading={loading} />
+      <Readings instruments={instruments} loading={loading} scoped={activeNode !== null} />
       <div className="flex items-center gap-[8px] border-l border-border pl-[16px]">
         <AIHelp />
         <OperatorMenu />

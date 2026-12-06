@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ProblemError } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -33,46 +34,88 @@ function Status({ view }: { view: View }) {
   </Panel>
 }
 
-function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknown> }) {
+function Controls({ view, refresh }: { view: View; refresh: () => Promise<string> }) {
   const client = useClient()
   const queryClient = useQueryClient()
   const access = useOperatorAccess()
+  const auth = useAuthIdentity()
   const [selected, setSelected] = useState<View['candidates'][number]>()
   const [typed, setTyped] = useState('')
   const [reason, setReason] = useState('')
-  const [baseRevision, setBaseRevision] = useState(view.revision)
+  const [baseRevision, setBaseRevision] = useState('')
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const [conflict, setConflict] = useState(false)
   const busy = useRef(false)
-  const stale = conflict || baseRevision !== view.revision
+  const dirty = selected !== undefined || typed !== '' || reason !== ''
+  const stale = conflict || (dirty && baseRevision !== '' && baseRevision !== view.revision)
   const manual = view.state === 'manual'
   const candidate = view.candidates.find((c) => c.name === selected?.name && c.binding === selected?.binding)
   const policy = manual ? candidate?.name : view.policy_name
-  const valid = !!policy && typed === policy && !!reason.trim() && !pending && !stale
+  const viewerBlocked = auth.authenticated && !auth.canOperate
+  const canOperate = access.data === true && !viewerBlocked
+  const valid = !!policy && typed === policy && !!reason.trim() && !pending && !stale && canOperate
+
+  function captureBase() {
+    if (baseRevision === '') setBaseRevision(view.revision)
+    setConfirmation('')
+  }
 
   async function change() {
-    if (!valid || !policy || !access.data || busy.current) return
+    if (!valid || !policy || !canOperate || busy.current) return
     busy.current = true
     setPending(true)
     setFailure('')
+    setConfirmation('')
     try {
       const updated = await client.protection.update({
-        revision: baseRevision, mode: manual ? 'automatic' : 'manual', policy_name: policy,
-        confirm_name: typed, reason: reason.trim(), ...(manual && candidate && { binding: candidate.binding }),
+        revision: dirty && baseRevision !== '' ? baseRevision : view.revision,
+        mode: manual ? 'automatic' : 'manual',
+        policy_name: policy,
+        confirm_name: typed,
+        reason: reason.trim(),
+        ...(manual && candidate && { binding: candidate.binding }),
       })
       await queryClient.cancelQueries({ queryKey: KEY })
       queryClient.setQueryData(KEY, updated)
-      setBaseRevision(updated.revision)
+      setBaseRevision('')
       setTyped('')
       setReason('')
       setSelected(undefined)
       setConflict(false)
+      setConfirmation(
+        updated.state === 'manual'
+          ? 'Returned protection mode to manual control.'
+          : `Activated automatic monitoring for ${printable(updated.policy_name || policy)}.`,
+      )
       void queryClient.invalidateQueries({ queryKey: ['pending', 'audit'] })
+      void queryClient.invalidateQueries({ queryKey: ['pending', 'policies'] })
+      void queryClient.invalidateQueries({ queryKey: ['instruments'] })
     } catch (err) {
       setFailure(printable(err instanceof ProblemError && err.problem.detail ? err.problem.detail : messageOf(err)))
       if (err instanceof ProblemError && err.problem.status === 409) setConflict(true)
       if (err instanceof ProblemError && err.problem.status === 403) void access.refetch()
+    } finally {
+      busy.current = false
+      setPending(false)
+    }
+  }
+
+  async function reread() {
+    if (busy.current) return
+    busy.current = true
+    setPending(true)
+    try {
+      const nextRevision = await refresh()
+      setBaseRevision(selected !== undefined ? nextRevision : '')
+      setTyped('')
+      setReason('')
+      setConflict(false)
+      setFailure('')
+      setConfirmation('')
+    } catch (err) {
+      setFailure(printable(messageOf(err)))
     } finally {
       busy.current = false
       setPending(false)
@@ -87,11 +130,20 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
     {view.trigger && <div><p className="m-0 text-label text-ink-muted uppercase">Trigger</p><p className="m-0">{printable(view.trigger)}</p></div>}
     {access.isPending ? <p role="status" className="m-0">Checking operator access…</p>
       : access.isError ? <StatePanel state="error" onRetry={() => void access.refetch()}>{messageOf(access.error)}</StatePanel>
+      : viewerBlocked ? <p className="m-0 text-ink-muted">{`Changing protection mode requires the operator or admin role (current role: ${printable(auth.identity.role)}).`}</p>
       : !access.data ? <p className="m-0">{OPEN_THE_LINK}</p>
       : manual && !view.candidates.length ? <div><p className="m-0">No monitored policy is currently eligible. Review its saved definition, active load and proof on the Policies page.</p><AppLink href="/policies">Review policies</AppLink></div>
       : <>
         {manual && <Field htmlFor="profile-policy" label="Monitored policy" className="w-full">
-          <Select id="profile-policy" value={candidate?.name ?? ''} disabled={pending} onChange={(event) => { setSelected(view.candidates.find((c) => c.name === event.target.value)); setTyped(''); setReason(''); setFailure('') }}>
+          <Select id="profile-policy" value={candidate?.name ?? ''} disabled={pending} onChange={(event) => {
+            const next = view.candidates.find((c) => c.name === event.target.value)
+            setSelected(next)
+            setTyped('')
+            setReason('')
+            setFailure('')
+            setConfirmation('')
+            setBaseRevision(next ? view.revision : '')
+          }}>
             <option value="">Select a policy</option>
             {view.candidates.map((item) => <option key={item.name} value={item.name}>{printable(item.name)}</option>)}
           </Select>
@@ -104,20 +156,21 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
         </div>}
         {policy && <>
           <Field htmlFor="profile-confirm" label="Type the policy name to confirm" className="w-full">
-            <TextInput id="profile-confirm" mono value={typed} autoComplete="off" spellCheck={false} placeholder={printable(policy)} disabled={pending} onChange={(event) => setTyped(event.target.value)} />
+            <TextInput id="profile-confirm" mono value={typed} autoComplete="off" spellCheck={false} placeholder={printable(policy)} disabled={pending} onChange={(event) => { captureBase(); setTyped(event.target.value) }} />
           </Field>
           <Field htmlFor="profile-reason" label="Reason for this change" className="w-full">
-            <TextArea id="profile-reason" rows={2} value={reason} disabled={pending} onChange={(event) => setReason(event.target.value)} />
+            <TextArea id="profile-reason" rows={2} value={reason} disabled={pending} onChange={(event) => { captureBase(); setReason(event.target.value) }} />
           </Field>
         </>}
         <Button variant={manual ? 'primary' : 'outline'} disabled={!valid} onClick={() => void change()}>{manual ? 'Activate automatic monitoring' : 'Return to manual control'}</Button>
         {pending && <p role="status" className="m-0">Saving protection mode…</p>}
+        {confirmation && !pending && <p role="status" className="m-0 text-success">{confirmation}</p>}
       </>}
     {failure && <p role="alert" className="m-0 text-danger">{failure}</p>}
     {stale && (
       <div className="flex flex-col items-start gap-[8px]">
         <p role="status" className="m-0 text-warning">Protection status changed on the server while you were editing. Reload before submitting.</p>
-        <Button variant="outline" onClick={() => { setBaseRevision(view.revision); setTyped(''); setReason(''); void refresh().then(() => { setConflict(false); setFailure('') }) }}>Reload protection status</Button>
+        <Button variant="outline" disabled={pending} onClick={() => void reread()}>Reload protection status</Button>
       </div>
     )}
   </Panel>
@@ -125,7 +178,20 @@ function Controls({ view, refresh }: { view: View; refresh: () => Promise<unknow
 
 export function ProtectionPage() {
   const client = useClient()
-  const view = useQuery({ queryKey: KEY, queryFn: () => client.protection.read(), refetchInterval: 5_000 })
+  const view = useQuery({
+    queryKey: KEY,
+    queryFn: () => client.protection.read(),
+    refetchInterval: (query) => {
+      const err = query.state.error
+      if (err instanceof ProblemError && err.problem.status < 500) return false
+      return 5_000
+    },
+  })
+  async function reload() {
+    const result = await view.refetch({ throwOnError: true })
+    if (!result.data) throw new Error('Protection status is unavailable.')
+    return result.data.revision
+  }
   return <>
     <PageHeader seal={<SectionSeal icon="enforce" size={32} />} title="Protection mode" crumb={{ label: 'Policies', to: '/policies' }}>
       <AppLink href="/protection/egress">Workload egress</AppLink>
@@ -134,6 +200,6 @@ export function ProtectionPage() {
     </PageHeader>
     {view.isPending && <StatePanel state="loading">Reading protection mode</StatePanel>}
     {view.isError && <StatePanel state="error" onRetry={() => void view.refetch()}>{messageOf(view.error)}</StatePanel>}
-    {view.data && <><Status view={view.data} />{!view.isError && <Controls view={view.data} refresh={view.refetch} />}</>}
+    {view.data && <><Status view={view.data} /><Controls view={view.data} refresh={reload} /></>}
   </>
 }

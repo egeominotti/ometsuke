@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { governanceApi } from '@/api/governance'
+import { messageOf } from '@/api/hooks/loadable'
 import { Button, ButtonDownload } from '@/components/Button'
 import { Select } from '@/components/Field'
 import { Panel } from '@/components/Panel'
@@ -16,7 +17,7 @@ export function CompliancePanel() {
   const [query, setQuery] = useState('')
   const q = useQuery({
     queryKey: ['governance', 'compliance', framework],
-    queryFn: () => governanceApi.compliancePosture(framework),
+    queryFn: ({ signal }) => governanceApi.compliancePosture(framework, signal),
     retry: false,
   })
 
@@ -39,7 +40,7 @@ export function CompliancePanel() {
   if (q.isError)
     return (
       <StatePanel state="error" onRetry={() => void q.refetch()}>
-        {q.error.message}
+        {printable(messageOf(q.error))}
       </StatePanel>
     )
   const data = q.data

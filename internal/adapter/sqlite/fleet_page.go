@@ -39,6 +39,8 @@ func (s *Store) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now
 		}
 		if len(ph) > 0 {
 			where = append(where, "n.cluster IN ("+strings.Join(ph, ",")+")")
+		} else {
+			where = append(where, "1 = 0")
 		}
 	}
 	if needle := strings.TrimSpace(q.Q); needle != "" {
@@ -79,32 +81,34 @@ func (s *Store) QueryNodesPage(ctx context.Context, q domainfleet.NodeQuery, now
 	sqlQuery += " ORDER BY n.id ASC LIMIT ?"
 	args = append(args, limit+1)
 
-	rows, err := s.reads.QueryContext(ctx, sqlQuery, args...)
-	if err != nil {
-		return domainfleet.NodePage{}, err
-	}
-	defer rows.Close()
-
 	nodes := make([]domainfleet.Node, 0, min(limit, 64))
-	for rows.Next() {
-		var n domainfleet.Node
-		var id, labelsJSON, capsJSON string
-		var loss, lastSeenNs int64
-		var allowInt int
-		if err := rows.Scan(&id, &n.Hostname, &n.Cluster, &labelsJSON, &n.TetragonVersion, &n.KernelVersion, &capsJSON, &loss, &lastSeenNs,
-			&n.CryptoSuite, &n.TLSKex, &n.AgentVersion, &allowInt, &n.DFIRRiskScore, &n.HardeningScore); err != nil {
-			return domainfleet.NodePage{}, err
+	err = s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, sqlQuery, args...)
+		if err != nil {
+			return err
 		}
-		n.ID = domainfleet.NodeID(id)
-		n.LossCount = uint64(max(loss, 0))
-		n.LastSeen = time.Unix(0, lastSeenNs).UTC()
-		n.Status = domainfleet.ComputeStatus(n.LastSeen, now.UTC(), n.LossCount)
-		n.AllowRemoteActions = allowInt != 0
-		_ = json.Unmarshal([]byte(labelsJSON), &n.Labels)
-		_ = json.Unmarshal([]byte(capsJSON), &n.Capabilities)
-		nodes = append(nodes, n)
-	}
-	if err := rows.Err(); err != nil {
+		defer rows.Close()
+		for rows.Next() {
+			var n domainfleet.Node
+			var id, labelsJSON, capsJSON string
+			var loss, lastSeenNs int64
+			var allowInt int
+			if err := rows.Scan(&id, &n.Hostname, &n.Cluster, &labelsJSON, &n.TetragonVersion, &n.KernelVersion, &capsJSON, &loss, &lastSeenNs,
+				&n.CryptoSuite, &n.TLSKex, &n.AgentVersion, &allowInt, &n.DFIRRiskScore, &n.HardeningScore); err != nil {
+				return err
+			}
+			n.ID = domainfleet.NodeID(id)
+			n.LossCount = uint64(max(loss, 0))
+			n.LastSeen = time.Unix(0, lastSeenNs).UTC()
+			n.Status = domainfleet.ComputeStatus(n.LastSeen, now.UTC(), n.LossCount)
+			n.AllowRemoteActions = allowInt != 0
+			_ = json.Unmarshal([]byte(labelsJSON), &n.Labels)
+			_ = json.Unmarshal([]byte(capsJSON), &n.Capabilities)
+			nodes = append(nodes, n)
+		}
+		return rows.Err()
+	})
+	if err != nil {
 		return domainfleet.NodePage{}, err
 	}
 
@@ -135,32 +139,38 @@ func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64, allowedClus
 			inExpr := strings.Join(ph, ",")
 			whereClause = " WHERE n.cluster IN (" + inExpr + ")"
 			clusterWhere = "WHERE cluster != '' AND cluster IN (" + inExpr + ")"
+		} else {
+			whereClause = " WHERE 1 = 0"
+			clusterWhere = "WHERE 1 = 0"
 		}
 	}
-	err := s.reads.QueryRowContext(ctx, `
-		SELECT
-			COUNT(*),
-			COALESCE(SUM(CASE WHEN n.last_seen_ns >= ? AND n.loss_count = 0 THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN n.last_seen_ns >= ? AND n.loss_count > 0 THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN n.last_seen_ns < ? THEN 1 ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN c.crypto_suite LIKE '%mldsa65%' THEN 1 ELSE 0 END), 0)
-		FROM fleet_nodes n
-		LEFT JOIN fleet_node_credentials c ON c.node_id = n.id AND c.revoked_at IS NULL`+whereClause, args...).Scan(&sum.Total, &sum.Online, &sum.Degraded, &sum.Offline, &sum.PQHybrid)
-	if err != nil && err != sql.ErrNoRows {
-		return sum, err
-	}
-	rows, err := s.reads.QueryContext(ctx, `SELECT DISTINCT cluster FROM fleet_nodes `+clusterWhere+` ORDER BY cluster ASC LIMIT 500`, clusterArgs...)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		err := conn.QueryRowContext(ctx, `
+			SELECT
+				COUNT(*),
+				COALESCE(SUM(CASE WHEN n.last_seen_ns >= ? AND n.loss_count = 0 THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN n.last_seen_ns >= ? AND n.loss_count > 0 THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN n.last_seen_ns < ? THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN c.crypto_suite LIKE '%mldsa65%' THEN 1 ELSE 0 END), 0)
+			FROM fleet_nodes n
+			LEFT JOIN fleet_node_credentials c ON c.node_id = n.id AND c.revoked_at IS NULL`+whereClause, args...).Scan(&sum.Total, &sum.Online, &sum.Degraded, &sum.Offline, &sum.PQHybrid)
+		if err != nil && err != sql.ErrNoRows {
+			return err
+		}
+		rows, err := conn.QueryContext(ctx, `SELECT DISTINCT cluster FROM fleet_nodes `+clusterWhere+` ORDER BY cluster ASC LIMIT 500`, clusterArgs...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var c string
+			if err := rows.Scan(&c); err == nil && c != "" {
+				sum.Clusters = append(sum.Clusters, c)
+			}
+		}
+		return rows.Err()
+	})
 	if err != nil {
-		return sum, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var c string
-		if err := rows.Scan(&c); err == nil && c != "" {
-			sum.Clusters = append(sum.Clusters, c)
-		}
-	}
-	if err := rows.Err(); err != nil {
 		return sum, err
 	}
 	slices.Sort(sum.Clusters)
@@ -169,29 +179,32 @@ func (s *Store) fleetSummary(ctx context.Context, staleCutoff int64, allowedClus
 
 // ListDesiredPoliciesForNode returns global, cluster-matched, and node-specific desired policies.
 func (s *Store) ListDesiredPoliciesForNode(ctx context.Context, nodeID domainfleet.NodeID, cluster string) ([]domainfleet.DesiredPolicy, error) {
-	rows, err := s.reads.QueryContext(ctx, `
-		SELECT name, node_id, cluster, yaml_text, mode, revision, sealed_by, reason, updated_ns
-		FROM fleet_policies
-		WHERE (node_id = '' AND cluster = '') OR (node_id = '' AND cluster != '' AND cluster = ?) OR node_id = ?
-		ORDER BY name ASC, cluster ASC, node_id ASC
-	`, cluster, string(nodeID))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	out := []domainfleet.DesiredPolicy{}
-	for rows.Next() {
-		var p domainfleet.DesiredPolicy
-		var nid string
-		var updatedNs int64
-		if err := rows.Scan(&p.Name, &nid, &p.Cluster, &p.YAML, &p.Mode, &p.Revision, &p.SealedBy, &p.Reason, &updatedNs); err != nil {
-			return nil, err
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, `
+			SELECT name, node_id, cluster, yaml_text, mode, revision, sealed_by, reason, updated_ns
+			FROM fleet_policies
+			WHERE (node_id = '' AND cluster = '') OR (node_id = '' AND cluster != '' AND cluster = ?) OR node_id = ?
+			ORDER BY name ASC, cluster ASC, node_id ASC
+		`, cluster, string(nodeID))
+		if err != nil {
+			return err
 		}
-		p.NodeID = domainfleet.NodeID(nid)
-		p.Updated = time.Unix(0, updatedNs).UTC()
-		out = append(out, p)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			var p domainfleet.DesiredPolicy
+			var nid string
+			var updatedNs int64
+			if err := rows.Scan(&p.Name, &nid, &p.Cluster, &p.YAML, &p.Mode, &p.Revision, &p.SealedBy, &p.Reason, &updatedNs); err != nil {
+				return err
+			}
+			p.NodeID = domainfleet.NodeID(nid)
+			p.Updated = time.Unix(0, updatedNs).UTC()
+			out = append(out, p)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // UpsertRemoteContainer records container metadata forwarded by a remote node agent.
@@ -203,5 +216,8 @@ func (s *Store) UpsertRemoteContainer(ctx context.Context, nodeID string, meta d
 		INSERT INTO containers (id, name, image, node) VALUES (?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET name = excluded.name, image = excluded.image, node = excluded.node
 	`, meta.ID, meta.Name, meta.Image, nodeID)
+	if err == nil {
+		s.wal.committed()
+	}
 	return err
 }

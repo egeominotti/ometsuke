@@ -12,7 +12,7 @@ const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'U
 function cost(micros: number, incomplete: boolean) { return dollars.format(micros / 1_000_000) + (incomplete ? ' (partial)' : '') }
 function latency(ms: number) { return ms < 1_000 ? integer.format(ms) + ' ms' : (ms / 1_000).toFixed(2) + ' s' }
 function average(totals: Totals) { return totals.latency_samples ? latency(totals.duration_ms / totals.latency_samples) : 'Unknown' }
-function tokens(count: number, source: S['TokenSource']) { return source === 'unknown' ? 'Unknown' : integer.format(count) + ' ' + source }
+function tokens(count: number, source: S['TokenSource']) { return source === 'unknown' ? 'Unknown' : integer.format(count) + ' ' + printable(source) }
 function groupTokens(reported: number, estimated: number, missing: number) {
   const parts = []
   if (reported || (!estimated && !missing)) parts.push(integer.format(reported) + ' reported')

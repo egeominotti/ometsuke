@@ -11,16 +11,17 @@ import { daySecond } from '@/domain/time'
 export function FleetForensicsPanel() {
   const [pattern, setPattern] = useState('')
   const [submitted, setSubmitted] = useState('')
+  const [hint, setHint] = useState('')
   const [runSeq, setRunSeq] = useState(0)
 
   const postureQuery = useQuery({
     queryKey: ['enterprise', 'fleet-forensics'],
-    queryFn: () => enterpriseApi.fleetForensics(),
+    queryFn: ({ signal }) => enterpriseApi.fleetForensics(signal),
     retry: false,
   })
   const huntQuery = useQuery({
     queryKey: ['enterprise', 'fleet-ioc-hunt', submitted, runSeq],
-    queryFn: () => enterpriseApi.fleetIOCHunt(submitted),
+    queryFn: ({ signal }) => enterpriseApi.fleetIOCHunt(submitted, undefined, signal),
     enabled: submitted !== '',
     retry: false,
   })
@@ -28,7 +29,12 @@ export function FleetForensicsPanel() {
   const nodes = postureQuery.data?.nodes ?? []
   const runHunt = (event: FormEvent) => {
     event.preventDefault()
-    const next = pattern.trim() || 'ld.so.preload'
+    const next = pattern.trim()
+    if (next === '') {
+      setHint('Enter a pattern, path, binary, or IOC term before hunting across the fleet.')
+      return
+    }
+    setHint('')
     setSubmitted(next)
     setRunSeq((n) => n + 1)
   }
@@ -46,7 +52,10 @@ export function FleetForensicsPanel() {
           <input
             type="text"
             value={pattern}
-            onChange={(e) => setPattern(e.target.value)}
+            onChange={(e) => {
+              setPattern(e.target.value)
+              if (hint !== '') setHint('')
+            }}
             placeholder="Hunt IOC across all nodes (e.g. ld.so.preload)"
             aria-label="Fleet-wide IOC hunt pattern"
             className="h-[30px] w-[260px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
@@ -57,10 +66,19 @@ export function FleetForensicsPanel() {
         </form>
       </div>
 
+      {hint !== '' && (
+        <span role="status" className="text-caption text-warning">
+          {hint}
+        </span>
+      )}
+      {postureQuery.isLoading && <span className="text-caption text-ink-muted">Loading fleet DFIR posture…</span>}
       {postureQuery.isError && (
         <span role="alert" className="text-caption text-danger">
-          {`Fleet forensics unavailable: ${messageOf(postureQuery.error)}`}
+          {`Fleet forensics unavailable: ${printable(messageOf(postureQuery.error))}`}
         </span>
+      )}
+      {!postureQuery.isLoading && !postureQuery.isError && nodes.length === 0 && (
+        <span className="text-caption text-ink-muted">No remote agents have reported DFIR snapshots yet.</span>
       )}
 
       {nodes.length > 0 && (
@@ -96,14 +114,16 @@ export function FleetForensicsPanel() {
 
       {huntQuery.isError && (
         <span role="alert" className="text-caption text-danger">
-          {`Fleet IOC hunt failed: ${messageOf(huntQuery.error)}`}
+          {`Fleet IOC hunt failed: ${printable(messageOf(huntQuery.error))}`}
         </span>
       )}
       {huntQuery.data !== undefined && (
         <div className="flex flex-col gap-[8px] border border-border bg-surface-sunken p-[12px]">
           <div className="flex flex-wrap items-center justify-between gap-[8px] font-mono text-code-sm text-ink">
             <span>{`Fleet hunt (${printable(submitted)}) scanned ${String(huntQuery.data.nodes_scanned)} node(s) -> ${String(huntQuery.data.total_matches)} match(es).`}</span>
-            <span className="text-caption text-ink-muted">{daySecond(huntQuery.data.scanned_at)}</span>
+            <span className="text-caption text-ink-muted">
+              {huntQuery.data.scanned_at ? daySecond(huntQuery.data.scanned_at) : '—'}
+            </span>
           </div>
           {huntQuery.data.results.some((r) => r.matches.length > 0) && (
             <div className="overflow-x-auto border border-border bg-surface">

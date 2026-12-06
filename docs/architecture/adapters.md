@@ -1,6 +1,6 @@
 # Architecture: adapters
 
-Driven adapters implement ports from [application.md](application.md); driving adapters expose the HTTP/SSE API, the 23-tool MCP server, and the embedded React console. Adapters never import each other; shared wire/mapping code lives under `internal/adapter/shared/`. [Architecture overview](README.md)
+Driven adapters implement ports from [application.md](application.md); driving adapters expose the HTTP/SSE API, the 28-tool MCP server, and the embedded React console. Adapters never import each other; shared wire/mapping code lives under `internal/adapter/shared/`. [Architecture overview](README.md)
 
 ## 1. Driven adapters
 
@@ -13,7 +13,7 @@ Driven adapters implement ports from [application.md](application.md); driving a
 | `metrics` | `LossMeter` | Bounded loopback reader for Tetragon's Prometheus event-loss counters |
 | `sqlite` | `UnitOfWork`, repositories | Single SQLite file in WAL mode: 1 writer + 4 `query_only` readers, embedded migrations, append-only audit triggers, and a 16 MB read-gated `wal_checkpoint(TRUNCATE)` bound |
 | `cel`, `graphfile` | `ExpressionEngine`, graph loader | Bounded CEL compiler/evaluator (1,024 chars, 100k cost limit, 100ms soft cap) and strict YAML graph loader/saver (`0600`) |
-| `policyschema`, `catalog` | `PolicySchema`, curated catalog | Pinned Tetragon v1.8.0 JSON schema validator, `InWatch` monitor rewriter, fail-closed `AddBinaryAllowlist` synthesizer, and embedded loader for 108 policies, 6 starter packs, and 16 decision graphs |
+| `policyschema`, `catalog` | `PolicySchema`, curated catalog | Pinned Tetragon v1.8.0 JSON schema validator, `InWatch` monitor rewriter, fail-closed `AddBinaryAllowlist` synthesizer, and embedded loader for 116 policies (8 categories), 7 starter packs, and 17 catalog decision graphs (18 total) |
 | `judge/jev`, `judge/liquid` | `Judge` | Pinned probability judges over `shared/systemone` with retries, timeouts, and token accounting |
 | `llm`, `screen` | `Explainer`, `Screener` | Five language-model protocols (`anthropic`, `openai-chat`, `openai-responses`, `gemini`, `ollama`) with fenced evidence documents and prompt-injection screening |
 | `alertdelivery`, `webhook` | `AlertDelivery` | Background delivery for Webhook, SMTP Email, Telegram, Slack, PagerDuty, Syslog (RFC 5424), and OTLP/HTTP |
@@ -28,7 +28,7 @@ Driven adapters implement ports from [application.md](application.md); driving a
 | `mcp` | Opt-in loopback Streamable HTTP server at `/mcp` (`github.com/modelcontextprotocol/go-sdk`) + `ometsuke mcp-stdio` bridge. Wraps all tool results with the untrusted-data preface, redacts credentials, and logs tool/client/duration without arguments |
 | `web` | Serves `internal/adapter/web/dist` embedded via `go:embed` behind the same Host check and strict CSP headers (GET/HEAD only, immutable hashed assets, `no-store` SPA fallback) |
 
-### MCP tool roster (23 tools)
+### MCP tool roster (28 tools)
 
 | Category | Tools | Annotation |
 |---|---|---|
@@ -36,6 +36,7 @@ Driven adapters implement ports from [application.md](application.md); driving a
 | **Policies & system** | `policies_list`, `policy_validate`, `health_read`, `audit_read`, `audit_verify`, `fleet_nodes` | Read-only (`ReadOnlyHint: true`) |
 | **Live observatories** | `kernel_live`, `firewall_live`, `hardening_posture`, `incident_timeline` (optional `node_id` PQ RPC) | Read-only (`ReadOnlyHint: true`) |
 | **Memory & DFIR** | `memory_processes`, `memory_process`, `forensics_sweep`, `forensics_ioc_scan`, `forensics_diff`, `forensics_fim` (optional `node_id` PQ RPC) | Read-only (`ReadOnlyHint: true`) |
+| **AI guard & governance** | `ai_agents_inspect`, `fleet_lateral_movement`, `seal_approvals_list`, `compliance_posture`, `gitops_manifest_preview` | Read-only (`ReadOnlyHint: true`) |
 | **Audited proposals** | `policy_propose`, `case_recommend` | Non-enforcing (`DestructiveHint: false`), never alters kernel state or seals cases |
 
 ## 3. Web console (`web/`)
@@ -50,7 +51,7 @@ web/src/
   components/   Custom security-console UI primitives (Tag, Seal, Panel, Rail, Menu; zero inline style)
   features/     Screen modules: overview, events, alerts, tree, kernel, memory, forensics,
                 threats, decisions, graphs, policies, egress, protection, autonomy,
-                actions, nodes, health, audit, usage, settings, assistant, first-run
+                actions, nodes, governance, health, audit, usage, settings, assistant, first-run
   fixtures/     Deterministic fixture client for visual checks & dev:fixtures (excluded from prod build)
   app/          Router, Shell (top bar + sidebar), Theme, Error boundaries
 web/visual/     195 pixel-for-pixel mockup identity checks across dark & light themes

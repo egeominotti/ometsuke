@@ -74,13 +74,15 @@ export function NodeDetailAside({ node, onRevoked }: NodeDetailAsideProps) {
 
   function toggleInspect() {
     setActiveNode(isScoped ? null : node.id)
-    void cache.invalidateQueries()
+    void cache.invalidateQueries({ queryKey: ['fleet'] })
+    void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
   }
 
   function openScoped(path: string) {
     if (!isScoped) {
       setActiveNode(node.id)
-      void cache.invalidateQueries()
+      void cache.invalidateQueries({ queryKey: ['fleet'] })
+      void cache.invalidateQueries({ queryKey: ['pending', 'fleet'] })
     }
     void navigate(path)
   }
@@ -96,7 +98,7 @@ export function NodeDetailAside({ node, onRevoked }: NodeDetailAsideProps) {
       setConfirmRevoke(false)
       onRevoked?.()
     } catch (failure) {
-      setRevokeError(messageOf(failure))
+      setRevokeError(printable(messageOf(failure)))
     } finally {
       setRevoking(false)
     }
@@ -184,6 +186,16 @@ export function NodeDetailAside({ node, onRevoked }: NodeDetailAsideProps) {
       <div className="flex flex-col gap-[8px] border-t border-border pt-[12px]">
         <h3 className="m-0 text-label text-ink-muted uppercase">Desired policies</h3>
         {desired.status === 'loading' && <span className="text-caption text-ink-muted">Reading desired policies…</span>}
+        {desired.status === 'error' && (
+          <div className="flex flex-wrap items-center gap-[8px]">
+            <span role="alert" className="text-caption text-danger">
+              {printable(desired.message)}
+            </span>
+            <Button variant="outline" size={28} onClick={() => desired.retry()}>
+              Retry
+            </Button>
+          </div>
+        )}
         {desired.status === 'ready' && desired.data.length === 0 && (
           <p className="m-0 text-caption text-ink-muted">No fleet policies assigned to this node.</p>
         )}

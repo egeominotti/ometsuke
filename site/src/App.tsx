@@ -49,6 +49,12 @@ function Shell() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[8px] focus:left-[8px] focus:z-50 focus:border focus:border-live focus:bg-surface focus:px-[12px] focus:py-[8px] focus:font-mono focus:text-code-sm focus:text-ink"
+      >
+        Skip to main content
+      </a>
       <Topbar
         onOpenSearch={() => setSearchOpen(true)}
         onToggleMenu={() => setMenuOpen((v) => !v)}
@@ -58,7 +64,7 @@ function Shell() {
       <div className="flex flex-1">
         {!isHome && <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />}
         {isHome && menuOpen && <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />}
-        <main className="min-w-0 flex-1">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/playground" element={<PlaygroundPage />} />

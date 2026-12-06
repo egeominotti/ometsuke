@@ -42,6 +42,7 @@ func (s *server) handleAIAgents(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	nodeID := strings.TrimSpace(r.URL.Query().Get("node"))
 	q := ledger.Query{Limit: ledger.MaxLimit}
+	allowed, scoped := s.allowedNodeSet(ctx)
 	if nodeID != "" {
 		if err := domainfleet.ValidateNodeID(domainfleet.NodeID(nodeID)); err != nil {
 			writeEnterpriseErr(w, http.StatusBadRequest, err.Error())
@@ -52,6 +53,8 @@ func (s *server) handleAIAgents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		q.Node = nodeID
+	} else if scoped {
+		q.AllowedNodes = allowedNodesList(allowed)
 	}
 	var entries []ledger.Entry
 	if s.viewer != nil {
@@ -59,7 +62,7 @@ func (s *server) handleAIAgents(w http.ResponseWriter, r *http.Request) {
 			entries = page.Entries
 		}
 	}
-	if allowed, scoped := s.allowedNodeSet(ctx); scoped {
+	if scoped {
 		entries = filterEntriesByAllowedNodes(entries, allowed)
 	}
 	writeEnterpriseJSON(w, http.StatusOK, aiagent.Detect(time.Now().UTC(), entries))

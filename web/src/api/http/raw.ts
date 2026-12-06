@@ -41,5 +41,6 @@ export async function mutateRawJSON<T>(
     signal: opts.signal,
   })
   if (!res.ok) throw await parseResponseError(res, `${method} ${path} failed (${String(res.status)})`)
+  if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }

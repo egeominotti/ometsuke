@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { ProblemError } from '@/api/client'
-import { useActiveNode } from '@/api/nodeScope'
+import { isPermanentError } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
+import { setActiveNode, useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
-import { cx } from '@/components/cx'
 import { PageHeader } from '@/components/PageHeader'
 import { Panel } from '@/components/Panel'
 import { SectionSeal } from '@/components/SectionSeal'
@@ -17,12 +17,11 @@ import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 import { MemoryAddressSpaceSVG } from './MemoryAddressSpaceSVG'
 import { downloadProcessForensics, MemoryNamespacesPanel, MemoryOpenFDsTable } from './MemoryArtifactsTables'
-import { formatMemKB, severityTone } from './memoryModel'
+import { MemoryFindingsPanel, MemoryQuickActionsBar, MemoryRegionTabBar, type RegionTab } from './MemoryFindingsBar'
+import { formatMemKB } from './memoryModel'
 import { MemoryProcessList } from './MemoryProcessList'
 import { MemoryRegionInspector } from './MemoryRegionInspector'
 import { MemoryEventsTable, MemoryRegionsTable } from './MemoryRegionsTable'
-
-type RegionTab = 'all' | 'anomalies' | 'exec' | 'fds' | 'ns' | 'events'
 
 /**
  * Per-process Linux Memory Forensics & Virtual Address Space (VMA) Analyzer.
@@ -34,7 +33,11 @@ export function MemoryForensicsPage() {
   const activeNode = useActiveNode()
   const navigate = useNavigate()
   const params = useParams()
+  const [searchParams] = useSearchParams()
   const routePid = params.pid ? Number.parseInt(params.pid, 10) : undefined
+  const urlNode = searchParams.get('node')?.trim() || null
+  const prevActiveNodeRef = useRef<string | null>(activeNode)
+  const appliedUrlNodeRef = useRef<string | null>(null)
 
   const [paused, setPaused] = useState(false)
   const [procQuery, setProcQuery] = useState('')
@@ -43,10 +46,34 @@ export function MemoryForensicsPage() {
   const [regionQuery, setRegionQuery] = useState('')
   const [selectedStart, setSelectedStart] = useState<string | undefined>(undefined)
 
+  useEffect(() => {
+    if (urlNode !== null && urlNode !== appliedUrlNodeRef.current) {
+      appliedUrlNodeRef.current = urlNode
+      if (urlNode !== activeNode) {
+        prevActiveNodeRef.current = urlNode
+        setActiveNode(urlNode)
+        return
+      }
+    }
+    if (urlNode === null) appliedUrlNodeRef.current = null
+
+    if (activeNode !== prevActiveNodeRef.current) {
+      prevActiveNodeRef.current = activeNode
+      setSelectedStart(undefined)
+      if (routePid !== undefined || urlNode !== null) {
+        void navigate('/memory', { replace: true })
+      }
+    }
+  }, [activeNode, navigate, routePid, urlNode])
+
+  const scopeReady = urlNode === null || activeNode === urlNode
+
   const overviewQuery = useQuery({
+    enabled: scopeReady,
     queryKey: ['memory', 'overview', activeNode ?? 'local'],
     queryFn: () => client.memory.overview(),
-    refetchInterval: paused ? false : 3000,
+    retry: (count, err) => !isPermanentError(err) && count < 1,
+    refetchInterval: (q) => (paused || isPermanentError(q.state.error) ? false : 3000),
   })
 
   const overview = overviewQuery.data
@@ -56,11 +83,11 @@ export function MemoryForensicsPage() {
       : overview?.processes[0]?.pid
 
   const processQuery = useQuery({
-    enabled: activePid !== undefined,
+    enabled: scopeReady && activePid !== undefined,
     queryKey: ['memory', 'process', activeNode ?? 'local', activePid],
     queryFn: () => client.memory.process(activePid!),
-    retry: (count, err) => !(err instanceof ProblemError && err.problem.status === 404) && count < 1,
-    refetchInterval: (q) => (paused || (q.state.error instanceof ProblemError && q.state.error.problem.status === 404) ? false : 3000),
+    retry: (count, err) => !isPermanentError(err) && count < 1,
+    refetchInterval: (q) => (paused || isPermanentError(q.state.error) ? false : 3000),
   })
 
   const report = processQuery.data
@@ -98,7 +125,7 @@ export function MemoryForensicsPage() {
       {overviewQuery.isLoading && <StatePanel state="loading">Scanning Ring 3 process memory maps and VMA anomalies</StatePanel>}
       {overviewQuery.isError && (
         <StatePanel state="error" onRetry={() => void overviewQuery.refetch()}>
-          {overviewQuery.error instanceof Error ? overviewQuery.error.message : 'Could not scan host process memory.'}
+          {printable(messageOf(overviewQuery.error))}
         </StatePanel>
       )}
 
@@ -165,7 +192,7 @@ export function MemoryForensicsPage() {
               {processQuery.isError && (
                 <div className="flex flex-col items-start gap-[10px]">
                   <StatePanel state="error" onRetry={() => void processQuery.refetch()}>
-                    {processQuery.error instanceof Error ? processQuery.error.message : 'Process exited or could not be read.'}
+                    {printable(messageOf(processQuery.error))}
                   </StatePanel>
                   {routePid !== undefined && (
                     <Button variant="outline" size={28} onClick={() => void navigate('/memory')}>
@@ -186,93 +213,36 @@ export function MemoryForensicsPage() {
                     }}
                   />
 
-                  {report.findings.length > 0 && (
-                    <Panel as="section" aria-label="Memory forensics findings" className="flex flex-col gap-[8px] p-[14px]">
-                      <div className="flex items-center justify-between gap-[8px]">
-                        <span className="text-label text-danger uppercase">
-                          {`Detected memory anomalies (${String(report.findings.length)}) · Risk score ${String(report.anomaly_score)}/100`}
-                        </span>
-                        <span className="font-mono text-code-sm text-ink-muted">MITRE ATT&amp;CK mapped</span>
-                      </div>
-                      <div className="grid grid-cols-1 gap-[8px] md:grid-cols-2">
-                        {report.findings.map((f, idx) => {
-                          const st = severityTone(f.severity)
-                          return (
-                            <button
-                              key={`${f.code}-${f.region_start}-${String(idx)}`}
-                              type="button"
-                              onClick={() => {
-                                if (f.region_start !== '') {
-                                  setRegionTab('all')
-                                  setSelectedStart(f.region_start)
-                                }
-                              }}
-                              className="flex cursor-pointer flex-col items-start gap-[4px] border border-border bg-surface-sunken p-[10px] text-left transition-colors hover:border-border-strong"
-                            >
-                              <div className="flex flex-wrap items-center gap-[6px]">
-                                <Tag tone={st.tone} filled={st.filled}>
-                                  {printable(f.severity)}
-                                </Tag>
-                                <Tag tone="live">{printable(f.mitre)}</Tag>
-                                <span className="font-mono text-code-sm font-semibold text-ink">{printable(f.title)}</span>
-                              </div>
-                              <span className="text-caption text-ink-muted">{printable(f.detail)}</span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </Panel>
-                  )}
+                  <MemoryFindingsPanel
+                    findings={report.findings}
+                    anomalyScore={report.anomaly_score}
+                    onSelectRegion={(start) => {
+                      setRegionTab('all')
+                      setSelectedStart(start)
+                    }}
+                  />
 
-                  <Panel className="flex flex-wrap items-center justify-between gap-[10px] p-[12px]">
-                    <div role="group" aria-label="VMA filter tabs" className="flex flex-wrap gap-[6px]">
-                      {(
-                        [
-                          ['all', `All VMAs (${String(report.regions.length)})`],
-                          ['anomalies', `Anomalies / RWX (${String(anomalyRegionCount)})`],
-                          ['exec', `Executable (${String(execRegionCount)})`],
-                          ['fds', `Open FDs (${String(report.open_fds.length)})`],
-                          ['ns', `Namespaces (${String(report.namespaces.length)})`],
-                          ['events', `eBPF hooks (${String(report.memory_events.length)})`],
-                        ] as [RegionTab, string][]
-                      ).map(([id, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={regionTab === id}
-                          onClick={() => setRegionTab(id)}
-                          className={cx(
-                            'inline-flex h-[30px] cursor-pointer items-center rounded-[3px] border px-[10px] text-[13px] transition-colors',
-                            regionTab === id
-                              ? 'border-live bg-surface-raised font-semibold text-ink'
-                              : 'border-border bg-surface text-ink-muted hover:border-border-strong hover:text-ink',
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                  <MemoryRegionTabBar
+                    report={report}
+                    anomalyRegionCount={anomalyRegionCount}
+                    execRegionCount={execRegionCount}
+                    regionTab={regionTab}
+                    onSelectTab={setRegionTab}
+                    regionQuery={regionQuery}
+                    onQueryChange={setRegionQuery}
+                  />
+
+                  {regionTab === 'events' || regionTab === 'fds' || regionTab === 'ns' ? (
+                    <div className="flex flex-col gap-[12px]">
+                      <MemoryQuickActionsBar report={report} activeNode={activeNode} />
+                      {regionTab === 'events' ? (
+                        <MemoryEventsTable events={report.memory_events} />
+                      ) : regionTab === 'fds' ? (
+                        <MemoryOpenFDsTable report={report} />
+                      ) : (
+                        <MemoryNamespacesPanel report={report} />
+                      )}
                     </div>
-                    {(regionTab === 'all' || regionTab === 'anomalies' || regionTab === 'exec') && (
-                      <label className="flex items-center">
-                        <span className="sr-only">Filter virtual memory regions</span>
-                        <input
-                          type="search"
-                          value={regionQuery}
-                          onChange={(e) => setRegionQuery(e.target.value)}
-                          placeholder="Filter 0xaddr, rwxp, .so or memfd"
-                          aria-label="Filter virtual memory regions"
-                          className="h-[30px] w-[230px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
-                        />
-                      </label>
-                    )}
-                  </Panel>
-
-                  {regionTab === 'events' ? (
-                    <MemoryEventsTable events={report.memory_events} />
-                  ) : regionTab === 'fds' ? (
-                    <MemoryOpenFDsTable report={report} />
-                  ) : regionTab === 'ns' ? (
-                    <MemoryNamespacesPanel report={report} />
                   ) : (
                     <div className="grid grid-cols-1 items-start gap-[16px] xl:grid-cols-[minmax(0,1fr)_360px]">
                       <MemoryRegionsTable

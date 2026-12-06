@@ -143,13 +143,20 @@ func (e *Executor) pauseContainer(ctx context.Context, id string) error {
 		}
 		return errs.NotConfigured("Container runtime not configured", "Configure -docker or -cri to pause containers.")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/containers/"+id+"/pause", nil)
+	fullID, err := e.verifyDockerContainerID(ctx, id)
+	if err != nil {
+		if errors.Is(err, errs.ErrUnavailable) && e.criRuntime != nil {
+			return e.criRuntime.PauseContainer(ctx, id)
+		}
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/containers/"+fullID+"/pause", nil)
 	if err != nil {
 		return err
 	}
 	resp, err := e.dockerClient.Do(req)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) && e.criRuntime != nil {
+		if (errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.ECONNREFUSED)) && e.criRuntime != nil {
 			return e.criRuntime.PauseContainer(ctx, id)
 		}
 		return errs.Unavailable("Docker runtime unreachable", fmt.Sprintf("Could not reach Docker socket: %v", err))
@@ -160,6 +167,31 @@ func (e *Executor) pauseContainer(ctx context.Context, id string) error {
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	return nil
+}
+
+func (e *Executor) verifyDockerContainerID(ctx context.Context, id string) (string, error) {
+	inspectReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker/containers/"+id+"/json", nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := e.dockerClient.Do(inspectReq)
+	if err != nil {
+		return "", errs.Unavailable("Docker runtime unreachable", fmt.Sprintf("Could not reach Docker socket: %v", err))
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", mapDockerErr("inspect container", id, resp.StatusCode, readDockerErrMsg(resp.Body))
+	}
+	var info struct {
+		ID string `json:"Id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&info); err != nil {
+		return "", errs.Unavailable("Docker response unreadable", err.Error())
+	}
+	if info.ID == "" || !strings.HasPrefix(strings.ToLower(info.ID), strings.ToLower(id)) {
+		return "", errs.Conflict("Container ID mismatch", fmt.Sprintf("Docker resolved %s to unrelated container ID %q.", id, info.ID))
+	}
+	return info.ID, nil
 }
 
 func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error) {
@@ -179,6 +211,7 @@ func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error)
 		return 0, mapDockerErr("inspect container", id, inspectResp.StatusCode, readDockerErrMsg(inspectResp.Body))
 	}
 	var info struct {
+		ID              string `json:"Id"`
 		NetworkSettings struct {
 			Networks map[string]any `json:"Networks"`
 		} `json:"NetworkSettings"`
@@ -186,13 +219,16 @@ func (e *Executor) isolateContainer(ctx context.Context, id string) (int, error)
 	if err := json.NewDecoder(io.LimitReader(inspectResp.Body, 2<<20)).Decode(&info); err != nil {
 		return 0, errs.Unavailable("Docker response unreadable", err.Error())
 	}
+	if info.ID == "" || !strings.HasPrefix(strings.ToLower(info.ID), strings.ToLower(id)) {
+		return 0, errs.Conflict("Container ID mismatch", fmt.Sprintf("Docker resolved %s to unrelated container ID %q; refusing ambiguous name-prefix match.", id, info.ID))
+	}
 	if len(info.NetworkSettings.Networks) == 0 {
 		return 0, errs.Conflict("Container has no attached networks", fmt.Sprintf("Container %s is already disconnected from Docker networks or uses host/none networking.", id))
 	}
 	disconnected := 0
 	var errsList []error
 	for netName := range info.NetworkSettings.Networks {
-		payload, _ := json.Marshal(map[string]any{"Container": id, "Force": true})
+		payload, _ := json.Marshal(map[string]any{"Container": info.ID, "Force": true})
 		discReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/networks/"+url.PathEscape(netName)+"/disconnect", bytes.NewReader(payload))
 		if err != nil {
 			errsList = append(errsList, err)

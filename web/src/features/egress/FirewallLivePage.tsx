@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
+import { isPermanentError } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
 import { useActiveNode } from '@/api/nodeScope'
 import { useClient } from '@/api/provider'
 import { AppLink } from '@/components/AppLink'
@@ -39,14 +41,15 @@ export function FirewallLivePage() {
   const snapQuery = useQuery({
     queryKey: ['firewall', 'live', activeNode ?? 'local'],
     queryFn: () => client.firewallLive.snapshot(),
-    refetchInterval: paused ? false : 2000,
+    retry: (count, err) => !isPermanentError(err) && count < 1,
+    refetchInterval: (q) => (paused || isPermanentError(q.state.error) ? false : 2000),
   })
 
   useEffect(() => {
     if (paused) return
     const sub = client.ledger.stream({
       onEntry(entry) {
-        if (activeNode && entry.node && entry.node !== activeNode) return
+        if (activeNode && entry.node !== activeNode) return
         const hook = (entry.hook ?? '').toLowerCase()
         if (hook.includes('tcp') || hook.includes('sock') || hook.includes('connect') || hook.includes('inet')) {
           const label = `${entry.process.binary || 'proc'} (${String(entry.process.pid)}) · ${entry.hook || entry.kind}`
@@ -100,7 +103,7 @@ export function FirewallLivePage() {
       {snapQuery.isLoading && <StatePanel state="loading">Reading live firewall topology and host sockets</StatePanel>}
       {snapQuery.isError && (
         <StatePanel state="error" onRetry={() => void snapQuery.refetch()}>
-          {snapQuery.error instanceof Error ? snapQuery.error.message : 'Could not read firewall live snapshot.'}
+          {printable(messageOf(snapQuery.error))}
         </StatePanel>
       )}
 
@@ -154,7 +157,10 @@ export function FirewallLivePage() {
           <FirewallTopologySVG
             snapshot={snap}
             selectedFlowId={selectedFlow?.id}
-            onSelectFlow={(flow) => setSelectedFlowId(flow.id)}
+            onSelectFlow={(flow) => {
+              setSelectedFlowId(flow.id)
+              setTab('all')
+            }}
             onSelectWorkload={(name) => {
               setTab('all')
               setQuery(name)

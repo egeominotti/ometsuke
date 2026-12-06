@@ -29,7 +29,7 @@ const EXTRA_ROUTES: { group: string; label: string; to: string; keywords: string
   { group: 'Judge', label: 'Graph editor', to: '/graphs/editor', keywords: 'cel author yaml' },
   { group: 'Judge', label: 'Compare decision graphs', to: '/graphs/compare', keywords: 'replay diff' },
   { group: 'System', label: 'Model providers', to: '/settings/providers', keywords: 'llm judge api key budget' },
-  { group: 'System', label: 'Assistant', to: '/assist', keywords: 'ai help guide' },
+  { group: 'System', label: 'Assistant', to: '/assist?section=events', keywords: 'ai help guide' },
 ]
 
 const THEMES: [ThemeChoice, string][] = [
@@ -47,6 +47,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const lastFocusRef = useRef<HTMLElement | null>(null)
   const navigate = useNavigate()
   const activeNode = useActiveNode()
@@ -82,10 +83,23 @@ export function CommandPalette() {
   useEffect(() => {
     if (open) {
       inputRef.current?.focus()
+      const onDialogKey = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && !event.isComposing) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          setOpen(false)
+        } else if (event.key === 'Tab') {
+          event.preventDefault()
+          inputRef.current?.focus()
+        }
+      }
+      document.addEventListener('keydown', onDialogKey, true)
+      return () => document.removeEventListener('keydown', onDialogKey, true)
     } else if (lastFocusRef.current) {
       lastFocusRef.current.focus()
       lastFocusRef.current = null
     }
+    return undefined
   }, [open])
 
   const close = () => setOpen(false)
@@ -178,6 +192,13 @@ export function CommandPalette() {
   }, [items, query])
 
   const safeCursor = filtered.length === 0 ? 0 : Math.min(cursor, filtered.length - 1)
+  const activeOptionId = filtered[safeCursor] ? `cmd-opt-${filtered[safeCursor].id}` : undefined
+
+  useEffect(() => {
+    if (!open || activeOptionId === undefined) return
+    const el = listRef.current?.querySelector<HTMLElement>(`[id="${CSS.escape(activeOptionId)}"]`)
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' })
+  }, [open, activeOptionId])
 
   if (!open) return null
 
@@ -185,12 +206,14 @@ export function CommandPalette() {
     <div className="fixed inset-0 z-50 flex items-start justify-center px-[16px] pt-[12vh]">
       <button
         type="button"
+        tabIndex={-1}
         aria-label="Close command palette"
         onClick={close}
         className="fixed inset-0 z-0 cursor-default border-0 bg-bg/70 p-0"
       />
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Quick command palette"
         className="relative z-10 box-border flex w-full max-w-[600px] flex-col border border-border-strong bg-surface shadow-overlay"
       >
@@ -198,6 +221,11 @@ export function CommandPalette() {
           <input
             ref={inputRef}
             type="search"
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-controls="cmd-palette-list"
+            aria-activedescendant={activeOptionId}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
@@ -224,7 +252,7 @@ export function CommandPalette() {
           />
           <span className="shrink-0 border border-border px-[6px] py-[1px] font-mono text-code-sm text-ink-muted">ESC</span>
         </div>
-        <div role="listbox" aria-label="Matching commands" className="max-h-[360px] overflow-y-auto py-[4px]">
+        <div ref={listRef} id="cmd-palette-list" role="listbox" aria-label="Matching commands" className="max-h-[360px] overflow-y-auto py-[4px]">
           {filtered.length === 0 ? (
             <p className="m-0 px-[14px] py-[16px] text-caption text-ink-muted">No matching sections or commands.</p>
           ) : (
@@ -233,7 +261,9 @@ export function CommandPalette() {
               return (
                 <button
                   key={item.id}
+                  id={`cmd-opt-${item.id}`}
                   type="button"
+                  tabIndex={-1}
                   role="option"
                   aria-selected={selected}
                   onMouseEnter={() => setCursor(idx)}

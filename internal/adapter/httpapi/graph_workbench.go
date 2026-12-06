@@ -9,6 +9,9 @@ import (
 )
 
 func (s *server) CompareGraphs(ctx context.Context, q apitypes.CompareGraphsRequestObject) (apitypes.CompareGraphsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids comparing global decision graphs"); err != nil {
+		return nil, err
+	}
 	if s.graphs == nil {
 		return nil, notBuilt()
 	}

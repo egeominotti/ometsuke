@@ -20,7 +20,7 @@ Unit tests check individual execution paths; TLC exhaustively explores all concu
 ```mermaid
 flowchart LR
   S["TLA+ Spec (6 Modules)"] --> TLC["TLC 2.19 Exhaustive BFS"]
-  TLC -->|"1.93M states checked"| OK["0 Safety & Liveness Violations"]
+  TLC -->|"1,936,802 states checked"| OK["0 Safety & Liveness Violations"]
   TLC -->|"Fault-injection / missing guard"| CE["Minimal Counterexample Trace"]
   CE --> FIX["Atomic SQLite CAS & Broker Binding"]
   FIX --> RACE["Go -race Regression Suite"]

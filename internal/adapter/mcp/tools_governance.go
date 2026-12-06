@@ -85,10 +85,10 @@ func (t tools) governanceTools() {
 		host, _ := os.Hostname()
 		in := compliance.EvidenceInput{
 			HostName:        host,
-			AuditChainValid: t.AuditVerify == nil,
-			DFIRClean:       true,
+			AuditChainValid: false,
+			DFIRClean:       false,
 			ZeroAutoEnforce: true,
-			HardeningScore:  75,
+			HardeningScore:  0,
 		}
 		if t.AuditVerify != nil {
 			c, err := t.AuditVerify(ctx)

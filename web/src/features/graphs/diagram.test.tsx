@@ -35,3 +35,10 @@ it('shows the installed branches alone when no matching case was recorded', asyn
   expect(within(diagram).getByRole('button', { name: /Start · Event evidence/ })).toBeVisible()
   expect(within(diagram).getAllByRole('button', { name: /^Proposed action/ })).toHaveLength(3)
 })
+
+it('selects the step addressed by the ?step= search parameter', async () => {
+  await renderAt('/graphs?step=connect', createFixtureClient())
+  const diagram = await screen.findByRole('region', { name: 'Decision diagram' })
+  const inspector = within(diagram).getByRole('region', { name: 'Step details' })
+  expect(within(inspector).getByRole('heading', { name: 'Did it open a connection to the outside?' })).toBeVisible()
+})

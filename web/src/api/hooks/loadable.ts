@@ -21,7 +21,7 @@ export function messageOf(error: unknown): string {
   if (error instanceof MissingTokenError) return OPEN_THE_LINK
   if (error instanceof ProblemError) {
     if (error.problem.code === 'forbidden_token' && !isSessionAuthenticated()) return OPEN_THE_LINK
-    if ((error.problem.code === 'seal_required' || error.problem.status === 401 || error.problem.status === 403) && error.problem.detail) {
+    if ((error.problem.code === 'seal_required' || error.problem.status === 400 || error.problem.status === 401 || error.problem.status === 403) && error.problem.detail) {
       return error.problem.detail
     }
     return error.problem.title || NO_ANSWER

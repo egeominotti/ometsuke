@@ -161,6 +161,7 @@ jobs:
         run: |
           bun fmt --check .github/scripts/*.test.ts .github/actions/service/{prepare.mjs,package.json}
           bun test ./.github/scripts
+          bun test ./scripts/harness/validate.test.ts
 
       - name: Install
         id: install

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { messageOf } from '@/api/hooks/loadable'
 import { usePending } from '@/api/hooks/usePending'
@@ -60,13 +60,22 @@ export function GraphComparePage() {
   const paramGraph = params.get('graph') ?? ''
   const client = useClient()
   const graphsView = usePending(['graphs', 'view', undefined], (c) => c.graphs.view())
-  const graphNames = graphsView.status === 'ready' ? graphsView.data.graphs.map((g) => g.name) : []
-  const defaultGraph = paramGraph || graphNames[0] || ''
+  const graphNames = useMemo(() => (graphsView.status === 'ready' ? graphsView.data.graphs.map((g) => g.name) : []), [graphsView])
+  const paramLoaded = paramGraph !== '' && graphNames.includes(paramGraph)
+  const unloadedParam = graphsView.status === 'ready' && paramGraph !== '' && !paramLoaded
+  const catalogGraphs = usePending(['catalog', 'graphs'], (c) => c.catalog.graphs(), unloadedParam)
+  const catalogMatch =
+    unloadedParam && catalogGraphs.status === 'ready'
+      ? catalogGraphs.data.find((g) => g.name === paramGraph || g.id === paramGraph)
+      : undefined
+  const defaultGraph = (paramLoaded ? paramGraph : graphNames[0]) ?? ''
 
-  const [leftChoice, setLeftChoice] = useState(paramGraph)
-  const [rightChoice, setRightChoice] = useState(paramGraph)
-  const leftGraph = leftChoice || defaultGraph
-  const rightGraph = rightChoice || defaultGraph
+  const [leftChoice, setLeftChoice] = useState<{ forParam: string; graph: string }>({ forParam: '', graph: '' })
+  const [rightChoice, setRightChoice] = useState<{ forParam: string; graph: string }>({ forParam: '', graph: '' })
+  const leftPicked = leftChoice.forParam === paramGraph ? leftChoice.graph : ''
+  const rightPicked = rightChoice.forParam === paramGraph ? rightChoice.graph : ''
+  const leftGraph = graphNames.includes(leftPicked) ? leftPicked : defaultGraph
+  const rightGraph = graphNames.includes(rightPicked) ? rightPicked : defaultGraph
   const [leftNoAt, setLeftNoAt] = useState('')
   const [leftYesAt, setLeftYesAt] = useState('')
   const [rightNoAt, setRightNoAt] = useState('')
@@ -78,6 +87,7 @@ export function GraphComparePage() {
   const [result, setResult] = useState<GraphCompareResult | undefined>()
 
   async function runCompare() {
+    if (busy) return
     if (!leftGraph) {
       setError('Select a baseline graph to compare.')
       return
@@ -130,6 +140,21 @@ export function GraphComparePage() {
       {graphsView.status === 'ready' && graphNames.length === 0 && (
         <StatePanel state="empty">No decision graphs are currently loaded to compare.</StatePanel>
       )}
+      {unloadedParam && graphNames.length > 0 && (
+        <Notice title="Graph not loaded on this hub" role="status" roomy>
+          <p className="m-0">
+            {`Graph ${printable(paramGraph)} is not currently loaded on this hub. Defaulted to ${printable(defaultGraph)}. Paste or load its catalog YAML into Candidate YAML to replay it against a loaded baseline.`}
+          </p>
+          <div className="flex flex-wrap items-center gap-[12px]">
+            {catalogMatch && (
+              <Button variant="outline" size={28} onClick={() => setRightYaml(catalogMatch.yaml)}>
+                Load catalog YAML as candidate
+              </Button>
+            )}
+            <AppLink href="/graphs/catalog">Open graph catalog</AppLink>
+          </div>
+        </Notice>
+      )}
 
       {graphsView.status === 'ready' && graphNames.length > 0 && (
       <Panel as="section" aria-label="Comparison setup" className="flex flex-col gap-[16px] p-[20px]">
@@ -137,7 +162,7 @@ export function GraphComparePage() {
           <div className="flex flex-col gap-[12px]">
             <h2 className="m-0 text-subtitle">Baseline (left)</h2>
             <Field label="Baseline graph" htmlFor="cmp-left-graph">
-              <Select id="cmp-left-graph" value={leftGraph} onChange={(e) => setLeftChoice(e.target.value)}>
+              <Select id="cmp-left-graph" value={leftGraph} onChange={(e) => setLeftChoice({ forParam: paramGraph, graph: e.target.value })}>
                 {graphNames.map((n) => <option key={n} value={n}>{printable(n)}</option>)}
               </Select>
             </Field>
@@ -154,7 +179,7 @@ export function GraphComparePage() {
           <div className="flex flex-col gap-[12px]">
             <h2 className="m-0 text-subtitle">Candidate (right)</h2>
             <Field label="Candidate graph" htmlFor="cmp-right-graph">
-              <Select id="cmp-right-graph" value={rightGraph} onChange={(e) => setRightChoice(e.target.value)}>
+              <Select id="cmp-right-graph" value={rightGraph} onChange={(e) => setRightChoice({ forParam: paramGraph, graph: e.target.value })}>
                 {graphNames.map((n) => <option key={n} value={n}>{printable(n)}</option>)}
               </Select>
             </Field>

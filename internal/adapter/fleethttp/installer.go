@@ -25,15 +25,16 @@ func (h *Handler) serveInstallScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rawTok := strings.TrimSpace(r.URL.Query().Get("token"))
+	if rawTok == "" {
+		rawTok = bearerToken(r)
+	}
 	tok, ok, err := h.pq.ValidateEnrollmentToken(r.Context(), rawTok)
 	if err != nil || !ok {
 		writeJSONError(w, http.StatusUnauthorized, "invalid or expired enrollment token")
 		return
 	}
 	scheme := "https"
-	if r.TLS == nil && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "http") {
-		scheme = "http"
-	} else if r.TLS == nil && (strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost") || strings.HasPrefix(r.Host, "[::1]")) {
+	if r.TLS == nil && (strings.HasPrefix(r.Host, "127.0.0.1") || strings.HasPrefix(r.Host, "localhost") || strings.HasPrefix(r.Host, "[::1]")) {
 		scheme = "http"
 	}
 	// Never trust an arbitrary ?hub= query override (prevents binary download hijacking).
@@ -66,6 +67,10 @@ func (h *Handler) serveBinary(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.pq == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, "binary distribution unavailable")
+		return
+	}
+	if !h.pq.AllowEnrollIP(clientIP(r)) {
+		writeJSONError(w, http.StatusTooManyRequests, "rate limit exceeded")
 		return
 	}
 	rawTok := strings.TrimSpace(r.URL.Query().Get("token"))
@@ -173,9 +178,9 @@ trap 'rm -f "$TMP_BIN" "$TMP_HDR"' EXIT
 
 echo "[ometsuke] Downloading linux/$ARCH binary from $HUB_URL..."
 if [ -n "$HUB_CA" ]; then
-  curl -fsSL --cacert "$HUB_CA" -H "Authorization: Bearer ${ENROLL_TOKEN}" -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}"
+  curl -fsS --cacert "$HUB_CA" -H "Authorization: Bearer ${ENROLL_TOKEN}" -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}"
 else
-  curl -fsSL -H "Authorization: Bearer ${ENROLL_TOKEN}" -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}"
+  curl -fsS -H "Authorization: Bearer ${ENROLL_TOKEN}" -D "$TMP_HDR" -o "$TMP_BIN" "${HUB_URL}/api/v1/fleet/binary?arch=${ARCH}"
 fi
 WANT_SHA="$(grep -i '^x-ometsuke-sha256:' "$TMP_HDR" | tail -n 1 | awk '{gsub(/\r/,"",$2); print tolower($2)}')"
 GOT_SHA="$(sha256sum "$TMP_BIN" | awk '{print tolower($1)}')"
@@ -197,13 +202,13 @@ if [ -S /var/run/tetragon/tetragon.sock ]; then
     setfacl -m u:ometsuke-agent:rx /var/run/tetragon 2>/dev/null || true
     setfacl -m u:ometsuke-agent:rw,g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock || true
   else
-    chgrp ometsuke-agent /var/run/tetragon/tetragon.sock || true
+    chgrp ometsuke-agent /var/run/tetragon/tetragon.sock && chmod g+rw /var/run/tetragon/tetragon.sock || true
   fi
   if [ -d /etc/systemd/system ]; then
     install -d -m 0755 /etc/systemd/system/tetragon.service.d
     cat >/etc/systemd/system/tetragon.service.d/ometsuke-agent.conf <<'DROPIN'
 [Service]
-ExecStartPost=/usr/bin/timeout 20 /bin/sh -ec 'until test -S /var/run/tetragon/tetragon.sock; do sleep 0.1; done; if command -v setfacl >/dev/null 2>&1; then setfacl -m u:ometsuke-agent:rx /var/run/tetragon 2>/dev/null || true; setfacl -m u:ometsuke-agent:rw,g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock; else chgrp ometsuke-agent /var/run/tetragon/tetragon.sock; fi'
+ExecStartPost=/usr/bin/timeout 20 /bin/sh -ec 'until test -S /var/run/tetragon/tetragon.sock; do sleep 0.1; done; if command -v setfacl >/dev/null 2>&1; then setfacl -m u:ometsuke-agent:rx /var/run/tetragon 2>/dev/null || true; setfacl -m u:ometsuke-agent:rw,g:ometsuke-agent:rw /var/run/tetragon/tetragon.sock; else chgrp ometsuke-agent /var/run/tetragon/tetragon.sock && chmod g+rw /var/run/tetragon/tetragon.sock; fi'
 DROPIN
   fi
 elif [ "$SKIP_TETRAGON" -eq 0 ]; then

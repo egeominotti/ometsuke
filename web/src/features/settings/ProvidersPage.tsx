@@ -34,7 +34,7 @@ function draftOf(config: ProviderSettings): ProviderUpdate {
   }
 }
 
-function Editor({ initial, editable, adminNotice }: { initial: ProviderSettings; editable: boolean; adminNotice?: string }) {
+function Editor({ initial, editable, checking, adminNotice }: { initial: ProviderSettings; editable: boolean; checking: boolean; adminNotice?: string }) {
   const client = useClient()
   const cache = useQueryClient()
   const [editing, setEditing] = useState<{ base: ProviderSettings; draft: ProviderUpdate }>()
@@ -52,9 +52,6 @@ function Editor({ initial, editable, adminNotice }: { initial: ProviderSettings;
     setEditing({ base, draft: next })
   }
   function changeModel(next: Model) {
-    if (next.base_url !== draft.llm.base_url || next.provider !== draft.llm.provider) {
-      setChoices({ ...choices, llm: 'keep' })
-    }
     update({ ...draft, llm: next })
   }
   const changed = (service: Service) =>
@@ -153,7 +150,7 @@ function Editor({ initial, editable, adminNotice }: { initial: ProviderSettings;
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex max-w-[960px] flex-col items-start gap-[16px]">
-      {!editable && <p className="m-0 text-ink-muted">{adminNotice ?? OPEN_THE_LINK}</p>}
+      {!editable && !checking && <p className="m-0 text-ink-muted">{adminNotice ?? OPEN_THE_LINK}</p>}
       <fieldset disabled={!editable || busy} className="m-0 flex w-full min-w-0 flex-col gap-[16px] border-0 p-0">
         <legend className="sr-only">Model provider configuration</legend>
         <LanguageModel model={draft.llm} change={changeModel} credential={credential('llm')} editable={editable} />
@@ -178,7 +175,6 @@ function Editor({ initial, editable, adminNotice }: { initial: ProviderSettings;
                 service={service}
                 url={draft[service].base_url}
                 setURL={(base_url) => {
-                  setChoices({ ...choices, [service]: 'keep' })
                   update({ ...draft, [service]: { base_url } })
                 }}
               />
@@ -248,11 +244,13 @@ export function ProvidersPage() {
   const client = useClient()
   const auth = useAuthIdentity()
   const view = toLoadable(useQuery({ queryKey: PROVIDERS, queryFn: () => client.settings.providers(), refetchOnWindowFocus: true }))
-  const { data: operatorAccess = false } = useOperatorAccess()
+  const operator = useOperatorAccess()
+  const operatorAccess = operator.data ?? false
+  const checking = operator.isPending || auth.isPending
   const editable = operatorAccess && auth.canAdmin
   const adminNotice =
     auth.authenticated && !auth.canAdmin
-      ? `Editing model provider settings requires the admin role (current role: ${auth.identity.role}).`
+      ? `Editing model provider settings requires the admin role (current role: ${printable(auth.identity.role)}).`
       : undefined
   const header = (
     <PageHeader seal={<SectionSeal icon="settings" size={32} />} title={TITLE} crumb={{ label: 'Settings', to: '/settings' }} />
@@ -262,7 +260,7 @@ export function ProvidersPage() {
       {(config) => (
         <>
           {header}
-          <Editor key={String(editable)} initial={config} editable={editable} adminNotice={adminNotice} />
+          <Editor initial={config} editable={editable} checking={checking} adminNotice={adminNotice} />
         </>
       )}
     </PageStates>

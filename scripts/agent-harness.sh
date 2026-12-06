@@ -82,11 +82,34 @@ check_context() {
   exit 0
 }
 
+run_go_fix_check() {
+  local diff
+  diff="$(go fix -diff ./...)"
+  if [[ -n "${diff}" ]]; then
+    printf '%s\n' "${diff}"
+    return 1
+  fi
+  if [[ "$(go env GOOS)" != "linux" ]]; then
+    diff="$(GOOS=linux go fix -diff ./...)"
+    if [[ -n "${diff}" ]]; then
+      printf '%s\n' "${diff}"
+      return 1
+    fi
+  fi
+}
+
+run_go_vet_check() {
+  go vet ./...
+  if [[ "$(go env GOOS)" != "linux" ]]; then
+    GOOS=linux go vet ./...
+  fi
+}
+
 check_fast() {
   run_step "harness-and-skills" bun test ./scripts/harness/validate.test.ts
   run_step "gofmt" bash -c 'test -z "$(gofmt -l .)"'
-  run_step "go-fix" bash -c 'test -z "$(go fix -diff ./...)"'
-  run_step "go-vet" go vet ./...
+  run_step "go-fix" run_go_fix_check
+  run_step "go-vet" run_go_vet_check
   run_step "archtest" go test -count=1 ./internal/archtest/...
   run_step "web-lint" bash -c 'cd web && bun run --bun lint'
   run_step "web-typecheck" bash -c 'cd web && bun check'
@@ -96,8 +119,8 @@ check_fast() {
 
 check_go() {
   run_step "gofmt" bash -c 'test -z "$(gofmt -l .)"'
-  run_step "go-fix" bash -c 'test -z "$(go fix -diff ./...)"'
-  run_step "go-vet" go vet ./...
+  run_step "go-fix" run_go_fix_check
+  run_step "go-vet" run_go_vet_check
   run_step "go-generate-clean" bash -c 'go generate ./... && test -z "$(git diff -- api/ internal/adapter/shared/apitypes/)"'
   run_step "go-cross-build" bash -c 'CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/ometsuke && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/ometsuke && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/ometsuke'
   run_step "go-test-short-race" go test -short -race -count=1 ./...

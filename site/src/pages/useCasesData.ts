@@ -23,7 +23,7 @@ export const BUYER_PERSONAS: BuyerPersona[] = [
       'Ometsuke ships auditable Four-Eyes approvals, SHA-256 WORM archives, and 6 TLC-verified TLA+ proofs in a self-hosted Apache-2.0 binary you fully own.',
     proofs: [
       { metric: '5', label: 'Frameworks mapped live' },
-      { metric: '1.93M', label: 'Formal states verified' },
+      { metric: '1.94M', label: 'Formal states verified' },
       { metric: '0', label: 'Unapproved auto-kills' },
     ],
     deliverables: [

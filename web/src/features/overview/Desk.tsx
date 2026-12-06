@@ -9,6 +9,7 @@ import { RouteLine } from '@/components/RouteStep'
 import { Seal } from '@/components/Seal'
 import { StatePanel } from '@/components/StatePanel'
 import { SeverityTag } from '@/components/Tag'
+import { InlineRetry } from '@/components/TextButton'
 import { printable } from '@/domain/ids'
 import { clock } from '@/domain/time'
 import { SectionHead } from './SectionHead'
@@ -60,7 +61,19 @@ function Cases({ desk }: { desk: Loadable<DeskOverview> }) {
   }
   if (desk.data.cases.length === 0) return <StatePanel state="empty">{NOTHING}</StatePanel>
   const first = desk.data.cases.findIndex((c) => c.primary)
-  return desk.data.cases.map((item, index) => <Case key={item.id} item={item} framed={index === first} />)
+  return (
+    <>
+      {desk.data.cases.map((item, index) => (
+        <Case key={item.id} item={item} framed={index === first} />
+      ))}
+      {desk.failure !== undefined && (
+        <div role="alert" className="flex flex-wrap items-center gap-[10px] border border-border bg-surface px-[16px] py-[8px] text-caption text-danger">
+          <span>{desk.failure.message}</span>
+          <InlineRetry onRetry={() => desk.failure?.retry()} />
+        </div>
+      )}
+    </>
+  )
 }
 
 /** Cases awaiting review (Main:54-105): the cases waiting for a seal, or why there are none to show. */

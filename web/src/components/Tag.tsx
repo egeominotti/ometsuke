@@ -30,15 +30,16 @@ export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 export function Tag({ tone, filled = false, size = 'row', className, children, ...props }: TagProps) {
+  const safeTone: Tone = Object.hasOwn(OUTLINE, tone) ? tone : 'info'
   return (
     <span
-      data-tone={tone}
+      data-tone={safeTone}
       data-filled={String(filled)}
       data-size={size}
       className={cx(
         'border text-label uppercase',
         size === 'head' ? 'px-[6px] py-[1px]' : 'px-[6px] py-0',
-        filled ? FILLED[tone] : OUTLINE[tone],
+        filled ? FILLED[safeTone] : OUTLINE[safeTone],
         className,
       )}
       {...props}

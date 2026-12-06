@@ -17,7 +17,9 @@ export function livedWords(p: S['Process']): string {
   const pid = `pid ${String(p.pid)}`
   if (p.exited === null) return `${pid}, still running`
   if (p.started === null) return `${pid}, ended`
-  return `${pid}, lived ${span(Date.parse(p.exited) - Date.parse(p.started))}`
+  const ms = Date.parse(p.exited) - Date.parse(p.started)
+  if (!Number.isFinite(ms)) return `${pid}, ended`
+  return `${pid}, lived ${span(ms)}`
 }
 
 /** The Ended row: the time and the signal that ended it, when there was one. */

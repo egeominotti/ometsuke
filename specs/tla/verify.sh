@@ -2,18 +2,25 @@
 set -euo pipefail
 
 # Exhaustively model-check every TLA+ specification in specs/tla using TLC 2.19.
-# Downloads official tla2tools.jar v1.7.4 into /tmp/tla and verifies its SHA-256
-# before running TLC either with a local Java runtime or Docker eclipse-temurin:21.
+# Downloads official tla2tools.jar v1.7.4 into a user-private cache directory
+# and verifies its SHA-256 before running TLC either with a local Java runtime
+# or Docker eclipse-temurin:21.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TLA_DIR="${TLA_CACHE_DIR:-/tmp/tla}"
+DEFAULT_TLA_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/ometsuke-tla"
+TLA_DIR="${TLA_DIR:-${TLA_CACHE_DIR:-${DEFAULT_TLA_DIR}}}"
 TLA_JAR="${TLA_DIR}/tla2tools.jar"
 TLA_URL="https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
 TLA_SHA256="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 
 mkdir -p "${TLA_DIR}"
+chmod 0700 "${TLA_DIR}" 2>/dev/null || true
 if [[ ! -f "${TLA_JAR}" ]]; then
-  curl -fsSL -o "${TLA_JAR}" "${TLA_URL}"
+  tmp_jar="$(mktemp "${TLA_DIR}/tla2tools.jar.XXXXXX")"
+  trap 'rm -f "${tmp_jar}"' EXIT
+  curl -fsSL -o "${tmp_jar}" "${TLA_URL}"
+  mv "${tmp_jar}" "${TLA_JAR}"
+  trap - EXIT
 fi
 
 got_sha="$(shasum -a 256 "${TLA_JAR}" | awk '{print $1}')"

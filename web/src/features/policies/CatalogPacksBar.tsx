@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 
 import type { components } from '@/api/generated/schema'
+import { messageOf } from '@/api/hooks/loadable'
 import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
 import { useClient } from '@/api/provider'
@@ -60,7 +61,7 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
         qc.invalidateQueries({ queryKey: ['instruments'] }),
       ])
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load policy pack.')
+      setError(messageOf(e))
     } finally {
       setBusy(false)
     }
@@ -120,7 +121,7 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
               <h3 className="m-0 text-subtitle">{`Load pack: ${printable(selected.title)}`}</h3>
               <Tag tone="live">monitor only</Tag>
             </div>
-            <span className="font-mono text-code-sm text-ink-muted">{selected.policy_ids.join(', ')}</span>
+            <span className="font-mono text-code-sm text-ink-muted">{selected.policy_ids.map(printable).join(', ')}</span>
           </div>
           {!canOperate && (
             <p className="m-0 text-caption text-ink-muted">Loading starter policy packs requires operator or admin access.</p>
@@ -148,13 +149,13 @@ export function CatalogPacksBar({ activeNames, idToName }: CatalogPacksBarProps)
           )}
           {result !== undefined && (
             <div role="status" className="flex flex-col gap-[4px] border border-border bg-surface-sunken p-[12px] font-mono text-code-sm">
-              <span>{`Loaded (${result.loaded.length}): ${result.loaded.join(', ') || 'none'}`}</span>
+              <span>{`Loaded (${result.loaded.length}): ${result.loaded.map(printable).join(', ') || 'none'}`}</span>
               {result.skipped.length > 0 && (
-                <span className="text-ink-muted">{`Already active (${result.skipped.length}): ${result.skipped.join(', ')}`}</span>
+                <span className="text-ink-muted">{`Already active (${result.skipped.length}): ${result.skipped.map(printable).join(', ')}`}</span>
               )}
               {result.failed.length > 0 && (
                 <span className="text-danger">
-                  {`Failed (${result.failed.length}): ${result.failed.map((f) => `${f.policy} (${f.error})`).join('; ')}`}
+                  {`Failed (${result.failed.length}): ${result.failed.map((f) => `${printable(f.policy)} (${printable(f.error)})`).join('; ')}`}
                 </span>
               )}
             </div>

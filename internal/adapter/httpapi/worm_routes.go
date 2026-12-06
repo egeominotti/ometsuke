@@ -50,34 +50,49 @@ func (s *server) handleWORMStatus(w http.ResponseWriter, r *http.Request) {
 	writeEnterpriseJSON(w, http.StatusOK, s.wormPusher.StatusSnapshot())
 }
 
+type atomicAuditExporter interface {
+	ExportAndVerifyAuditJSONL(ctx context.Context, w io.Writer) (audit.ChainReport, int, error)
+}
+
 func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (archive []byte, pubHex, sigHex string, err error) {
 	var jsonl bytes.Buffer
 	recordCount := 0
-	if s.audit != nil {
-		if err := s.audit.Export(ctx, &jsonl); err != nil {
-			return nil, "", "", fmt.Errorf("export audit records: %w", err)
-		}
-		recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
-	}
 	chain := audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash}
-	if s.enterprise != nil {
-		c, err := s.enterprise.VerifyAuditChain(ctx)
-		if err != nil {
-			return nil, "", "", fmt.Errorf("verify audit chain: %w", err)
+	if ae, ok := s.enterprise.(atomicAuditExporter); ok {
+		c, n, aerr := ae.ExportAndVerifyAuditJSONL(ctx, &jsonl)
+		if aerr != nil {
+			return nil, "", "", fmt.Errorf("export and verify audit chain: %w", aerr)
 		}
 		if !c.Valid {
 			return nil, "", "", fmt.Errorf("audit chain verification failed: %s", c.Reason)
 		}
-		chain = c
-	}
-	lockMode := "COMPLIANCE"
-	retentionDays := 365
-	if s.wormPusher != nil {
-		m, ret := wormPushAuditMeta(s.wormPusher.StatusSnapshot())
-		if m != "" && m != "unknown" {
-			lockMode = m
+		chain, recordCount = c, n
+	} else {
+		if s.audit != nil {
+			if err := s.audit.Export(ctx, &jsonl); err != nil {
+				return nil, "", "", fmt.Errorf("export audit records: %w", err)
+			}
+			recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
 		}
-		if ret > 0 {
+		if s.enterprise != nil {
+			c, err := s.enterprise.VerifyAuditChain(ctx)
+			if err != nil {
+				return nil, "", "", fmt.Errorf("verify audit chain: %w", err)
+			}
+			if !c.Valid {
+				return nil, "", "", fmt.Errorf("audit chain verification failed: %s", c.Reason)
+			}
+			chain = c
+		}
+	}
+	lockMode, retentionDays := "COMPLIANCE", 365
+	if s.wormPusher != nil {
+		if m, ret := wormPushAuditMeta(s.wormPusher.StatusSnapshot()); m != "" && m != "unknown" {
+			lockMode = m
+			if ret > 0 {
+				retentionDays = ret
+			}
+		} else if ret > 0 {
 			retentionDays = ret
 		}
 	}
@@ -111,14 +126,13 @@ func (s *server) buildWORMArchiveBytes(ctx context.Context, now time.Time) (arch
 	var out bytes.Buffer
 	gz := gzip.NewWriter(&out)
 	tw := tar.NewWriter(gz)
-	entries := [4]struct {
+	for _, f := range [4]struct {
 		name string
 		data []byte
 	}{
 		{"audit-records.jsonl", jsonl.Bytes()}, {"chain-proof.json", chainJSON},
 		{"worm-manifest.json", manifestJSON}, {"manifest.sig.json", sigDoc},
-	}
-	for _, f := range entries {
+	} {
 		if err := addTarFile(tw, f.name, f.data, now); err != nil {
 			return nil, "", "", fmt.Errorf("write %s: %w", f.name, err)
 		}
@@ -139,7 +153,8 @@ func (s *server) handleWORMArchive(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	archive, _, sigHex, err := s.buildWORMArchiveBytes(r.Context(), now)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "build WORM archive failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to build signed WORM audit archive.")
 		return
 	}
 	if sigHex != "" {
@@ -166,7 +181,8 @@ func (s *server) handleWORMPush(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	archiveBytes, _, sigHex, err := s.buildWORMArchiveBytes(r.Context(), now)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, fmt.Sprintf("build WORM archive: %v", err))
+		s.log.ErrorContext(r.Context(), "build WORM push archive failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to build signed WORM audit archive.")
 		return
 	}
 	if len(archiveBytes) == 0 || sigHex == "" {
@@ -204,7 +220,8 @@ func (s *server) handleAdminLedgerSnapshot(w http.ResponseWriter, r *http.Reques
 	if hsf, ok := s.enterprise.(HotSnapshotFileStore); ok {
 		snapPath, sumHex, size, cleanup, err := hsf.CreateHotSnapshotFile(r.Context())
 		if err != nil {
-			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			s.log.ErrorContext(r.Context(), "create hot ledger snapshot failed", "err", err)
+			writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to create hot ledger snapshot.")
 			return
 		}
 		if cleanup != nil {
@@ -212,7 +229,8 @@ func (s *server) handleAdminLedgerSnapshot(w http.ResponseWriter, r *http.Reques
 		}
 		f, err := os.Open(snapPath)
 		if err != nil {
-			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			s.log.ErrorContext(r.Context(), "open hot ledger snapshot failed", "err", err)
+			writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to open hot ledger snapshot.")
 			return
 		}
 		defer f.Close()
@@ -229,7 +247,8 @@ func (s *server) handleAdminLedgerSnapshot(w http.ResponseWriter, r *http.Reques
 	var buf bytes.Buffer
 	sumHex, size, err := hs.HotSnapshot(r.Context(), &buf)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "hot ledger snapshot failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to create hot ledger snapshot.")
 		return
 	}
 	if size == 0 {

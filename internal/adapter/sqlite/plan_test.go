@@ -110,6 +110,7 @@ func TestContainerAndPolicyListReadInOrderWithoutTempBTree(t *testing.T) {
 	}{
 		{"container", ledger.Query{Limit: 100, Container: "c1"}, "entries_container_at"},
 		{"policy", ledger.Query{Limit: 100, Policy: "p1"}, "entries_policy_at"},
+		{"node", ledger.Query{Limit: 100, Node: "edge-01"}, "entries_node_at_id"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			where, args := listFilter(tc.query)

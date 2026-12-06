@@ -100,12 +100,12 @@ func matchOverlayUpperExe(mountinfoPath, exe string) string {
 		return ""
 	}
 	for line := range strings.SplitSeq(string(b), "\n") {
-		sep := strings.Index(line, " - ")
-		if sep < 0 {
+		before, after, ok := strings.Cut(line, " - ")
+		if !ok {
 			continue
 		}
-		left := strings.Fields(line[:sep])
-		right := strings.Fields(line[sep+3:])
+		left := strings.Fields(before)
+		right := strings.Fields(after)
 		if len(left) < 5 || len(right) < 3 || right[0] != "overlay" {
 			continue
 		}
@@ -138,9 +138,16 @@ func hashFileReadOnly(path string, maxBytes int64) (string, error) {
 		return "", err
 	}
 	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > maxBytes {
+		return "", io.ErrShortBuffer
+	}
 	h := sha256.New()
-	if _, err := io.Copy(h, io.LimitReader(f, maxBytes)); err != nil {
+	n, err := io.Copy(h, io.LimitReader(f, maxBytes+1))
+	if err != nil {
 		return "", err
+	}
+	if n > maxBytes {
+		return "", io.ErrShortBuffer
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }

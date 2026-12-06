@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 	"github.com/egeominotti/ometsuke/internal/domain/ledger"
 )
@@ -18,7 +19,11 @@ import (
 type Sink struct{ client *http.Client }
 
 func New() *Sink {
-	return &Sink{client: &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return &Sink{client: &http.Client{
+		Timeout:       5 * time.Second,
+		Transport:     serviceurl.NewTransport(),
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 func (s *Sink) Send(ctx context.Context, destination string, n alert.Notification) error {

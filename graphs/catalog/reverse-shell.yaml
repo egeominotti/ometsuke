@@ -10,7 +10,7 @@ steps:
   shell-binary:
     kind: read
     ask: Was the outbound connection opened by a shell or network relay binary?
-    expr: process.binary == "/bin/sh" || process.binary == "/bin/bash" || process.binary == "/usr/bin/bash" || process.binary == "/usr/bin/nc" || process.binary == "/usr/bin/socat" || process.binary == "/usr/bin/python3"
+    expr: process.binary == "/bin/sh" || process.binary == "/bin/bash" || process.binary == "/bin/dash" || process.binary == "/usr/bin/sh" || process.binary == "/usr/bin/bash" || process.binary == "/usr/bin/nc" || process.binary == "/usr/bin/ncat" || process.binary == "/usr/bin/socat" || process.binary == "/usr/bin/python3"
     yes: interactive-intent
     no: close
     says: {yes: shell or relay connected out, no: standard workload binary}

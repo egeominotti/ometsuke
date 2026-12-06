@@ -12,6 +12,8 @@ spec:
     - call: security_socket_listen
       syscall: false
       args:
+        - index: 0
+          type: socket
         - index: 1
           type: int
       selectors:

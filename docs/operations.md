@@ -51,9 +51,11 @@ Enabling Docker (`-docker unix:///var/run/docker.sock`) resolves container names
 
 ## 4. Day-2 security workflows
 
+- **Command Palette (`Cmd+K` / `Ctrl+K`):** Press `Cmd+K` (macOS) or `Ctrl+K` (Linux/Windows) from any screen to jump directly across console sections, switch the active remote fleet node scope (`?node=`), or toggle dark, light, and system themes without touching the mouse.
+
 ### Curated TracingPolicies, Starter Packs & Kernel Hardening
 
-- Open **Policies → Policy catalog** (`/policies/load?catalog=1`) to browse **108 curated monitor-first TracingPolicies** across 7 categories (`Kernel hardening`, `Network`, `Credentials`, `Escape`, `Execution`, `Persistence`, `Integrity`), all validated on Linux 6.12 + Tetragon v1.8.0.
+- Open **Policies → Policy catalog** (`/policies/load?catalog=1`) to browse **116 curated monitor-first TracingPolicies** across **8 categories** (`Kernel hardening`, `Network`, `Credentials`, `Escape`, `Execution`, `Persistence`, `Integrity`, `AI agents`) and **7 starter packs**, all validated on Linux 6.12 + Tetragon v1.8.0.
 - Use **Starter policy packs** to seal and load a curated baseline bundle in watch mode with one operator seal, and use the **Allowlist binary** tuner to prepend fail-closed `matchBinaries` (`In` + `NoPost`) selectors for noisy legitimate binaries without touching YAML by hand.
 - Open **Kernel hardening** (`/policies/hardening`) to inspect live host **CIS/KSPP sysctl & LSM posture** alongside the 24 kernel hardening controls.
 - Switching any eligible policy to `enforce` always requires verifying its live watch load, typing the exact policy name, and recording an operator seal and reason. After a Tetragon reconnect, Ometsuke restores managed policies in `monitor` mode and audits the reconciliation.
@@ -68,8 +70,8 @@ Enabling Docker (`-docker unix:///var/run/docker.sock`) resolves container names
 
 ### Decision Graphs, Cases & Sealed Actions
 
-- Browse **16 curated decision graphs** (`/graphs/catalog`), compare candidate revisions on recorded events (`/graphs/compare`), or edit and hot-reload YAML revisions under a seal (`/graphs/editor`). [Decision graphs](decision-graph.md)
-- Review waiting cases in **Decisions** (`/decisions`), ask evidence-cited questions with **AI help**, and execute explicitly confirmed host actions (`kill-process`, `pause-container`, `isolate-container`) via `/actions/execute` (PID 1 and kernel threads are refused; `pause-container` falls back to CRI `containerd`/`CRI-O` via `-cri` when Docker is absent).
+- Browse **18 decision graphs** (built-in `exec-in-container` + **17 curated catalog templates** at `/graphs/catalog`), compare candidate revisions on recorded events (`/graphs/compare`), or edit and hot-reload YAML revisions under a seal (`/graphs/editor`). [Decision graphs](decision-graph.md)
+- Review waiting cases in **Decisions** (`/decisions`), ask evidence-cited questions with **AI help**, and execute explicitly confirmed host actions (`freeze-process` / non-destructive `SIGSTOP`, `kill-process`, `pause-container`, `isolate-container`) via `/actions/execute` (PID 1 and kernel threads are refused; `pause-container` falls back to CRI `containerd`/`CRI-O` via `-cri` when Docker is absent).
 
 ### Telemetry, Retention & Audit Integrity
 
@@ -80,7 +82,7 @@ Enabling Docker (`-docker unix:///var/run/docker.sock`) resolves container names
 
 ## 5. MCP server for AI agents
 
-MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **23 tools** (**21 strictly read-only inspection, fleet & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
+MCP is off by default. Start Ometsuke with `-mcp` (or `OMETSUKE_MCP=true`) to serve **28 tools** (**26 strictly read-only inspection, fleet, AI-agent guard, governance & DFIR tools** + **2 audited non-enforcing proposal tools**, `policy_propose` and `case_recommend`) on the loopback listener at `/mcp`. Bridge stdio clients with:
 
 ```sh
 ometsuke mcp-stdio -server http://127.0.0.1:7070/mcp

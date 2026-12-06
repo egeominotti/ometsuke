@@ -27,7 +27,12 @@ export function Gauge({ value, low, high }: { value: number; low: number; high: 
       <span className={BOUND} style={{ left: pct(low) }}>
         {low.toFixed(2)}
       </span>
-      <span className="absolute top-[20px] left-1/2 -translate-x-1/2 text-[11px] leading-[14px] text-warning">uncertain</span>
+      <span
+        className="absolute top-[20px] -translate-x-1/2 text-[11px] leading-[14px] text-warning"
+        style={{ left: pct((low + high) / 2) }}
+      >
+        uncertain
+      </span>
       <span className={BOUND} style={{ left: pct(high) }}>
         {high.toFixed(2)}
       </span>

@@ -47,6 +47,11 @@ export function buildProcessTree(nodes: KernelProcessNode[]): TreeRow[] {
     for (const k of kids) walk(k, depth + 1)
   }
   for (const r of roots) walk(r, 0)
+  // Preserve cyclic PPID subtrees (no root in cycle) deterministically without dropping nodes.
+  const remaining = sortNodes(nodes.filter((n) => !visited.has(n.pid)))
+  for (const n of remaining) {
+    if (!visited.has(n.pid)) walk(n, 0)
+  }
   return out
 }
 

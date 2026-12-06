@@ -57,6 +57,7 @@ paths:
               schema: {$ref: '#/components/schemas/FleetDesiredPolicy'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '503': {$ref: '#/components/responses/NotConfigured'}

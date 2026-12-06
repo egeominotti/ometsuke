@@ -91,9 +91,11 @@ export function FirewallFlowInspector({ flow, workloads }: FirewallFlowInspector
       )}
 
       <div className="flex flex-wrap items-center gap-[10px] border-t border-border pt-[12px]">
-        <AppLink href={egressHref} className="text-caption font-semibold">
-          Configure egress allowlist
-        </AppLink>
+        {activeNode === null && (
+          <AppLink href={egressHref} className="text-caption font-semibold">
+            Configure egress allowlist
+          </AppLink>
+        )}
         {flow.pid >= 2 && (
           <>
             <AppLink href={`/memory/${String(flow.pid)}`} className="text-caption">

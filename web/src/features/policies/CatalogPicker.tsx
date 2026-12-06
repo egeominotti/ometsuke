@@ -288,7 +288,7 @@ export function CatalogPicker() {
                 </div>
               </Panel>
 
-              <CatalogInspector policy={activePolicy} liveStanding={activePolicy ? standingByName.get(activePolicy.name) : undefined} />
+              <CatalogInspector key={activePolicy?.id ?? 'none'} policy={activePolicy} liveStanding={activePolicy ? standingByName.get(activePolicy.name) : undefined} />
             </div>
           )}
         </div>

@@ -25,9 +25,18 @@ spec:
       args:
         - index: 0
           type: uint32
+        - index: 1
+          type: uint32
       selectors:
         - matchArgs:
             - index: 0
+              operator: Equal
+              values:
+                - "0"
+          matchActions:
+            - action: Post
+        - matchArgs:
+            - index: 1
               operator: Equal
               values:
                 - "0"
@@ -38,9 +47,27 @@ spec:
       args:
         - index: 0
           type: uint32
+        - index: 1
+          type: uint32
+        - index: 2
+          type: uint32
       selectors:
         - matchArgs:
             - index: 0
+              operator: Equal
+              values:
+                - "0"
+          matchActions:
+            - action: Post
+        - matchArgs:
+            - index: 1
+              operator: Equal
+              values:
+                - "0"
+          matchActions:
+            - action: Post
+        - matchArgs:
+            - index: 2
               operator: Equal
               values:
                 - "0"

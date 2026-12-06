@@ -67,6 +67,9 @@ func (b *Broker) Poll(ctx context.Context, nodeID domainfleet.NodeID) (*domainfl
 	}
 	ch, ok := b.nodes[nodeID]
 	if !ok {
+		if len(b.nodes) > 256 {
+			b.evictIdleLocked(now)
+		}
 		ch = &nodeChannel{queue: make(chan domainfleet.RPCRequest, 32), cancel: make(chan struct{})}
 		b.nodes[nodeID] = ch
 	}
@@ -163,9 +166,10 @@ func (b *Broker) CallRequest(ctx context.Context, req domainfleet.RPCRequest) (d
 // authenticated as node B is strictly rejected if the pending call targeted node A.
 func (b *Broker) DeliverReply(reply domainfleet.RPCReply) bool {
 	b.mu.RLock()
+	revoked := b.revoked[reply.NodeID]
 	p, ok := b.pending[reply.RequestID]
 	b.mu.RUnlock()
-	if !ok || p.nodeID != reply.NodeID {
+	if revoked || !ok || p.nodeID != reply.NodeID {
 		return false
 	}
 	select {
@@ -173,6 +177,30 @@ func (b *Broker) DeliverReply(reply domainfleet.RPCReply) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Shutdown closes every active reverse-RPC long-poll channel so HTTP shutdown exits immediately.
+func (b *Broker) Shutdown() {
+	b.mu.Lock()
+	channels := make([]*nodeChannel, 0, len(b.nodes))
+	for id, ch := range b.nodes {
+		channels = append(channels, ch)
+		delete(b.nodes, id)
+	}
+	b.mu.Unlock()
+	for _, ch := range channels {
+		ch.close()
+	}
+}
+
+func (b *Broker) evictIdleLocked(now time.Time) {
+	cutoff := reconnectGrace * 6
+	for id, ch := range b.nodes {
+		if ch.refs <= 0 && now.Sub(ch.lastActive) > cutoff {
+			delete(b.nodes, id)
+			ch.close()
+		}
 	}
 }
 

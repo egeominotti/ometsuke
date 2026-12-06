@@ -11,6 +11,7 @@ const OUTCOMES = [
   ['skipped', 'Outside the entry rule'],
   ['closed', 'Closed by the graph'],
   ['review', 'Proposed human review'],
+  ['freeze', 'Proposed process freeze'],
   ['isolate', 'Proposed container isolation'],
   ['kill', 'Proposed process termination'],
   ['unavailable', 'Judgment unavailable'],
@@ -29,7 +30,7 @@ function Results({ result }: { result: GraphReplay }) {
       </p>
       <dl className="m-0 grid max-w-[480px] grid-cols-[minmax(0,1fr)_auto] gap-x-[16px] gap-y-[4px]">
         {OUTCOMES.map(([key, label]) => (
-          <div className="contents" key={key}><dt>{label}</dt><dd className="m-0 text-right font-mono">{count(result[key])}</dd></div>
+          <div className="contents" key={key}><dt>{label}</dt><dd className="m-0 text-right font-mono">{count(result[key] ?? 0)}</dd></div>
         ))}
       </dl>
     </Panel>

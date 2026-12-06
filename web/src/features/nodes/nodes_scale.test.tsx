@@ -55,5 +55,11 @@ describe('Infinite multi-node desk, Isometric map and Add Node wizard', () => {
 
     await userEvent.type(screen.getByLabelText('Filter fleet nodes'), 'srv-142')
     expect(screen.getByRole('button', { name: 'srv-142' })).toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('Filter fleet nodes'))
+    await userEvent.type(screen.getByLabelText('Filter fleet nodes'), 'does-not-exist-xyz')
+    expect(screen.getByText('No nodes match active filters.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('columnheader', { name: /Node/ })).toBeInTheDocument()
   })
 })

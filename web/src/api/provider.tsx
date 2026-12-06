@@ -4,7 +4,8 @@ import { type ConsoleClient, MissingTokenError, NotAvailableError, ProblemError 
 import { subscribeActiveNode } from './nodeScope'
 import { OPERATOR_ACCESS, watchSession } from './session'
 
-const NODE_SCOPED_ROOTS = new Set(['kernel', 'firewall', 'memory', 'forensics', 'enterprise'])
+const NODE_SCOPED_ROOTS = new Set(['kernel', 'firewall', 'memory', 'forensics'])
+const NODE_SCOPED_ENTERPRISE = new Set(['forensics-history', 'forensics-diff', 'forensics-fim', 'forensics-dns', 'ai-agents'])
 
 const ClientContext = createContext<ConsoleClient | undefined>(undefined)
 
@@ -39,6 +40,7 @@ export function ClientProvider({ client, children }: { client: ConsoleClient; ch
             const k0 = q.queryKey[0]
             const k1 = q.queryKey[1]
             if (typeof k0 === 'string' && NODE_SCOPED_ROOTS.has(k0)) return true
+            if (k0 === 'enterprise' && typeof k1 === 'string' && NODE_SCOPED_ENTERPRISE.has(k1)) return true
             if (k0 === 'pending' && (k1 === 'policies' || k1 === 'hardening')) return true
             return false
           },

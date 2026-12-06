@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { isPermanentError } from '@/api/enterprise'
 import { type FleetNodePQ, fleetAdminApi } from '@/api/fleetAdmin'
 import { governanceApi } from '@/api/governance'
 import { usePending } from '@/api/hooks/usePending'
@@ -62,17 +63,20 @@ export function NodesPage() {
   const pqPage = useInfiniteQuery({
     queryKey: ['fleet', 'page', debouncedQuery, clusterFilter, statusFilter],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      fleetAdminApi.nodesPage({
-        q: debouncedQuery || undefined,
-        cluster: clusterFilter || undefined,
-        status: statusFilter || undefined,
-        cursor: pageParam,
-        limit: 100,
-      }),
+    queryFn: ({ pageParam, signal }) =>
+      fleetAdminApi.nodesPage(
+        {
+          q: debouncedQuery || undefined,
+          cluster: clusterFilter || undefined,
+          status: statusFilter || undefined,
+          cursor: pageParam,
+          limit: 100,
+        },
+        signal,
+      ),
     getNextPageParam: (lastPage) => (lastPage.next_cursor ? lastPage.next_cursor : undefined),
     retry: false,
-    refetchInterval: paused ? false : 10_000,
+    refetchInterval: (q) => (paused || isPermanentError(q.state.error) ? false : 10_000),
   })
   // Fallback to legacy client.fleet.listNodes only until /api/v1/nodes/page answers (disables duplicate polling on live hubs).
   const nodes = usePending(['fleet', 'nodes'], (c) => c.fleet.listNodes(), !pqPage.data, pqPage.data || paused ? false : 10_000)
@@ -95,9 +99,9 @@ export function NodesPage() {
 
   const lateral = useQuery({
     queryKey: ['fleet', 'lateral-movement'],
-    queryFn: () => governanceApi.lateralMovement(),
+    queryFn: ({ signal }) => governanceApi.lateralMovement(undefined, signal),
     retry: false,
-    refetchInterval: paused ? false : 15_000,
+    refetchInterval: (q) => (paused || isPermanentError(q.state.error) ? false : 15_000),
   })
 
   const mergedNodes = useMemo<FleetNodePQ[]>(() => {
@@ -125,8 +129,23 @@ export function NodesPage() {
 
   const selectedId = params.get('node') ?? undefined
   const selected = filtered.find((n) => n.id === selectedId) ?? mergedNodes.find((n) => n.id === selectedId) ?? filtered[0]
+  const hasFilters = queryInput.trim() !== '' || clusterFilter !== '' || statusFilter !== ''
 
   const selectNode = (id: string) => updateParam('node', id)
+  const clearFilters = () => {
+    setQueryInput('')
+    setDebouncedQuery('')
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('q')
+        next.delete('cluster')
+        next.delete('status')
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   return (
     <>
@@ -163,7 +182,7 @@ export function NodesPage() {
             nodes.retry()
           }}
         >
-          {nodes.message}
+          {printable(nodes.message)}
         </StatePanel>
       )}
       {(nodes.status === 'ready' || pqPage.data !== undefined) && (
@@ -225,11 +244,18 @@ export function NodesPage() {
             </div>
           </div>
 
-          {mergedNodes.length === 0 ? (
+          {mergedNodes.length === 0 && !hasFilters ? (
             <Panel className="flex flex-col items-start gap-[10px] p-[20px]">
               <p className="m-0">Enroll your first Linux server using Post-Quantum Zero-Trust 1-click install or ephemeral SSH push.</p>
               <Button variant="primary" onClick={() => setShowAdd(true)}>
                 Open Post-Quantum onboarding
+              </Button>
+            </Panel>
+          ) : filtered.length === 0 ? (
+            <Panel className="flex flex-col items-start gap-[10px] p-[20px]">
+              <p className="m-0">No nodes match active filters.</p>
+              <Button variant="outline" size={28} onClick={clearFilters}>
+                Clear filters
               </Button>
             </Panel>
           ) : (
@@ -253,7 +279,7 @@ export function NodesPage() {
                   onLoadMore={() => void pqPage.fetchNextPage()}
                 />
               )}
-              {selected !== undefined && <NodeDetailAside key={selected.id} node={selected} />}
+              {selected !== undefined && <NodeDetailAside key={selected.id} node={selected} onRevoked={() => updateParam('node', '')} />}
             </div>
           )}
           <FleetRolloutPanel clusters={clusters} />

@@ -7,7 +7,7 @@ type graphInfo struct {
 }
 
 var graphMeta = map[string]graphInfo{
-	"ai-agent-hijack":         {title: "AI Agent prompt-injection & hijack", requiredPolicies: []string{"ai-agent-credential-read", "ai-agent-mcp-config-tamper", "ai-agent-shell-escape"}, mitreTechniques: []string{"T1059", "T1552.001", "T1071"}},
+	"ai-agent-hijack":         {title: "AI Agent prompt-injection & hijack", requiredPolicies: []string{"ai-agent-credential-read", "ai-agent-mcp-config-tamper", "ai-agent-shell-escape", "ai-agent-imds-ssrf", "ai-agent-prompt-exfil-egress"}, mitreTechniques: []string{"T1059", "T1552.001", "T1071"}},
 	"anomalous-egress":        {title: "Anomalous egress", requiredPolicies: []string{"anomalous-egress", "crypto-miner"}, mitreTechniques: []string{"T1071", "T1496"}},
 	"bpf-rootkit-watch":       {title: "eBPF rootkit watch", requiredPolicies: []string{"bpf-program-load", "kh-bpf-link-create"}, mitreTechniques: []string{"T1014", "T1547"}},
 	"cloud-imds-ssrf":         {title: "Cloud metadata (IMDS) SSRF", requiredPolicies: []string{"cloud-metadata-access"}, mitreTechniques: []string{"T1552.005"}},

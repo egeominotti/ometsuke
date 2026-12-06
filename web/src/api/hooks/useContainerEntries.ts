@@ -55,7 +55,15 @@ export function useContainerEntries(containerId: string | undefined): ContainerE
     enabled: containerId !== undefined,
   })
   const retry = () => void query.refetch()
-  if (query.data !== undefined) return { entries: query.data.entries, truncated: query.data.truncated, status: 'ready', retry }
+  if (query.data !== undefined) {
+    return {
+      entries: query.data.entries,
+      truncated: query.data.truncated,
+      status: 'ready',
+      message: query.isError ? messageOf(query.error) : undefined,
+      retry,
+    }
+  }
   if (query.isError) return { entries: NONE, truncated: false, status: 'error', message: messageOf(query.error), retry }
   return { entries: NONE, truncated: false, status: 'loading', retry }
 }

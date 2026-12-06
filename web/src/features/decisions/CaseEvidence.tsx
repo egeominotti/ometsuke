@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { messageOf } from '@/api/hooks/loadable'
 import type { CaseAnswer, CaseView, EvidenceRow } from '@/api/pending/desk'
@@ -8,6 +9,7 @@ import { Panel } from '@/components/Panel'
 import { Rail } from '@/components/Rail'
 import { RefMark } from '@/components/RefMark'
 import { RichText } from '@/components/RichText'
+import { StatePanel } from '@/components/StatePanel'
 import { textTone } from '@/components/tone'
 import { printable } from '@/domain/ids'
 import { severityLook } from '@/domain/severity'
@@ -73,6 +75,7 @@ interface PendingAnswer {
  */
 function Ask({ view }: { view: CaseView }) {
   const client = useClient()
+  const queryClient = useQueryClient()
   const field = useRef<HTMLInputElement>(null)
   const [question, setQuestion] = useState(view.ask.draft)
   const [asked, setAsked] = useState<PendingAnswer[]>([])
@@ -106,6 +109,7 @@ function Ask({ view }: { view: CaseView }) {
         const seenBefore = serverAnswers.current.filter((a) => answerKey(a) === key).length
         setAsked((list) => [...list, { item: answer, key, seenBefore }])
         setQuestion('')
+        void queryClient.invalidateQueries({ queryKey: ['pending', 'desk', 'case', view.id] })
         done()
       },
       (error: unknown) => {
@@ -182,13 +186,17 @@ export function CaseEvidence({ view }: { view: CaseView }) {
         <h2 className="m-0 grow text-subtitle">Supporting ledger entries</h2>
         <span className={`${textTone(view.backing.tone)} text-[13px] leading-5 font-semibold`}>{printable(view.backing.text)}</span>
       </div>
-      <Panel scroll label="Table of the evidence">
-        <div role="table" aria-label="Evidence" className="min-w-[560px]">
-          {view.evidence.map((entry) => (
-            <Row key={entry.n} entry={entry} />
-          ))}
-        </div>
-      </Panel>
+      {view.evidence.length === 0 ? (
+        <StatePanel state="empty">No supporting ledger entries were recorded for this case.</StatePanel>
+      ) : (
+        <Panel scroll label="Table of the evidence">
+          <div role="table" aria-label="Evidence" className="min-w-[560px]">
+            {view.evidence.map((entry) => (
+              <Row key={entry.n} entry={entry} />
+            ))}
+          </div>
+        </Panel>
+      )}
       <p className="m-0 text-caption text-ink-muted">{printable(view.evidenceNote)}</p>
       <Ask view={view} />
     </section>

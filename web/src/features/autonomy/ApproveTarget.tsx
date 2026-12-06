@@ -12,7 +12,17 @@ import type { AutonomyView } from './AutonomyStatus'
 import { useAutonomyChange } from './useAutonomyChange'
 
 /** A form belongs to one executable. Any changed revision requires review before a new submission. */
-export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path: string; reload: () => Promise<string> }) {
+export function ApproveTarget({
+  view,
+  path,
+  reload,
+  onApproved,
+}: {
+  view: AutonomyView
+  path: string
+  reload: () => Promise<string>
+  onApproved?: (message: string) => void
+}) {
   const access = useOperatorAccess()
   const auth = useAuthIdentity()
   const change = useAutonomyChange()
@@ -28,11 +38,13 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
   const stale = expired || base !== view.revision
   const connected = view.agent_connected && view.operator_available
   const needsFourEyes = auth.identity.require_four_eyes === true
+  const viewerBlocked = auth.authenticated && !auth.canOperate
+  const canOperate = access.data === true && !viewerBlocked
   const ready =
-    !busy && !stale && connected && !!view.scope && !!path && typed === path && !!reason.trim() && (!needsFourEyes || !!fourEyesId.trim())
+    !busy && !stale && canOperate && connected && !!view.scope && !!path && typed === path && !!reason.trim() && (!needsFourEyes || !!fourEyesId.trim())
 
   async function submit() {
-    if (!ready || !access.data || locked.current) return
+    if (!ready || !canOperate || locked.current) return
     locked.current = true
     setBusy(true)
     setFailure('')
@@ -52,6 +64,7 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
       setTyped('')
       setReason('')
       setFourEyesId('')
+      onApproved?.(`Approved connection blocking for ${printable(path)}.`)
     } catch (cause) {
       setFailure(printable(cause instanceof ProblemError && cause.problem.detail ? cause.problem.detail : messageOf(cause)))
       if (cause instanceof ProblemError && cause.problem.status === 409) setExpired(true)
@@ -93,6 +106,10 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
         <StatePanel state="error" onRetry={() => void access.refetch()}>
           {messageOf(access.error)}
         </StatePanel>
+      ) : viewerBlocked ? (
+        <p className="m-0 text-ink-muted">
+          {`Approving executable enforcement requires the operator or admin role (current role: ${printable(auth.identity.role)}).`}
+        </p>
       ) : !access.data ? (
         <p className="m-0">{OPEN_THE_LINK}</p>
       ) : (
@@ -134,7 +151,9 @@ export function ApproveTarget({ view, path, reload }: { view: AutonomyView; path
               />
               <span className="font-mono text-caption text-ink-muted">
                 {`Required subject: kind=policy-enforce · subject=${printable(path)} — `}
-                <AppLink href="/governance?tab=four-eyes">Open Four-Eyes console</AppLink>
+                <AppLink href={`/governance?${new URLSearchParams({ tab: 'four-eyes', kind: 'policy-enforce', subject: path }).toString()}`}>
+                  Open Four-Eyes console
+                </AppLink>
               </span>
             </Field>
           )}

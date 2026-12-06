@@ -1,5 +1,11 @@
+import { ProblemError } from './client'
 import { getRawJSON, mutateRawJSON } from './http/raw'
 import { getActiveNode } from './nodeScope'
+
+/** Returns true for permanent client/auth/not-found errors (4xx) where background polling should stop. */
+export function isPermanentError(err: unknown): boolean {
+  return err instanceof ProblemError && err.problem.status >= 400 && err.problem.status < 500
+}
 
 export interface AuditChainReport {
   valid: boolean
@@ -46,6 +52,7 @@ export interface SweepDiffReport {
   added_suid: { path: string; mode: string }[]
   removed_suid: { path: string; mode: string }[]
   added_suspicious_modules: string[]
+  removed_suspicious_modules?: string[]
   new_hidden_pids: number[]
   summary: string
 }
@@ -81,18 +88,21 @@ export interface FIMReport {
   }[]
 }
 
+export interface DNSObservation {
+  domain: string
+  destination?: string
+  process: string
+  hits: number
+  entropy: number
+  suspicious: boolean
+  suspicion_tag?: string
+  mitre?: string
+}
+
 export interface DNSReport {
   observed_domains: number
   flagged_domains: number
-  observations: {
-    domain: string
-    process: string
-    hits: number
-    entropy: number
-    suspicious: boolean
-    suspicion_tag?: string
-    mitre?: string
-  }[]
+  observations: DNSObservation[]
 }
 
 export interface FleetForensicsNode {
@@ -107,7 +117,7 @@ export interface FleetForensicsNode {
 }
 
 export interface FleetIOCHuntResult {
-  scanned_at: string
+  scanned_at?: string
   nodes_scanned: number
   total_matches: number
   results: {
@@ -120,26 +130,32 @@ export interface FleetIOCHuntResult {
 }
 
 export const enterpriseApi = {
-  verifyAudit: () => getRawJSON<AuditChainReport>('/api/v1/audit/verify'),
-  forensicsHistory: () => getRawJSON<{ dfir: DFIRSnapshotMeta[]; hardening: HardeningSnapshotMeta[] }>('/api/v1/forensics/history', { scoped: true }),
-  forensicsDiff: (opts?: { from?: number; to?: number }) => {
+  verifyAudit: (signal?: AbortSignal) => getRawJSON<AuditChainReport>('/api/v1/audit/verify', { signal }),
+  forensicsHistory: (signal?: AbortSignal) =>
+    getRawJSON<{ dfir: DFIRSnapshotMeta[]; hardening: HardeningSnapshotMeta[] }>('/api/v1/forensics/history', { scoped: true, signal }),
+  forensicsDiff: (opts?: { from?: number; to?: number }, signal?: AbortSignal) => {
     const q = new URLSearchParams()
     if (opts?.from) q.set('from', String(opts.from))
     if (opts?.to) q.set('to', String(opts.to))
     const qs = q.toString()
-    return getRawJSON<SweepDiffReport>(qs ? `/api/v1/forensics/diff?${qs}` : '/api/v1/forensics/diff', { scoped: true })
+    return getRawJSON<SweepDiffReport>(qs ? `/api/v1/forensics/diff?${qs}` : '/api/v1/forensics/diff', { scoped: true, signal })
   },
-  saveSnapshot: () => mutateRawJSON<{ dfir_snapshot: DFIRSnapshotMeta; diff: SweepDiffReport }>('POST', '/api/v1/forensics/snapshot', {}),
-  listWatchlist: () => getRawJSON<{ items: WatchlistItem[]; count: number }>('/api/v1/forensics/watchlist'),
+  saveSnapshot: () =>
+    mutateRawJSON<{ dfir_snapshot: DFIRSnapshotMeta; hardening_snapshot?: HardeningSnapshotMeta; diff: SweepDiffReport }>(
+      'POST',
+      '/api/v1/forensics/snapshot',
+      {},
+    ),
+  listWatchlist: (signal?: AbortSignal) => getRawJSON<{ items: WatchlistItem[]; count: number }>('/api/v1/forensics/watchlist', { signal }),
   addWatchlist: (item: { kind: string; value: string; label?: string; severity?: string; mitre?: string }) =>
     mutateRawJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', item),
   importWatchlist: (format: string, content: string, source = 'console-import') =>
     mutateRawJSON<{ saved: WatchlistItem[]; count: number }>('POST', '/api/v1/forensics/watchlist', { format, content, source }),
   deleteWatchlist: (id: number) => mutateRawJSON<{ deleted: number }>('DELETE', `/api/v1/forensics/watchlist/${String(id)}`),
-  fim: () => getRawJSON<FIMReport>('/api/v1/forensics/fim', { scoped: true }),
-  dns: () => getRawJSON<DNSReport>('/api/v1/forensics/dns', { scoped: true }),
-  fleetForensics: () => getRawJSON<{ nodes: FleetForensicsNode[]; count: number }>('/api/v1/nodes/forensics'),
-  fleetIOCHunt: (patterns: string, opts?: { ips?: string; ports?: string; hashes?: string; builtin?: boolean }) => {
+  fim: (signal?: AbortSignal) => getRawJSON<FIMReport>('/api/v1/forensics/fim', { scoped: true, signal }),
+  dns: (signal?: AbortSignal) => getRawJSON<DNSReport>('/api/v1/forensics/dns', { scoped: true, signal }),
+  fleetForensics: (signal?: AbortSignal) => getRawJSON<{ nodes: FleetForensicsNode[]; count: number }>('/api/v1/nodes/forensics', { signal }),
+  fleetIOCHunt: (patterns: string, opts?: { ips?: string; ports?: string; hashes?: string; builtin?: boolean }, signal?: AbortSignal) => {
     const q = new URLSearchParams()
     if (patterns.trim() !== '') q.set('patterns', patterns.trim())
     if (opts?.ips?.trim()) q.set('ips', opts.ips.trim())
@@ -147,7 +163,7 @@ export const enterpriseApi = {
     if (opts?.hashes?.trim()) q.set('hashes', opts.hashes.trim())
     if (opts?.builtin === false) q.set('builtin', 'false')
     const qs = q.toString()
-    return getRawJSON<FleetIOCHuntResult>(qs ? `/api/v1/nodes/ioc-hunt?${qs}` : '/api/v1/nodes/ioc-hunt')
+    return getRawJSON<FleetIOCHuntResult>(qs ? `/api/v1/nodes/ioc-hunt?${qs}` : '/api/v1/nodes/ioc-hunt', { signal })
   },
   bundleUrl: (opts?: { caseId?: number; pid?: number; node?: string | null }) => {
     const q = new URLSearchParams()

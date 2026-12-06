@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { components } from '@/api/generated/schema'
-import { Field, Select, TextInput, type TextInputProps } from '@/components/Field'
+import { Checkbox, Field, Select, TextInput, type TextInputProps } from '@/components/Field'
 
 type S = components['schemas']
 export type Channel = S['AlertChannel']
@@ -35,6 +36,7 @@ function Input({ name, label, ...props }: TextInputProps & { name: keyof Update;
 }
 
 export function ChannelFields({ settings, enabled }: { settings: Settings; enabled: boolean }) {
+  const [clearAuth, setClearAuth] = useState(false)
   const required = enabled && !settings.configured
   if (settings.channel === 'webhook') return <Input name="webhook_url" label="Webhook URL" type="password" required={required} />
   if (settings.channel === 'telegram')
@@ -70,7 +72,19 @@ export function ChannelFields({ settings, enabled }: { settings: Settings; enabl
     return (
       <div className="grid gap-[12px] sm:grid-cols-2">
         <Input name="otlp_endpoint" label="OTLP/HTTP logs endpoint" required={required} />
-        <Input name="otlp_bearer_token" label="Bearer token (optional)" type="password" />
+        <Input name="otlp_bearer_token" label="Bearer token (optional)" type="password" disabled={clearAuth} />
+        {settings.configured && (
+          <label htmlFor="alert-clear-otlp-token" className="flex items-start gap-[8px] sm:col-span-2">
+            <Checkbox
+              id="alert-clear-otlp-token"
+              name="clear_otlp_bearer_token"
+              value="1"
+              checked={clearAuth}
+              onChange={(e) => setClearAuth(e.currentTarget.checked)}
+            />
+            Clear saved bearer token
+          </label>
+        )}
       </div>
     )
   return (
@@ -85,8 +99,20 @@ export function ChannelFields({ settings, enabled }: { settings: Settings; enabl
           <option value="loopback">Plaintext on loopback</option>
         </Select>
       </Field>
-      <Input name="smtp_user" label="SMTP username" />
-      <Input name="smtp_password" label="SMTP password" type="password" />
+      <Input name="smtp_user" label="SMTP username" disabled={clearAuth} />
+      <Input name="smtp_password" label="SMTP password" type="password" disabled={clearAuth} />
+      {settings.configured && (
+        <label htmlFor="alert-clear-smtp-auth" className="flex items-start gap-[8px] sm:col-span-2">
+          <Checkbox
+            id="alert-clear-smtp-auth"
+            name="clear_smtp_credentials"
+            value="1"
+            checked={clearAuth}
+            onChange={(e) => setClearAuth(e.currentTarget.checked)}
+          />
+          Clear saved SMTP username and password
+        </label>
+      )}
       <Input name="from" label="From address" type="email" required={required} />
       <Input name="to" label="To address" type="email" required={required} />
     </div>
@@ -115,11 +141,22 @@ export function channelUpdate(form: HTMLFormElement, settings: Settings, enabled
   if (remove) return { expected_revision: settings.revision, enabled: false, remove: true }
   const data = new FormData(form)
   const update: Update = { expected_revision: settings.revision, enabled }
+  const clearSmtp = data.get('clear_smtp_credentials') === '1'
+  const clearOtlp = data.get('clear_otlp_bearer_token') === '1'
   for (const key of STRING_KEYS) {
+    if (clearSmtp && (key === 'smtp_user' || key === 'smtp_password')) continue
+    if (clearOtlp && key === 'otlp_bearer_token') continue
     const field = data.get(key)
     if (typeof field !== 'string') continue
     const value = key === 'smtp_password' || key === 'otlp_bearer_token' ? field : field.trim()
     if (value) update[key] = value
+  }
+  if (clearSmtp) {
+    update.smtp_user = ''
+    update.smtp_password = ''
+  }
+  if (clearOtlp) {
+    update.otlp_bearer_token = ''
   }
   const port = data.get('smtp_port')
   if (port) update.smtp_port = Number(port)

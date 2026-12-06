@@ -17,7 +17,7 @@ steps:
   egress-correlate:
     kind: read
     ask: Did the same process tree also open outbound TCP egress or cloud metadata access?
-    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect" && e.binary == process.binary)
+    expr: entries.exists(e, e.kind == "kprobe" && e.hook == "tcp_connect" && (e.binary == process.binary || e.policy == "ometsuke-ai-agent-imds-ssrf" || e.policy == "ometsuke-ai-agent-prompt-exfil-egress"))
     yes: propose-freeze
     no: judge-intent
     says: {yes: correlated outbound egress detected, no: local access only}

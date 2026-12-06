@@ -28,7 +28,7 @@ export function Menu({ trigger, label, children }: MenuProps) {
           <DropdownMenu.Content
             align="end"
             sideOffset={4}
-            className="min-w-[200px] border border-border-strong bg-surface-raised py-[4px] font-sans text-body text-ink shadow-overlay"
+            className="z-40 min-w-[200px] border border-border-strong bg-surface-raised py-[4px] font-sans text-body text-ink shadow-overlay"
           >
             {children}
           </DropdownMenu.Content>
@@ -94,7 +94,7 @@ export function MenuLinkItem({ href, children }: { href: string; children: React
   )
 }
 
-export function MenuActionItem({ onSelect, children }: { onSelect: () => void; children: ReactNode }) {
+export function MenuActionItem({ onSelect, children }: { onSelect: (event: Event) => void; children: ReactNode }) {
   return (
     <DropdownMenu.Item
       onSelect={onSelect}

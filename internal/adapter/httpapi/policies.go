@@ -131,7 +131,17 @@ func (s *server) EnforcePolicy(ctx context.Context, r apitypes.EnforcePolicyRequ
 	if r.Body.ProtectionRevision != nil && s.protection == nil {
 		return nil, notBuilt()
 	}
-	if err := s.enforceFourEyesGate(ctx, "policy-enforce", "", []string{r.Name}, r.Body.FourEyesApprovalID); err != nil {
+	var policyYAML string
+	if r.Body.FourEyesApprovalID != nil && strings.TrimSpace(*r.Body.FourEyesApprovalID) != "" {
+		if st, ok := s.fourEyesStore(); ok {
+			if existing, gerr := st.GetFourEyesApproval(ctx, strings.TrimSpace(*r.Body.FourEyesApprovalID)); gerr == nil && !existing.MatchesPayload("") {
+				if pv, perr := s.policies.Policy(ctx, r.Name); perr == nil {
+					policyYAML = pv.Text
+				}
+			}
+		}
+	}
+	if err := s.enforceFourEyesGateWithPayload(ctx, "policy-enforce", "", []string{r.Name}, r.Body.FourEyesApprovalID, policyYAML); err != nil {
 		return nil, err
 	}
 	var err error

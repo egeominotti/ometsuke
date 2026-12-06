@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { createFixtureClient } from '@/fixtures/client'
 import { renderAt } from '@/test/render'
@@ -27,4 +27,36 @@ it('explains when the selected signal is no longer in the local sample', async (
   await renderAt('/policies/load?signal=missing', createFixtureClient())
   expect(await screen.findByText(/no longer available.*current sample/)).toBeVisible()
   expect(screen.queryByLabelText('TracingPolicy, as YAML')).toBeNull()
+})
+
+it('omits remote node routing for local hub stories, links policies, and adds host quick links on IncidentTimelinePage', async () => {
+  const client = createFixtureClient()
+  const base = await client.incidents.timeline()
+  const containerStory = base.stories[0]!
+  client.incidents = {
+    timeline: () =>
+      Promise.resolve({
+        scanned: 25,
+        stories: [
+          { ...containerStory, id: 'local-container', node: 'local-hub-hostname' },
+          {
+            ...containerStory,
+            id: 'local-host',
+            scope: 'host-only-box',
+            scope_kind: 'host',
+            node: 'local-hub-hostname',
+            container_id: '',
+          },
+        ],
+      }),
+  }
+  await renderAt('/threats/timeline', client)
+  const isolate = await screen.findByRole('link', { name: 'Isolate container' })
+  expect(isolate.getAttribute('href')).toBe('/actions/execute?kind=isolate-container&container=9c41d07be2a1f3c5d8e0b7a6c4f2e1d')
+  expect(screen.queryByRole('link', { name: 'Node detail' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'ometsuke-credential-theft' })).toHaveAttribute('href', '/policies/ometsuke-credential-theft')
+  await (await import('@testing-library/user-event')).default.click(screen.getByRole('button', { name: /host-only-box/ }))
+  const story = within(screen.getByRole('article', { name: 'Incident story host-only-box' }))
+  expect(story.getByRole('link', { name: 'Ledger events' })).toHaveAttribute('href', '/events')
+  expect(story.getByRole('link', { name: 'DFIR sweep' })).toHaveAttribute('href', '/forensics')
 })

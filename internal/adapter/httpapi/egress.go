@@ -60,7 +60,7 @@ func (s *server) ChangeEgress(ctx context.Context, r apitypes.ChangeEgressReques
 		if strings.TrimSpace(b.Key) == "" || strings.TrimSpace(b.Generation) == "" || strings.TrimSpace(b.Revision) == "" || strings.TrimSpace(b.OperationID) == "" || strings.TrimSpace(b.Reason) == "" {
 			return nil, errs.Invalid("Incomplete egress review", "Supply the workload, generation, revision, operation ID and written reason.")
 		}
-		if err := s.enforceFourEyesGate(ctx, "policy-enforce", "", []string{b.Key, "egress:" + b.Key}, fourEyesHeaderFromCtx(ctx)); err != nil {
+		if err := s.enforceFourEyesGateKinds(ctx, []string{"egress-enforce", "policy-enforce"}, "", []string{b.Key, "egress:" + b.Key}, fourEyesHeaderFromCtx(ctx)); err != nil {
 			return nil, err
 		}
 	}

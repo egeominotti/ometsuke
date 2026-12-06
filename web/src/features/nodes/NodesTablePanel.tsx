@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useMemo, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import type { FleetNodePQ } from '@/api/fleetAdmin'
 import { Button } from '@/components/Button'
 import { Panel } from '@/components/Panel'
@@ -31,11 +31,13 @@ function VirtualNodeList({
   selectedId,
   activeScopeId,
   onSelect,
+  header,
 }: {
   rows: FleetNodePQ[]
   selectedId?: string
   activeScopeId: string | null
   onSelect: (id: string) => void
+  header: ReactNode
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   // TanStack Virtual returns functions that cannot be memoised; it is used as its examples do.
@@ -43,51 +45,76 @@ function VirtualNodeList({
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 42,
+    estimateSize: () => 44,
     overscan: 8,
     initialRect: { width: 840, height: 500 },
   })
   const items = virtualizer.getVirtualItems()
 
   return (
-    <div ref={scrollRef} className="max-h-[540px] overflow-y-auto">
-      <div style={{ height: `${String(virtualizer.getTotalSize())}px`, position: 'relative' }}>
-        {items.map((item) => {
-          const node = rows[item.index]
-          if (!node) return null
-          const active = selectedId === node.id
-          return (
-            <div
-              key={node.id}
-              style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${String(item.start)}px)` }}
-              className={
-                active
-                  ? 'flex items-center justify-between gap-[12px] border-b border-border bg-(--figure-selected) px-[16px] py-[8px] shadow-[inset_2px_0_0_var(--live)]'
-                  : 'flex items-center justify-between gap-[12px] border-b border-border px-[16px] py-[8px]'
-              }
-            >
-              <div className="flex min-w-0 items-center gap-[8px]">
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelect(node.id)}
-                  className="cursor-pointer border-0 bg-transparent p-0 font-mono text-code-sm text-link underline [font-family:inherit]"
-                >
-                  {printable(node.id)}
-                </button>
-                <span className="truncate font-mono text-caption text-ink-muted">
+    <div role="table" aria-label="Managed nodes" className="min-w-[680px]">
+      {header}
+      <div ref={scrollRef} className="max-h-[540px] overflow-y-auto">
+        <div style={{ height: `${String(virtualizer.getTotalSize())}px`, position: 'relative' }}>
+          {items.map((item) => {
+            const node = rows[item.index]
+            if (!node) return null
+            const active = selectedId === node.id
+            return (
+              <div
+                key={node.id}
+                role="row"
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${String(item.start)}px)` }}
+                className={
+                  active
+                    ? 'grid grid-cols-[minmax(190px,1.5fr)_110px_96px_130px_130px] items-center gap-x-[10px] border-b border-border bg-(--figure-selected) px-[16px] py-[8px] shadow-[inset_2px_0_0_var(--live)]'
+                    : 'grid grid-cols-[minmax(190px,1.5fr)_110px_96px_130px_130px] items-center gap-x-[10px] border-b border-border px-[16px] py-[8px]'
+                }
+              >
+                <div role="cell" className="flex min-w-0 items-center gap-[6px]">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelect(node.id)}
+                    className="truncate cursor-pointer border-0 bg-transparent p-0 font-mono text-code-sm text-link underline [font-family:inherit]"
+                  >
+                    {printable(node.id)}
+                  </button>
+                  {node.crypto_suite && <Tag tone="live">PQ</Tag>}
+                  {node.tunnel_live && (
+                    <Tag tone="live" filled>
+                      LIVE
+                    </Tag>
+                  )}
+                  {activeScopeId === node.id && (
+                    <Tag tone="warning" filled>
+                      SCOPED
+                    </Tag>
+                  )}
+                </div>
+                <div role="cell" className="truncate font-mono text-caption text-ink-muted">
                   {!node.cluster ? 'standalone' : printable(node.cluster)}
-                </span>
-                {node.crypto_suite && <Tag tone="live">PQ</Tag>}
-                {activeScopeId === node.id && <Tag tone="warning" filled>SCOPED</Tag>}
+                </div>
+                <div role="cell">
+                  <Tag tone={STATUS_TONE[node.status]}>{node.status}</Tag>
+                </div>
+                <div role="cell" className="flex items-center gap-[6px] font-mono text-code-sm">
+                  {node.dfir_risk_score !== undefined ? (
+                    <Tag tone={node.dfir_risk_score > 0 ? 'danger' : 'success'}>{`${String(node.dfir_risk_score)}/100`}</Tag>
+                  ) : (
+                    <span className="text-ink-muted">—</span>
+                  )}
+                  {node.hardening_score !== undefined && node.hardening_score > 0 && (
+                    <span className="text-caption text-ink-muted">{`${String(node.hardening_score)}%`}</span>
+                  )}
+                </div>
+                <div role="cell" className="font-mono text-caption text-ink-muted">
+                  {daySecond(node.last_seen)}
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-[10px]">
-                <Tag tone={STATUS_TONE[node.status]}>{node.status}</Tag>
-                <span className="font-mono text-caption text-ink-muted">{daySecond(node.last_seen)}</span>
-              </div>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
     </div>
   )
@@ -137,7 +164,26 @@ export function NodesTablePanel({
   return (
     <Panel as="section" aria-label="Managed nodes" className="min-w-0 flex-[3_1_520px] overflow-x-auto">
       {sortedRows.length > 50 ? (
-        <VirtualNodeList rows={sortedRows} selectedId={selectedId} activeScopeId={activeScopeId} onSelect={onSelect} />
+        <VirtualNodeList
+          rows={sortedRows}
+          selectedId={selectedId}
+          activeScopeId={activeScopeId}
+          onSelect={onSelect}
+          header={
+            <div
+              role="row"
+              className="grid grid-cols-[minmax(190px,1.5fr)_110px_96px_130px_130px] items-center gap-x-[10px] border-b border-border bg-surface-sunken px-[16px] py-[10px] text-label text-ink-muted uppercase"
+            >
+              <div role="columnheader">{sortBtn('id', 'Node')}</div>
+              <div role="columnheader" className="font-semibold">
+                Cluster
+              </div>
+              <div role="columnheader">{sortBtn('status', 'Status')}</div>
+              <div role="columnheader">{sortBtn('risk', 'Risk / Hardening')}</div>
+              <div role="columnheader">{sortBtn('last_seen', 'Last seen')}</div>
+            </div>
+          }
+        />
       ) : (
         <table className="w-full border-collapse text-left text-body">
           <thead>

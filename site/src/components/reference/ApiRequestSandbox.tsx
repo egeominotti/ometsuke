@@ -127,7 +127,7 @@ function buildSimulatedResponse(ep: ApiEndpoint, withToken: boolean, remoteNode:
     }
   }
 
-  const node = remoteNode ? 'ometsuke-node-02' : 'ometsuke-lab'
+  const node = remoteNode ? 'ometsuke-node-02' : 'linux-edge-01'
   const path = ep.path.toLowerCase()
   let payload: Record<string, unknown> = {
     ok: true,

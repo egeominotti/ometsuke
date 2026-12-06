@@ -84,31 +84,28 @@ func (r *Runtime) PauseContainer(ctx context.Context, containerID string) error 
 		ctx, cancel = context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 	}
-	// Prefer non-destructive ctr task pause on containerd; never silently escalate a ctr error to destructive stop.
-	if r.Kind == "containerd" {
-		if ctr, err := exec.LookPath("ctr"); err == nil {
-			out, err := r.runCmd(ctx, ctr, "--address", r.Socket, "-n", "k8s.io", "tasks", "pause", containerID)
-			if err == nil {
-				return nil
-			}
-			msg := strings.TrimSpace(string(out))
-			if strings.Contains(strings.ToLower(msg), "not found") {
-				return errs.NotFound("Container not found", fmt.Sprintf("containerd task %s not found: %s", containerID, msg))
-			}
-			return errs.Unavailable("CRI pause failed", fmt.Sprintf("ctr tasks pause %s failed: %v (%s)", containerID, err, msg))
-		}
+	// Only non-destructive ctr task pause is allowed for pause-container; never escalate to destructive stop.
+	if r.Kind != "containerd" {
+		return errs.Invalid("CRI pause unsupported", fmt.Sprintf("CRI runtime %q (%s) does not support non-destructive container pause; refusing destructive stop.", r.Kind, r.Socket))
+	}
+	ctr, err := exec.LookPath("ctr")
+	if err != nil {
 		return errs.Unavailable("CRI pause tool missing", fmt.Sprintf("containerd socket %s detected but ctr is not installed (refusing destructive stop for pause-container).", r.Socket))
 	}
-	crictl, err := exec.LookPath("crictl")
-	if err != nil {
-		return errs.Unavailable("CRI CLI missing", fmt.Sprintf("CRI socket %s detected (%s) but crictl is not installed.", r.Socket, r.Kind))
+	var lastMsg string
+	var lastErr error
+	for _, ns := range []string{"k8s.io", "moby", "default"} {
+		out, err := r.runCmd(ctx, ctr, "--address", r.Socket, "-n", ns, "tasks", "pause", containerID)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		lastMsg = strings.TrimSpace(string(out))
+		if !strings.Contains(strings.ToLower(lastMsg), "not found") {
+			return errs.Unavailable("CRI pause failed", fmt.Sprintf("ctr tasks pause %s failed: %v (%s)", containerID, err, lastMsg))
+		}
 	}
-	endpoint := "unix://" + r.Socket
-	out, err := r.runCmd(ctx, crictl, "--runtime-endpoint", endpoint, "stop", "--timeout", "1", containerID)
-	if err != nil {
-		return errs.Unavailable("CRI stop failed", fmt.Sprintf("crictl stop %s: %v (%s)", containerID, err, strings.TrimSpace(string(out))))
-	}
-	return nil
+	return errs.NotFound("Container not found", fmt.Sprintf("containerd task %s not found: %v (%s)", containerID, lastErr, lastMsg))
 }
 
 func validContainerID(id string) bool {

@@ -125,6 +125,7 @@ describe('the Decision graphs screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Replay 200 recorded events' }))
     const result = await screen.findByRole('region', { name: 'Replay results' })
     expect(within(result).getByText(/ledger entries/i)).toBeVisible()
+    expect(within(result).getByText('Proposed process freeze')).toBeVisible()
     expect(within(result).getByText('Judgment unavailable')).toBeVisible()
   })
 

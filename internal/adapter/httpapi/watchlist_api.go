@@ -28,7 +28,8 @@ func (s *server) handleWatchlist(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		items, err := s.enterprise.ListWatchlist(r.Context())
 		if err != nil {
-			writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+			s.log.ErrorContext(r.Context(), "list watchlist failed", "err", err)
+			writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to list IOC watchlist.")
 			return
 		}
 		writeEnterpriseJSON(w, http.StatusOK, map[string]any{"items": items, "count": len(items)})
@@ -97,7 +98,8 @@ func (s *server) handleWatchlistItem(w http.ResponseWriter, r *http.Request) {
 	}
 	deleted, err := s.enterprise.DeleteWatchlistItem(r.Context(), id)
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "delete watchlist item failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to delete IOC watchlist item.")
 		return
 	}
 	if !deleted {
@@ -118,7 +120,8 @@ func (s *server) handleFleetNodesForensics(w http.ResponseWriter, r *http.Reques
 	}
 	list, err := s.enterprise.ListFleetForensics(r.Context())
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "list fleet forensics failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to list fleet forensics.")
 		return
 	}
 	if allowed, scoped := s.allowedNodeSet(r.Context()); scoped {
@@ -144,10 +147,12 @@ func (s *server) handleFleetNodesIOCHunt(w http.ResponseWriter, r *http.Request)
 	}
 	nodes, err := s.enterprise.ListFleetForensics(r.Context())
 	if err != nil {
-		writeEnterpriseErr(w, http.StatusInternalServerError, err.Error())
+		s.log.ErrorContext(r.Context(), "list fleet forensics for ioc hunt failed", "err", err)
+		writeEnterpriseErr(w, http.StatusInternalServerError, "Failed to load fleet forensics.")
 		return
 	}
-	if allowed, scoped := s.allowedNodeSet(r.Context()); scoped {
+	allowed, scoped := s.allowedNodeSet(r.Context())
+	if scoped {
 		filtered := make([]forensics.FleetNodeForensics, 0, len(nodes))
 		for _, n := range nodes {
 			if allowed[n.NodeID] {
@@ -167,8 +172,10 @@ func (s *server) handleFleetNodesIOCHunt(w http.ResponseWriter, r *http.Request)
 		Ports:          splitCSVInts(&ports),
 		IncludeBuiltin: r.URL.Query().Get("builtin") != "false",
 	}
-	if wl, err := s.enterprise.ListWatchlist(r.Context()); err == nil {
-		q = forensics.MergeWatchlistIntoQuery(q, wl)
+	if !scoped {
+		if wl, err := s.enterprise.ListWatchlist(r.Context()); err == nil {
+			q = forensics.MergeWatchlistIntoQuery(q, wl)
+		}
 	}
 	now := time.Now().UTC()
 	type nodeHit struct {

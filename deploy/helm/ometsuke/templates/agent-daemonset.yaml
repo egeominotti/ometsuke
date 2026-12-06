@@ -25,9 +25,70 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        {{- if not (kindIs "invalid" .Values.agent.tetragonSocketGid) }}
+        {{- if ne (toString .Values.agent.tetragonSocketGid) "" }}
+        {{- if eq (int .Values.agent.tetragonSocketGid) 0 }}
         supplementalGroups: [0]
+        {{- else }}
+        supplementalGroups: [{{ int .Values.agent.tetragonSocketGid }}]
+        {{- end }}
+        {{- end }}
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
+      {{- $pqEnabled := or .Values.agent.pq.enabled (ne .Values.secrets.enrollToken "") }}
+      {{- $mountHubCA := and .Values.hub.tls.enabled (ne .Values.hub.tls.caSecretName "") }}
+      {{- $caKey := .Values.hub.tls.caKey | default "ca.crt" }}
+      {{- $secretName := .Values.hub.auth.existingSecret | default (printf "%s-secrets" .Release.Name) }}
+      {{- if $pqEnabled }}
+      initContainers:
+        - name: enroll
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          args:
+            - "agent"
+            - "enroll"
+            - "-hub={{ if .Values.hub.tls.enabled }}https{{ else }}http{{ end }}://{{ .Release.Name }}-hub:{{ .Values.hub.service.port }}"
+            - "-cluster={{ .Values.clusterName }}"
+            - "-credentials={{ .Values.agent.pq.credentialsPath }}"
+            {{- if $mountHubCA }}
+            - "-hub-ca=/etc/ometsuke/ca/{{ $caKey }}"
+            {{- end }}
+            {{- if not .Values.hub.tls.enabled }}
+            - "-insecure-allow-http=true"
+            {{- end }}
+          env:
+            - name: OMETSUKE_NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OMETSUKE_ENROLL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: OMETSUKE_ENROLL_TOKEN
+          {{- with .Values.agent.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: agent-creds
+              mountPath: /var/lib/ometsuke-agent
+            - name: tmp
+              mountPath: /tmp
+            {{- if $mountHubCA }}
+            - name: hub-ca
+              mountPath: /etc/ometsuke/ca
+              readOnly: true
+            {{- end }}
+      {{- end }}
       containers:
         - name: agent
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -44,6 +105,12 @@ spec:
             - "-cluster={{ .Values.clusterName }}"
             - "-heartbeat={{ .Values.agent.heartbeatInterval }}"
             - "-deadman-timeout={{ .Values.agent.deadmanTimeout }}"
+            {{- if $pqEnabled }}
+            - "-credentials={{ .Values.agent.pq.credentialsPath }}"
+            {{- end }}
+            {{- if $mountHubCA }}
+            - "-hub-ca=/etc/ometsuke/ca/{{ $caKey }}"
+            {{- end }}
             {{- if not .Values.hub.tls.enabled }}
             - "-insecure-allow-http=true"
             {{- end }}
@@ -52,19 +119,47 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
+            {{- if not $pqEnabled }}
             - name: OMETSUKE_FLEET_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.hub.auth.existingSecret | default (printf "%s-secrets" .Release.Name) }}
+                  name: {{ $secretName }}
                   key: OMETSUKE_FLEET_NODE_TOKEN
+                  optional: true
+            {{- end }}
+          {{- with .Values.agent.resources }}
           resources:
-            {{- toYaml .Values.agent.resources | nindent 12 }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: tetragon-sock
               mountPath: /var/run/tetragon
+            - name: tmp
+              mountPath: /tmp
+            {{- if $pqEnabled }}
+            - name: agent-creds
+              mountPath: /var/lib/ometsuke-agent
+            {{- end }}
+            {{- if $mountHubCA }}
+            - name: hub-ca
+              mountPath: /etc/ometsuke/ca
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tetragon-sock
           hostPath:
             path: /var/run/tetragon
             type: DirectoryOrCreate
+        - name: tmp
+          emptyDir: {}
+        {{- if $pqEnabled }}
+        - name: agent-creds
+          emptyDir:
+            medium: Memory
+        {{- end }}
+        {{- if $mountHubCA }}
+        - name: hub-ca
+          secret:
+            secretName: {{ .Values.hub.tls.caSecretName }}
+        {{- end }}
 {{- end }}

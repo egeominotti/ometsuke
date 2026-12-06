@@ -32,9 +32,15 @@ function PublicShell() {
 
   return (
     <div className="flex min-h-screen w-full flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[8px] focus:left-[8px] focus:z-50 focus:border focus:border-live focus:bg-surface focus:px-[12px] focus:py-[8px] focus:font-mono focus:text-code-sm focus:text-ink"
+      >
+        Skip to main content
+      </a>
       <PublicTopbar />
 
-      <main className="min-w-0 w-full flex-1">
+      <main id="main" tabIndex={-1} className="min-w-0 w-full flex-1 focus:outline-none">
         <Routes>
           <Route path="/" element={<PublicHomePage />} />
           <Route path="/access" element={<AccessGatePage />} />

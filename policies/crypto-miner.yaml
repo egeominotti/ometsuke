@@ -21,6 +21,12 @@ spec:
                 - "4444"
                 - "5555"
                 - "14433"
+          matchActions:
+            - action: Post
+        - matchArgs:
+            - index: 0
+              operator: DPort
+              values:
                 - "14444"
           matchActions:
             - action: Post

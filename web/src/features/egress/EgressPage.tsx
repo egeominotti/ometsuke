@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { code, panel, row, type View } from './review'
+import { isPermanentError } from '@/api/enterprise'
 import { useClient } from '@/api/provider'
 import { OPEN_THE_LINK, messageOf } from '@/api/hooks/loadable'
 import { useOperatorAccess } from '@/api/hooks/useOperatorAccess'
@@ -55,7 +56,7 @@ export function EgressPage() {
   const inventory = useQuery({
     queryKey: ['egress', 'inventory'],
     queryFn: ({ signal }) => client.egress.read({}, signal),
-    refetchInterval: 20_000,
+    refetchInterval: (q) => (isPermanentError(q.state.error) ? false : 20_000),
   })
   const detail = useQuery({
     enabled: !!target,
@@ -67,7 +68,7 @@ export function EgressPage() {
         : period
       return client.egress.read({ target, generation, ...interval }, signal)
     },
-    refetchInterval: 5_000,
+    refetchInterval: (q) => (isPermanentError(q.state.error) ? false : 5_000),
   })
   const query = target ? detail : inventory
   const view = query.data

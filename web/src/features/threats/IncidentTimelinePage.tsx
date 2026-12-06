@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 
 import type { components } from '@/api/generated/schema'
 import { usePending } from '@/api/hooks/usePending'
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { Button, ButtonLink } from '@/components/Button'
 import { Select } from '@/components/Field'
@@ -17,6 +18,7 @@ import { canCopy, useCopy } from '@/components/useCopy'
 import { printable } from '@/domain/ids'
 import type { Tone } from '@/domain/sentence'
 import { daySecond } from '@/domain/time'
+import { policyPath } from '../policies/policyWords'
 
 type Story = components['schemas']['IncidentStory']
 
@@ -41,11 +43,21 @@ function downloadJson(story: Story) {
 /** Correlated MITRE ATT&CK kill-chain timeline grouped per container or host with Markdown and JSON export. */
 export function IncidentTimelinePage() {
   const qc = useQueryClient()
+  const activeNode = useActiveNode()
   const timeline = usePending(['incidents', 'timeline'], (c) => c.incidents.timeline())
+  const fleetNodes = usePending(['fleet', 'nodes'], (c) => c.fleet.listNodes())
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const [query, setQuery] = useState('')
   const [sevFilter, setSevFilter] = useState<'all' | 'critical' | 'high' | 'medium'>('all')
   const { said, copy } = useCopy()
+
+  const enrolledNodeIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (fleetNodes.status === 'ready') {
+      for (const node of fleetNodes.data) ids.add(node.id)
+    }
+    return ids
+  }, [fleetNodes])
 
   const allStories = useMemo(() => (timeline.status === 'ready' ? timeline.data.stories : []), [timeline])
   const stories = useMemo(() => {
@@ -63,6 +75,12 @@ export function IncidentTimelinePage() {
     })
   }, [allStories, query, sevFilter])
   const active = stories.find((s) => s.id === selectedId) ?? stories[0]
+  const remoteNode =
+    active !== undefined &&
+    active.node !== '' &&
+    (enrolledNodeIds.has(active.node) || (activeNode !== null && active.node === activeNode))
+      ? active.node
+      : null
 
   return (
     <>
@@ -104,7 +122,7 @@ export function IncidentTimelinePage() {
               onChange={(e) => setQuery(e.currentTarget.value)}
               placeholder="Filter scope, node, MITRE technique or binary…"
               aria-label="Filter incident stories"
-              className="h-[28px] w-[280px] rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
+              className="h-[28px] w-[280px] max-w-full rounded-[2px] border border-border-strong bg-surface-sunken px-[10px] font-mono text-code-sm text-ink"
             />
             <Select
               aria-label="Filter incident stories by severity"
@@ -184,14 +202,24 @@ export function IncidentTimelinePage() {
                       <ButtonLink
                         variant="outline"
                         size={28}
-                        href={`/actions/execute?kind=isolate-container&container=${encodeURIComponent(active.container_id)}${active.node ? `&node=${encodeURIComponent(active.node)}` : ''}`}
+                        href={`/actions/execute?kind=isolate-container&container=${encodeURIComponent(active.container_id)}${remoteNode ? `&node=${encodeURIComponent(remoteNode)}` : ''}`}
                       >
                         Isolate container
                       </ButtonLink>
                     </>
                   )}
-                  {active.node && (
-                    <ButtonLink variant="outline" size={28} href={`/nodes?node=${encodeURIComponent(active.node)}`}>
+                  {active.scope_kind === 'host' && (
+                    <>
+                      <ButtonLink variant="outline" size={28} href="/events">
+                        Ledger events
+                      </ButtonLink>
+                      <ButtonLink variant="outline" size={28} href="/forensics">
+                        DFIR sweep
+                      </ButtonLink>
+                    </>
+                  )}
+                  {remoteNode && (
+                    <ButtonLink variant="outline" size={28} href={`/nodes?node=${encodeURIComponent(remoteNode)}`}>
                       Node detail
                     </ButtonLink>
                   )}
@@ -235,7 +263,11 @@ export function IncidentTimelinePage() {
                       <div className="flex flex-wrap items-center gap-[10px] font-mono text-code-sm text-ink-muted">
                         <span>{`bin=${printable(ev.binary)}`}</span>
                         {ev.hook !== '' && <span>{`hook=${printable(ev.hook)}`}</span>}
-                        {ev.policy !== '' && <span>{`policy=${printable(ev.policy)}`}</span>}
+                        {ev.policy !== '' && (
+                          <span>
+                            policy=<AppLink href={policyPath(ev.policy)}>{printable(ev.policy)}</AppLink>
+                          </span>
+                        )}
                         {ev.target !== '' && <span>{`target=${printable(ev.target)}`}</span>}
                         <AppLink href={'/events?entry=' + encodeURIComponent(ev.entry_id)}>Inspect entry</AppLink>
                       </div>

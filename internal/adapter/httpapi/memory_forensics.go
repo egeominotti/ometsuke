@@ -239,5 +239,35 @@ func (s *server) memoryLedgerContext(ctx context.Context) ([]ledger.Entry, map[l
 			names[c.ID] = c.Name
 		}
 	}
-	return page.Entries, names, nil
+	return s.filterLocalEntries(ctx, page.Entries), names, nil
+}
+
+func (s *server) filterLocalEntries(ctx context.Context, entries []ledger.Entry) []ledger.Entry {
+	if s.fleetSvc == nil {
+		return entries
+	}
+	nodes, err := s.fleetSvc.ListNodes(ctx)
+	if err != nil || len(nodes) == 0 {
+		return entries
+	}
+	localHost, _ := os.Hostname()
+	remote := make(map[string]struct{}, len(nodes)*2)
+	for _, n := range nodes {
+		if id := string(n.ID); id != "" && id != localHost {
+			remote[id] = struct{}{}
+		}
+		if n.Hostname != "" && n.Hostname != localHost {
+			remote[n.Hostname] = struct{}{}
+		}
+	}
+	if len(remote) == 0 {
+		return entries
+	}
+	out := make([]ledger.Entry, 0, len(entries))
+	for _, e := range entries {
+		if _, isRemote := remote[e.Node]; !isRemote {
+			out = append(out, e)
+		}
+	}
+	return out
 }

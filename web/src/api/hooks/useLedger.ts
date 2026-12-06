@@ -2,6 +2,7 @@ import { hashKey, type InfiniteData, useInfiniteQuery, useQueryClient } from '@t
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { EntryQuery, LiveStatus } from '../client'
 import type { components } from '../generated/schema'
+import { subscribeActiveNode } from '../nodeScope'
 import { useClient } from '../provider'
 import { emptyBuffer, type Fresh, type FreshBuffer, mergeUnique, rebuildBuffer } from './ledgerBuffer'
 import { createReads } from './ledgerReads'
@@ -187,6 +188,18 @@ export function useLedger(filters: LedgerFilters, options: { limit?: number; onE
       clearTimeout(soon)
     }
   }, [client, reload])
+
+  useEffect(
+    () =>
+      subscribeActiveNode(() => {
+        const currentKey = latest.current.key
+        buffer.current = emptyBuffer(currentKey)
+        overflowing.current = false
+        setFresh({ key: currentKey, head: null, length: 0 })
+        setWaiting(0)
+      }),
+    [],
+  )
 
   const query = useInfiniteQuery<Page, Error, InfiniteData<Page, string | undefined>, readonly unknown[], string | undefined>({
     queryKey,

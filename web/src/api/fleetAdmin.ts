@@ -97,10 +97,11 @@ export interface StartSSHDeployRequest {
   install_url: string
   extra_args?: string
   reason: string
+  four_eyes_approval_id?: string
 }
 
 export const fleetAdminApi = {
-  nodesPage(query: { q?: string; cluster?: string; status?: string; cursor?: string; limit?: number } = {}) {
+  nodesPage(query: { q?: string; cluster?: string; status?: string; cursor?: string; limit?: number } = {}, signal?: AbortSignal) {
     const params = new URLSearchParams()
     if (query.q) params.set('q', query.q)
     if (query.cluster) params.set('cluster', query.cluster)
@@ -108,9 +109,9 @@ export const fleetAdminApi = {
     if (query.cursor) params.set('cursor', query.cursor)
     if (query.limit) params.set('limit', String(query.limit))
     const qs = params.toString()
-    return getRawJSON<FleetNodePage>(qs ? `/api/v1/nodes/page?${qs}` : '/api/v1/nodes/page')
+    return getRawJSON<FleetNodePage>(qs ? `/api/v1/nodes/page?${qs}` : '/api/v1/nodes/page', { signal })
   },
-  listTokens: () => getRawJSON<TokensListResponse>('/api/v1/nodes/tokens'),
+  listTokens: (signal?: AbortSignal) => getRawJSON<TokensListResponse>('/api/v1/nodes/tokens', { signal }),
   createToken: (body: CreateTokenRequest) => mutateRawJSON<CreateTokenResponse>('POST', '/api/v1/nodes/tokens', body),
   revokeToken: (id: number) => mutateRawJSON<{ revoked: boolean; id: number }>('DELETE', `/api/v1/nodes/tokens/${String(id)}`),
   deleteNode: (id: string) => mutateRawJSON<{ revoked: boolean; node_id: string }>('DELETE', `/api/v1/nodes/${encodeURIComponent(id)}`),

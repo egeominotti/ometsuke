@@ -1,3 +1,4 @@
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -31,9 +32,9 @@ export function FirewallListenersTable({ listeners, needle }: { listeners: Firew
         {rows.length === 0 ? (
           <p className="m-0 px-[16px] py-[14px] text-caption text-ink-muted">No matching listening sockets on this host.</p>
         ) : (
-          rows.map((l) => (
+          rows.map((l, idx) => (
             <div
-              key={`${l.protocol}-${l.local_addr}-${String(l.local_port)}`}
+              key={`${l.protocol}-${l.local_addr}-${String(l.local_port)}-${String(idx)}`}
               role="row"
               className="grid grid-cols-[90px_minmax(0,1fr)_120px_110px_110px] items-center border-t border-border px-[16px] py-[9px] font-mono text-code-sm"
             >
@@ -61,6 +62,7 @@ export function FirewallListenersTable({ listeners, needle }: { listeners: Firew
 }
 
 export function FirewallWorkloadsTable({ workloads, needle }: { workloads: FirewallWorkloadGate[]; needle: string }) {
+  const activeNode = useActiveNode()
   const rows = workloads.filter((w) => {
     if (needle === '') return true
     return (
@@ -124,7 +126,11 @@ export function FirewallWorkloadsTable({ workloads, needle }: { workloads: Firew
                 </span>
               </div>
               <div role="cell" className="text-right">
-                <AppLink href={`/protection/egress?target=${encodeURIComponent(w.key)}`}>Review</AppLink>
+                {activeNode === null ? (
+                  <AppLink href={`/protection/egress?target=${encodeURIComponent(w.key)}`}>Review</AppLink>
+                ) : (
+                  <span className="text-ink-muted">Hub-local</span>
+                )}
               </div>
             </div>
           ))

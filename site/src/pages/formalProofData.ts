@@ -16,8 +16,8 @@ export interface FormalSpecItem {
 
 export const FORMAL_TOTALS = {
   specs: 6,
-  generated: '1,931,648',
-  distinct: '279,404',
+  generated: '1,936,802',
+  distinct: '280,622',
   errors: 0,
   bugsFixed: 3,
   tlcVersion: 'TLC 2.19 · tla2tools.jar v1.7.4',
@@ -82,8 +82,8 @@ export const FORMAL_SPECS: FormalSpecItem[] = [
     id: 'four-eyes',
     file: 'FourEyesSeal.tla',
     title: 'Two-Person Cryptographic Seal & Replay Prevention',
-    generated: 29768,
-    distinct: 7228,
+    generated: 34922,
+    distinct: 8446,
     barWidthClass: 'w-[18%]',
     mapsTo: ['internal/domain/seal/foureyes.go', 'internal/adapter/sqlite/seals.go'],
     invariants: ['NoSelfApproval', 'EnforceRequiresCryptoDualSeal', 'NoApprovalReplay', 'TerminalImmutability'],

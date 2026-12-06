@@ -52,25 +52,24 @@ func wireWORMPusher(cfg EnterpriseConfig) (*s3worm.Uploader, httpapi.WORMPusher)
 	return up, wormPusherAdapter{up: up}
 }
 
-func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite.Store, seed []byte) ([]byte, error) {
+func buildScheduledWORMArchive(ctx context.Context, _ app.Audit, store *sqlite.Store, seed []byte, lockMode string, retentionDays int) ([]byte, error) {
 	if len(seed) != ed25519.SeedSize {
 		return nil, fmt.Errorf("ed25519 signing seed required for scheduled WORM archive")
 	}
 	now := time.Now().UTC()
 	var jsonl bytes.Buffer
-	recordCount := 0
-	if aud != nil {
-		if err := aud.Export(ctx, &jsonl); err != nil {
-			return nil, fmt.Errorf("export audit for WORM archive: %w", err)
-		}
-		recordCount = bytes.Count(jsonl.Bytes(), []byte{'\n'})
-	}
-	chain, err := store.VerifyAuditChain(ctx)
+	chain, recordCount, err := store.ExportAndVerifyAuditJSONL(ctx, &jsonl)
 	if err != nil {
-		return nil, fmt.Errorf("verify audit chain for WORM archive: %w", err)
+		return nil, fmt.Errorf("export and verify audit for WORM archive: %w", err)
 	}
 	if !chain.Valid {
 		return nil, fmt.Errorf("refusing to certify tampered audit chain in WORM archive")
+	}
+	if lockMode == "" {
+		lockMode = "COMPLIANCE"
+	}
+	if retentionDays <= 0 {
+		retentionDays = 365
 	}
 	chainJSON, err := json.MarshalIndent(chain, "", "  ")
 	if err != nil {
@@ -81,7 +80,8 @@ func buildScheduledWORMArchive(ctx context.Context, aud app.Audit, store *sqlite
 	manifestJSON, err := json.MarshalIndent(map[string]any{
 		"schema":              "ometsuke.worm-audit.v1",
 		"generated_at":        now.Format(time.RFC3339),
-		"s3_object_lock_mode": "COMPLIANCE",
+		"s3_object_lock_mode": lockMode,
+		"retention_days":      retentionDays,
 		"record_count":        recordCount,
 		"audit_chain_valid":   chain.Valid,
 		"audit_head_hash":     chain.HeadHash,

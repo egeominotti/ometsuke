@@ -1,9 +1,112 @@
 import { Button } from '@/components/Button'
+import { cx } from '@/components/cx'
 import { Panel } from '@/components/Panel'
+import { Rail } from '@/components/Rail'
 import { Tag } from '@/components/Tag'
 import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
-import { type KernelHookBridge, type KernelModuleInfo, formatBytes } from './kernelTree'
+import {
+  depthIndentClass,
+  formatBytes,
+  formatRSS,
+  type KernelHookBridge,
+  type KernelModuleInfo,
+  stateLabel,
+  type TreeRow,
+} from './kernelTree'
+
+export function KernelProcessTable({
+  rows,
+  selectedPid,
+  onSelectPid,
+}: {
+  rows: TreeRow[]
+  selectedPid: number | undefined
+  onSelectPid: (pid: number) => void
+}) {
+  return (
+    <Panel as="section" aria-label="Live kernel and user space process tree" className="min-w-0">
+      <div role="table" aria-label="Live kernel and user space process tree">
+        <div
+          role="row"
+          className="grid grid-cols-[12px_72px_minmax(0,1fr)_96px_88px] items-center gap-x-[10px] bg-surface-sunken px-[14px] py-[8px] text-label text-ink-muted uppercase"
+        >
+          <div role="columnheader">
+            <span className="sr-only">Ring</span>
+          </div>
+          <div role="columnheader">PID</div>
+          <div role="columnheader">Process lineage &amp; hooks</div>
+          <div role="columnheader">Space</div>
+          <div role="columnheader" className="text-right">
+            Memory
+          </div>
+        </div>
+        <div className="max-h-[720px] overflow-y-auto">
+          {rows.length === 0 ? (
+            <p className="m-0 px-[16px] py-[18px] text-caption text-ink-muted">
+              No matching kernel threads or user-space processes in this view.
+            </p>
+          ) : (
+            rows.map(({ node, depth, childCount }) => {
+              const selected = selectedPid === node.pid
+              const st = stateLabel(node.state)
+              return (
+                <div
+                  key={node.pid}
+                  role="row"
+                  className={cx(
+                    'grid grid-cols-[12px_72px_minmax(0,1fr)_96px_88px] items-center gap-x-[10px] border-t border-border px-[14px] py-[9px] transition-colors',
+                    selected ? 'bg-surface-raised' : 'hover:bg-surface-sunken',
+                  )}
+                >
+                  <div role="cell">
+                    <Rail tone={selected ? 'live' : node.recent_events > 0 ? 'warning' : node.space === 'kernel' ? 'warning' : 'success'} strong={selected} />
+                  </div>
+                  <div role="cell" className="font-mono text-code-sm text-ink-muted">
+                    {String(node.pid)}
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onSelectPid(node.pid)}
+                      aria-pressed={selected}
+                      className={cx('flex min-w-0 cursor-pointer flex-col items-start gap-[3px] border-0 bg-transparent p-0 text-left', depthIndentClass(depth))}
+                    >
+                      <div className="flex flex-wrap items-center gap-[6px]">
+                        <span className="font-mono text-code-sm font-semibold text-ink">
+                          {depth > 0 ? '└ ' : ''}
+                          {printable(node.name)}
+                        </span>
+                        <Tag tone={st.tone}>{printable(node.subsystem)}</Tag>
+                        {childCount > 0 && (
+                          <span className="font-mono text-code-sm text-ink-muted">{`(${String(childCount)})`}</span>
+                        )}
+                        {node.active_hooks.slice(0, 2).map((h) => (
+                          <span key={h} className="border border-warning bg-surface-sunken px-[5px] py-[1px] font-mono text-code-sm text-warning">
+                            {printable(h)}
+                          </span>
+                        ))}
+                      </div>
+                      {node.container !== '' && (
+                        <span className="font-mono text-code-sm text-live">{`container: ${printable(node.container)}`}</span>
+                      )}
+                    </button>
+                  </div>
+                  <div role="cell">
+                    <Tag tone={node.space === 'kernel' ? 'warning' : 'live'}>{node.space === 'kernel' ? 'Ring 0' : 'Ring 3'}</Tag>
+                  </div>
+                  <div role="cell" className="text-right font-mono text-code-sm text-ink-muted">
+                    {formatRSS(node.rss_kb, node.space)}
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      </div>
+    </Panel>
+  )
+}
 
 export function KernelModulesTable({ modules, needle }: { modules: KernelModuleInfo[]; needle: string }) {
   const rows = modules.filter((m) => needle === '' || m.name.toLowerCase().includes(needle))

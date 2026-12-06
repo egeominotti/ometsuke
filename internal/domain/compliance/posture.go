@@ -174,13 +174,13 @@ func (r PostureReport) Filter(framework string) PostureReport {
 	if fw == "" || fw == "all" {
 		return r
 	}
-	var fws []FrameworkSummary
+	fws := []FrameworkSummary{}
 	for _, s := range r.Frameworks {
 		if s.ID == fw {
 			fws = append(fws, s)
 		}
 	}
-	var ctrls []ControlResult
+	ctrls := []ControlResult{}
 	for _, c := range r.Controls {
 		if c.Framework == fw {
 			ctrls = append(ctrls, c)

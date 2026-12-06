@@ -40,7 +40,7 @@ func (s *server) GetKernelLive(ctx context.Context, _ apitypes.GetKernelLiveRequ
 			names[c.ID] = c.Name
 		}
 	}
-	snap = kernelmap.EnrichWithLedger(snap, page.Entries, names)
+	snap = kernelmap.EnrichWithLedger(snap, s.filterLocalEntries(ctx, page.Entries), names)
 	return kernelLiveToAPI(snap), nil
 }
 

@@ -13,7 +13,7 @@ export const STAGE_NODES: NodePos[] = [
   { id: 'ring3', idx: 0, x: 92, y: 210, title: 'RING 3 · AI / PROC', sub: 'Untrusted user space' },
   { id: 'ebpf', idx: 1, x: 230, y: 122, title: 'RING 0 · eBPF', sub: 'Tetragon v1.8.0' },
   { id: 'pqtunnel', idx: 2, x: 370, y: 218, title: 'PQ ZERO-TRUST', sub: 'ML-DSA-65 + HPKE' },
-  { id: 'engine', idx: 3, x: 510, y: 122, title: 'HUB · CEL & MCP', sub: 'Graphs & 23 tools' },
+  { id: 'engine', idx: 3, x: 510, y: 122, title: 'HUB · CEL & MCP', sub: 'Graphs & 28 tools' },
   { id: 'seal', idx: 4, x: 648, y: 210, title: 'HUMAN SEAL', sub: 'SHA-256 audit chain' },
 ]
 

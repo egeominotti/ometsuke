@@ -169,12 +169,15 @@ func canonicalTranscript(suite, ctxLabel, nodeID string, ts int64, nonce, bodyHa
 	return []byte(suite + "\n" + ctxLabel + "\n" + nodeID + "\n" + strconv.FormatInt(ts, 10) + "\n" + nonce + "\n" + bodyHash)
 }
 
-// NonceCache tracks recently verified nonces within a bounded TTL window.
+// NonceCache tracks recently verified nonces within a bounded TTL window with
+// per-node quotas so one flooding node cannot exhaust anti-replay capacity fleet-wide.
 type NonceCache struct {
 	mu         sync.Mutex
 	ttl        time.Duration
 	maxEntries int
+	maxPerNode int
 	seen       map[string]time.Time
+	perNode    map[string]int
 }
 
 // NewNonceCache constructs a thread-safe bounded anti-replay nonce cache.
@@ -185,7 +188,17 @@ func NewNonceCache(ttl time.Duration, maxEntries int) *NonceCache {
 	if maxEntries <= 0 {
 		maxEntries = 100_000
 	}
-	return &NonceCache{ttl: ttl, maxEntries: maxEntries, seen: make(map[string]time.Time, 256)}
+	perNode := maxEntries
+	if maxEntries >= 2000 {
+		perNode = min(maxEntries/20, 5000)
+	}
+	return &NonceCache{
+		ttl:        ttl,
+		maxEntries: maxEntries,
+		maxPerNode: perNode,
+		seen:       make(map[string]time.Time, 256),
+		perNode:    make(map[string]int, 64),
+	}
 }
 
 // SeenOrAdd returns true if key was already recorded within TTL; otherwise records it.
@@ -195,18 +208,32 @@ func (c *NonceCache) SeenOrAdd(key string, now time.Time) bool {
 	if exp, ok := c.seen[key]; ok && now.Before(exp) {
 		return true
 	}
-	if len(c.seen) >= c.maxEntries {
+	node, _, _ := strings.Cut(key, ":")
+	if _, existed := c.seen[key]; existed {
+		delete(c.seen, key)
+		c.decNode(node)
+	}
+	if len(c.seen) >= c.maxEntries || c.perNode[node] >= c.maxPerNode {
 		for k, exp := range c.seen {
 			if !now.Before(exp) {
 				delete(c.seen, k)
+				n, _, _ := strings.Cut(k, ":")
+				c.decNode(n)
 			}
 		}
-		// Never wipe unexpired nonces globally — fail closed so one flooding node
-		// cannot clear anti-replay protection for other nodes.
-		if len(c.seen) >= c.maxEntries {
+		if len(c.seen) >= c.maxEntries || c.perNode[node] >= c.maxPerNode {
 			return true
 		}
 	}
 	c.seen[key] = now.Add(c.ttl)
+	c.perNode[node]++
 	return false
+}
+
+func (c *NonceCache) decNode(node string) {
+	if n := c.perNode[node]; n <= 1 {
+		delete(c.perNode, node)
+	} else {
+		c.perNode[node] = n - 1
+	}
 }

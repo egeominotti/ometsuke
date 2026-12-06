@@ -9,7 +9,7 @@ export function McpTrustBanner({ activeMode }: { activeMode: 'all' | 'read-only'
   const s = MINI_TONE_STYLES[tone]
   const badge = isProposal
     ? 'PROPOSAL TOOLS → SAVED UNPROVEN · SEAL GATE BLOCKED'
-    : '21 READ-ONLY + 2 PROPOSALS · ZERO AUTO-ENFORCE'
+    : '26 READ-ONLY + 2 PROPOSALS · ZERO AUTO-ENFORCE'
   const badgeW = Math.max(240, badge.length * 6.2 + 20)
 
   return (
@@ -18,7 +18,7 @@ export function McpTrustBanner({ activeMode }: { activeMode: 'all' | 'read-only'
         <div className="flex items-center gap-[8px]">
           <Tag tone={tone}>Isometric MCP Trust Boundary</Tag>
           <span className="font-mono text-code-sm text-ink-muted">
-            Click Try tools/call on any of the 23 tools below to test JSON-RPC framing &amp; redaction
+            Click Try tools/call on any of the 28 tools below to test JSON-RPC framing &amp; redaction
           </span>
         </div>
       </div>

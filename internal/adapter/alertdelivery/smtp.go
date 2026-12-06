@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egeominotti/ometsuke/internal/adapter/shared/serviceurl"
 	"github.com/egeominotti/ometsuke/internal/app/port"
 	"github.com/egeominotti/ometsuke/internal/domain/alert"
 )
@@ -22,7 +23,7 @@ func sendSMTP(parent context.Context, d alert.Destination, n alert.Notification,
 	ctx, cancel := context.WithTimeout(parent, deliveryTimeout)
 	defer cancel()
 	addr := net.JoinHostPort(d.SMTPHost, strconv.Itoa(d.SMTPPort))
-	var dialer net.Dialer
+	dialer := serviceurl.SafeDialer(deliveryTimeout)
 	raw, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		if ctx.Err() != nil {

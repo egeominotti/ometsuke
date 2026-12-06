@@ -109,6 +109,14 @@ export interface GitOpsBundle {
   files: GitOpsFile[]
 }
 
+export interface RolloutNodeStatus {
+  node_id: string
+  cluster?: string
+  node_status?: string
+  canary_selected: boolean
+  assigned_policies?: string[]
+}
+
 export interface RolloutResult {
   rolled_out_at: string
   cluster?: string
@@ -117,7 +125,7 @@ export interface RolloutResult {
   eligible_nodes: number
   targeted_nodes: number
   assignments: number
-  nodes?: string[]
+  nodes?: RolloutNodeStatus[]
 }
 
 export interface WormStatus {
@@ -125,6 +133,7 @@ export interface WormStatus {
   endpoint?: string
   bucket?: string
   region?: string
+  prefix?: string
   lock_mode?: string
   retention_days?: number
   push_count?: number
@@ -154,6 +163,16 @@ export interface BlastTarget {
   critical_system: boolean
 }
 
+export interface BlastSample {
+  at: string
+  node?: string
+  binary: string
+  pid?: number
+  container?: string
+  args?: string
+  action?: string
+}
+
 export interface BlastRadiusReport {
   policy_name: string
   window_hours: number
@@ -167,22 +186,26 @@ export interface BlastRadiusReport {
   system_binaries_hit?: string[]
   top_binaries: BlastTarget[]
   nodes: string[]
+  samples?: BlastSample[]
 }
 
 export const governanceApi = {
-  aiAgents: (node?: string) => getRawJSON<AIAgentReport>(node ? `/api/v1/ai-agents?node=${encodeURIComponent(node)}` : '/api/v1/ai-agents'),
+  aiAgents: (node?: string, signal?: AbortSignal) =>
+    getRawJSON<AIAgentReport>(node ? `/api/v1/ai-agents?node=${encodeURIComponent(node)}` : '/api/v1/ai-agents', { signal }),
 
-  lateralMovement: (windowSec?: number) =>
+  lateralMovement: (windowSec?: number, signal?: AbortSignal) =>
     getRawJSON<LateralReport>(
       windowSec ? `/api/v1/nodes/lateral-movement?window_sec=${String(windowSec)}` : '/api/v1/nodes/lateral-movement',
+      { signal },
     ),
 
   rolloutMonitorPack: (body: { cluster?: string; canary_percent: number; pack_id: string; reason: string }) =>
     mutateRawJSON<RolloutResult>('POST', '/api/v1/nodes/policy-rollout', { ...body, mode: 'monitor' }),
 
-  listFourEyes: (status?: string) =>
+  listFourEyes: (status?: string, signal?: AbortSignal) =>
     getRawJSON<{ require_four_eyes?: boolean; approvals: FourEyesApproval[] }>(
       status ? `/api/v1/seals/approvals?status=${encodeURIComponent(status)}` : '/api/v1/seals/approvals',
+      { signal },
     ),
 
   createFourEyes: (body: {
@@ -203,23 +226,24 @@ export const governanceApi = {
   rejectFourEyes: (id: string, body: { actor: string; reason: string }) =>
     mutateRawJSON<FourEyesApproval>('POST', `/api/v1/seals/approvals/${encodeURIComponent(id)}/reject`, body),
 
-  compliancePosture: (framework?: string) =>
+  compliancePosture: (framework?: string, signal?: AbortSignal) =>
     getRawJSON<CompliancePosture>(
       framework && framework !== 'all'
         ? `/api/v1/compliance/posture?framework=${encodeURIComponent(framework)}`
         : '/api/v1/compliance/posture',
+      { signal },
     ),
 
-  gitopsExport: (pack: string, cluster: string, namespace: string, repo?: string) => {
+  gitopsExport: (pack: string, cluster: string, namespace: string, repo?: string, signal?: AbortSignal) => {
     const q = new URLSearchParams({ pack, cluster, namespace })
     if (repo?.trim()) q.set('repo', repo.trim())
-    return getRawJSON<GitOpsBundle>(`/api/v1/gitops/export?${q.toString()}`)
+    return getRawJSON<GitOpsBundle>(`/api/v1/gitops/export?${q.toString()}`, { signal })
   },
 
-  policyBlastRadius: (name: string, hours = 168) =>
-    getRawJSON<BlastRadiusReport>(`/api/v1/policies/${encodeURIComponent(name)}/blast-radius?hours=${String(hours)}`),
+  policyBlastRadius: (name: string, hours = 168, signal?: AbortSignal) =>
+    getRawJSON<BlastRadiusReport>(`/api/v1/policies/${encodeURIComponent(name)}/blast-radius?hours=${String(hours)}`, { signal }),
 
-  wormStatus: () => getRawJSON<WormStatus>('/api/v1/audit/worm-status'),
+  wormStatus: (signal?: AbortSignal) => getRawJSON<WormStatus>('/api/v1/audit/worm-status', { signal }),
 
   wormPush: () => mutateRawJSON<WormPushResult>('POST', '/api/v1/audit/worm-push', {}),
 }

@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { enterpriseApi } from '@/api/enterprise'
+import { messageOf } from '@/api/hooks/loadable'
 import { useActiveNode } from '@/api/nodeScope'
 import { Panel } from '@/components/Panel'
 import { Tag } from '@/components/Tag'
@@ -9,10 +11,21 @@ import { printable } from '@/domain/ids'
 export function ForensicsFimDnsCards() {
   const activeNode = useActiveNode()
   const copyHash = useCopy()
-  const fimQuery = useQuery({ queryKey: ['enterprise', 'fim', activeNode ?? 'local'], queryFn: () => enterpriseApi.fim(), retry: false })
-  const dnsQuery = useQuery({ queryKey: ['enterprise', 'dns', activeNode ?? 'local'], queryFn: () => enterpriseApi.dns(), retry: false })
+  const [copiedPath, setCopiedPath] = useState('')
+  const fimQuery = useQuery({
+    queryKey: ['enterprise', 'fim', activeNode ?? 'local'],
+    queryFn: ({ signal }) => enterpriseApi.fim(signal),
+    retry: false,
+  })
+  const dnsQuery = useQuery({
+    queryKey: ['enterprise', 'dns', activeNode ?? 'local'],
+    queryFn: ({ signal }) => enterpriseApi.dns(signal),
+    retry: false,
+  })
   const fim = fimQuery.data
   const dns = dnsQuery.data
+  const dnsAll = dns?.observations ?? []
+  const dnsShown = dnsAll.slice(0, 20)
 
   return (
     <div className="grid grid-cols-1 gap-[14px] lg:grid-cols-2">
@@ -27,7 +40,7 @@ export function ForensicsFimDnsCards() {
           <div className="p-[14px] text-caption text-ink-muted">Hashing system and container binaries…</div>
         ) : fimQuery.isError ? (
           <div role="alert" className="p-[14px] text-caption text-danger">
-            {fimQuery.error instanceof Error ? fimQuery.error.message : 'Could not run binary FIM check.'}
+            {printable(messageOf(fimQuery.error))}
           </div>
         ) : (fim?.items.length ?? 0) === 0 ? (
           <div className="p-[14px] text-caption text-ink-muted">
@@ -35,6 +48,13 @@ export function ForensicsFimDnsCards() {
           </div>
         ) : (
           <table className="w-full border-collapse text-left font-mono text-code-sm">
+            <thead>
+              <tr className="border-b border-border bg-surface-sunken text-label uppercase text-ink-muted">
+                <th className="px-[12px] py-[6px]">Binary path</th>
+                <th className="px-[12px] py-[6px]">SHA-256</th>
+                <th className="px-[12px] py-[6px]">Integrity</th>
+              </tr>
+            </thead>
             <tbody>
               {(fim?.items ?? []).map((it) => (
                 <tr key={it.path} className="border-b border-border last:border-b-0">
@@ -45,14 +65,24 @@ export function ForensicsFimDnsCards() {
                     </div>
                   </td>
                   <td className="px-[12px] py-[7px] text-ink-muted">
-                    <button
-                      type="button"
-                      onClick={() => copyHash.copy(it.sha256)}
-                      title="Copy full SHA-256"
-                      className="cursor-pointer border-0 bg-transparent p-0 font-mono text-code-sm text-ink-muted underline hover:text-ink"
-                    >
-                      {it.sha256.slice(0, 14)}
-                    </button>
+                    <div className="flex items-center gap-[6px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCopiedPath(it.path)
+                          copyHash.copy(it.sha256)
+                        }}
+                        title="Copy full SHA-256"
+                        className="cursor-pointer border-0 bg-transparent p-0 font-mono text-code-sm text-ink-muted underline hover:text-ink"
+                      >
+                        {printable(it.sha256.slice(0, 14))}
+                      </button>
+                      {copiedPath === it.path && copyHash.said && (
+                        <span role="status" className="font-sans text-caption text-live">
+                          {copyHash.said}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-[12px] py-[7px]">
                     <div className="flex flex-wrap gap-[4px]">
@@ -78,26 +108,45 @@ export function ForensicsFimDnsCards() {
           <div className="p-[14px] text-caption text-ink-muted">Analyzing ledger domain telemetry…</div>
         ) : dnsQuery.isError ? (
           <div role="alert" className="p-[14px] text-caption text-danger">
-            {dnsQuery.error instanceof Error ? dnsQuery.error.message : 'Could not analyze DNS telemetry.'}
+            {printable(messageOf(dnsQuery.error))}
           </div>
-        ) : (dns?.observations.length ?? 0) === 0 ? (
+        ) : dnsAll.length === 0 ? (
           <div className="p-[14px] text-caption text-ink-muted">No domain names observed in current ledger arguments.</div>
         ) : (
-          <table className="w-full border-collapse text-left font-mono text-code-sm">
-            <tbody>
-              {(dns?.observations ?? []).slice(0, 20).map((obs) => (
-                <tr key={obs.domain} className="border-b border-border last:border-b-0">
-                  <td className="px-[12px] py-[7px] text-ink">{printable(obs.domain)}</td>
-                  <td className="px-[12px] py-[7px] text-ink-muted">{`H=${obs.entropy.toFixed(2)} · ${String(obs.hits)}x`}</td>
-                  <td className="px-[12px] py-[7px]">
-                    <Tag tone={obs.suspicious ? 'danger' : 'success'}>
-                      {obs.suspicious ? (obs.suspicion_tag ?? 'suspicious') : 'clean'}
-                    </Tag>
-                  </td>
+          <>
+            <table className="w-full border-collapse text-left font-mono text-code-sm">
+              <thead>
+                <tr className="border-b border-border bg-surface-sunken text-label uppercase text-ink-muted">
+                  <th className="px-[12px] py-[6px]">Domain</th>
+                  <th className="px-[12px] py-[6px]">Process</th>
+                  <th className="px-[12px] py-[6px]">Entropy / hits</th>
+                  <th className="px-[12px] py-[6px]">Verdict</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {dnsShown.map((obs) => (
+                  <tr key={obs.domain} className="border-b border-border last:border-b-0">
+                    <td className="px-[12px] py-[7px] text-ink">{printable(obs.domain)}</td>
+                    <td className="px-[12px] py-[7px] text-ink-muted">{printable(obs.process || '—')}</td>
+                    <td className="px-[12px] py-[7px] text-ink-muted">{`H=${obs.entropy.toFixed(2)} · ${String(obs.hits)}x`}</td>
+                    <td className="px-[12px] py-[7px]">
+                      <div className="flex flex-wrap gap-[4px]">
+                        <Tag tone={obs.suspicious ? 'danger' : 'success'}>
+                          {obs.suspicious ? printable(obs.suspicion_tag ?? 'suspicious') : 'clean'}
+                        </Tag>
+                        {obs.mitre && <Tag tone="info">{printable(obs.mitre)}</Tag>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {dnsAll.length > dnsShown.length && (
+              <div className="border-t border-border bg-surface-sunken px-[12px] py-[6px] font-mono text-caption text-ink-muted">
+                {`Showing ${String(dnsShown.length)} of ${String(dnsAll.length)} domains`}
+              </div>
+            )}
+          </>
         )}
       </Panel>
     </div>

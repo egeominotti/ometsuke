@@ -49,7 +49,7 @@ func (s *server) authMiddleware(next http.Handler) http.Handler {
 		}
 		id, ok := s.auth.Authenticate(r)
 		if !ok {
-			if strings.HasPrefix(r.URL.Path, "/api/") {
+			if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 				code := apitypes.ProblemCodeForbiddenToken
 				detail := "Sign in at /auth/login or provide a valid Bearer token."
 				s.writeProblem(w, r, apitypes.Problem{
@@ -123,6 +123,9 @@ func requiredPermission(method, path string) domainauth.Permission {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return domainauth.PermRead
 	}
+	if path == "/mcp" {
+		return domainauth.PermRead
+	}
 	if strings.HasPrefix(path, "/api/v1/nodes/") && strings.HasSuffix(path, "/actions") {
 		return domainauth.PermSeal
 	}
@@ -130,7 +133,6 @@ func requiredPermission(method, path string) domainauth.Permission {
 		strings.HasPrefix(path, "/api/v1/agent") ||
 		strings.HasPrefix(path, "/api/v1/alerts/settings") ||
 		strings.HasPrefix(path, "/api/v1/alerts/channels") ||
-		strings.HasPrefix(path, "/api/v1/alerts/webhook") ||
 		strings.HasPrefix(path, "/api/v1/nodes") ||
 		strings.HasPrefix(path, "/api/v1/audit/worm-push") {
 		return domainauth.PermAdmin

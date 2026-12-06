@@ -6,6 +6,30 @@ import { printable } from '@/domain/ids'
 import { daySecond } from '@/domain/time'
 
 type Outcome = components['schemas']['ActionExecuteOutcome']
+export type ActionKind = components['schemas']['ActionKind']
+
+export const CONTAINER_HEX = /^[a-f0-9]{12,64}$/iu
+export const MAX_PID = 2_147_483_647
+
+export const ACTION_KINDS: { value: ActionKind; label: string }[] = [
+  { value: 'freeze-process', label: 'Freeze process (forensic SIGSTOP)' },
+  { value: 'kill-process', label: 'Terminate process (SIGKILL)' },
+  { value: 'pause-container', label: 'Pause container' },
+  { value: 'isolate-container', label: 'Isolate container network' },
+]
+
+export function parseActionKind(raw: string | null): ActionKind {
+  if (raw === 'freeze-process' || raw === 'pause-container' || raw === 'isolate-container') return raw
+  return 'kill-process'
+}
+
+export function actionEffect(kind: ActionKind, targetNode: string): string {
+  const host = targetNode !== '' ? `on remote node ${printable(targetNode)}` : 'on this host'
+  if (kind === 'freeze-process') return `Pauses the target PID ${host} via SIGSTOP without killing it, preserving RAM and /proc state for DFIR inspection.`
+  if (kind === 'kill-process') return `Sends SIGKILL to the target PID ${host}. PID 0, PID 1 and Ometsuke itself are refused.`
+  if (kind === 'pause-container') return `Suspends all processes inside the target container ${host} via Docker or containerd.`
+  return `Disconnects the target container ${host} from attached Docker networks without killing its processes.`
+}
 
 export function ActionOutcome({
   outcome,

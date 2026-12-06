@@ -7,7 +7,7 @@ var metaNetwork = map[string]policyInfo{
 	"lateral-ssh-egress":         {"Outbound SSH lateral movement", "network", "Observes outbound TCP connections to SSH ports (22, 2222) to highlight lateral movement from workloads."},
 	"net-curl-wget-egress":       {"HTTP downloader outbound connections", "network", "Observes outbound TCP connections from curl, wget and aria2c to catch payload staging and exfiltration."},
 	"net-db-exfil-egress":        {"Shell and script connections to databases", "network", "Observes outbound TCP connections to MySQL, PostgreSQL, Redis and MongoDB ports from interactive shells or Python."},
-	"net-dns-over-tcp-egress":    {"Shell DNS-over-TCP tunneling", "network", "Observes outbound TCP connections to DNS and DoT ports (53, 853) initiated by shells or /tmp executables."},
+	"net-dns-over-tcp-egress":    {"Shell DNS-over-TCP tunneling", "network", "Observes outbound TCP connections to DNS and DoT ports (53, 853) initiated by shells or executables under /tmp, /var/tmp or /dev/shm."},
 	"net-docker-api-egress":      {"Remote Docker API connections", "network", "Observes outbound TCP connections to Docker daemon API ports (2375, 2376) used in lateral container takeover."},
 	"net-ftp-tftp-telnet-egress": {"Cleartext legacy protocol egress", "network", "Observes outbound TCP connections to FTP and Telnet ports (21, 23) used for unencrypted staging or legacy pivoting."},
 	"net-high-port-listen":       {"New listening socket creation", "network", "Observes security_socket_listen calls to detect unauthorized bind shells and rogue local listeners."},

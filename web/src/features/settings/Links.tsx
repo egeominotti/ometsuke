@@ -4,7 +4,7 @@ import { StatusWord } from '@/components/StatusWord'
 import { printable } from '@/domain/ids'
 
 // Every class is written whole so Tailwind finds it (Settings:33).
-const GRID = 'grid grid-cols-[180px_minmax(0,1fr)_150px] gap-x-[16px] gap-y-[4px]'
+const GRID = 'grid grid-cols-1 sm:grid-cols-[180px_minmax(0,1fr)_150px] gap-x-[16px] gap-y-[8px] sm:gap-y-[4px]'
 
 function Link({ link }: { link: SettingsLink }) {
   return (

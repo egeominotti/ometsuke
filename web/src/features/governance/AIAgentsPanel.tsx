@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { isPermanentError } from '@/api/enterprise'
+import { fleetAdminApi } from '@/api/fleetAdmin'
 import { governanceApi } from '@/api/governance'
+import { messageOf } from '@/api/hooks/loadable'
 import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
@@ -23,10 +26,22 @@ export function AIAgentsPanel() {
   const [riskFilter, setRiskFilter] = useState<'all' | 'high-plus'>('all')
   const q = useQuery({
     queryKey: ['governance', 'ai-agents', activeNode ?? 'all'],
-    queryFn: () => governanceApi.aiAgents(activeNode ?? undefined),
-    refetchInterval: 15_000,
+    queryFn: ({ signal }) => governanceApi.aiAgents(activeNode ?? undefined, signal),
+    refetchInterval: (query) => (isPermanentError(query.state.error) ? false : 15_000),
     retry: false,
   })
+  const fleetQ = useQuery({
+    queryKey: ['governance', 'fleet-node-ids'],
+    queryFn: ({ signal }) => fleetAdminApi.nodesPage({ limit: 200 }, signal),
+    staleTime: 30_000,
+    retry: false,
+  })
+  const enrolledNodeIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (activeNode) ids.add(activeNode)
+    for (const n of fleetQ.data?.nodes ?? []) ids.add(n.id)
+    return ids
+  }, [activeNode, fleetQ.data?.nodes])
 
   const filteredAgents = useMemo(() => {
     const raw = q.data?.agents ?? []
@@ -47,7 +62,7 @@ export function AIAgentsPanel() {
   if (q.isError)
     return (
       <StatePanel state="error" onRetry={() => void q.refetch()}>
-        {q.error.message}
+        {printable(messageOf(q.error))}
       </StatePanel>
     )
   const report = q.data
@@ -144,14 +159,20 @@ export function AIAgentsPanel() {
                   Recommended: {agent.recommended_policies.map((p) => printable(p)).join(', ')}
                 </span>
                 <div className="flex flex-wrap items-center gap-[10px] text-caption">
-                  <AppLink href={`/memory/${String(agent.pid)}`}>Memory</AppLink>
-                  {agent.container_id && <AppLink href={`/tree/${encodeURIComponent(agent.container_id)}`}>Tree</AppLink>}
-                  <AppLink href={`/events?node=${encodeURIComponent(agent.node)}`}>Events</AppLink>
-                  <AppLink
-                    href={`/actions/execute?kind=freeze-process&pid=${String(agent.pid)}${agent.node ? `&node=${encodeURIComponent(agent.node)}` : ''}`}
-                  >
-                    Forensic SIGSTOP →
-                  </AppLink>
+                  {(() => {
+                    const remoteNode = agent.node && enrolledNodeIds.has(agent.node) ? agent.node : ''
+                    const nodeParam = remoteNode ? encodeURIComponent(remoteNode) : ''
+                    return (
+                      <>
+                        <AppLink href={`/memory/${String(agent.pid)}${nodeParam ? `?node=${nodeParam}` : ''}`}>Memory</AppLink>
+                        {agent.container_id && <AppLink href={`/tree/${encodeURIComponent(agent.container_id)}`}>Tree</AppLink>}
+                        <AppLink href={`/events?node=${encodeURIComponent(agent.node)}`}>Events</AppLink>
+                        <AppLink href={`/actions/execute?kind=freeze-process&pid=${String(agent.pid)}${nodeParam ? `&node=${nodeParam}` : ''}`}>
+                          Forensic SIGSTOP →
+                        </AppLink>
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
             </Panel>

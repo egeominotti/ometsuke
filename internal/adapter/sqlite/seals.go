@@ -35,14 +35,19 @@ func (s *Store) CreateFourEyesApproval(ctx context.Context, a seal.Approval) err
 
 // GetFourEyesApproval loads one Four-Eyes approval by ID from the concurrent WAL read pool.
 func (s *Store) GetFourEyesApproval(ctx context.Context, id string) (seal.Approval, error) {
-	row := s.reads.QueryRowContext(ctx, `
-		SELECT id, kind, subject, node_id, payload_sha256, reason, status,
-		       requested_by, requested_at, expires_at, challenge_hex,
-		       cosigned_by, cosigned_at, cosign_reason,
-		       signature_alg, public_key_hex, signature_hex, verified_crypto,
-		       consumed_at, consumed_by
-		FROM four_eyes_seals WHERE id = ?`, id)
-	a, err := scanFourEyes(row)
+	var a seal.Approval
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		row := conn.QueryRowContext(ctx, `
+			SELECT id, kind, subject, node_id, payload_sha256, reason, status,
+			       requested_by, requested_at, expires_at, challenge_hex,
+			       cosigned_by, cosigned_at, cosign_reason,
+			       signature_alg, public_key_hex, signature_hex, verified_crypto,
+			       consumed_at, consumed_by
+			FROM four_eyes_seals WHERE id = ?`, id)
+		var scanErr error
+		a, scanErr = scanFourEyes(row)
+		return scanErr
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return seal.Approval{}, errs.ErrNotFound
 	}
@@ -60,31 +65,33 @@ func (s *Store) ListFourEyesApprovals(ctx context.Context, status string, limit 
 		       signature_alg, public_key_hex, signature_hex, verified_crypto,
 		       consumed_at, consumed_by`
 	nowNS := time.Now().UTC().UnixNano()
-	var rows *sql.Rows
-	var err error
-	switch status {
-	case "":
-		rows, err = s.reads.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals ORDER BY requested_at DESC LIMIT ?`, limit)
-	case string(seal.StatusExpired):
-		rows, err = s.reads.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals WHERE status = ? OR (status IN (?, ?) AND expires_at <= ?) ORDER BY requested_at DESC LIMIT ?`,
-			string(seal.StatusExpired), string(seal.StatusPending), string(seal.StatusSealed), nowNS, limit)
-	default:
-		rows, err = s.reads.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals WHERE status = ? ORDER BY requested_at DESC LIMIT ?`, status, limit)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	var out []seal.Approval
-	for rows.Next() {
-		a, err := scanFourEyes(rows)
-		if err != nil {
-			return nil, err
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		var rows *sql.Rows
+		var err error
+		switch status {
+		case "":
+			rows, err = conn.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals ORDER BY requested_at DESC LIMIT ?`, limit)
+		case string(seal.StatusExpired):
+			rows, err = conn.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals WHERE status = ? OR (status IN (?, ?) AND expires_at <= ?) ORDER BY requested_at DESC LIMIT ?`,
+				string(seal.StatusExpired), string(seal.StatusPending), string(seal.StatusSealed), nowNS, limit)
+		default:
+			rows, err = conn.QueryContext(ctx, `SELECT `+cols+` FROM four_eyes_seals WHERE status = ? ORDER BY requested_at DESC LIMIT ?`, status, limit)
 		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			a, err := scanFourEyes(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, a)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // UpdateFourEyesApproval atomically persists a cosigned or rejected Four-Eyes transition

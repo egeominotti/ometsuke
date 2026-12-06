@@ -114,7 +114,7 @@ export function EventsPage() {
   const activeNode = useActiveNode()
   const node = params.get('node') ?? activeNode ?? undefined
   const asked = params.get('severity')
-  const severity = asked === 'medium' || asked === 'critical' ? asked : undefined
+  const severity = asked === 'medium' || asked === 'high' || asked === 'critical' ? asked : undefined
   const hasActiveFilters = Boolean(kind || policy || severity || container || node)
 
   const filters = useMemo<LedgerFilters>(
@@ -128,10 +128,9 @@ export function EventsPage() {
 
   const write = useCallback(
     (name: FilterName | 'entry', value: string | undefined) => {
-      if (name === 'node' && value === undefined && params.get('node') === null && activeNode !== null) {
+      if (name === 'node' && value === undefined && activeNode !== null) {
         setActiveNode(null)
         void cache.invalidateQueries()
-        return
       }
       setParams(
         (current) => {
@@ -143,7 +142,7 @@ export function EventsPage() {
         { replace: name === 'entry' },
       )
     },
-    [activeNode, cache, params, setParams],
+    [activeNode, cache, setParams],
   )
   const clearAllFilters = useCallback(() => {
     if (activeNode !== null) {
@@ -207,19 +206,19 @@ export function EventsPage() {
             {ledger.status === 'ready' &&
               (hasActiveFilters ? (
                 <StatePanel state="empty">
-                  <div className="flex flex-col items-start gap-[10px]">
+                  <span className="flex flex-col items-start gap-[10px]">
                     <span>No entries match the active filters.</span>
                     <Button variant="outline" size={28} onClick={clearAllFilters}>
                       Clear filters
                     </Button>
-                  </div>
+                  </span>
                 </StatePanel>
               ) : (
                 <StatePanel state="empty">{NO_ENTRIES}</StatePanel>
               ))}
           </section>
         )}
-        <SelectedEntry id={entry} ledger={ledger} />
+        <SelectedEntry id={ledger.status === 'ready' && ledger.rows.length === 0 ? undefined : entry} ledger={ledger} />
       </div>
     </>
   )

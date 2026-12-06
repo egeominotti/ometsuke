@@ -18,6 +18,17 @@ hub:
   tls:
     enabled: false
     secretName: ""
+    # Optional Secret containing a PEM CA bundle (key: caKey) for agent -hub-ca verification
+    # when hub.tls.enabled is true and the hub certificate is issued by a private CA.
+    caSecretName: ""
+    caKey: "ca.crt"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
   auth:
     mode: "oidc" # oidc | token
     oidcIssuer: ""
@@ -45,6 +56,15 @@ agent:
   heartbeatInterval: "30s"
   deadmanTimeout: "60s"
   tetragonSocketPath: "/var/run/tetragon/tetragon.sock"
+  # Optional supplemental GID for reading the host Tetragon Unix socket.
+  # Leave null (least privilege) unless the host socket requires a specific GID
+  # (for example, 0 on clusters where Tetragon creates a root:root 0660 socket).
+  tetragonSocketGid: null
+  pq:
+    # When true (or when secrets.enrollToken is non-empty), an initContainer runs
+    # `ometsuke agent enroll` with OMETSUKE_ENROLL_TOKEN to mint per-node PQ credentials.
+    enabled: false
+    credentialsPath: "/var/lib/ometsuke-agent/credentials.json"
   tolerations:
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
@@ -60,8 +80,10 @@ agent:
       cpu: 250m
       memory: 256Mi
 
+# Empty keys are omitted from the generated Secret so blank values never override defaults.
 secrets:
   fleetNodeToken: ""
+  enrollToken: ""
   oidcClientSecret: ""
   sessionSecret: ""
   authTokens: ""

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { usePending } from '@/api/hooks/usePending'
+import { useActiveNode } from '@/api/nodeScope'
 import { AppLink } from '@/components/AppLink'
 import { Button, ButtonLink } from '@/components/Button'
 import { cx } from '@/components/cx'
@@ -17,8 +18,9 @@ const CRUMB = { label: 'Decision graphs', to: '/graphs' }
 
 /** Master-detail curated decision graph catalog showing MITRE mappings, required TracingPolicies and YAML preview. */
 export function CatalogGraphsPage() {
+  const activeNode = useActiveNode()
   const catalog = usePending(['catalog', 'graphs'], (c) => c.catalog.graphs())
-  const livePolicies = usePending(['policies', 'list'], (c) => c.policies.list())
+  const livePolicies = usePending(['policies', 'list', activeNode ?? 'local'], (c) => c.policies.list())
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const { said, copy } = useCopy()
@@ -55,6 +57,11 @@ export function CatalogGraphsPage() {
       <p className="m-0 max-w-[78ch] text-[15px] leading-[22px] text-ink-muted">
         Curated decision graph definitions compiled against CEL. Each graph pairs with one or more watch-mode TracingPolicies from the catalog and maps directly to MITRE ATT&amp;CK techniques.
       </p>
+      {activeNode !== null && (
+        <p className="m-0 text-caption text-ink-muted">
+          {`Decision graphs evaluate on the local hub. Required TracingPolicy status below reflects node ${printable(activeNode)}.`}
+        </p>
+      )}
 
       {catalog.status === 'loading' && <StatePanel state="loading">Reading graph catalog</StatePanel>}
       {catalog.status === 'unavailable' && <StatePanel state="empty">{catalog.why.text}</StatePanel>}
@@ -78,7 +85,7 @@ export function CatalogGraphsPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search graph, MITRE ID (e.g. T1611) or policy"
                 aria-label="Filter decision graphs"
-                className="h-[34px] w-[320px] rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
+                className="h-[34px] w-[320px] max-w-full rounded-[3px] border border-border-strong bg-surface-sunken px-[10px] text-[13px] text-ink placeholder:text-ink-muted focus:border-focus focus:outline-none"
               />
             </label>
           </Panel>

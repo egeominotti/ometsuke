@@ -37,7 +37,18 @@ info:
     answer carries it (403, `forbidden_token`); the body must be one
     `application/json` (415, `not_json`) of at most 1 MiB (413,
     `too_large`). A problem's
-    `code` says which; a 500 carries none.
+    `code` says which; a 500 carries none. When `-require-four-eyes` is active,
+    enforcement and containment mutations also require a cosigned approval ID
+    via the `four_eyes_approval_id` body field or the
+    `X-Ometsuke-Four-Eyes-Approval` header (else 409 `seal_required`).
+
+    Fleet node scoping: live inspection endpoints (`/api/v1/kernel/live`,
+    `/api/v1/firewall/live`, `/api/v1/memory/processes`, `/api/v1/memory/processes/{pid}`,
+    `/api/v1/forensics/sweep`, `/api/v1/forensics/ioc-scan`, `/api/v1/hardening`,
+    `/api/v1/policies`, and `/api/v1/stream`) accept an optional `?node=<id>`
+    query parameter (or `X-Ometsuke-Node` response header on proxied responses)
+    to route live reads over the hub's outbound Post-Quantum Reverse Live RPC
+    tunnel to a specific enrolled fleet node.
 
     Live stream: `GET /api/v1/stream` serves server-sent events
     (`text/event-stream`). Each new entry arrives as `event: entry` with one
@@ -84,6 +95,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '503': {$ref: '#/components/responses/NotConfigured'}
@@ -555,6 +567,7 @@ paths:
               schema: {$ref: '#/components/schemas/FleetDesiredPolicy'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/TooLarge'}
         '415': {$ref: '#/components/responses/NotJSON'}
         '503': {$ref: '#/components/responses/NotConfigured'}

@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useState } from 'react'
 import { type SSHDeployJob, fleetAdminApi } from '@/api/fleetAdmin'
 import { messageOf } from '@/api/hooks/loadable'
+import { useAuthIdentity } from '@/api/hooks/useAuthIdentity'
+import { AppLink } from '@/components/AppLink'
 import { Button } from '@/components/Button'
 import { Field, TextArea, TextInput } from '@/components/Field'
 import { Tag } from '@/components/Tag'
@@ -16,14 +18,18 @@ export interface SSHDeployFormProps {
 
 export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions, onError }: SSHDeployFormProps) {
   const cache = useQueryClient()
+  const auth = useAuthIdentity()
   const [targetsText, setTargetsText] = useState('')
   const [jumpHost, setJumpHost] = useState('')
   const [privateKey, setPrivateKey] = useState('')
   const [installUrl, setInstallUrl] = useState('')
+  const [urlTouched, setUrlTouched] = useState(false)
   const [reason, setReason] = useState('')
+  const [fourEyesId, setFourEyesId] = useState('')
   const [busy, setBusy] = useState(false)
   const [initialJob, setInitialJob] = useState<SSHDeployJob | null>(null)
-  const effectiveInstallUrl = installUrl !== '' ? installUrl : initialInstallUrl
+  const effectiveInstallUrl = urlTouched ? installUrl : initialInstallUrl
+  const needsFourEyes = auth.identity.require_four_eyes === true
 
   const jobQuery = useQuery({
     queryKey: ['fleet', 'ssh-deploy', initialJob?.id],
@@ -31,7 +37,7 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
     enabled: initialJob !== null,
     initialData: initialJob ?? undefined,
     retry: 2,
-    refetchInterval: (q) => (q.state.data?.done ? false : 2000),
+    refetchInterval: (q) => (q.state.data?.done || q.state.error ? false : 2000),
   })
   const job = jobQuery.data ?? initialJob
 
@@ -53,6 +59,10 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
       onError('Enter at least one SSH host, an install URL (generate one in Tab 1), and an audit seal reason.')
       return
     }
+    if (needsFourEyes && fourEyesId.trim() === '') {
+      onError('Enter a cosigned Four-Eyes approval ID before starting an SSH rollout.')
+      return
+    }
     setBusy(true)
     onError('')
     try {
@@ -63,11 +73,13 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
         install_url: effectiveInstallUrl.trim(),
         extra_args: allowRemoteActions ? '--allow-remote-actions' : '',
         reason: reason.trim(),
+        four_eyes_approval_id: fourEyesId.trim() || undefined,
       })
       setInitialJob(started)
       setPrivateKey('')
+      setFourEyesId('')
     } catch (failure) {
-      onError(messageOf(failure))
+      onError(printable(messageOf(failure)))
     } finally {
       setBusy(false)
     }
@@ -102,10 +114,19 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
           />
         </Field>
         <Field htmlFor="ssh-jump" label="ProxyJump bastion (optional)">
-          <TextInput id="ssh-jump" mono value={jumpHost} onChange={(e) => setJumpHost(e.currentTarget.value)} placeholder="root@100.101.56.81" />
+          <TextInput id="ssh-jump" mono value={jumpHost} onChange={(e) => setJumpHost(e.currentTarget.value)} placeholder="root@bastion.example.com" />
         </Field>
         <Field htmlFor="ssh-url" label="Enrollment install.sh URL">
-          <TextInput id="ssh-url" mono value={effectiveInstallUrl} onChange={(e) => setInstallUrl(e.currentTarget.value)} required />
+          <TextInput
+            id="ssh-url"
+            mono
+            value={effectiveInstallUrl}
+            onChange={(e) => {
+              setUrlTouched(true)
+              setInstallUrl(e.currentTarget.value)
+            }}
+            required
+          />
         </Field>
         <div className="sm:col-span-2">
           <Field htmlFor="ssh-reason" label="Operator seal reason (recorded in audit chain)">
@@ -118,13 +139,32 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
             />
           </Field>
         </div>
+        {needsFourEyes && (
+          <div className="sm:col-span-2">
+            <Field htmlFor="ssh-four-eyes" label="Four-Eyes cosigned approval ID (required)">
+              <TextInput
+                id="ssh-four-eyes"
+                mono
+                autoComplete="off"
+                value={fourEyesId}
+                onChange={(e) => setFourEyesId(e.currentTarget.value)}
+                placeholder="seal-..."
+                required
+              />
+              <span className="font-mono text-caption text-ink-muted">
+                {'Required subject: kind=ssh-deploy · subject=ssh-deploy — '}
+                <AppLink href="/governance?tab=four-eyes&kind=ssh-deploy&subject=ssh-deploy">Open Four-Eyes console</AppLink>
+              </span>
+            </Field>
+          </div>
+        )}
       </fieldset>
       <Button type="submit" variant="primary" seal="approved" disabled={!canAdmin || busy}>
         {busy ? 'Starting rollout…' : 'Seal and start SSH rollout'}
       </Button>
       {jobQuery.isError && (
         <p role="alert" className="m-0 text-caption text-danger">
-          {`SSH rollout poll failed: ${messageOf(jobQuery.error)}`}
+          {`SSH rollout poll failed: ${printable(messageOf(jobQuery.error))}`}
         </p>
       )}
       {job && (
@@ -138,8 +178,8 @@ export function SSHDeployForm({ canAdmin, initialInstallUrl, allowRemoteActions,
               </tr>
             </thead>
             <tbody>
-              {job.hosts.map((h) => (
-                <tr key={h.target} className="border-b border-border last:border-b-0">
+              {job.hosts.map((h, idx) => (
+                <tr key={`${h.target}-${String(idx)}`} className="border-b border-border last:border-b-0">
                   <td className="px-[10px] py-[6px]">{printable(h.target)}</td>
                   <td className="px-[10px] py-[6px]">
                     <Tag tone={h.status === 'enrolled' ? 'success' : h.status === 'failed' ? 'danger' : 'live'}>

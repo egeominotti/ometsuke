@@ -111,7 +111,7 @@ export function ForensicsRadarSVG({ sweep, onSelectPillar }: ForensicsRadarSVGPr
                   onSelectPillar(p.id)
                 }
               }}
-              className="cursor-pointer focus:outline-none"
+              className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <rect x={x} y={54} width={cardW} height={92} className={`fill-bg ${t.stroke}`} strokeWidth={p.tone === 'danger' ? 1.5 : 1} />
               <rect x={x} y={54} width={cardW} height={4} className={t.fill} />

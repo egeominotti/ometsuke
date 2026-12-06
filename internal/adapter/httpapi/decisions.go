@@ -129,6 +129,9 @@ func (s *server) GetProcessInsight(ctx context.Context, q apitypes.GetProcessIns
 	return apitypes.GetProcessInsight200JSONResponse(apitypes.FromProcessInsight(v)), nil
 }
 func (s *server) GetGraphs(ctx context.Context, q apitypes.GetGraphsRequestObject) (apitypes.GetGraphsResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids inspecting global decision graphs"); err != nil {
+		return nil, err
+	}
 	if s.graphs == nil {
 		return nil, notBuilt()
 	}
@@ -144,6 +147,9 @@ func (s *server) GetGraphs(ctx context.Context, q apitypes.GetGraphsRequestObjec
 }
 
 func (s *server) ReplayGraph(ctx context.Context, q apitypes.ReplayGraphRequestObject) (apitypes.ReplayGraphResponseObject, error) {
+	if err := s.requireGlobalCtx(ctx, "tenant cluster scope forbids replaying global decision graphs"); err != nil {
+		return nil, err
+	}
 	if s.graphs == nil {
 		return nil, notBuilt()
 	}

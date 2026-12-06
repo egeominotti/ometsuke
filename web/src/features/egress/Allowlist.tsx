@@ -40,6 +40,7 @@ const EFFECT = {
 }
 
 const inputUTC = (at?: string) => (at ? new Date(at).toISOString().slice(0, -1) : '')
+const shQuote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`
 
 function readRule(draft: DraftRule, original?: string) {
   const expiry = draft.expiry === inputUTC(original) ? original : draft.expiry && new Date(draft.expiry + 'Z').toISOString()
@@ -210,14 +211,14 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
                 <p className="m-0">Recovery on the host uses the daemon’s data directory and the reviewed workload key and generation.</p>
                 <div className="flex flex-wrap items-center justify-between gap-[8px]">
                   <code className={code}>
-                    {`sudo ometsuke egress-restore -data <data-directory> -target ${printable(target.key)} -generation ${printable(target.generation)}`}
+                    {`sudo ometsuke egress-restore -data <data-directory> -target ${shQuote(printable(target.key))} -generation ${shQuote(printable(target.generation))}`}
                   </code>
                   <Button
                     variant="outline"
                     size={28}
                     onClick={() =>
                       copyRestore.copy(
-                        `sudo ometsuke egress-restore -data <data-directory> -target ${target.key} -generation ${target.generation}`,
+                        `sudo ometsuke egress-restore -data <data-directory> -target ${shQuote(target.key)} -generation ${shQuote(target.generation)}`,
                       )
                     }
                   >
@@ -254,7 +255,9 @@ export function Allowlist({ view, refresh, writable, message }: Props) {
                 />
                 <span className="font-mono text-caption text-ink-muted">
                   {`Required subject: kind=egress-enforce · subject=${printable(target.key)} — `}
-                  <AppLink href="/governance?tab=four-eyes">Open Four-Eyes console</AppLink>
+                  <AppLink href={`/governance?tab=four-eyes&kind=egress-enforce&subject=${encodeURIComponent(target.key)}`}>
+                    Open Four-Eyes console
+                  </AppLink>
                 </span>
               </Field>
             )}

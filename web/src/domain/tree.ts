@@ -6,7 +6,7 @@ type S = components['schemas']
 
 /** One row of the process tree: a process, or many short-lived equal ones drawn as a single line. */
 export type TreeRow =
-  | { kind: 'process'; depth: number; process: S['Process']; onPath: boolean; replacedCount?: number }
+  | { kind: 'process'; depth: number; process: S['Process']; onPath: boolean; replacedCount?: number; foldedExecIds?: string[] }
   | { kind: 'runs'; depth: number; command: string; count: number; everySeconds: number; first: string }
 
 /** The least number of equal, finished siblings that read better as "31 runs, one every 30 s". */
@@ -44,14 +44,18 @@ function median(values: number[]): number {
 
 function runsRow(depth: number, group: S['TreeNode'][]): TreeRow {
   const starts = group.map((n) => Date.parse(n.process.started ?? ''))
-  const gaps = starts.slice(1).map((start, i) => Math.abs(start - starts[i]!) / 1000)
+  const gaps = starts
+    .slice(1)
+    .map((start, i) => Math.abs(start - starts[i]!) / 1000)
+    .filter((gap) => Number.isFinite(gap))
+  const every = gaps.length > 0 ? median(gaps) : 0
   const first = group[0]!.process
   return {
     kind: 'runs',
     depth,
     command: commandLine(first),
     count: group.length,
-    everySeconds: Math.round(median(gaps)),
+    everySeconds: Number.isFinite(every) ? Math.round(every) : 0,
     first: first.started ?? '',
   }
 }
@@ -75,6 +79,7 @@ function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, selected:
         let cur = item
         let onPath = lit.has(cur.process.exec_id)
         let replacedCount = 0
+        const foldedExecIds: string[] = [cur.process.exec_id]
         while (
           cur.process.replaced_by !== null &&
           cur.process.exec_id !== selected &&
@@ -83,6 +88,7 @@ function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, selected:
         ) {
           cur = cur.children[0]!
           replacedCount++
+          foldedExecIds.push(cur.process.exec_id)
           if (lit.has(cur.process.exec_id)) onPath = true
         }
         rows.push({
@@ -90,7 +96,7 @@ function walk(nodes: S['TreeNode'][], depth: number, lit: Set<string>, selected:
           depth,
           process: cur.process,
           onPath,
-          ...(replacedCount > 0 && { replacedCount }),
+          ...(replacedCount > 0 && { replacedCount, foldedExecIds }),
         })
         walk(cur.children, depth + 1, lit, selected, rows)
       }
@@ -147,6 +153,27 @@ export function marks(entries: S['Entry'][]): Map<string, Mark> {
   return found
 }
 
+/** Merges marks across folded execve replacements so predecessor alerts and entries are never dropped. */
+export function mergeMarks(found: Map<string, Mark>, execIds: string[] | undefined, fallbackId: string): Mark | undefined {
+  if (execIds === undefined || execIds.length <= 1) return found.get(fallbackId)
+  let merged: Mark | undefined
+  for (const id of execIds) {
+    const part = found.get(id)
+    if (part === undefined) continue
+    if (merged === undefined) {
+      merged = { severity: part.severity, gaps: [...part.gaps], entries: [...part.entries] }
+      continue
+    }
+    if (severityRank(part.severity) > severityRank(merged.severity)) merged.severity = part.severity
+    for (const gap of part.gaps) if (!merged.gaps.includes(gap)) merged.gaps.push(gap)
+    merged.entries.push(...part.entries)
+  }
+  if (merged !== undefined && merged.entries.length > 1) {
+    merged.entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  }
+  return merged
+}
+
 /**
  * The earliest start among the processes whose start was observed (not read from procfs), or
  * undefined when there is none. The tree's sentence says "since" this.
@@ -159,7 +186,7 @@ export function earliestObserved(tree: S['ProcessTree'], found: Map<string, Mark
       const start = process.started
       if (start !== null && found.get(process.exec_id)?.gaps.includes('from-procfs') !== true) {
         const ms = Date.parse(start)
-        if (earliest === undefined || ms < earliestMs) {
+        if (Number.isFinite(ms) && (earliest === undefined || ms < earliestMs)) {
           earliest = start
           earliestMs = ms
         }

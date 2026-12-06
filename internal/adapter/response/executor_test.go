@@ -105,7 +105,7 @@ func TestSealedIsolateContainer(t *testing.T) {
 			if strings.HasSuffix(r.URL.Path, "/json") {
 				return &http.Response{
 					StatusCode: http.StatusOK,
-					Body:       io.NopCloser(strings.NewReader(`{"NetworkSettings":{"Networks":{"bridge":{},"prod-net":{}}}}`)),
+					Body:       io.NopCloser(strings.NewReader(`{"Id":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","NetworkSettings":{"Networks":{"bridge":{},"prod-net":{}}}}`)),
 					Header:     make(http.Header),
 				}, nil
 			}

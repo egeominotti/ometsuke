@@ -31,6 +31,7 @@ type watchlistPublisher struct {
 	mu        sync.Mutex
 	items     []forensics.WatchlistItem
 	nextLoad  time.Time
+	loading   bool
 	cooldowns map[string]time.Time
 }
 
@@ -105,17 +106,28 @@ func (w *watchlistPublisher) shouldAudit(key string) bool {
 func (w *watchlistPublisher) cachedItems() []forensics.WatchlistItem {
 	now := time.Now()
 	w.mu.Lock()
-	defer w.mu.Unlock()
-	if now.Before(w.nextLoad) {
-		return w.items
+	if now.Before(w.nextLoad) || w.loading {
+		items := w.items
+		w.mu.Unlock()
+		return items
 	}
+	w.loading = true
+	prev := w.items
+	w.mu.Unlock()
+
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if list, err := w.store.ListWatchlist(ctx); err == nil {
+	list, err := w.store.ListWatchlist(ctx)
+	cancel()
+
+	w.mu.Lock()
+	w.loading = false
+	if err == nil {
 		w.items = list
-		w.nextLoad = now.Add(watchlistRefreshTTL)
+		w.nextLoad = time.Now().Add(watchlistRefreshTTL)
 	} else {
-		w.nextLoad = now.Add(watchlistErrBackoff)
+		w.nextLoad = time.Now().Add(watchlistErrBackoff)
+		list = prev
 	}
-	return w.items
+	w.mu.Unlock()
+	return list
 }

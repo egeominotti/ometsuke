@@ -43,36 +43,57 @@ func (s *Store) UpsertNode(ctx context.Context, node domainfleet.Node) error {
 
 // ListNodes returns all known fleet nodes ordered by ID.
 func (s *Store) ListNodes(ctx context.Context) ([]domainfleet.Node, error) {
-	rows, err := s.reads.QueryContext(ctx, `
-		SELECT id, hostname, cluster, labels_json, tetragon_version, kernel_version, caps_json, loss_count, last_seen_ns
-		FROM fleet_nodes ORDER BY id ASC
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	var out []domainfleet.Node
-	for rows.Next() {
-		n, err := scanFleetNode(rows)
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		rows, err := conn.QueryContext(ctx, `
+			SELECT id, hostname, cluster, labels_json, tetragon_version, kernel_version, caps_json, loss_count, last_seen_ns
+			FROM fleet_nodes ORDER BY id ASC
+		`)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, n)
-	}
-	return out, rows.Err()
+		defer rows.Close()
+		for rows.Next() {
+			n, err := scanFleetNode(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, n)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // GetNode returns a single fleet node by ID.
 func (s *Store) GetNode(ctx context.Context, id domainfleet.NodeID) (domainfleet.Node, error) {
-	row := s.reads.QueryRowContext(ctx, `
-		SELECT id, hostname, cluster, labels_json, tetragon_version, kernel_version, caps_json, loss_count, last_seen_ns
-		FROM fleet_nodes WHERE id = ?
-	`, string(id))
-	n, err := scanFleetNode(row)
+	var n domainfleet.Node
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		row := conn.QueryRowContext(ctx, `
+			SELECT id, hostname, cluster, labels_json, tetragon_version, kernel_version, caps_json, loss_count, last_seen_ns
+			FROM fleet_nodes WHERE id = ?
+		`, string(id))
+		var scanErr error
+		n, scanErr = scanFleetNode(row)
+		return scanErr
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return domainfleet.Node{}, fmt.Errorf("node %q: %w", id, errs.ErrNotFound)
 	}
 	return n, err
+}
+
+// HasPQCredForNode reports whether nodeID has ever been enrolled with PQ credentials
+// (including revoked tombstones) so legacy shared tokens cannot impersonate revoked PQ nodes.
+func (s *Store) HasPQCredForNode(ctx context.Context, nodeID domainfleet.NodeID) (bool, error) {
+	var exists int
+	err := s.readConn(ctx, func(conn *sql.Conn) error {
+		return conn.QueryRowContext(ctx, `SELECT 1 FROM fleet_node_credentials WHERE node_id = ? LIMIT 1`, string(nodeID)).Scan(&exists)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // PutDesiredPolicy saves or increments the revision of a hub-managed policy assignment.
@@ -88,6 +109,9 @@ func (s *Store) PutDesiredPolicy(ctx context.Context, p domainfleet.DesiredPolic
 			reason = excluded.reason,
 			updated_ns = excluded.updated_ns
 	`, p.Name, string(p.NodeID), p.Cluster, p.YAML, p.Mode, p.SealedBy, p.Reason, p.Updated.UTC().UnixNano())
+	if err == nil {
+		s.wal.committed()
+	}
 	return err
 }
 

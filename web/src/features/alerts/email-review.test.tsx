@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { createFixtureClient } from '@/fixtures/client'
@@ -110,4 +110,25 @@ it('keeps a read-only session from reconciling a receipt', async () => {
   ).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Record relay outcome' })).toBeDisabled()
   expect(resolve).not.toHaveBeenCalled()
+  const form = screen.getByRole('form', { name: 'Verify email delivery' })
+  expect(within(form).getByText(/open the operator link/i)).toBeVisible()
+})
+
+it('shows OIDC viewer RBAC notice when viewer opens email delivery review', async () => {
+  const client = createFixtureClient()
+  client.auth = { me: () => Promise.resolve({ subject: 'u1', name: 'Viewer', email: 'v@example.test', role: 'viewer', source: 'oidc' }) }
+  const view = await client.alerts.read()
+  const row = view.alerts[0]!
+  const settings = view.channels!.find((entry) => entry.channel === 'email')!
+  settings.enabled = true
+  settings.revision = 'current'
+  const receipt = row.deliveries!.find((entry) => entry.channel === 'email')!
+  receipt.state = 'uncertain'
+  receipt.attempts = 2
+  receipt.message_id = '<viewer-id@relay.example.test>'
+  receipt.attempt_revision = 'current'
+  client.alerts.read = () => Promise.resolve(structuredClone(view))
+  await renderAt('/alerts?alert_id=' + row.id, client)
+  expect(await screen.findByText(/requires the operator or admin role/i)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Record relay outcome' })).toBeDisabled()
 })

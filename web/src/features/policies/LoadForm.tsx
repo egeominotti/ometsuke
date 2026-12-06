@@ -16,6 +16,8 @@ import { policyPath } from './policyWords'
 
 const TITLE = 'Load a policy in watch mode'
 const EFFECT = 'In watch mode the kernel only counts what the policy would have done. Nothing is refused or killed.'
+const YAML_PROBLEM_ID = 'load-yaml-problem'
+const REASON_PROBLEM_ID = 'load-reason-problem'
 
 function printableYaml(text: string) {
   return text
@@ -133,6 +135,7 @@ export function LoadForm({
           rows={14}
           value={keptText === undefined ? input : printableYaml(input)}
           aria-invalid={yamlProblem ? true : undefined}
+          aria-describedby={yamlProblem ? YAML_PROBLEM_ID : undefined}
           onChange={(event) => {
             request.current++
             setInput(event.target.value)
@@ -140,7 +143,7 @@ export function LoadForm({
             setError('')
           }}
         />
-        {yamlProblem && <SealAlert message={yamlProblem.message} />}
+        {yamlProblem && <SealAlert id={YAML_PROBLEM_ID} message={yamlProblem.message} />}
       </Field>
       {lints.length > 0 && (
         <div className="flex flex-col gap-[4px] border border-border bg-surface-sunken p-[10px]">
@@ -182,9 +185,10 @@ export function LoadForm({
           ref={reasonField}
           value={reason}
           aria-invalid={reasonProblem ? true : undefined}
+          aria-describedby={reasonProblem ? REASON_PROBLEM_ID : undefined}
           onChange={(event) => setReason(event.target.value)}
         />
-        {reasonProblem && <SealAlert message={reasonProblem.message} />}
+        {reasonProblem && <SealAlert id={REASON_PROBLEM_ID} message={reasonProblem.message} />}
       </Field>
       <div className="flex flex-wrap items-center gap-[12px]">
         <Button variant="primary" seal="approved" aria-disabled={seal.busy || undefined} onClick={load}>

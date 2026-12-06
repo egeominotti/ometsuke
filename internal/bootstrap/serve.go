@@ -216,6 +216,12 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	signSeed := signingSeedOrDefault(cfg.Enterprise.SigningKey, fleetWire.ed25519Seed)
 	wormUp, wormHTTP := wireWORMPusher(cfg.Enterprise)
 	srv := newServer(func(shutdown <-chan struct{}) http.Handler {
+		if fleetWire.broker != nil {
+			go func() {
+				<-shutdown
+				fleetWire.broker.Shutdown()
+			}()
+		}
 		return httpapi.New(httpapi.Deps{
 			Egress: egressService, EgressSource: egressSource(cfg), Alerts: alertService, Autonomy: delegated, Usage: decisions.meter, Protection: policyService, Assistant: wireAssistant(store, providers, events, decisions, policyService, delegated, alertService),
 			Viewer: viewer, Feed: hub, Agent: events.agent, Health: health, Audit: audit, Policies: catalog, Proposals: proposalSvc, MCP: agentTools,
@@ -261,7 +267,8 @@ func Serve(ctx context.Context, cfg Config, ln net.Listener, log *slog.Logger, l
 	if wormUp != nil && cfg.Enterprise.WORMS3Interval > 0 {
 		workers.Go(func() {
 			wormUp.RunScheduler(workerCtx, cfg.Enterprise.WORMS3Interval, func(c context.Context) ([]byte, error) {
-				return buildScheduledWORMArchive(c, audit, store, signSeed)
+				st := wormUp.Status()
+				return buildScheduledWORMArchive(c, audit, store, signSeed, st.LockMode, st.RetentionDays)
 			}, log)
 		})
 	}

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { UsageFilter } from '@/api/client'
-import { messageOf } from '@/api/hooks/loadable'
+import { toLoadable } from '@/api/hooks/loadable'
 import { useClient } from '@/api/provider'
 import { Button, ButtonLink } from '@/components/Button'
 import { Field, Select, TextInput } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionSeal } from '@/components/SectionSeal'
 import { StatePanel } from '@/components/StatePanel'
+import { InlineRetry } from '@/components/TextButton'
 import { useHelpSelection } from '../assistant/helpSelection'
 import { UsageFilters } from './UsageFilters'
 import { UsageReport } from './UsageReport'
@@ -30,7 +31,7 @@ export function ModelUsagePage() {
   useHelpSelection({ usage_from: active.from, usage_to: active.to })
   const periodUsage = useQuery({ queryKey: ['model-usage', active], queryFn: () => client.modelUsage(active.from, active.to) })
   const filterUsage = useQuery({ queryKey: ['model-usage', active, filters], queryFn: () => client.modelUsage(active.from, active.to, filters), enabled: filtered })
-  const view = filtered ? filterUsage : periodUsage
+  const view = toLoadable(filtered ? filterUsage : periodUsage)
   function changeRange(value: string) {
     setRange(value)
     if (value === 'custom') setCustom(active)
@@ -56,8 +57,33 @@ export function ModelUsagePage() {
       <UsageFilters groups={periodUsage.data?.groups ?? []} filters={filters} change={setFilters} />
       <span className="pb-[6px] font-mono text-code-sm text-ink-muted">{active.from} – {active.to} UTC</span>
     </div>
-    {view.isPending && <StatePanel state="loading">Reading model usage</StatePanel>}
-    {view.isError && <StatePanel state="error" onRetry={() => void view.refetch()}>{messageOf(view.error)}</StatePanel>}
-    {view.isSuccess && (view.data.totals.calls ? <UsageReport report={view.data} /> : <StatePanel state="empty">{filtered ? 'No provider calls matched these filters in this period.' : 'No provider calls were recorded in this period.'}</StatePanel>)}
+    {view.status === 'loading' && <StatePanel state="loading">Reading model usage</StatePanel>}
+    {view.status === 'error' && <StatePanel state="error" onRetry={() => view.retry()}>{view.message}</StatePanel>}
+    {view.status === 'ready' && (
+      <>
+        {view.failure !== undefined && (
+          <div role="alert" className="flex flex-wrap items-center gap-[12px] border border-danger bg-surface px-[14px] py-[8px] text-caption text-danger">
+            <span>{view.failure.message}</span>
+            <InlineRetry onRetry={() => view.failure?.retry()} />
+          </div>
+        )}
+        {view.data.totals.calls ? (
+          <UsageReport report={view.data} />
+        ) : (
+          <StatePanel state="empty">
+            {filtered ? (
+              <span className="flex flex-col items-start gap-[10px]">
+                <span>No provider calls matched these filters in this period.</span>
+                <Button variant="outline" size={28} onClick={() => setFilters({})}>
+                  Clear filters
+                </Button>
+              </span>
+            ) : (
+              'No provider calls were recorded in this period.'
+            )}
+          </StatePanel>
+        )}
+      </>
+    )}
   </>
 }

@@ -14,7 +14,7 @@ import (
 func (t tools) enterpriseTools() {
 	register(t, protocol.AuditVerify, "Verify the cryptographic SHA-256 hash chain of Ometsuke's append-only audit log.", schema[noArgs](), func(ctx context.Context, _ noArgs) (any, error) {
 		if t.AuditVerify == nil {
-			return audit.ChainReport{Valid: true, HeadHash: audit.GenesisHash, Reason: "Audit hash verifier unavailable."}, nil
+			return audit.ChainReport{Valid: false, HeadHash: audit.GenesisHash, Reason: "Audit hash verifier unavailable."}, nil
 		}
 		return t.AuditVerify(ctx)
 	})

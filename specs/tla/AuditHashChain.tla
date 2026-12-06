@@ -20,7 +20,7 @@ Genesis == <<"GENESIS">>
 VARIABLES
     chain,          \* Seq of [payload, prevHash, rowHash]
     tampered,       \* TRUE iff an adversary modified a stored row post-write
-    wormArchives    \* Set of exported WORM snapshots [len, headHash, validAtExport]
+    wormArchives    \* Set of exported WORM snapshots [len, headHash, validAtExport, tamperedAtExport]
 
 vars == <<chain, tampered, wormArchives>>
 
@@ -37,6 +37,9 @@ VerifyChain(c) ==
 TypeOK ==
     /\ Len(chain) <= MaxRows
     /\ tampered \in BOOLEAN
+    /\ \A w \in wormArchives :
+        /\ w.validAtExport \in BOOLEAN
+        /\ w.tamperedAtExport \in BOOLEAN
 
 Init ==
     /\ chain = <<>>
@@ -52,13 +55,14 @@ AppendAudit(p) ==
        IN  /\ chain' = Append(chain, row)
            /\ UNCHANGED <<tampered, wormArchives>>
 
-\* Export Ed25519-signed WORM archive (only records validAtExport = VerifyChain(chain)).
+\* Export Ed25519-signed WORM archive (certifies validAtExport via VerifyChain(chain)).
 ExportWORM ==
     /\ Len(chain) > 0
     /\ LET snap == [
-               len           |-> Len(chain),
-               headHash      |-> chain[Len(chain)].rowHash,
-               validAtExport |-> VerifyChain(chain)
+               len              |-> Len(chain),
+               headHash         |-> chain[Len(chain)].rowHash,
+               validAtExport    |-> VerifyChain(chain),
+               tamperedAtExport |-> tampered
            ]
        IN  /\ wormArchives' = wormArchives \cup {snap}
            /\ UNCHANGED <<chain, tampered>>
@@ -103,8 +107,9 @@ UntamperedChainAlwaysValid ==
 TamperAlwaysDetected ==
     (tampered = TRUE) => ~VerifyChain(chain)
 
-\* Invariant 3: A WORM archive marked validAtExport is NEVER produced from a tampered chain.
+\* Invariant 3: A WORM archive certifies validAtExport if and only if the chain was untampered at export.
 WORMNeverCertifiesTamperedChain ==
     \A w \in wormArchives :
-        (tampered = FALSE) => w.validAtExport = TRUE
+        /\ (w.validAtExport => ~w.tamperedAtExport)
+        /\ (~w.tamperedAtExport => w.validAtExport)
 =============================================================================

@@ -73,3 +73,12 @@ it('lets viewers read the proposed effect without offering an approval', async (
   expect(await first.findByText(/open the operator link/i)).toBeVisible()
   expect(first.queryByRole('button', { name: 'Approve connection blocking' })).toBeNull()
 })
+
+it('shows OIDC viewer RBAC message for executable approvals', async () => {
+  const client = await reviewClient()
+  client.auth = { me: () => Promise.resolve({ subject: 'u1', name: 'Viewer', email: 'v@example.test', role: 'viewer', source: 'oidc' }) }
+  await renderAt('/protection/autonomous', client)
+  const first = await firstTarget()
+  expect(await first.findByText(/requires the operator or admin role/i)).toBeVisible()
+  expect(first.queryByText(/open the operator link/i)).toBeNull()
+})

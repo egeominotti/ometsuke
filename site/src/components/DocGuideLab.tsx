@@ -39,7 +39,7 @@ const GUIDE_LAB_MAP: Record<string, DocLabConfig> = {
   'product-requirements': { sandboxTab: 'isometric', scenarioId: 'ai-prompt-injection', defaultView: 'simulator', labContext: 'Operator guarantees & zero auto-kill' },
   design: { sandboxTab: 'isometric', scenarioId: 'workload-egress-seal', defaultView: 'interactive', labContext: 'Flat-ink isometric console language' },
   security: { sandboxTab: 'kernel', scenarioId: 'ai-prompt-injection', defaultView: 'simulator', labContext: 'Ring 0 threat model & zero auto-enforce' },
-  'formal-verification': { sandboxTab: 'isometric', scenarioId: 'pq-reverse-rpc', defaultView: 'simulator', labContext: 'TLA+ / TLC 2.19 · 6 specs · 1.93M states verified' },
+  'formal-verification': { sandboxTab: 'isometric', scenarioId: 'pq-reverse-rpc', defaultView: 'simulator', labContext: 'TLA+ / TLC 2.19 · 6 specs · 1,936,802 states verified' },
   // Research & Verification
   'research/index': { sandboxTab: 'kernel', scenarioId: 'fileless-dfir', defaultView: 'simulator', labContext: 'Primary-source Tetragon & eBPF proofs' },
   'research/ebpf-fundamentals': { sandboxTab: 'kernel', scenarioId: 'ai-prompt-injection', defaultView: 'simulator', labContext: 'kprobes, BPF LSM fmod_ret & verifier' },
@@ -51,7 +51,7 @@ const GUIDE_LAB_MAP: Record<string, DocLabConfig> = {
   'research/defensive-evaluation': { sandboxTab: 'decision', scenarioId: 'mcp-read-only', defaultView: 'simulator', labContext: 'Adversarial prompt-injection evaluation' },
   'research/console-runtime-review': { sandboxTab: 'events', scenarioId: 'mcp-read-only', defaultView: 'interactive', labContext: 'API wiring & sealed transitions review' },
   'research/lab-validation': { sandboxTab: 'isometric', scenarioId: 'pq-reverse-rpc', defaultView: 'interactive', labContext: 'Real Debian 13 Linux 6.12 lab runs' },
-  contributing: { sandboxTab: 'isometric', scenarioId: 'mcp-read-only', defaultView: 'simulator', labContext: 'Architecture rules & Proxmox lab flow' },
+  contributing: { sandboxTab: 'isometric', scenarioId: 'mcp-read-only', defaultView: 'simulator', labContext: 'Architecture rules & Linux 6.12 Lab flow' },
   changelog: { sandboxTab: 'isometric', scenarioId: 'pq-reverse-rpc', defaultView: 'interactive', labContext: 'Release milestones & live console' },
 }
 

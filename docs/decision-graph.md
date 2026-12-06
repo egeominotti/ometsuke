@@ -1,6 +1,6 @@
 # Ometsuke decision graphs
 
-**Status (v0.1.0+).** The decision engine evaluates matching live and replayed entries across all five step kinds (`read`, `judged`, `investigated`, `check`, and `action`). The binary embeds `exec-in-container` plus **16 curated decision graph templates** (`/graphs/catalog`), supports comparative replay across revisions and thresholds (`/graphs/compare`), and provides a sealed live visual/YAML **Graph editor** (`/graphs/editor`) with `0600` persistence and hot-reload. [Embedded graph](../graphs/exec-in-container.yaml)
+**Status (v0.1.0+).** The decision engine evaluates matching live and replayed entries across all five step kinds (`read`, `judged`, `investigated`, `check`, and `action`). The binary embeds **18 decision graphs** (the built-in `exec-in-container` graph plus **17 curated catalog templates** at `/graphs/catalog`), supports comparative replay across revisions and thresholds (`/graphs/compare`), and provides a sealed live visual/YAML **Graph editor** (`/graphs/editor`) with `0600` persistence and hot-reload. [Embedded graph](../graphs/exec-in-container.yaml)
 
 ## 1. Why a decision graph instead of an unconstrained agent
 
@@ -17,13 +17,13 @@
 | `judged` | Pinned probability judge (`jev`, `Liquid AI`) compared against ordered `no_at` / `yes_at` thresholds | `yes`, `no`, `uncertain` |
 | `investigated` | Bounded LLM investigation over numbered, redacted evidence (requires configured LLM) | `yes`, `no`, `uncertain` |
 | `check` | Bounded CEL predicate that can inspect `route_confidence` accumulated so far | `yes`, `no` |
-| `action` | Terminal proposal (`isolate-container`, `kill-process`, `review`) opening a waiting case for a human seal | Ends evaluation |
+| `action` | Terminal proposal (`freeze-process` / `SIGSTOP`, `isolate-container`, `kill-process`, `review`) opening a waiting case for a human seal | Ends evaluation |
 
 ## 3. Graph file format and curated catalog
 
 Graphs are single YAML files loaded from embedded `graphs/*.yaml` and overridden or extended by `-graphs <dir>` (and sealed edits saved under `<data>/graphs/`). Duplicate graph names in the same directory, unknown keys, unreachable steps, cycles, or invalid CEL expressions are rejected on load.
 
-The console ships **16 curated templates** in `graphs/catalog/` covering container escape, credential theft, fileless `memfd` chains, cloud IMDS SSRF, crypto-miner egress, SSH lateral movement, `LD_PRELOAD` hijacks, BPF rootkit watch, `io_uring` evasion, kernel module tampering, sysctl tampering, log evasion, overlay-dropper egress, and runtime package drift — each linked to its MITRE ATT&CK techniques and required monitor-first TracingPolicies.
+The console ships **17 curated catalog templates** in `graphs/catalog/` (**18 decision graphs** total including the embedded `exec-in-container` graph) covering AI-agent hijacks (`ai-agent-hijack`), container escape, credential theft, fileless `memfd` chains, cloud IMDS SSRF, crypto-miner egress, SSH lateral movement, `LD_PRELOAD` hijacks, BPF rootkit watch, `io_uring` evasion, kernel module tampering, sysctl tampering, log evasion, overlay-dropper egress, and runtime package drift — each linked to its MITRE ATT&CK techniques and required monitor-first TracingPolicies.
 
 ### Shipped `exec-in-container` example
 
@@ -87,7 +87,7 @@ steps:
 | `proposition`, `evidence {scope, window, max_entries}` | `judged`, `investigated` | Claim to score or investigate over `process-tree` or `container` evidence (1s–1h, max 40 entries) |
 | `no_at`, `yes_at` | `judged` | Ordered thresholds (`0 <= no_at < yes_at <= 1`) |
 | `yes`, `no`, `uncertain` | Non-terminal | Next step ID or `close` (`uncertain` applies to `judged` and `investigated`) |
-| `propose` | `action` | `isolate-container`, `kill-process`, or `review` — opens a waiting case; never auto-executes |
+| `propose` | `action` | `freeze-process` (non-destructive `SIGSTOP`), `isolate-container`, `kill-process`, or `review` — opens a waiting case; never auto-executes |
 | `says {yes, no, uncertain}` | Optional | Short overview labels (≤ 40 chars each) |
 
 ## 4. Bounded CEL expression environment

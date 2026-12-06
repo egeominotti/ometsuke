@@ -128,7 +128,7 @@ const CORE_DOCS: DocEntry[] = [
   {
     slug: 'decision-graph',
     title: 'Decision Graphs & Judges',
-    summary: 'Versioned YAML graphs with bounded CEL predicates, probability gauges, 16 curated graphs, and replay diff.',
+    summary: 'Versioned YAML graphs with bounded CEL predicates, probability gauges, 18 decision graphs (17 catalog + built-in), and replay diff.',
     source: 'docs/decision-graph.md',
     section: 'Decisions, AI & Fleet',
     icon: 'decision',
@@ -190,7 +190,7 @@ const CORE_DOCS: DocEntry[] = [
   {
     slug: 'architecture/adapters',
     title: 'Adapters Layer',
-    summary: 'Tetragon gRPC, replay, SQLite WAL storage, Linux procfs/hostinfo, HTTP API, 23-tool MCP server, and web embed.',
+    summary: 'Tetragon gRPC, replay, SQLite WAL storage, Linux procfs/hostinfo, HTTP API, 28-tool MCP server, and web embed.',
     source: 'docs/architecture/adapters.md',
     section: 'Architecture & Security',
     icon: 'settings',
@@ -238,7 +238,7 @@ const CORE_DOCS: DocEntry[] = [
   {
     slug: 'formal-verification',
     title: 'Formal Verification (TLA+ / TLC)',
-    summary: '6 exhaustive TLA+ formal specifications verified with TLC 2.19 across 1.93M states (Four-Eyes, Zero Auto-Enforce, PQ Fleet, Reverse RPC, Audit Chain).',
+    summary: '6 exhaustive TLA+ formal specifications verified with TLC 2.19 across 1,936,802 states (Four-Eyes, Zero Auto-Enforce, PQ Fleet, Reverse RPC, Audit Chain).',
     source: 'docs/formal-verification.md',
     section: 'Architecture & Security',
     icon: 'enforce',
