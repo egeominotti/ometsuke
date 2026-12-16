@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	cel.dev/cel-go v0.33.4
-	github.com/anthropics/anthropic-sdk-go/v2 v2.15.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.21.0
 	github.com/cilium/ebpf v0.22.0
 	github.com/cilium/tetragon/api v1.8.0
 	github.com/google/jsonschema-go v0.4.3
