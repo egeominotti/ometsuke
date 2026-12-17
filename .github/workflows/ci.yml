@@ -105,8 +105,9 @@ jobs:
           kind: race
           save: "true"
 
+      # Build every test first: on a cold cache, compiles beside the timed tests starve them.
       - name: Test
-        run: go test -race -count=1 -skip '^TestWALStaysBoundedUnderReaders$' ./...
+        run: go test -race -count=1 -run '^$' ./... && go test -race -count=1 -skip '^TestWALStaysBoundedUnderReaders$' ./...
 
   # The bound of the SQLite write-ahead log under eight readers, the longest
   # test, without -race: the race build is ten times slower, ingests a fifth of
@@ -140,7 +141,6 @@ jobs:
           go test -count=1 -v -run '^TestDecisionPublisherBoundsABurst$' ./internal/bootstrap/ | tee "$RUNNER_TEMP/burst.log"
           grep -q '^--- PASS: TestDecisionPublisherBoundsABurst ' "$RUNNER_TEMP/burst.log"
           grep -q 'PASS: TestDecisionPublisherBoundsABurst/20000 ' "$RUNNER_TEMP/burst.log"
-
 
   # The web console: its sources, its generated files and the build committed
   # at internal/adapter/web/dist.
