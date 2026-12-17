@@ -4,6 +4,8 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Changed
 
 - Ometsuke is now licensed under the MIT License. Releases up to v0.0.2 remain under Apache-2.0. The public site and README no longer carry plans, pilots or gated documentation: the project, its documentation and every feature are free.
@@ -181,7 +183,8 @@ The ledger core.
 - End-to-end tests that build the binary and check it from outside.
 - CI on every push and pull request, and release archives for linux/amd64, linux/arm64 and darwin/arm64 with `checksums.txt`.
 
-[Unreleased]: https://github.com/egeominotti/ometsuke/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/egeominotti/ometsuke/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/egeominotti/ometsuke/compare/v0.0.2...v0.2.0
 [0.1.0]: https://github.com/egeominotti/ometsuke/compare/v0.0.2...v0.1.0
 [0.0.2]: https://github.com/egeominotti/ometsuke/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/egeominotti/ometsuke/releases/tag/v0.0.1

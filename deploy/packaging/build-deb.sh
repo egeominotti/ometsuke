@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Builds a self-contained Debian .deb package for Ometsuke using dpkg-deb.
 # Usage: deploy/packaging/build-deb.sh <version> <arch: amd64|arm64> <binary-path> <out-dir>
-VERSION="${1:-0.1.0}"
+VERSION="${1:-0.2.0}"
 ARCH="${2:-amd64}"
 BIN_PATH="${3:-dist/ometsuke}"
 OUT_DIR="${4:-dist}"

@@ -17,8 +17,8 @@ Ometsuke is pre-1.0. Only the latest release receives security fixes; there are 
 
 | Version | Supported |
 |---|---|
-| 0.1.0 | Yes |
-| 0.0.x | Upgrade to 0.1.0 |
+| 0.2.0 | Yes |
+| 0.1.x and 0.0.x | Upgrade to 0.2.0 |
 
 ## Security model in brief
 

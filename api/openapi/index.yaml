@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ometsuke API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Ometsuke records kernel events, evaluates decision graphs and presents the
     evidence for operator review. The console reads the ledger, cases,

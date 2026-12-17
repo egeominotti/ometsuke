@@ -2,7 +2,7 @@
 name: ometsuke
 arch: ${ARCH:-amd64}
 platform: linux
-version: ${VERSION:-0.1.0}
+version: ${VERSION:-0.2.0}
 section: admin
 priority: optional
 maintainer: Ometsuke Maintainers <security@ometsuke.invalid>

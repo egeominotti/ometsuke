@@ -60,6 +60,6 @@ To upgrade, stop the unit, back up its state, install the verified replacement b
 
 ## Native packages & distroless container
 
-- **Debian/Ubuntu `.deb` (zero external tools):** Run `./deploy/packaging/build-deb.sh 0.1.0 amd64 ./ometsuke` to assemble an installable `.deb` bundling `/usr/local/bin/ometsuke`, the systemd unit, the optional read-only forensics capability drop-in, and `postinst`/`prerm` maintainer scripts.
+- **Debian/Ubuntu `.deb` (zero external tools):** Run `./deploy/packaging/build-deb.sh 0.2.0 amd64 ./ometsuke` to assemble an installable `.deb` bundling `/usr/local/bin/ometsuke`, the systemd unit, the optional read-only forensics capability drop-in, and `postinst`/`prerm` maintainer scripts.
 - **RPM & nFPM (`deploy/packaging/nfpm.yaml`):** Build `.deb` and `.rpm` packages with `nfpm package -f deploy/packaging/nfpm.yaml -p rpm`.
 - **Distroless container (`deploy/docker/Dockerfile`):** Multi-stage `CGO_ENABLED=0` static build on `gcr.io/distroless/static-debian12:nonroot` for Kubernetes or container hosts.
