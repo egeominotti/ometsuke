@@ -197,8 +197,8 @@ export function PublicDefenseStack() {
               <span className="font-mono text-label uppercase text-ink-muted">{active.code}</span>
               <Tag tone={active.tone}>{active.badge}</Tag>
             </div>
-            <Link to="/access" className="font-mono text-code-sm text-link hover:text-ink">
-              Request specs
+            <Link to="/docs/architecture/overview" className="font-mono text-code-sm text-link hover:text-ink">
+              Read the architecture
             </Link>
           </div>
           <div className="text-caption font-semibold text-ink">{active.title}</div>

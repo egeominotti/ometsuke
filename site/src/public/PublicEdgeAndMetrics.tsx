@@ -72,10 +72,10 @@ export function PublicEdgeAndMetrics() {
             </p>
           </div>
           <Link
-            to="/access"
+            to="/docs/fleet-and-auth"
             className="inline-flex h-[36px] items-center border border-border-strong bg-surface-raised px-[16px] text-body-strong text-ink hover:border-live rounded-sm"
           >
-            Request benchmark dossier
+            Read the fleet guide
           </Link>
         </div>
 
@@ -157,7 +157,7 @@ export function PublicEdgeAndMetrics() {
             </div>
             <div className="border border-border bg-surface-sunken px-[14px] py-[10px] font-mono text-[11px] text-ink-muted">
               Measured data: throughput and latency come from our Debian 13 (Linux 6.12) lab benchmarks; state count
-              comes from exhaustive formal model checking. Reproducible benchmark scripts are included in the dossier.
+              comes from exhaustive formal model checking. Reproducible benchmark scripts ship in the open repository.
             </div>
           </div>
         </div>

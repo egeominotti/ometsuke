@@ -8,7 +8,6 @@ import { HostIcon, PolicyIcon, RouteIcon, WatchIcon } from '@/generated/icons'
 import { HomeAiEraSection } from './HomeAiEraSection'
 import { HomeAiSection } from './HomeAiSection'
 import { HomeComplianceSection } from './HomeComplianceSection'
-import { HomeEngagementSection } from './HomeEngagementSection'
 import { HomeFormalProofSection } from './HomeFormalProofSection'
 import { HomeFourEyesSection } from './HomeFourEyesSection'
 import { HomeHeroSection } from './HomeHeroSection'
@@ -16,7 +15,7 @@ import { HomeUseCasesSection } from './HomeUseCasesSection'
 import { buildPillars, GALLERY, PIPELINE_STAGES, QUICKSTART_TABS } from './homeData'
 
 export function HomePage() {
-  const [qsTab, setQsTab] = useState<(typeof QUICKSTART_TABS)[number]['id']>('pq-fleet')
+  const [qsTab, setQsTab] = useState<(typeof QUICKSTART_TABS)[number]['id']>('install')
   const [consoleView, setConsoleView] = useState<'interactive' | 'captures'>('interactive')
   const [shotIdx, setShotIdx] = useState(0)
 
@@ -123,14 +122,11 @@ export function HomePage() {
       {/* HOW OMETSUKE USES AI SAFELY */}
       <HomeAiSection />
 
-      {/* ENTERPRISE ENGAGEMENT TIERS & INTERACTIVE PILOT CONFIGURATOR */}
-      <HomeEngagementSection />
-
       {/* QUICKSTART COMMANDS */}
       <Panel id="quickstart" className="p-[20px]">
         <div className="mb-[12px] flex flex-wrap items-baseline justify-between gap-[8px]">
           <h2 className="m-0 font-display text-heading font-medium text-ink">
-            Deploy in 60 seconds — single host, local 9-stage lab, or unlimited PQ fleet
+            Install in one command, then grow to a local lab or a Post-Quantum fleet
           </h2>
           <Link to="/docs/installation" className="text-body-strong text-link">
             Full installation &amp; hardening guide →

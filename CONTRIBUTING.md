@@ -49,4 +49,4 @@ The private service trial in `TestLabWorkloadEgress` has its own enforcement gat
 
 An enforcement test requires the maintainer's explicit approval in the session. A live provider test also requires approval before sending an evidence document or spending against a key. Record the revision, commands, results and skipped cases in the lab report. [Operations guide](docs/operations.md)
 
-Report security problems privately, as [SECURITY.md](SECURITY.md) says. By contributing you agree that your contribution is licensed under the [Apache License, Version 2.0](LICENSE).
+Report security problems privately, as [SECURITY.md](SECURITY.md) says. By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import { ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, API_VERSION, assetUrl } from '@/data/content'
+import { ALL_GRAPHS, ALL_MCP_TOOLS, ALL_POLICIES, API_VERSION, assetUrl, demoUrl } from '@/data/content'
 import { SearchIcon } from '@/generated/icons'
 import { Wordmark } from '@/generated/Wordmark'
 import { useTheme } from '@/theme/ThemeContext'
@@ -38,7 +38,7 @@ export function Topbar({ onOpenSearch, onToggleMenu, menuOpen }: TopbarProps) {
           {menuOpen ? 'Close' : 'Menu'}
         </button>
 
-        <Link to="/" className="flex shrink-0 items-center gap-[10px] text-ink hover:text-ink" aria-label="Ometsuke documentation home">
+        <Link to="/" className="flex shrink-0 items-center gap-[10px] text-ink hover:text-ink" aria-label="Ometsuke home">
           <img src={assetUrl('ometsuke-mark.svg')} alt="" width={24} height={24} className="block shrink-0" />
           <span className="inline-flex text-ink">
             <Wordmark height={15} />
@@ -93,12 +93,12 @@ export function Topbar({ onOpenSearch, onToggleMenu, menuOpen }: TopbarProps) {
           {theme === 'dark' ? 'Light' : 'Dark'}
         </button>
 
-        <Link
-          to="/#enterprise-pilot"
+        <a
+          href={demoUrl()}
           className="hidden h-[28px] items-center bg-accent px-[10px] text-label uppercase tracking-[0.06em] text-on-accent hover:opacity-90 rounded-sm sm:inline-flex"
         >
-          Start Pilot
-        </Link>
+          Live demo
+        </a>
       </div>
     </header>
   )

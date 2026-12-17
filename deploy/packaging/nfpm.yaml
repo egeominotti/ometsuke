@@ -8,7 +8,7 @@ priority: optional
 maintainer: Ometsuke Maintainers <security@ometsuke.invalid>
 description: Open web console, CEL decision engine and DFIR workbench for Cilium Tetragon.
 homepage: https://github.com/egeominotti/ometsuke
-license: Apache-2.0
+license: MIT
 
 scripts:
   preinstall: deploy/packaging/preinstall.sh

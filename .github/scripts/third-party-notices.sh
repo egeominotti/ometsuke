@@ -35,7 +35,7 @@ print_licence_files() {
 cat <<'EOF'
 Third-party notices for Ometsuke
 
-Ometsuke is licensed under the Apache License, Version 2.0 (see LICENSE). The
+Ometsuke is licensed under the MIT License (see LICENSE). The
 ometsuke binary also contains the third-party components listed below, each
 under its own licence, reproduced here as its authors distribute it.
 

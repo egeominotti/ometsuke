@@ -6,7 +6,6 @@ import { PublicDashboardPreview, type DashTab } from './PublicDashboardPreview'
 import { PublicEdgeAndMetrics } from './PublicEdgeAndMetrics'
 import { PublicHero } from './PublicHero'
 import { PublicHowItWorks } from './PublicHowItWorks'
-import { PublicPilotSection } from './PublicPilotSection'
 import { PublicScenarios } from './PublicScenarios'
 
 export function PublicHomePage() {
@@ -28,7 +27,6 @@ export function PublicHomePage() {
       <PublicHowItWorks onSelectConsoleTab={openConsoleTab} />
       <PublicBuyers />
       <PublicCompliance />
-      <PublicPilotSection />
     </div>
   )
 }

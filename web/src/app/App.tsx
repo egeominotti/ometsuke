@@ -4,6 +4,8 @@ import type { ConsoleClient } from '@/api/client'
 import { ClientProvider } from '@/api/provider'
 import { NotYetProvider } from '@/components/NotYet'
 import { RootBoundary } from './boundaries'
+import { DemoNotice } from './DemoNotice'
+import { INSTALL_HREF, isPublicDemo, routerBase } from './demo'
 import { type LinkRefusals, LinkRefused } from './LinkRefused'
 import { HelpSelectionProvider } from '@/features/assistant/helpSelection'
 import { AppRoutes } from './routes'
@@ -24,7 +26,8 @@ export function App({ client, extra, refusals }: { client: ConsoleClient; extra?
   return (
     <RootBoundary>
       <Providers client={client}>
-        <BrowserRouter>
+        {isPublicDemo() && <DemoNotice installHref={INSTALL_HREF} />}
+        <BrowserRouter basename={routerBase()}>
           <AppRoutes extra={extra} />
         </BrowserRouter>
         {refusals !== undefined && <LinkRefused refusals={refusals} />}

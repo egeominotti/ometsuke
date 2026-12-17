@@ -20,7 +20,7 @@ export const BUYER_PERSONAS: BuyerPersona[] = [
     pain:
       'Regulators now demand cryptographic proof of human oversight, tamper-evident logs, and post-quantum readiness. Proprietary black-box EDRs cannot prove what happened in Ring 0 or guarantee an AI playbook will not take down production.',
     outcome:
-      'Ometsuke ships auditable Four-Eyes approvals, SHA-256 WORM archives, and 6 TLC-verified TLA+ proofs in a self-hosted Apache-2.0 binary you fully own.',
+      'Ometsuke ships auditable Four-Eyes approvals, SHA-256 WORM archives, and 6 TLC-verified TLA+ proofs in a self-hosted, MIT-licensed binary you fully own.',
     proofs: [
       { metric: '5', label: 'Frameworks mapped live' },
       { metric: '1.94M', label: 'Formal states verified' },
@@ -31,8 +31,8 @@ export const BUYER_PERSONAS: BuyerPersona[] = [
       'Scheduled S3 Object Lock (COMPLIANCE) WORM archival with offline verify-audit CLI',
       'Dual-operator WebCrypto P-256 / Ed25519 seals with replay-proof SQLite CAS',
     ],
-    ctaLabel: 'Map your compliance pilot →',
-    ctaHref: '#enterprise-pilot',
+    ctaLabel: 'See the compliance evidence ↓',
+    ctaHref: '#compliance',
   },
   {
     id: 'platform',
@@ -53,8 +53,8 @@ export const BUYER_PERSONAS: BuyerPersona[] = [
       'Automated lockout hazard detection for systemd, sshd, containerd, and kubelet',
       'Air-gap offline Linux tarballs, verified Helm charts, and ArgoCD/Flux GitOps bundles',
     ],
-    ctaLabel: 'Estimate your fleet rollout →',
-    ctaHref: '#enterprise-pilot',
+    ctaLabel: 'Install and roll out ↓',
+    ctaHref: '#quickstart',
   },
   {
     id: 'ai-sec',

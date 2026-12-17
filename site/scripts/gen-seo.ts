@@ -90,12 +90,19 @@ export function buildLlmsTxt(origin: string): string {
     '- Formal verification: 1,936,802 states exhaustively checked across 6 safety models with 0 violations.',
     '- Fail-safe agent rollback: 60-second deadman timer automatically reverts enforced rules if Hub heartbeat is lost.',
     '',
+    '## Free and Open Source',
+    '- License: MIT License. Every feature, the documentation, and the source code are free.',
+    '- Source code: https://github.com/egeominotti/ometsuke',
+    '- Install: curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh | sh',
+    '',
     '## Public Pages',
-    `- [Product Overview](${o}/): interactive console preview covering Fleet Overview, Kernel Live, Firewall Live, Memory Forensics, Live Activity, and Human Approvals.`,
-    `- [Technical Dossier Access](${o}/access): controlled access to architecture notes, formal verification summaries, and 14-day staging pilots.`,
+    `- [Product Overview](${o}/): Fleet Overview, Kernel Live, Firewall Live, Memory Forensics, Live Activity, and Human Approvals.`,
+    `- [Live Demo](${o}/demo/): the real console in the browser on synthetic data, nothing leaves the page.`,
+    `- [Documentation](${o}/docs): guides, policy and graph catalogs, HTTP API, and agent tool references.`,
+    `- [Installation](${o}/docs/installation): one command installer with checksum verification.`,
     '',
     '## Contact',
-    '- General & Pilots: mailto:hello@ometsuke.dev',
+    '- General: mailto:hello@ometsuke.dev',
     '- Security Disclosure: mailto:security@ometsuke.dev',
     `- Security Policy: ${o}/.well-known/security.txt`,
     '',
@@ -139,7 +146,7 @@ export function buildRouteJsonLd(params: {
       contactPoint: [
         {
           '@type': 'ContactPoint',
-          contactType: 'sales',
+          contactType: 'technical support',
           email: 'hello@ometsuke.dev',
           availableLanguage: ['English', 'Italian'],
         },
@@ -188,6 +195,9 @@ export function buildRouteJsonLd(params: {
       image: `${rootUrl}og-card.png`,
       description: params.description,
       publisher: { '@id': orgId },
+      license: 'https://opensource.org/license/mit',
+      isAccessibleForFree: true,
+      codeRepository: 'https://github.com/egeominotti/ometsuke',
       featureList: [
         'Kernel Live operating system telemetry',
         'Firewall Live per-workload outbound egress control',
@@ -199,12 +209,12 @@ export function buildRouteJsonLd(params: {
         'EU NIS2, DORA, EU AI Act, SOC 2, and ISO 27001 evidence export',
       ],
     })
-  } else if (params.route === '/access') {
+  } else {
     graph.push({
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Ometsuke', item: rootUrl },
-        { '@type': 'ListItem', position: 2, name: 'Technical Dossier Access', item: pageUrl },
+        { '@type': 'ListItem', position: 2, name: params.title.split(' | ')[0], item: pageUrl },
       ],
     })
   }

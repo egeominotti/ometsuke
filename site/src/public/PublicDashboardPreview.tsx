@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { cx, Tag } from '@/components/Primitives'
+import { demoUrl } from '@/data/content'
 import { DashboardApprovalsPanel, type GateNote, type SealPhase } from './DashboardApprovalsPanel'
 import { INITIAL_EVENTS, INITIAL_HOSTS, type DemoEvent, type DemoHost } from './dashboardDemoData'
 import { DashboardFirewallLive } from './DashboardFirewallLive'
@@ -216,9 +216,9 @@ export function PublicDashboardPreview({
                 </button>
               ))}
             </div>
-            <Link to="/access" className="font-mono text-code-sm text-link hover:text-ink">
-              Request live evaluation
-            </Link>
+            <a href={demoUrl()} className="font-mono text-code-sm text-link hover:text-ink">
+              Open the full console demo
+            </a>
           </div>
 
           <div className="p-[16px] lg:p-[20px]">

@@ -1,5 +1,5 @@
 import { cx, Panel, Tag } from '@/components/Primitives'
-import { ALL_POLICIES, API_VERSION, assetUrl, STARTER_PACKS } from '@/data/content'
+import { ALL_POLICIES, API_VERSION, assetUrl, demoUrl, GITHUB_URL, STARTER_PACKS } from '@/data/content'
 import { HeroIsometricStack } from './HeroIsometricStack'
 
 export function HomeHeroSection() {
@@ -13,7 +13,7 @@ export function HomeHeroSection() {
             ometsuke.dev
           </span>
           <span className="text-border-strong">/</span>
-          <span className="text-ink-muted">v{API_VERSION} · APACHE-2.0</span>
+          <span className="text-ink-muted">v{API_VERSION} · MIT · FREE &amp; OPEN SOURCE</span>
           <span className="hidden text-border-strong sm:inline">/</span>
           <span className="hidden text-live sm:inline">SELF-HOSTED · ZERO SAAS LOCK-IN</span>
         </div>
@@ -22,8 +22,8 @@ export function HomeHeroSection() {
             TLC 2.19: 1,936,802 STATES · 0 ERR
           </a>
           <span className="hidden text-border-strong md:inline">·</span>
-          <a href="#enterprise-pilot" className="hidden text-warning hover:text-ink md:inline">
-            14-DAY ENTERPRISE PILOT →
+          <a href={GITHUB_URL} className="hidden text-success hover:text-ink md:inline">
+            FREE &amp; OPEN SOURCE · MIT →
           </a>
         </div>
       </div>
@@ -64,10 +64,10 @@ export function HomeHeroSection() {
 
             <div className="flex flex-wrap items-center gap-[8px]">
               <a
-                href="#enterprise-pilot"
+                href={demoUrl()}
                 className="inline-flex h-[38px] items-center bg-accent px-[14px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
               >
-                Start 14-day pilot →
+                Open the live demo →
               </a>
               <a
                 href="#live-sandbox"

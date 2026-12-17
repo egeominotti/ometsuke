@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { cx, Tag } from '@/components/Primitives'
 
 type CellTone = 'good' | 'warn' | 'muted'
@@ -97,9 +98,9 @@ const OFFERINGS = [
   },
   {
     num: '04',
-    title: 'Signed Compliance & Pilots',
+    title: 'Signed Compliance Evidence',
     kpi: '5 frameworks',
-    body: 'Hash-chained audit archives, offline deployment bundles, and reproducible benchmark proofs delivered during a guided evaluation.',
+    body: 'Hash-chained audit archives, offline deployment bundles, and reproducible benchmark proofs you can rerun from the open repository.',
   },
 ] as const
 
@@ -141,12 +142,12 @@ export function PublicComparison() {
               Ometsuke focuses specifically on self-hosted 64-bit Linux servers, ARM64 edge nodes, and AI agents.
             </p>
           </div>
-          <a
-            href="#pilot"
+          <Link
+            to="/docs/architecture/quality"
             className="inline-flex h-[36px] items-center bg-accent px-[16px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
           >
-            Request reproducible benchmarks
-          </a>
+            Reproduce the benchmarks
+          </Link>
         </div>
 
         {/* Measured KPI bar */}

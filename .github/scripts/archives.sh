@@ -77,6 +77,8 @@ for target in "${targets[@]}"; do
   if [[ "$os" == linux ]]; then
     mkdir -p "$dir/deploy/systemd"
     install -m 0644 deploy/systemd/ometsuke.service "$dir/deploy/systemd/"
+    # scripts/get.sh --stack runs this copy, covered by the archive checksum.
+    install -m 0755 scripts/install-stack.sh "$dir/install-stack.sh"
   fi
   install -m 0644 LICENSE README.md CHANGELOG.md "$inventory/THIRD_PARTY_NOTICES" "$dir/"
   install -m 0644 testdata/recordings/README.md testdata/recordings/*.jsonl testdata/recordings/*.containers.json "$dir/recordings/"

@@ -22,7 +22,7 @@ export const ALL_ENDPOINTS: ApiEndpoint[] = refRaw.api.endpoints as ApiEndpoint[
 export const MCP_PREFACE: string = refRaw.mcp.preface
 export const ALL_MCP_TOOLS: McpToolItem[] = refRaw.mcp.tools as McpToolItem[]
 
-export { assetUrl } from './assetUrl'
+export { assetUrl, demoUrl, GITHUB_URL } from './assetUrl'
 
 export const UNIFIED_SEARCH: SearchRecord[] = [
   ...(searchDocsRaw as SearchRecord[]),

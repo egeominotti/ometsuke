@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { LANDING_TITLE } from '../src/data/titles.ts'
 import { buildRouteJsonLd, OG_IMAGE_ALT } from './gen-seo.ts'
 import { DOCS_MANIFEST } from './manifest.ts'
 
@@ -10,7 +11,6 @@ const ssrDir = join(siteDir, 'dist-ssr')
 const rawBase = process.env.VITE_BASE_PATH || '/'
 const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
 const siteOrigin = (process.env.SITE_ORIGIN || 'https://ometsuke.dev').replace(/\/$/, '')
-const unlockDocs = process.env.VITE_UNLOCK_DOCS === '1'
 const ogImageUrl = `${siteOrigin}${base}og-card.png`
 const buildDate = new Date().toISOString().slice(0, 10)
 
@@ -26,23 +26,6 @@ interface RouteMeta {
 }
 
 function buildRoutes(): RouteMeta[] {
-  if (!unlockDocs) {
-    return [
-      {
-        route: '/',
-        title: 'Ometsuke | Linux Security for Servers, IoT, and AI Agents',
-        description:
-          'Self-hosted Linux runtime security for servers, ARM64 IoT edge, and AI agents. Kernel Live, Firewall Live, Memory Forensics, Hub offloading, and zero auto-kill.',
-      },
-      {
-        route: '/access',
-        title: 'Technical Dossier Access | Ometsuke',
-        description:
-          'Request controlled access to Ometsuke technical documentation, formal verification artifacts, and self-hosted staging evaluation packages.',
-      },
-    ]
-  }
-
   const catalog = JSON.parse(readFileSync(join(siteDir, 'src/generated/catalog.json'), 'utf8')) as {
     policies: unknown[]
     packs: unknown[]
@@ -63,8 +46,14 @@ function buildRoutes(): RouteMeta[] {
   return [
     {
       route: '/',
-      title: 'Ometsuke | Technical Documentation and Console',
-      description: `Ometsuke technical portal with ${policyCount} policies, ${packCount} packs, ${graphCount} graphs, ${endpointCount} HTTP endpoints, and ${mcpTotal} MCP tools.`,
+      title: LANDING_TITLE,
+      description:
+        'Free, open-source (MIT) self-hosted Linux runtime security for servers, ARM64 IoT edge, and AI agents. Kernel Live, Firewall Live, Memory Forensics, Hub offloading, and zero auto-kill.',
+    },
+    {
+      route: '/docs',
+      title: 'Documentation | Ometsuke',
+      description: `Ometsuke documentation with ${policyCount} policies, ${packCount} packs, ${graphCount} graphs, ${endpointCount} HTTP endpoints, and ${mcpTotal} MCP tools.`,
     },
     {
       route: '/playground',
@@ -192,11 +181,6 @@ for (const item of routes) {
   }
 }
 
-// Keep internal console screenshots out of the public build unless explicitly unlocked.
-if (!unlockDocs) {
-  rmSync(join(distDir, 'screenshots'), { recursive: true, force: true })
-}
-
 // Dedicated 404.html with noindex and no homepage canonical to prevent mixed signals.
 const notFoundHtml = renderDocument({
   route: '/404',
@@ -226,5 +210,5 @@ writeFileSync(
 
 rmSync(ssrDir, { recursive: true, force: true })
 console.log(
-  `Pre-rendered ${routes.length} static routes + 404.html into site/dist (mode=${unlockDocs ? 'unlocked' : 'public-locked'}, origin=${siteOrigin}, base=${base}).`,
+  `Pre-rendered ${routes.length} static routes + 404.html into site/dist (mode=public, origin=${siteOrigin}, base=${base}).`,
 )

@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { cx, Tag } from '@/components/Primitives'
+import { demoUrl } from '@/data/content'
 
 interface BuyerTrack {
   id: string
@@ -116,10 +118,10 @@ export function PublicBuyers() {
             </p>
           </div>
           <a
-            href="#pilot"
+            href={demoUrl()}
             className="inline-flex h-[36px] items-center bg-accent px-[16px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
           >
-            Choose your plan
+            Open the live demo
           </a>
         </div>
 
@@ -190,12 +192,12 @@ export function PublicBuyers() {
 
             <div className="mt-[18px] flex flex-wrap items-center justify-between gap-[8px] border-t border-border pt-[14px]">
               <span className="font-mono text-[11px] text-ink-muted">Scales from 1 host to global fleets</span>
-              <a
-                href="#pilot"
+              <Link
+                to="/docs/installation"
                 className="inline-flex h-[34px] items-center border border-border-strong bg-surface px-[14px] text-label uppercase tracking-[0.06em] text-ink hover:bg-surface-raised rounded-sm"
               >
-                Get started
-              </a>
+                Install
+              </Link>
             </div>
           </div>
         </div>

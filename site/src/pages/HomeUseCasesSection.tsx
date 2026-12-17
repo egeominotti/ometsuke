@@ -25,10 +25,10 @@ export function HomeUseCasesSection() {
             </p>
           </div>
           <a
-            href="#enterprise-pilot"
+            href="#quickstart"
             className="inline-flex h-[34px] items-center bg-accent px-[14px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
           >
-            Start 14-day pilot →
+            Install in one command ↓
           </a>
         </div>
 
@@ -103,7 +103,7 @@ export function HomeUseCasesSection() {
             </div>
 
             <div className="mt-[16px] flex flex-wrap items-center justify-between gap-[8px] border-t border-border pt-[12px]">
-              <span className="font-mono text-[11px] text-ink-muted">Apache-2.0 core · Zero lock-in</span>
+              <span className="font-mono text-[11px] text-ink-muted">MIT licensed · Zero lock-in</span>
               <a
                 href={active.ctaHref}
                 className="inline-flex h-[32px] items-center border border-border-strong bg-surface-sunken px-[12px] text-label uppercase tracking-[0.06em] text-ink hover:bg-surface-raised rounded-sm"

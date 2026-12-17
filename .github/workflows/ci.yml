@@ -43,7 +43,7 @@ jobs:
 
       - name: Lint GitHub workflows and local actions
         run: |
-          shellcheck .github/actions/service/{run,save}
+          shellcheck .github/actions/service/{run,save} scripts/get.sh .github/scripts/get-smoke.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
       - name: Formatting
@@ -89,6 +89,7 @@ jobs:
             GOOS="${target%/*}" GOARCH="${target#*/}" go build -o /dev/null ./cmd/ometsuke
           done
           .github/scripts/install-smoke.sh
+          .github/scripts/get-smoke.sh
 
   # The architecture tests, the end-to-end tests of the built binary and every
   # other test, under the race detector; never -short. The long WAL test runs

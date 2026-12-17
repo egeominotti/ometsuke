@@ -10,6 +10,7 @@ on:
     paths:
       - "site/**"
       - "docs/**"
+      - "web/**"
       - "api/openapi.yaml"
       - "policies/**"
       - "graphs/**"
@@ -55,9 +56,11 @@ jobs:
         id: pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
-      - name: Install site dependencies
+      - name: Install site and console dependencies
         working-directory: site
-        run: bun install --frozen-lockfile
+        run: |
+          bun install --frozen-lockfile
+          bun install --cwd ../web --frozen-lockfile
 
       - name: Typecheck, test, audit and build static documentation
         working-directory: site

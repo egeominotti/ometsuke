@@ -45,10 +45,19 @@ describe('SEO, social, manifest, favicon, and JSON-LD generation', () => {
   test('buildLlmsTxt has zero dashes and zero internal implementation leaks', () => {
     const txt = buildLlmsTxt('https://ometsuke.dev/')
     expect(txt).toContain('https://ometsuke.dev/')
-    expect(txt).toContain('https://ometsuke.dev/access')
+    expect(txt).toContain('https://ometsuke.dev/docs')
+    expect(txt).toContain('https://ometsuke.dev/demo/')
+    expect(txt).toContain('scripts/get.sh')
+    expect(txt).toContain('MIT License')
     expect(txt).toContain('mailto:security@ometsuke.dev')
     expect(txt).not.toMatch(/[—–]|--| - /)
     expect(txt).not.toMatch(/tetragon|ebpf|sqlite|tla\+|kprobe|lsmhook|internal\//i)
+  })
+
+  test('buildLlmsTxt describes a free project: no plans, pilots, sales or gated pages', () => {
+    const txt = buildLlmsTxt('https://ometsuke.dev/')
+    expect(txt).not.toContain('/access')
+    expect(txt).not.toMatch(/pilot|dossier|\bNDA\b|sales|pricing|\bplans?\b|SLA\b/i)
   })
 
   test('safeJsonLd escapes HTML breakout sequences', () => {
@@ -58,7 +67,7 @@ describe('SEO, social, manifest, favicon, and JSON-LD generation', () => {
     expect(out).toContain('\\u0026')
   })
 
-  test('buildRouteJsonLd emits SoftwareApplication on / and BreadcrumbList on /access', () => {
+  test('buildRouteJsonLd emits SoftwareApplication on / and BreadcrumbList on other pages', () => {
     const homeTag = buildRouteJsonLd({
       origin: 'https://ometsuke.dev',
       base: '/',
@@ -75,23 +84,29 @@ describe('SEO, social, manifest, favicon, and JSON-LD generation', () => {
       'WebPage',
       'SoftwareApplication',
     ])
+    const org = homeJson['@graph'][0] as unknown as { contactPoint: { contactType: string }[] }
+    expect(org.contactPoint.map((c) => c.contactType)).toEqual(['technical support', 'security'])
+    const app = homeJson['@graph'][3] as unknown as { license?: string; isAccessibleForFree?: boolean }
+    expect(app.license).toBe('https://opensource.org/license/mit')
+    expect(app.isAccessibleForFree).toBe(true)
 
-    const accessTag = buildRouteJsonLd({
+    const docsTag = buildRouteJsonLd({
       origin: 'https://ometsuke.dev',
       base: '/',
-      route: '/access',
-      title: 'Technical Dossier Access | Ometsuke',
-      description: 'Request controlled access.',
+      route: '/docs/installation',
+      title: 'Installation & Quickstart | Ometsuke Docs',
+      description: 'Install Ometsuke.',
     })
-    const accessJson = JSON.parse(accessTag.replace(/^<script[^>]*>|<\/script>$/g, '')) as {
-      '@graph': { '@type': string }[]
+    const docsJson = JSON.parse(docsTag.replace(/^<script[^>]*>|<\/script>$/g, '')) as {
+      '@graph': { '@type': string; itemListElement?: { name: string; item: string }[] }[]
     }
-    expect(accessJson['@graph'].map((n) => n['@type'])).toEqual([
+    expect(docsJson['@graph'].map((n) => n['@type'])).toEqual([
       'Organization',
       'WebSite',
       'WebPage',
       'BreadcrumbList',
     ])
+    expect(docsJson['@graph'][3].itemListElement?.map((i) => i.name)).toEqual(['Ometsuke', 'Installation & Quickstart'])
   })
 
   test('generateSeoAssets copies brand PNGs and creates favicon.ico, site.webmanifest, and llms.txt', () => {

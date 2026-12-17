@@ -2,11 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "bunVersion": "1.x",
-  "installCommand": "bun install --frozen-lockfile",
+  "installCommand": "bun install --frozen-lockfile && bun install --cwd ../web --frozen-lockfile",
   "buildCommand": "VITE_BASE_PATH=/ SITE_ORIGIN=https://ometsuke.dev bun run --bun build",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/demo/:path*",
+      "destination": "/demo/index.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

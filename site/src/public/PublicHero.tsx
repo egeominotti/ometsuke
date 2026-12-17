@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { demoUrl, GITHUB_URL } from '@/data/content'
 import { cx, Tag } from '@/components/Primitives'
 import { publicAssetUrl } from './publicAssets'
 import { PublicDefenseStack } from './PublicDefenseStack'
@@ -17,9 +18,9 @@ export function PublicHero() {
           <span className="hidden text-border-strong md:inline">/</span>
           <span className="hidden text-live md:inline">HUB OFFLOADING · SELF-HOSTED</span>
         </div>
-        <Link to="/access" className="text-warning hover:text-ink">
-          PRIVATE DOSSIER ON REQUEST
-        </Link>
+        <a href={GITHUB_URL} className="text-success hover:text-ink">
+          FREE &amp; OPEN SOURCE · MIT LICENSE
+        </a>
       </div>
 
       <div className="om-hero-band w-full px-[20px] py-[40px] md:px-[40px] lg:py-[56px] xl:px-[64px]">
@@ -56,22 +57,22 @@ export function PublicHero() {
 
             <div className="flex flex-wrap items-center gap-[10px]">
               <a
-                href="#live-demo"
+                href={demoUrl()}
                 className="inline-flex h-[42px] items-center bg-accent px-[20px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
               >
-                Try the live dashboard
+                Open the live demo
               </a>
+              <Link
+                to="/docs/installation"
+                className="inline-flex h-[42px] items-center border border-border-strong bg-surface px-[16px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
+              >
+                Install in one command
+              </Link>
               <a
                 href="#scenarios"
                 className="inline-flex h-[42px] items-center border border-border-strong bg-surface px-[16px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
               >
                 See real scenarios
-              </a>
-              <a
-                href="#edge-iot"
-                className="inline-flex h-[42px] items-center border border-border-strong bg-surface px-[16px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
-              >
-                Edge &amp; IoT offloading
               </a>
             </div>
 

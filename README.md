@@ -4,12 +4,53 @@
 
 <p align="center">
   <a href="https://github.com/egeominotti/ometsuke/actions/workflows/ci.yml"><img src="https://github.com/egeominotti/ometsuke/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache-2.0 License"></a>
+  <a href="https://github.com/egeominotti/ometsuke/releases/latest"><img src="https://img.shields.io/github/v/release/egeominotti/ometsuke?sort=semver" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <a href="https://ometsuke.dev/demo/"><img src="https://img.shields.io/badge/live%20demo-ometsuke.dev-2f6feb.svg" alt="Live demo"></a>
 </p>
 
-# Ometsuke
+<p align="center">
+  <b>Free, open-source web console, decision engine, and human-sealed control plane for <a href="https://github.com/cilium/tetragon">Cilium Tetragon</a>.</b><br>
+  <a href="https://ometsuke.dev/demo/">Live demo</a> · <a href="https://ometsuke.dev/docs">Documentation</a> · <a href="#install">Install</a> · <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-**Open web console, decision engine, and human-sealed control plane for [Cilium Tetragon](https://github.com/cilium/tetragon).**
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh | sh
+ometsuke demo
+```
+
+The installer detects your platform (Linux `amd64`/`arm64`, macOS `arm64`), downloads the latest [GitHub release](https://github.com/egeominotti/ometsuke/releases), **verifies its SHA-256 against the release's `checksums.txt`**, and installs `ometsuke` into `~/.local/bin` without root. Run it again to upgrade; it refuses to overwrite a file it did not install. `ometsuke demo` opens the console on synthetic events at a one-time loopback link.
+
+| Goal | Command |
+|---|---|
+| Pin a release | `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh \| sh -s -- --version v0.2.0` |
+| Choose the directory | `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh \| sh -s -- --bin-dir "$HOME/bin"` |
+| Also verify the build attestation (needs `gh`) | `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh \| sh -s -- --verify-provenance` |
+| Linux server: Tetragon + Ometsuke + systemd (root) | `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh \| sudo sh -s -- --stack standalone` |
+| Fleet hub (root) | `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh \| sudo sh -s -- --stack hub` |
+| Fleet node agent (root) | `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh \| sudo OMETSUKE_FLEET_TOKEN=… sh -s -- --stack agent --hub-url https://hub.example:7070` |
+| Internal or air-gapped mirror | `OMETSUKE_DOWNLOAD_URL=https://mirror.example/ometsuke sh get.sh` (mirror holds `latest` and `<tag>/` files) |
+
+<details>
+<summary>Read the script before running it</summary>
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh
+less get.sh
+sh get.sh --help
+sh get.sh
+```
+
+Everything the installer executes comes from the checksum-verified release archive. `--stack` runs that archive's own [`install-stack.sh`](scripts/install-stack.sh).
+</details>
+
+**No install needed to look around:** [ometsuke.dev/demo](https://ometsuke.dev/demo/) runs the real console in your browser on synthetic data; nothing leaves the page.
+
+**From source:** `go build -o ometsuke ./cmd/ometsuke` with Go 1.27 (the console is pre-built and embedded), or `./scripts/install.sh` from a checkout. [Installation guide](docs/installation.md)
+
+## What it is
 
 Tetragon gives Linux operators deep eBPF visibility and kernel-level enforcement, but ships as a CLI and raw JSON stream. Ometsuke runs as a single Go binary (with its React console embedded) beside Tetragon on one host or across a fleet, turning raw kernel events into a queryable ledger, folded process lineages, versioned decision graphs, calibrated risk cases, and audited, human-sealed policy workflows.
 
@@ -24,21 +65,21 @@ The name comes from the *ōmetsuke* (大目付), the chief inspectors of the Tok
 
 ## Quick start
 
+After [installing](#install):
+
+
 ### 1. Try the console locally (macOS or Linux, no Tetragon needed)
 
-Build with Go 1.27 alone (the console is pre-built and embedded in `internal/adapter/web/dist`):
-
 ```sh
-go build -o ometsuke ./cmd/ometsuke
-./ometsuke demo                                            # isolated synthetic demo
-./ometsuke -replay testdata/recordings/lab-docker-exec.jsonl  # real Debian Tetragon recording
+ometsuke demo                                                  # isolated synthetic demo
+ometsuke -replay testdata/recordings/lab-docker-exec.jsonl      # real Debian Tetragon recording (from a checkout)
 ```
 
 Open the one-time loopback link printed to standard error (`http://127.0.0.1:7070/#k=...`). Its fragment carries this run's mutation token.
 
 ### 2. Run beside Tetragon on Linux
 
-Use an account permitted to open Tetragon's Unix socket (or install the full stack with `scripts/install-stack.sh` / [systemd guide](docs/systemd.md)):
+Use an account permitted to open Tetragon's Unix socket (or let the installer set up Tetragon and systemd with `--stack standalone`; see the [systemd guide](docs/systemd.md)):
 
 ```sh
 ./ometsuke -tetragon unix:///var/run/tetragon/tetragon.sock \
@@ -175,10 +216,10 @@ bun run --cwd web --bun e2e                          # Playwright Chromium + axe
 
 Releases publish `linux/amd64`, `linux/arm64`, and `darwin/arm64` archives with `checksums.txt`, CycloneDX SBOMs (Go + embedded web packages), `THIRD_PARTY_NOTICES`, and Sigstore SLSA build-provenance attestations (`gh attestation verify`).
 
-## Documentation & licence
+## Documentation & license
 
 - **Guides:** [Operations](docs/operations.md) · [Fleet & Auth](docs/fleet-and-auth.md) · [AI-Agent Guard](docs/ai-agent-guard.md) · [Enterprise Governance](docs/enterprise-governance.md) · [Alerts](docs/alerts.md) · [Language models](docs/language-models.md) · [Threat investigation](docs/threat-investigation.md) · [Workload firewall](docs/workload-egress.md) · [Systemd](docs/systemd.md) · [Backup & recovery](docs/backup-recovery.md)
 - **Specs & internals:** [Product requirements](docs/product-requirements.md) · [Architecture](docs/architecture/README.md) · [Formal verification (TLA+)](docs/formal-verification.md) · [Decision graphs](docs/decision-graph.md) · [Research notes](docs/research/README.md) · [Changelog](CHANGELOG.md)
 - **Contributing:** Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
-Licensed under the [Apache License, Version 2.0](LICENSE) (embedded fonts under SIL OFL 1.1). Ometsuke is an independent project and is not affiliated with or endorsed by Cilium, Isovalent, Cisco, or the CNCF.
+Ometsuke is free and open source under the [MIT License](LICENSE) (embedded fonts under SIL OFL 1.1). Every feature, the documentation, and the live demo are free; there are no paid tiers. Ometsuke is an independent project and is not affiliated with or endorsed by Cilium, Isovalent, Cisco, or the CNCF.

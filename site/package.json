@@ -7,7 +7,7 @@
   "scripts": {
     "generate": "bun scripts/generate.ts",
     "dev": "bun run --bun generate && vite",
-    "build": "bun run --bun generate && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && bun scripts/prerender.ts",
+    "build": "bun run --bun generate && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && bun scripts/prerender.ts && bun scripts/build-demo.ts",
     "build:pages": "VITE_BASE_PATH=/ometsuke/ bun run --bun build",
     "preview": "vite preview --host 127.0.0.1 --port 4174 --strictPort",
     "typecheck": "bun check --no-script",

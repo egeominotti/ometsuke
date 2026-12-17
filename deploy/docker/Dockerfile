@@ -21,7 +21,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 LABEL org.opencontainers.image.title="Ometsuke" \
       org.opencontainers.image.description="Open web console, CEL decision engine, and read-only DFIR workbench for Cilium Tetragon" \
       org.opencontainers.image.source="https://github.com/egeominotti/ometsuke" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.licenses="MIT"
 
 COPY --from=builder /out/ometsuke /usr/local/bin/ometsuke
 COPY --from=builder /out/rootfs/var/lib /var/lib

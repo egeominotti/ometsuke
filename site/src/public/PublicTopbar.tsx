@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { cx, Tag } from '@/components/Primitives'
+import { demoUrl, GITHUB_URL } from '@/data/content'
 import { Wordmark } from '@/generated/Wordmark'
 import { useTheme } from '@/theme/ThemeContext'
 import { publicAssetUrl } from './publicAssets'
@@ -11,14 +11,13 @@ const NAV_ITEMS = [
   { to: '/#live-demo', label: 'Live Dashboard' },
   { to: '/#compare', label: 'Compare' },
   { to: '/#compliance', label: 'Compliance' },
-  { to: '/#pilot', label: 'Plans' },
+  { to: '/docs', label: 'Docs' },
 ] as const
 
 export function PublicTopbar() {
   const { theme, toggle } = useTheme()
   const { pathname, hash } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
-  const onAccess = pathname.replace(/\/+$/, '') === '/access'
 
   useEffect(() => {
     setMenuOpen(false)
@@ -60,18 +59,12 @@ export function PublicTopbar() {
                 {item.label}
               </Link>
             ))}
-            <Link
-              to="/access"
-              className={cx(
-                'inline-flex items-center gap-[6px] px-[10px] py-[6px] text-body-strong transition-colors',
-                onAccess
-                  ? 'border-b-2 border-live bg-surface-raised text-ink'
-                  : 'text-ink-muted hover:bg-accent-soft hover:text-ink',
-              )}
+            <a
+              href={GITHUB_URL}
+              className="px-[10px] py-[6px] text-body-strong text-ink-muted transition-colors hover:bg-accent-soft hover:text-ink"
             >
-              <span>Dossier</span>
-              <Tag tone="warning">Private</Tag>
-            </Link>
+              GitHub
+            </a>
           </nav>
 
           <button
@@ -83,12 +76,12 @@ export function PublicTopbar() {
             {theme === 'dark' ? 'Light' : 'Dark'}
           </button>
 
-          <Link
-            to="/#pilot"
+          <a
+            href={demoUrl()}
             className="hidden h-[32px] shrink-0 items-center whitespace-nowrap bg-accent px-[14px] text-label uppercase tracking-[0.06em] text-on-accent hover:opacity-90 rounded-sm sm:inline-flex"
           >
-            Book a Pilot
-          </Link>
+            Live demo
+          </a>
         </div>
       </div>
 
@@ -108,14 +101,18 @@ export function PublicTopbar() {
                 {item.label}
               </Link>
             ))}
-            <Link
-              to="/access"
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center justify-between border border-warning bg-warning-soft px-[12px] py-[9px] text-body-strong text-warning hover:bg-surface-raised rounded-sm"
+            <a
+              href={GITHUB_URL}
+              className="border border-border bg-surface px-[12px] py-[9px] text-body-strong text-ink hover:border-border-strong hover:bg-surface-raised rounded-sm"
             >
-              <span>Dossier</span>
-              <span className="font-mono text-[10px] uppercase">Private</span>
-            </Link>
+              GitHub
+            </a>
+            <a
+              href={demoUrl()}
+              className="border border-accent bg-accent px-[12px] py-[9px] text-body-strong text-on-accent hover:opacity-90 rounded-sm"
+            >
+              Live demo
+            </a>
           </div>
         </nav>
       )}

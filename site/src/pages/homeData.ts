@@ -2,6 +2,19 @@ import { DecisionIcon, EnforceIcon, RecordIcon, WatchIcon } from '@/generated/ic
 
 export const QUICKSTART_TABS = [
   {
+    id: 'install',
+    label: 'Install (1 command)',
+    note: 'Downloads the latest release for Linux (amd64, arm64) or macOS (arm64), verifies its SHA-256 against checksums.txt, and installs ometsuke into ~/.local/bin without root. Free and open source under the MIT License.',
+    code: `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh | sh
+ometsuke demo`,
+  },
+  {
+    id: 'stack',
+    label: 'Linux Stack (root)',
+    note: 'Installs Tetragon, Ometsuke and hardened systemd units with the release\u2019s own install-stack.sh, after the same checksum verification. Modes: standalone, hub, agent.',
+    code: `curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh | sudo sh -s -- --stack standalone`,
+  },
+  {
     id: 'pq-fleet',
     label: 'PQ Fleet (1-Click)',
     note: 'Enrolls any Linux host into a Post-Quantum Zero-Trust hub (TLS 1.3 X25519MLKEM768 + ML-DSA-65 + HPKE), verifies binary SHA-256, and grants live setfacl Tetragon access with zero inbound ports.',

@@ -102,10 +102,10 @@ export function PublicCompliance() {
             </p>
           </div>
           <Link
-            to="/access"
+            to="/docs/enterprise-governance"
             className="inline-flex h-[36px] items-center border border-border-strong bg-surface-sunken px-[16px] text-body-strong text-ink hover:bg-surface-raised rounded-sm"
           >
-            Request compliance mapping
+            Read the governance guide
           </Link>
         </div>
 
