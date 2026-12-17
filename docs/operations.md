@@ -33,7 +33,7 @@ Grant the dedicated `ometsuke` user access to Tetragon's socket via a `tetragon.
 ExecStartPost=/usr/bin/timeout 20 /bin/sh -ec 'until test -S /var/run/tetragon/tetragon.sock; do sleep 0.1; done; exec /usr/bin/chgrp ometsuke /var/run/tetragon/tetragon.sock'
 ```
 
-To enable full cross-UID read-only **Memory forensics** (`/proc/<pid>/{maps,smaps_rollup,fd,ns}`) and **DFIR sweep** without running Ometsuke as `root`, install the optional drop-in [`deploy/systemd/ometsuke-forensics.conf`](../deploy/systemd/ometsuke-forensics.conf) (`CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`). [Forensics guide](forensics.md)
+To enable full cross-UID read-only **Memory forensics** (`/proc/<pid>/{maps,smaps_rollup,fd,ns}`) and **DFIR sweep** without running Ometsuke as `root`, install the optional drop-in [`deploy/systemd/ometsuke-forensics.conf`](https://github.com/egeominotti/ometsuke/blob/main/deploy/systemd/ometsuke-forensics.conf) (`CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`). [Forensics guide](forensics.md)
 
 ## 3. Configuration precedence
 

@@ -23,7 +23,7 @@ mkdir -p "$out"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 epoch="$(git log -1 --format=%ct)"
-guides=(SECURITY.md docs/{alerts,autonomous-protection,backup-recovery,installation,language-models,operations,systemd,threat-investigation,workload-egress}.md
+guides=(SECURITY.md docs/{alerts,autonomous-protection,backup-recovery,decision-graph,fleet-and-auth,forensics,installation,language-models,operations,systemd,threat-investigation,workload-egress}.md
   docs/research/lab-validation-v0.1.0.md)
 revision="$(git rev-parse HEAD)"
 repo_url="https://github.com/${GITHUB_REPOSITORY:-egeominotti/ometsuke}/blob/$revision"
