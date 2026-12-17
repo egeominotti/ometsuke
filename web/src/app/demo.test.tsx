@@ -17,9 +17,9 @@ describe('routerBase', () => {
 
 describe('isPublicDemo', () => {
   it('is on only when the build sets VITE_PUBLIC_DEMO to 1', () => {
-    expect(isPublicDemo({ VITE_PUBLIC_DEMO: '1' })).toBe(true)
-    expect(isPublicDemo({ VITE_PUBLIC_DEMO: '0' })).toBe(false)
-    expect(isPublicDemo({})).toBe(false)
+    expect(isPublicDemo('1')).toBe(true)
+    expect(isPublicDemo('0')).toBe(false)
+    expect(isPublicDemo(undefined)).toBe(false)
   })
 })
 

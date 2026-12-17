@@ -12,6 +12,8 @@ import { createLinkRefusals, type LinkRefusals } from './LinkRefused'
 async function start(): Promise<{ client: ConsoleClient; extra: RouteObject[]; refusals?: LinkRefusals }> {
   if (import.meta.env.MODE === 'fixtures') {
     const [{ createFixtureClient }, { boardRoutes }] = await Promise.all([import('@/fixtures/client'), import('./boards')])
+    // The public demo is served without an API: answer its requests in the page, send nothing.
+    if (isPublicDemo()) (await import('./demoFetch')).installDemoGuards(window)
     const path = location.pathname.slice((routerBase() ?? '').length) || '/'
     const reviewExecutable = path === '/protection/autonomous' && new URLSearchParams(location.search).get('board') === 'review'
     // The public demo is the console alone: the identity boards are for the visual gate.

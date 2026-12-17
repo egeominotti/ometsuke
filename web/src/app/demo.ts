@@ -5,8 +5,8 @@ export function routerBase(base: string = import.meta.env.BASE_URL): string | un
 }
 
 /** The public demo build: the fixtures build made with `VITE_PUBLIC_DEMO=1` for the documentation site. */
-export function isPublicDemo(env: Record<string, unknown> = import.meta.env): boolean {
-  return env.VITE_PUBLIC_DEMO === '1'
+export function isPublicDemo(flag: unknown = import.meta.env.VITE_PUBLIC_DEMO): boolean {
+  return flag === '1'
 }
 
 /** Where the demo's notice sends a visitor who wants the real thing. */

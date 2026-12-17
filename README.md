@@ -43,7 +43,7 @@ sh get.sh --help
 sh get.sh
 ```
 
-Everything the installer executes comes from the checksum-verified release archive. `--stack` runs that archive's own [`install-stack.sh`](scripts/install-stack.sh).
+The installer runs nothing it has not checked against the release's `checksums.txt`. With `--stack` it runs that archive's own [`install-stack.sh`](scripts/install-stack.sh), which downloads Tetragon v1.8.0 from Cilium's GitHub release, checks it against the checksum file published beside it, and runs Tetragon's installer as root.
 </details>
 
 **No install needed to look around:** [ometsuke.dev/demo](https://ometsuke.dev/demo/) runs the real console in your browser on synthetic data; nothing leaves the page.

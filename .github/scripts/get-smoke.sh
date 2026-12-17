@@ -164,6 +164,11 @@ status 1 env PATH="$SHIM_PATH" FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 sh "$get" 
 said 'Linux'
 status 1 env PATH="$SHIM_PATH" FAKE_UNAME_S=Linux FAKE_UNAME_M=x86_64 sh "$get" --stack hub
 said 'root'
+# The re-run hint keeps every option and the token's name, never its value.
+status 1 env PATH="$SHIM_PATH" FAKE_UNAME_S=Linux FAKE_UNAME_M=x86_64 OMETSUKE_FLEET_TOKEN=s3cret-token \
+    sh "$get" --stack agent --hub-url https://hub.example --node-id n1 --version v9.9.9
+said "| sudo OMETSUKE_FLEET_TOKEN=… OMETSUKE_DOWNLOAD_URL=file://$mirror sh -s -- --stack agent --hub-url https://hub.example --node-id n1 --version v9.9.9"
+! grep -Fq s3cret-token "$work/last-output" || fail "the root hint printed the fleet token"
 status 2 env PATH="$shims/root:$SHIM_PATH" FAKE_UNAME_S=Linux FAKE_UNAME_M=x86_64 sh "$get" --stack agent
 said '--hub-url'
 export STACK_LOG="$work/stack-args"

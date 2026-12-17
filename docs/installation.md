@@ -24,8 +24,9 @@ your account as described below. Pass options after `sh -s --`:
 | `--stack agent --hub-url URL [--node-id ID]` | Linux, as root: install a node agent; set `OMETSUKE_FLEET_TOKEN` |
 
 `--stack` runs the verified archive's own
-[`install-stack.sh`](../scripts/install-stack.sh), so nothing outside the
-checked archive executes. Run as root without `--stack`, the installer stops:
+[`install-stack.sh`](../scripts/install-stack.sh). That script downloads
+Tetragon v1.8.0 from Cilium's GitHub release, checks it against the checksum
+file published beside it, and runs Tetragon's installer as root. Run as root without `--stack`, the installer stops:
 the per-user install never needs administrative privileges. To install from an
 internal mirror, set `OMETSUKE_DOWNLOAD_URL` to an `https://` or `file://`
 location holding a `latest` file with the tag and one `<tag>/` directory per

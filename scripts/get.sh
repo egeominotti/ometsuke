@@ -3,7 +3,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/egeominotti/ometsuke/main/scripts/get.sh | sh
 # Downloads a GitHub release archive, checks its SHA-256 against checksums.txt
 # and installs the binary per user ($HOME/.local/bin). --stack (Linux, root) runs
-# the archive's install-stack.sh. Everything it runs comes from the verified archive.
+# the verified archive's install-stack.sh, which also fetches Tetragon and checks
+# it against the checksum file Cilium publishes beside it.
 set -eu
 
 REPO=egeominotti/ometsuke
@@ -105,21 +106,28 @@ check_privileges() {
     uid=$(id -u)
     if [ -n "$stack" ]; then
         [ "$os" = linux ] || die "--stack sets up Tetragon and systemd, which need Linux (this host is $os)"
-        [ "$uid" = 0 ] || die "--stack needs root. Run: curl -fsSL $SELF_URL | sudo sh -s -- --stack $stack"
+        [ "$uid" = 0 ] || die "--stack needs root. Run: curl -fsSL $SELF_URL | sudo $(rerun_args)"
     elif [ "$uid" = 0 ]; then
         die "run as your regular account: Ometsuke installs per user, without root.
   For a system install with Tetragon and systemd, add --stack standalone (Linux)."
     fi
 }
 
+# The same command again, for root: every option, the fleet token by name only.
+rerun_args() {
+    [ "$stack" != agent ] || printf 'OMETSUKE_FLEET_TOKEN=… '
+    [ -z "$mirror" ] || printf 'OMETSUKE_DOWNLOAD_URL=%s ' "$mirror"
+    printf 'sh -s -- --stack %s' "$stack"
+    [ -z "$hub_url" ] || printf ' --hub-url %s' "$hub_url"
+    [ -z "$node_id" ] || printf ' --node-id %s' "$node_id"
+    [ -z "$version" ] || printf ' --version %s' "$version"
+    [ -z "$provenance" ] || printf ' --verify-provenance'
+}
+
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required but was not found on PATH"; }
 
 sha256_of() {
-    if command -v sha256sum >/dev/null 2>&1; then
-        sum=$(sha256sum <"$1")
-    else
-        sum=$(shasum -a 256 <"$1")
-    fi
+    if command -v sha256sum >/dev/null 2>&1; then sum=$(sha256sum <"$1"); else sum=$(shasum -a 256 <"$1"); fi
     printf '%s\n' "${sum%% *}"
 }
 
@@ -181,10 +189,8 @@ download_and_verify() {
     if [ -n "$provenance" ]; then
         step "Verifying build provenance"
         command -v gh >/dev/null 2>&1 || die "--verify-provenance needs the GitHub CLI (gh)"
-        gh attestation verify "$tmp/$archive" --repo "$REPO" >"$tmp/provenance.log" 2>&1 || {
-            cat "$tmp/provenance.log" >&2
-            die "provenance verification failed for $archive"
-        }
+        gh attestation verify "$tmp/$archive" --repo "$REPO" >"$tmp/provenance.log" 2>&1 ||
+            { cat "$tmp/provenance.log" >&2; die "provenance verification failed for $archive"; }
         ok "attested by GitHub Actions for $REPO"
     fi
 
@@ -210,10 +216,8 @@ install_direct() {
     reported=$("$stage/ometsuke" -version 2>/dev/null) || reported=''
     case "$reported" in 'ometsuke '?*) ;; *) die "the downloaded binary did not report an Ometsuke version" ;; esac
     next=$(sha256_of "$stage/ometsuke")
-    {
-        if [ -n "$previous" ] && [ "$previous" != "$next" ]; then printf '%s\n' "$previous"; fi
-        printf '%s\n' "$next"
-    } >"$stage/receipt"
+    { if [ -n "$previous" ] && [ "$previous" != "$next" ]; then printf '%s\n' "$previous"; fi
+        printf '%s\n' "$next"; } >"$stage/receipt"
     mv -f "$stage/receipt" "$receipt"
     mv -f "$stage/ometsuke" "$target"
 }
@@ -262,10 +266,7 @@ finish() {
     printf '  Documentation:    https://github.com/%s#readme\n\n' "$REPO"
 }
 
-cleanup() {
-    [ -z "$stage" ] || rm -rf "$stage"
-    [ -z "$tmp" ] || rm -rf "$tmp"
-}
+cleanup() { [ -z "$stage" ] || rm -rf "$stage"; [ -z "$tmp" ] || rm -rf "$tmp"; }
 
 main() {
     setup_colors

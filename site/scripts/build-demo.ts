@@ -1,7 +1,8 @@
 // Builds the real console's fixtures build (synthetic data, no network) into
 // site/dist/demo/ under the site's base path, as the public live demo.
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { staticRoutes } from './demo-routes.ts'
 
 const siteDir = join(import.meta.dirname, '..')
 const webDir = join(siteDir, '..', 'web')
@@ -23,4 +24,10 @@ if (!existsSync(join(outDir, 'index.html'))) {
   console.error('build-demo: the console build wrote no index.html')
   process.exit(1)
 }
-console.log(`Built the live console demo into site/dist/demo (base=${base}).`)
+// Hosts without rewrites (GitHub Pages) serve a reloaded screen from its own copy.
+const routes = staticRoutes(readFileSync(join(webDir, 'src', 'app', 'routes.tsx'), 'utf8'))
+for (const route of routes) {
+  mkdirSync(join(outDir, route), { recursive: true })
+  copyFileSync(join(outDir, 'index.html'), join(outDir, route, 'index.html'))
+}
+console.log(`Built the live console demo into site/dist/demo (base=${base}, ${routes.length} screens).`)
