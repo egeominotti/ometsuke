@@ -8,6 +8,7 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ### Security
 
+- Go 1.27.5 (toolchain and Docker build images) fixes the standard-library advisories GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, `net/http/httputil`, `encoding/json` and `mime/multipart`.
 - `golang.org/x/net` v0.64.0 fixes GO-2026-7051 (excessive CPU in IDNA processing, reachable through `net/http/httputil.ReverseProxy`).
 
 ### Changed

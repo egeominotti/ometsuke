@@ -1,5 +1,5 @@
 # Multi-stage production container image for Ometsuke (embedded console, static Go binary, distroless non-root).
-FROM golang:1.27.4-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 
 ENV GOTOOLCHAIN=local
 

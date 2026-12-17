@@ -7,7 +7,7 @@ COPY web/ ./
 COPY brand/ /src/brand/
 RUN bun run --bun build
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS modules
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS modules
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
