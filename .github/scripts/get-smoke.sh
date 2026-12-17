@@ -113,6 +113,7 @@ no_temp_left
 
 # 2. Latest release through a pipe, as the README runs it.
 bin="$work/bin dir"
+# shellcheck disable=SC2016 # sh -c expands its own arguments.
 status 0 sh -c 'cat "$1" | sh -s -- --bin-dir "$2"' sh "$get" "$bin"
 [ "$("$bin/ometsuke" -version)" = 'ometsuke v9.9.9' ] || fail "latest install"
 [ -f "$bin/.ometsuke-install.sha256" ] || fail "no receipt"

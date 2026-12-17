@@ -54,7 +54,7 @@ parse_args() {
             -h | --help) usage; exit 0 ;;
             --verify-provenance) provenance=1; shift ;;
             --version | --bin-dir | --stack | --hub-url | --node-id)
-                [ $# -ge 2 ] && [ -n "$2" ] || usage_error "$1 needs a value"
+                if [ $# -lt 2 ] || [ -z "$2" ]; then usage_error "$1 needs a value"; fi
                 case "$1" in
                     --version) version=$2 ;;
                     --bin-dir) bin_dir=$2 ;;

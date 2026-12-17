@@ -6,6 +6,10 @@ All notable changes to Ometsuke are listed here. The format follows [Keep a Chan
 
 ## [0.2.0] - 2026-12-17
 
+### Security
+
+- `golang.org/x/net` v0.64.0 fixes GO-2026-7051 (excessive CPU in IDNA processing, reachable through `net/http/httputil.ReverseProxy`).
+
 ### Changed
 
 - Ometsuke is now licensed under the MIT License. Releases up to v0.0.2 remain under Apache-2.0. The public site and README no longer carry plans, pilots or gated documentation: the project, its documentation and every feature are free.
